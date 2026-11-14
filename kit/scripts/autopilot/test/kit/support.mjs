@@ -1,0 +1,104 @@
+// The kit tests' world: a kit source as a local bare repository with tags v1, v2 and v3, a sample project, and the kit command run on it.
+
+import { TEMP } from '../support/temp.mjs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sandboxConfig, writeFiles } from '../config/support.mjs';
+
+export { TEMP };
+
+const KIT_CLI = fileURLToPath(new URL('../../kit/kit.mjs', import.meta.url));
+
+export const LOCK_FILE = 'autopilot-kit.lock.json';
+
+export const MANIFEST_V1 = { files: ['scripts/autopilot/', '.githooks/'], exclude: ['scripts/autopilot/test/'], seeds: ['.github/pull_request_template.md', 'docs/workflow/test-cases.md'] };
+
+export const KIT_V1 = {
+  'scripts/autopilot/gates.mjs': 'export const gates = 1;\n',
+  'scripts/autopilot/skill.mjs': 'export const skill = 1;\n',
+  'scripts/autopilot/relay/old.mjs': 'export const old = 1;\n',
+  '.githooks/commit-msg': '#!/bin/sh\nexit 0\n',
+};
+
+export const SEEDS = { '.github/pull_request_template.md': '## Kit template\n', 'docs/workflow/test-cases.md': '# Test cases of the kit\n' };
+
+export const SOURCE_ONLY = { 'scripts/autopilot/gates.test.mjs': 'test\n', 'scripts/autopilot/test/support.mjs': 'support\n', 'README.md': '# The kit\n' };
+
+export const KIT_V2 = { ...KIT_V1, 'scripts/autopilot/gates.mjs': 'export const gates = 2;\n', 'scripts/autopilot/run/next.mjs': 'export const next = 2;\n' };
+delete KIT_V2['scripts/autopilot/relay/old.mjs'];
+
+export const PROJECT_FILES = {
+  'autopilot.config.json': `${JSON.stringify(sandboxConfig(), null, 2)}\n`,
+  '.claude/agents/backend.md': '# Backend\n',
+  'CLAUDE.md': '# The project\n',
+  '.github/pull_request_template.md': '## The project template\n',
+};
+
+export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+export const run = (args, cwd) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.autocrlf=false', ...args], { cwd, encoding: 'utf8' });
+
+export function commitAll(root, message = 'change') {
+  run(['add', '-A'], root);
+  run(['commit', '-q', '--allow-empty', '-m', message], root);
+}
+
+/** A bare kit source at `file://` with v1, v2 (one change, one file added, one dropped) and v3 (v2 shipping project-owned files). */
+export function kitSource() {
+  const work = mkdtempSync(join(TEMP, 'kit-work-'));
+  run(['init', '-q'], work);
+  writeFiles(work, { 'autopilot-kit.json': JSON.stringify(MANIFEST_V1), ...KIT_V1, ...SEEDS, ...SOURCE_ONLY });
+  run(['add', '-A'], work);
+  run(['update-index', '--chmod=+x', '.githooks/commit-msg'], work);
+  run(['commit', '-q', '-m', 'v1'], work);
+  run(['tag', 'v1'], work);
+  writeFiles(work, KIT_V2);
+  rmSync(join(work, 'scripts/autopilot/relay/old.mjs'));
+  commitAll(work, 'v2');
+  run(['tag', '-a', 'v2', '-m', 'v2'], work);
+  writeFiles(work, { 'autopilot-kit.json': JSON.stringify({ ...MANIFEST_V1, files: [...MANIFEST_V1.files, 'autopilot.config.json', '.claude/agents/'] }), 'autopilot.config.json': '{}\n', '.claude/agents/backend.md': '# Kit backend\n' });
+  commitAll(work, 'v3');
+  run(['tag', 'v3'], work);
+  const bare = join(mkdtempSync(join(TEMP, 'kit-source-')), 'kit.git');
+  run(['clone', '-q', '--bare', work, bare], TEMP);
+  const commits = Object.fromEntries(['v1', 'v2', 'v3'].map((tag) => [tag, run(['rev-parse', `${tag}^{commit}`], work).trim()]));
+  return { bare, url: pathToFileURL(bare).href, commits };
+}
+
+/** A committed sample project holding its configuration, an agent, CLAUDE.md and its own pull request template. */
+export function sampleProject(extra = {}) {
+  const root = join(mkdtempSync(join(TEMP, 'kit-project-')), 'project');
+  writeFiles(root, { ...PROJECT_FILES, ...extra });
+  run(['init', '-q'], root);
+  commitAll(root, 'init');
+  return root;
+}
+
+export function kit(root, ...args) {
+  const result = spawnSync(process.execPath, [KIT_CLI, ...args], { cwd: root, encoding: 'utf8', windowsHide: true });
+  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+export const read = (root, path) => readFileSync(join(root, path), 'utf8');
+
+/** Every folder, link and file of the project outside .git, a file with its bytes. */
+export function snapshot(root, folder = '') {
+  const files = {};
+  for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
+    const path = folder ? `${folder}/${entry.name}` : entry.name;
+    if (path === '.git') continue;
+    if (entry.isSymbolicLink()) files[path] = 'link';
+    else if (entry.isDirectory()) Object.assign(files, { [`${path}/`]: 'folder' }, snapshot(root, path));
+    else files[path] = readFileSync(join(root, path)).toString('base64');
+  }
+  return files;
+}
+
+export const porcelain = (root) => run(['status', '--porcelain', '--untracked-files=all'], root).split('\n').filter(Boolean).sort();
+
+export const lockOf = (root) => JSON.parse(read(root, LOCK_FILE));
+
+export const hashes = (files) => Object.fromEntries(Object.entries(files).map(([path, text]) => [path, sha256(text)]));

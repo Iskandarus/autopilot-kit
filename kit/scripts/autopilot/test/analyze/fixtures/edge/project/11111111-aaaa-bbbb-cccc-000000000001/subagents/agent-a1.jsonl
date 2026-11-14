@@ -1,0 +1,3 @@
+{"type":"user","message":{"role":"user","content":"Implement the pause button."}}
+{"type":"assistant","message":{"id":"msg_sub1","model":"claude-sonnet-5-5","usage":{"input_tokens":2000,"output_tokens":1000,"cache_creation_input_tokens":4000,"cache_read_input_tokens":20000}}}
+{"type":"assistant","message":{"id":"msg_cut","model":"claude-sonn

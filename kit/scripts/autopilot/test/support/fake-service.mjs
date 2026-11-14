@@ -1,0 +1,162 @@
+// A stand-in for the autopilot service on a local port: the routes the autopilot calls, keeping what it was sent and every request for the test to read.
+
+import { createServer } from 'node:http';
+
+const CLOSE_GRACE_MS = 15;
+const KEEP_ALIVE_MS = 60 * 1000;
+export const TOKEN = 'test-token';
+
+function rowsOf(rows) {
+  return rows.map((row, index) => ({ reason: '', status: 'todo', ...row, position: index + 1 }));
+}
+
+async function formOf(raw, contentType) {
+  const form = await new Response(raw, { headers: { 'content-type': contentType } }).formData();
+  const file = form.get('file');
+  return { name: file?.name ?? null, content: file ? Buffer.from(await file.arrayBuffer()) : null, caption: form.get('caption'), fields: Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string')) };
+}
+
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [] } = {}) {
+  const state = { requests: [], authorizations: [], rows: rowsOf(rows), events: [], cards: [], questions: [], notices: [], files: [], limits: null, reports: [], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
+  const polledAtByToken = new Map([[TOKEN, polledAt], ...otherProjects.map((project) => [project.token, project.polledAt])]);
+  const tokenOf = (header) => [...polledAtByToken.keys()].find((token) => header === `Bearer ${token}`);
+  const waiters = new Set();
+  let nextId = 1;
+
+  function addEvent(kind, fields = {}) {
+    const event = { id: nextId, kind, at: new Date().toISOString(), issue: null, pr: null, data: {}, acked: false, ...fields };
+    nextId += 1;
+    state.events.push(event);
+    for (const wake of waiters) wake();
+    return event;
+  }
+
+  const pending = (after, limit) => state.events.filter((event) => !event.acked && event.id > after).slice(0, limit);
+
+  async function events(query) {
+    const after = Number(query.get('after') ?? 0);
+    const limit = Number(query.get('limit') ?? 100);
+    const wait = Number(query.get('wait') ?? 0);
+    if (pending(after, limit).length === 0 && wait > 0) {
+      await new Promise((resolve) => {
+        const wake = () => { waiters.delete(wake); clearTimeout(timer); resolve(); };
+        const timer = setTimeout(wake, wait * 1000);
+        waiters.add(wake);
+      });
+    }
+    return [200, { events: pending(after, limit) }];
+  }
+
+  function post(list, name, body) {
+    if (state.refused.has(name)) return [502, { detail: `Telegram did not take the ${name}: refused by the test` }];
+    list.push(body);
+    journal.push(`${name} ${body.issue ?? ''}`.trim());
+    return [201, { card: list.length, message_id: 500 + list.length }];
+  }
+
+  function sendFile(form, headers) {
+    if (state.refused.has('file')) return [502, { detail: 'Telegram did not take the file: refused by the test' }];
+    state.files.push({ ...form, contentLength: Number(headers['content-length']), chunked: headers['transfer-encoding'] === 'chunked' });
+    journal.push(`file ${form.name}`);
+    return [201, { message_id: 600 + state.files.length, name: form.name, size: form.content.length }];
+  }
+
+  function sendReport(form) {
+    if (state.refused.has('report')) return [502, { detail: 'Telegram did not take the report: refused by the test' }];
+    state.reports.push(form);
+    journal.push(`report ${form.name}`);
+    return [201, { id: state.reports.length, file_id: `FID-${state.reports.length}` }];
+  }
+
+  function row(issue, change) {
+    const index = state.rows.findIndex((candidate) => candidate.issue === issue);
+    if (index === -1) return [404, { detail: 'The issue has no row.' }];
+    change(index);
+    state.rows = rowsOf(state.rows);
+    return [200, { rows: state.rows }];
+  }
+
+  async function route(method, path, query, body, headers) {
+    if (method === 'POST' && path === '/api/cards') return post(state.cards, 'card', body);
+    if (method === 'POST' && path === '/api/questions') return post(state.questions, 'question', body);
+    if (method === 'POST' && path === '/api/notices') return state.noticesRoute ? post(state.notices, 'notice', body) : [404, { detail: 'Not Found' }];
+    if (path === '/api/files' && !state.filesRoute) return [404, { detail: 'Not Found' }];
+    if (method === 'GET' && path === '/api/files') return [200, { max_bytes: state.fileLimit }];
+    if (method === 'POST' && path === '/api/files') return sendFile(body, headers);
+    if (method === 'POST' && path === '/api/reports') return sendReport(body);
+    if (method === 'GET' && path === '/api/cards') return [200, { cards: [] }];
+    if (method === 'GET' && path === '/api/events') return events(query);
+    if (method === 'GET' && path === '/api/roadmap') return [200, { rows: [...state.rows].reverse() }];
+    if (method === 'PUT' && path === '/api/limits') {
+      state.limits = body;
+      return [200, { thresholds: body.thresholds, left: body.left, resets: body.resets, reason: body.reason, reported_at: 'now' }];
+    }
+    const ack = path.match(/^\/api\/events\/(\d+)\/ack$/);
+    if (method === 'POST' && ack) {
+      const event = state.events.find((candidate) => candidate.id === Number(ack[1]));
+      if (!event) return [404, { detail: 'No such event.' }];
+      if (state.failingAcks > 0) {
+        state.failingAcks -= 1;
+        return [500, { detail: 'The ack failed in the test.' }];
+      }
+      event.acked = true;
+      journal.push(`ack ${event.id}`);
+      return [200, { id: event.id, acked: true }];
+    }
+    const rowPath = path.match(/^\/api\/roadmap\/rows\/(\d+)$/);
+    if (method === 'PATCH' && rowPath) {
+      return row(Number(rowPath[1]), (index) => {
+        state.rows[index].status = body.status;
+        journal.push(`row ${rowPath[1]} ${body.status}`);
+      });
+    }
+    if (method === 'DELETE' && rowPath) {
+      return row(Number(rowPath[1]), (index) => {
+        state.rows.splice(index, 1);
+        journal.push(`row ${rowPath[1]} removed`);
+      });
+    }
+    return [404, { detail: 'Not Found' }];
+  }
+
+  const server = createServer((request, response) => {
+    const chunks = [];
+    request.on('data', (chunk) => { chunks.push(chunk); });
+    request.on('end', async () => {
+      const url = new URL(request.url, 'http://service');
+      const raw = Buffer.concat(chunks);
+      const contentType = request.headers['content-type'] ?? '';
+      const body = contentType.startsWith('multipart/form-data') ? await formOf(raw, contentType) : raw.length > 0 ? JSON.parse(raw) : undefined;
+      state.requests.push(`${request.method} ${url.pathname}`);
+      state.authorizations.push(request.headers.authorization ?? '');
+      const polling = request.method === 'GET' && url.pathname === '/api/events';
+      if (polling) {
+        state.eventsOpen += 1;
+        setTimeout(() => { state.eventsOpenMax = Math.max(state.eventsOpenMax, state.eventsOpen); }, CLOSE_GRACE_MS);
+        response.on('close', () => { state.eventsOpen -= 1; });
+      }
+      let answer;
+      const token = tokenOf(request.headers.authorization);
+      if (url.pathname === '/health') answer = token ? [200, { ok: true, bot_polled_at: token === TOKEN ? state.polledAt : polledAtByToken.get(token) }] : [200, { ok: true }];
+      else if (!token) answer = [401, { detail: 'A bearer token is required.' }];
+      else answer = await route(request.method, url.pathname, url.searchParams, body, request.headers);
+      response.writeHead(answer[0], { 'content-type': 'application/json' });
+      response.end(JSON.stringify(answer[1]));
+    });
+  });
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    token: TOKEN,
+    state,
+    addEvent,
+    close: () => new Promise((resolve) => {
+      state.closed = true;
+      for (const wake of waiters) wake();
+      server.closeAllConnections();
+      server.close(resolve);
+    }),
+  };
+}

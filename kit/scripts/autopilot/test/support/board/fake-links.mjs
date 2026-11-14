@@ -1,0 +1,51 @@
+// The sub-issue and comment side of the fake GitHub's GraphQL: issue node ids `I_<number>`, parents and comment nodes, one journal line per mutation.
+
+export const issueNodeId = (number) => `I_${number}`;
+
+const answer = (data) => ({ ok: true, status: 0, timedOut: false, stdout: JSON.stringify({ data }), stderr: '' });
+const withErrors = (message) => ({ ok: true, status: 0, timedOut: false, stdout: JSON.stringify({ data: null, errors: [{ message }] }), stderr: '' });
+const numberOf = (id) => Number(id.replace('I_', ''));
+
+export function fakeLinks(model, journal) {
+  function readIssue({ number }) {
+    const parent = model.parents[number];
+    return answer({ repository: { issue: { id: issueNodeId(number), parent: parent ? { number: parent } : null } } });
+  }
+
+  function readNode({ id }) {
+    const node = model.commentNodes[id];
+    if (!node) return answer({ node: null });
+    if (node.type) return answer({ node: { __typename: node.type } });
+    const pullRequest = node.pullRequest ? { number: node.pullRequest } : null;
+    const issue = pullRequest ? null : { number: node.issue };
+    return answer({ node: { __typename: 'IssueComment', isMinimized: node.hidden, issue, pullRequest, repository: { nameWithOwner: node.repository ?? 'owner/repo' } } });
+  }
+
+  function mutate(name, apply, line) {
+    if (model.mutationErrors) return withErrors(model.mutationErrors);
+    apply();
+    journal.push(`${name} ${line}`);
+    return answer({ [name]: {} });
+  }
+
+  function add({ issueId, subIssueId, replaceParent }) {
+    return mutate('addSubIssue', () => { model.parents[numberOf(subIssueId)] = numberOf(issueId); }, `${issueId} ${subIssueId} replaceParent:${replaceParent}`);
+  }
+
+  function remove({ issueId, subIssueId }) {
+    return mutate('removeSubIssue', () => { delete model.parents[numberOf(subIssueId)]; }, `${issueId} ${subIssueId}`);
+  }
+
+  function minimize({ subjectId, classifier }) {
+    return mutate('minimizeComment', () => { model.commentNodes[subjectId].hidden = true; }, `${subjectId} ${classifier}`);
+  }
+
+  return function handle(query, variables) {
+    if (query.includes('addSubIssue(')) return add(variables);
+    if (query.includes('removeSubIssue(')) return remove(variables);
+    if (query.includes('minimizeComment(')) return minimize(variables);
+    if (query.includes('issue(number:$number){id parent')) return readIssue(variables);
+    if (query.includes('node(id:$id){__typename')) return readNode(variables);
+    return null;
+  };
+}

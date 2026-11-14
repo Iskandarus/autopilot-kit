@@ -1,0 +1,7 @@
+{
+  "unit": "dollars per million tokens",
+  "models": {
+    "claude-opus-5-5": { "input": 10, "output": 50, "cacheWrite5m": 12.5, "cacheWrite1h": 20, "cacheRead": 1 },
+    "claude-sonnet-5-5": { "input": 3, "output": 15, "cacheWrite5m": 3.75, "cacheWrite1h": 6, "cacheRead": 0.3 }
+  }
+}
