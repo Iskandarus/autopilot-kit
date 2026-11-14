@@ -1,0 +1,34 @@
+// The field readers the configuration loaders share: each refuses with a line that names the field and never a value.
+
+export const CONFIG_FILE = 'autopilot.config.json';
+
+export class ConfigError extends Error {}
+
+const SECRET_KEY = /token|secret|password|key$/i;
+
+export const refuse = (field, problem) => {
+  throw new ConfigError(`${CONFIG_FILE}: ${field} ${problem}.`);
+};
+
+export function object(value, field, keys) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) refuse(field || 'the file', 'must be an object');
+  for (const key of Object.keys(value)) {
+    if (keys && !keys.includes(key)) refuse(field ? `${field}.${key}` : key, SECRET_KEY.test(key) ? 'holds a secret: name its environment variable instead' : 'is not a field');
+  }
+  return value;
+}
+
+export function text(value, field, pattern = /\S/) {
+  if (typeof value !== 'string' || !pattern.test(value)) refuse(field, 'is missing or not of its form');
+  return value;
+}
+
+export function list(value, field, each, { empty = false } = {}) {
+  if (!Array.isArray(value) || (!empty && value.length === 0)) refuse(field, empty ? 'must be a list' : 'must be a list that is not empty');
+  return value.map((item, index) => each(item, `${field}[${index}]`));
+}
+
+export function whole(value, field) {
+  if (!Number.isInteger(value) || value < 1) refuse(field, 'must be a whole number above 0');
+  return value;
+}

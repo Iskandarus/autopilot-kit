@@ -1,0 +1,74 @@
+// The ready step: the gates a pull request passes before the owner sees it, then the card in the bot, or with --solo only the board, for a chat alone.
+
+import { checksPass, containsMain, pullRequest, untickedItems } from '../gates.mjs';
+import { casesRefusal } from '../parallel/cases.mjs';
+import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/issues.mjs';
+import { handOverOrRetry, moveTask } from '../parallel/tasks.mjs';
+import { openWorktree } from '../parallel/worktrees.mjs';
+import { logEvent } from '../run/events.mjs';
+import { markPosted, wasPosted } from '../service/state.mjs';
+import { currentBranch } from '../solo/guard.mjs';
+import { sessionData } from './ask.mjs';
+import { splitFlags } from './flags.mjs';
+
+function flagsRefusal({ words, flags }) {
+  if (flags.ruQuestion !== null || flags.ruOptions.length > 0 || flags.decisionsRead) return 'ready takes only --ru-title and --solo; --ru-question, --ru-option and --decisions-read belong to ask.';
+  if (flags.solo && (words.length > 0 || flags.ruTitle !== null)) return 'ready --solo takes no summary and no --ru-title: it sends nothing to the bot. Give the owner the link in the chat.';
+  return null;
+}
+
+function passGates(root, number, pr) {
+  const pull = pullRequest(pr, root);
+  if (!pull.open) return { refusal: `Pull request #${pr} is not open.` };
+  if (!pull.mergeable) return { refusal: `Pull request #${pr} conflicts with main: rebase on origin/main and push.` };
+  const path = currentBranch(root) === pull.branch ? root : openWorktree(root, pull.branch).path;
+  if (!containsMain(path)) return { refusal: 'The branch head does not contain the current origin/main: rebase on origin/main and push, then call ready again.' };
+  const unticked = untickedItems(pull.body);
+  if (unticked.length > 0) return { refusal: `The pull request description has unticked items: ${unticked.join('; ')}. Do them or tick them, then call ready again.` };
+  const refusal = casesRefusal(path, issueBody(root, number), number);
+  if (refusal) return { refusal };
+  const { failures, log } = checksPass(path, pull, number);
+  if (failures.length > 0) return { refusal: `Failed on the branch head: ${failures.join(', ')}. The output is in ${log}. Fix on the branch and call ready again.` };
+  return { pull };
+}
+
+async function soloHandOver(context, number, pull) {
+  const moved = await moveTask(context, number, 'owner');
+  if (!moved.board) return { ok: false, retry: true, reason: 'The checks passed, but the card did not move to Waiting for owner. Call ready --solo again.' };
+  return { ok: true, url: pull.url, row: moved.row };
+}
+
+async function botHandOver(context, number, pr, posted, { words, flags }) {
+  const { root, service } = context;
+  if (!wasPosted(context.stateDir, posted)) {
+    const { url, title } = issueView(root, number);
+    try {
+      await service.postCard({ issue: Number(number), pr: Number(pr), title: flags.ruTitle ?? title, summary: words.join(' '), url });
+    } catch (error) {
+      return { ok: false, retry: true, reason: `The checks passed, but the service did not take the card: ${error.message}. Call ready again once it answers.` };
+    }
+    markPosted(context.stateDir, posted);
+  }
+  removeLabel(root, number, REOPENED_LABEL);
+  const refusal = await handOverOrRetry(context, number, 'ready', posted);
+  if (refusal) return refusal;
+  logEvent(root, 'ready', { issue: Number(number), pr: Number(pr), ...sessionData() });
+  return { ok: true };
+}
+
+export async function readyStep(context, [number, pr, ...rest]) {
+  const split = splitFlags(rest);
+  if (split.error) return { ok: false, reason: split.error };
+  const flagged = flagsRefusal(split);
+  if (flagged) return { ok: false, reason: flagged };
+  if (!split.flags.solo) {
+    const posted = `card ${number} ${pr} ${pullRequest(pr, context.root).head}`;
+    if (wasPosted(context.stateDir, posted)) return botHandOver(context, number, pr, posted, split);
+    const gated = passGates(context.root, number, pr);
+    if (gated.refusal) return { ok: false, reason: gated.refusal };
+    return botHandOver(context, number, pr, posted, split);
+  }
+  const { refusal, pull } = passGates(context.root, number, pr);
+  if (refusal) return { ok: false, reason: refusal };
+  return soloHandOver(context, number, pull);
+}

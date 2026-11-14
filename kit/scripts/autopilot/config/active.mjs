@@ -1,0 +1,30 @@
+// The configuration the steps read: the one a step loaded from its main folder, or else the one at the root of the repository these scripts live in.
+
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from './load.mjs';
+
+const OWN_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+let active = null;
+
+/** Makes `next` the configuration every step reads and answers the one it replaces. */
+export function useConfig(next) {
+  const previous = active;
+  active = next;
+  return previous;
+}
+
+export function config() {
+  active ??= loadConfig(OWN_ROOT);
+  return active;
+}
+
+/** Loads the main folder's configuration for a step run from the command line. */
+export function openProject(root) {
+  const loaded = loadConfig(root);
+  useConfig(loaded);
+  return loaded;
+}
+
+/** The environment of a gh call of the steps: `base` with GH_REPO set to the configured repository. */
+export const ghEnvironment = (base = process.env) => ({ ...base, GH_REPO: config().repository });

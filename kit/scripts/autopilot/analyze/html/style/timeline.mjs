@@ -1,0 +1,25 @@
+// The styles of the timeline: sessions, their summary line, the agent rows and the filter controls.
+
+export const TIMELINE = [
+  'details{margin:.6rem 0;padding:0 .8rem}summary{cursor:pointer;font-weight:600;min-height:44px;padding:.4rem 0;display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .8rem}',
+  `details.session>summary,details.group>summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem .8rem;list-style:none}`,
+  'details>summary::-webkit-details-marker{display:none}.span{grid-column:1/-1}',
+  `@media (min-width: 48rem){details.session>summary,details.group>summary{grid-template-columns:minmax(11rem,1.3fr) 7rem minmax(10rem,1.4fr) minmax(4rem,1.5fr) 7rem}.span{grid-column:auto}.rise{text-align:right}}`,
+  '.when::before{content:"\\25B8";display:inline-block;margin-right:.5rem}details[open]>summary .when::before{content:"\\25BE"}',
+  'details[open].session,details[open].group{background:var(--sel)}',
+  '.body{padding-bottom:.8rem}.uuid{font-size:.8rem}',
+  '.span{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.span i{display:block;height:100%;background:var(--s1)}',
+  '.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin-right:.4rem;background:var(--idle)}',
+  '.end.ok .dot{background:var(--ok)}.end.warn .dot{background:var(--caution)}.end.bad .dot{background:var(--bad)}.rise,.dur{color:var(--muted);font-weight:400}',
+  'ul.agents{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}',
+  '.agent{background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:.5rem .7rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.3rem .8rem}',
+  '.agent[hidden],.agents-empty[hidden],.controls[hidden],details[hidden]{display:none}',
+  '.agent .role{grid-column:1/-1;font-weight:700}.agent small{display:block;color:var(--muted);font-size:.75rem}.agent b{font-weight:600}',
+  '.controls{display:grid;gap:.5rem;margin:.5rem 0}.chips{display:flex;flex-wrap:wrap;gap:.4rem}',
+  '.chip,input[type=search]{min-height:44px;min-width:44px;padding:.3rem .9rem;border-radius:1.4rem;border:1px solid var(--line);background:var(--chip);color:var(--text);font:inherit}',
+  'input[type=search]{border-radius:.6rem;width:100%}',
+  '.chip[aria-pressed=true]{background:var(--chipon);color:var(--chipontext);border-color:var(--chipon)}',
+  '@keyframes fade{from{opacity:0}to{opacity:1}}',
+  '@media (prefers-reduced-motion: no-preference){details[open]>.body{animation:fade .2s ease-out}}',
+  '@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}',
+].join('\n');

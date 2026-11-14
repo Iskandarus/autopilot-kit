@@ -1,0 +1,125 @@
+// What the autopilot checks itself before it hands a pull request to the owner, and on main before it hands out a task.
+
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { config } from './config/active.mjs';
+import { matchesPattern } from './config/patterns.mjs';
+import { gh, git, run } from './shell.mjs';
+
+const CHECK_TIMEOUT_MS = 30 * 60 * 1000;
+const UNTICKED = /^[ \t]*[-*][ \t]+\[ \][ \t]*(.*)$/gm;
+
+export function cleanTree(root) {
+  return git(['status', '--porcelain'], root) === '';
+}
+
+export function pullRequest(number, root) {
+  const raw = gh(['pr', 'view', String(number), '--json', 'state,headRefName,headRefOid,mergeable,files,body,url'], root);
+  const data = JSON.parse(raw);
+  return {
+    number: Number(number),
+    open: data.state === 'OPEN',
+    branch: data.headRefName,
+    head: data.headRefOid,
+    mergeable: data.mergeable !== 'CONFLICTING',
+    paths: data.files.map((file) => file.path),
+    body: data.body ?? '',
+    url: data.url,
+  };
+}
+
+const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
+const FENCE = /^[ \t]*(`{3,}|~{3,})/;
+
+function withoutFences(body) {
+  let open = null;
+  return body
+    .split('\n')
+    .map((line) => {
+      const fence = FENCE.exec(line)?.[1];
+      if (open) {
+        if (fence && fence[0] === open[0] && fence.length >= open.length) open = null;
+        return '';
+      }
+      if (fence) {
+        open = fence;
+        return '';
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+export function untickedItems(body) {
+  const visible = withoutFences(body).replace(HTML_COMMENT, '');
+  return [...visible.matchAll(UNTICKED)].map((match) => `- [ ] ${match[1]}`.trim());
+}
+
+export function containsMain(folder) {
+  git(['fetch', 'origin'], folder);
+  return run('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD'], { cwd: folder }).ok;
+}
+
+export function logPath(folder, name) {
+  const directory = join(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], folder), 'autopilot', 'logs');
+  mkdirSync(directory, { recursive: true });
+  return join(directory, name);
+}
+
+export function shortHead(folder) {
+  return git(['rev-parse', '--short', 'HEAD'], folder);
+}
+
+const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp }) => ({ name: `${name}${suffix}`, command, args, cwd, ...(ownTemp ? { ownTemp } : {}) });
+
+export const formCheck = (folder) => checkIn(folder)(config().checks.form);
+
+export const scriptChecks = (folder) => config().checks.always.map(checkIn(folder));
+
+const areaChecks = (folder, area) => area.checks.map(checkIn(join(folder, area.folder), area.label ? ` (${area.label})` : ''));
+
+/** The checks of `ready` for a pull request that changes `paths`: the form check, those of every area it touches, then the ones that always run. */
+export function readyChecks(folder, paths) {
+  const touched = config().checks.areas.filter((area) => paths.some((path) => area.paths.some((pattern) => matchesPattern(pattern, path))));
+  return [formCheck(folder), ...touched.flatMap((area) => areaChecks(folder, area)), ...scriptChecks(folder)];
+}
+
+/** The checks of `baseline` on main: every area whose marker file is there, the ones that always run, then the form check. */
+export function baselineChecks(root) {
+  const present = config().checks.areas.filter(({ baselineWhenExists }) => !baselineWhenExists || existsSync(join(root, baselineWhenExists)));
+  return [...present.flatMap((area) => areaChecks(root, area)), ...scriptChecks(root), formCheck(root)];
+}
+
+function runInOwnTemp(command, args, cwd) {
+  const temp = mkdtempSync(join(tmpdir(), 'autopilot-check-'));
+  const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
+  const result = run(command, args, { cwd, timeoutMs: CHECK_TIMEOUT_MS, env });
+  const leftovers = readdirSync(temp);
+  try {
+    rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+  } catch (error) {
+    leftovers.push(`${temp} itself, still held (${error.code})`);
+  }
+  return { result, leftovers };
+}
+
+/** Runs the checks one after another into `log` and names those that failed; an `ownTemp` check also fails on what it leaves in its temp folder. */
+export function runChecks(checks, log) {
+  writeFileSync(log, '');
+  const failures = [];
+  for (const { name, command, args, cwd, ownTemp } of checks) {
+    const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, cwd) : { result: run(command, args, { cwd, timeoutMs: CHECK_TIMEOUT_MS }), leftovers: [] };
+    const outcome = result.ok ? 'passed' : result.timedOut ? 'timed out' : `failed with ${result.status}`;
+    const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
+    appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcome}${left}\n\n`);
+    if (!result.ok || leftovers.length > 0) failures.push(name);
+  }
+  return failures;
+}
+
+export function checksPass(folder, pr, issue) {
+  const checks = readyChecks(folder, pr.paths);
+  const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);
+  return { failures: runChecks(checks, log), log };
+}
