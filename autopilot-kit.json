@@ -1,0 +1,5 @@
+{
+  "root": "kit/",
+  "files": ["scripts/autopilot/", "scripts/form/", "scripts/team-plugin/enabled-team-plugins.mjs", "scripts/check-repo-form.mjs", ".githooks/", ".claude/skills/autopilot/", ".claude/skills/analyze-autopilot/"],
+  "exclude": ["scripts/autopilot/test/", "scripts/autopilot/live/", "scripts/form/rules/own-config.mjs", "scripts/form/rules/tree.mjs"]
+}
