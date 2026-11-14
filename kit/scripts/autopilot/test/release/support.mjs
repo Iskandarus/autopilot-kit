@@ -1,5 +1,3 @@
-// The release tests' world: the kit repository's committed HEAD as a bare clone tagged v0-test, a sample project, and the real kit command run on it.
-
 import { TEMP } from '../support/temp.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
