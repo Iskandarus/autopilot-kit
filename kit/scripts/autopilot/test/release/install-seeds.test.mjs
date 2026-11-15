@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { PROJECT_FILES, bytesOf, git, install, lockOf, releaseSource, sampleProject } from './support.mjs';
+
+const SEEDED = ['.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/task.md', 'docs/workflow/test-cases.md'];
+const SAMPLE_CONFIG = {
+  ...JSON.parse(PROJECT_FILES['autopilot.config.json']),
+  form: { maxCodePoint: 126, maxFileLines: 350, maxFilesPerFolder: 7, docs: { folder: 'docs/', forbiddenExtensions: ['.html', '.css', '.js'], neverExempt: ['.js'] }, owners: [], otherOwner: 'the author of the change', exemptions: [{ rules: ['non-ascii'], path: 'scripts/autopilot/strings.ru.json', reason: 'the Russian texts of the autopilot, kept in one data file' }] },
+};
+const FILES = {
+  ...PROJECT_FILES,
+  'autopilot.config.json': `${JSON.stringify(SAMPLE_CONFIG, null, 2)}\n`,
+  '.github/pull_request_template.md': '## The project template\n',
+};
+
+const source = releaseSource('v1');
+const project = sampleProject(FILES);
+const first = install(project, source.url, 'v1');
+const lock = first.code === 0 ? lockOf(project) : { files: {} };
+
+test('TC-kit-seeds-and-v1-01 install --ref v1 writes the seeds the project lacks and keeps its own template', () => {
+  assert.equal(first.code, 0, first.stderr);
+  const lines = first.stdout.trim().split('\n');
+  assert.equal(lines[0], `installed v1: ${Object.keys(lock.files).length} kit files written, 4 seeds written, 1 kept as the project's`);
+  for (const path of SEEDED) assert.ok(lines.includes(`seeded ${path}`), `no seeded line for ${path}`);
+  assert.equal(lines.filter((line) => line.startsWith('seeded ')).length, 4);
+});
+
+test('TC-kit-seeds-and-v1-01 the project template, CLAUDE.md, agent and config stay byte-identical', () => {
+  assert.equal(first.code, 0, first.stderr);
+  for (const [path, text] of Object.entries(FILES)) assert.equal(bytesOf(project, path).toString('utf8'), text, path);
+});
+
+test('TC-kit-seeds-and-v1-01 the form check of the sample passes after a commit, and a second install changes nothing', () => {
+  assert.equal(first.code, 0, first.stderr);
+  git(['add', '-A'], project);
+  git(['commit', '-q', '-m', 'Install the kit'], project);
+  const form = spawnSync(process.execPath, ['scripts/check-repo-form.mjs'], { cwd: project, encoding: 'utf8', windowsHide: true });
+  assert.equal(form.status, 0, `${form.stdout}${form.stderr}`);
+  const again = install(project, source.url, 'v1');
+  assert.equal(again.code, 0, again.stderr);
+  assert.equal(again.stdout.trim(), 'already at v1');
+  assert.equal(git(['status', '--porcelain'], project), '');
+});

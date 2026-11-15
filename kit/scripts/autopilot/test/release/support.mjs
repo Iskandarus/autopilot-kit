@@ -33,17 +33,17 @@ export const PROJECT_FILES = {
   }, null, 2)}\n`,
 };
 
-/** A bare clone of the kit repository's committed HEAD, tagged `v0-test`, and its file URL. */
-export function releaseSource() {
+/** A bare clone of the kit repository's committed HEAD, tagged `tag`, and its file URL. */
+export function releaseSource(tag = TAG) {
   const bare = join(mkdtempSync(join(TEMP, 'release-source-')), 'kit.git');
   git(['clone', '-q', '--bare', '--no-local', pathToFileURL(git(['rev-parse', '--show-toplevel'], KIT_FOLDER).trim()).href, bare], TEMP);
-  git(['tag', TAG, 'HEAD'], bare);
+  git(['tag', tag, 'HEAD'], bare);
   return { bare, url: pathToFileURL(bare).href };
 }
 
-export function sampleProject() {
+export function sampleProject(files = PROJECT_FILES) {
   const root = join(mkdtempSync(join(TEMP, 'release-project-')), 'project');
-  for (const [path, text] of Object.entries(PROJECT_FILES)) {
+  for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
@@ -53,8 +53,8 @@ export function sampleProject() {
   return root;
 }
 
-export function install(root, url) {
-  const result = spawnSync(process.execPath, [KIT_CLI, 'install', '--from', url, '--ref', TAG, '--project', root], { encoding: 'utf8', windowsHide: true });
+export function install(root, url, ref = TAG) {
+  const result = spawnSync(process.execPath, [KIT_CLI, 'install', '--from', url, '--ref', ref, '--project', root], { encoding: 'utf8', windowsHide: true });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
