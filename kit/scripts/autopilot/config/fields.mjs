@@ -1,5 +1,7 @@
 // The field readers the configuration loaders share: each refuses with a line that names the field and never a value.
 
+import { parsePattern } from './patterns.mjs';
+
 export const CONFIG_FILE = 'autopilot.config.json';
 
 export class ConfigError extends Error {}
@@ -30,5 +32,16 @@ export function list(value, field, each, { empty = false } = {}) {
 
 export function whole(value, field) {
   if (!Number.isInteger(value) || value < 1) refuse(field, 'must be a whole number above 0');
+  return value;
+}
+
+export function pattern(value, field) {
+  if (!parsePattern(value)) refuse(field, 'is not a path, a folder/ or folder/**/*suffix');
+  return value;
+}
+
+export function folder(value, field) {
+  text(value, field);
+  if (value.startsWith('/') || /^[A-Za-z]:/.test(value) || value.includes('\\') || value.split('/').includes('..')) refuse(field, 'must be a folder inside the project');
   return value;
 }

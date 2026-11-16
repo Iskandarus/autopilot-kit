@@ -4,11 +4,11 @@ Read this when you design the tests of an issue, triage a finding or a QA bug, d
 
 ## The baseline
 
-`start` prints `baselineNeeded: true` when `origin/main` has not been found green yet. Run `node scripts/autopilot/skill.mjs baseline` in the background and hand out no task until it answers. It checks the main folder is clean and on `main`, pulls, and either skips a commit recorded green (`baselineGreen` in `.autopilot/service.json`) or runs `flutter pub get`, `dart format`, `flutter analyze`, `flutter test`, `node --test` and the repo form, with the output in `<git-common-dir>/autopilot/logs/baseline-<sha>.log`. `result: "pass"` or `"skipped"`: go on. `result: "fail"`: stop and report in the chat; the step has already told the owner. Failures that are known are accepted only by the owner's word.
+`start` prints `baselineNeeded: true` when `origin/main` has not been found green yet. Run `node scripts/autopilot/skill.mjs baseline` in the background and hand out no task until it answers. It checks the main folder is clean and on `main`, pulls, and either skips a commit recorded green (`baselineGreen` in `.autopilot/service.json`) or runs the checks of `autopilot.config.json` (the form check, `checks.always` and the commands of `checks.areas`), with the output in `<git-common-dir>/autopilot/logs/baseline-<sha>.log`. `result: "pass"` or `"skipped"`: go on. `result: "fail"`: stop and report in the chat; the step has already told the owner. Failures that are known are accepted only by the owner's word.
 
 ## Test design before `begin`
 
-An issue without a `## Test cases` section or a `Slug:` line is not started. A small task (The stages of the skill) is the exception: its author writes the cases first and you weigh them as below. Send any other to `test-designer`, several issues in one prompt when they are close, with the issue numbers and the main folder to read from. Use `sonnet`; use `opus` for migrations, RLS, sign-in and the app lock, secrets, the TDLib session, the integrity of parts and checksums, and the service's auth and merge.
+An issue without a `## Test cases` section or a `Slug:` line is not started. A small task (The stages of the skill) is the exception: its author writes the cases first and you weigh them as below. Send any other to `test-designer`, several issues in one prompt when they are close, with the issue numbers and the main folder to read from. Use `sonnet`; use `opus` for a task that changes a path of `securityPaths` in the `project` block `start` prints (the list is in `autopilot.config.json`).
 
 Then you weigh the output:
 

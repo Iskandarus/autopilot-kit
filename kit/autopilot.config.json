@@ -4,12 +4,27 @@
   "service": { "urlVariable": "AUTOPILOT_API_URL", "tokenVariable": "AUTOPILOT_API_TOKEN" },
   "secretVariables": ["SUPABASE_OWNER_PASSWORD", "TELEGRAM_2FA_PASSWORD", "TELEGRAM_PHONE_NUMBER"],
   "roles": {
-    "flutter": { "folders": ["app/"], "description": "Works in app/ on the Flutter code" },
-    "supabase": { "folders": ["supabase/"], "description": "Works in supabase/ on migrations and policies" },
-    "ops": { "folders": ["scripts/", "ops/", ".githooks/"], "description": "Works in scripts/, ops/ and .githooks/" },
-    "design": { "folders": ["docs/design/"], "description": "Works on the mockups and the design docs" },
-    "docs": { "folders": ["docs/"], "description": "Works on the docs" }
+    "flutter": { "folders": ["app/"], "description": "Works in app/ on the Flutter code", "review": "reviewer" },
+    "supabase": { "folders": ["supabase/"], "description": "Works in supabase/ on migrations and policies", "review": "reviewer" },
+    "ops": { "folders": ["scripts/", "ops/", ".githooks/"], "description": "Works in scripts/, ops/ and .githooks/", "review": "lead" },
+    "design": { "folders": ["docs/design/"], "description": "Works on the mockups and the design docs", "review": "lead" },
+    "docs": { "folders": ["docs/"], "description": "Works on the docs", "review": "lead" }
   },
+  "testers": {
+    "desktop": { "agent": "qa-desktop", "description": "Tests on Windows" },
+    "mobile": { "agent": "qa-mobile", "description": "Tests on the Android emulator" }
+  },
+  "securityPaths": [
+    { "name": "migrations", "paths": ["supabase/migrations/", "supabase/rollback/"] },
+    { "name": "row level security", "paths": ["supabase/tests/rls_check/", "supabase/storage/"] },
+    { "name": "sign-in", "paths": ["app/lib/screens/entry/", "app/lib/telegram/auth/", "app/lib/data/account_session.dart", "app/lib/data/supabase/supabase_account_session.dart"] },
+    { "name": "the app lock", "paths": ["app/lib/applock/", "app/lib/screens/lock/"] },
+    { "name": "secrets", "paths": ["app/lib/config/", "app/lib/storage/protected/", "app/lib/data/supabase/secure_session_storage.dart", "app/dart_defines.example.json", "scripts/qa/type-secret.mjs", "scripts/qa/type-secret-run.mjs"] },
+    { "name": "the TDLib session", "paths": ["app/lib/telegram/session/", "app/lib/telegram/ffi/"] },
+    { "name": "the integrity of parts and checksums", "paths": ["app/lib/transport/checksum.dart", "app/lib/transport/file_reads.dart", "app/lib/upload/file_split.dart", "app/lib/telegram/transfer/"] },
+    { "name": "the service's auth and merge", "paths": ["scripts/autopilot/service/", "scripts/autopilot/owner/"] }
+  ],
+  "secretFiles": ["app/dart_defines.json"],
   "decisionFiles": ["common", "lead", "qa", "design", "app"],
   "hooksPath": ".githooks",
   "agents": {

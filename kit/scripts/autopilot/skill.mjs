@@ -75,6 +75,7 @@ import { prepareDecisions } from './run/decisions/files.mjs';
 import { currentJournal, eventsPathOf, startJournal, writeTaskLines } from './run/journal.mjs';
 import { config, openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
+import { projectBlock } from './config/rules.mjs';
 import { LONG_POLL_SECONDS, connect, settingsFromEnvironment } from './service/api.mjs';
 import { dropOldStops, handleEvents } from './service/events.mjs';
 import { checkService } from './service/health.mjs';
@@ -144,7 +145,7 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, events: eventsPathOf(journal), decisions: decisions.paths, ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 function queueOrReason(root, rows) {

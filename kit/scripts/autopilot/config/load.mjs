@@ -2,9 +2,9 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_FILE, ConfigError, list, object, refuse, text } from './fields.mjs';
+import { CONFIG_FILE, ConfigError, folder, list, object, pattern, refuse, text } from './fields.mjs';
 import { formSection } from './form.mjs';
-import { parsePattern } from './patterns.mjs';
+import { ROLE_KEYS, roleRules, secretFiles, securityPaths, testers } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError };
 
@@ -13,17 +13,6 @@ const NAME = /^[a-z][a-z0-9-]*$/;
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/;
 
 const variable = (value, field) => text(value, field, VARIABLE);
-
-function pattern(value, field) {
-  if (!parsePattern(value)) refuse(field, 'is not a path, a folder/ or folder/**/*suffix');
-  return value;
-}
-
-function folder(value, field) {
-  text(value, field);
-  if (value.startsWith('/') || /^[A-Za-z]:/.test(value) || value.includes('\\') || value.split('/').includes('..')) refuse(field, 'must be a folder inside the project');
-  return value;
-}
 
 const command = (value, field) => list(value, field, (item, at) => text(item, at));
 
@@ -49,12 +38,12 @@ function roles(value) {
   const read = Object.entries(object(value, 'roles')).map(([name, role]) => {
     const field = `roles.${name}`;
     text(name, field, NAME);
-    object(role, field, ['folders', 'description']);
+    object(role, field, ['folders', 'description', ...ROLE_KEYS]);
     for (const owned of list(role.folders, `${field}.folders`, folder)) {
       if (owners.has(owned)) refuse(`${field}.folders`, `repeats a folder of roles.${owners.get(owned)}`);
       owners.set(owned, name);
     }
-    return [name, { folders: role.folders, description: text(role.description, `${field}.description`) }];
+    return [name, { folders: role.folders, description: text(role.description, `${field}.description`), ...roleRules(role, field) }];
   });
   if (read.length === 0) refuse('roles', 'must name at least one role');
   return Object.fromEntries(read);
@@ -89,7 +78,7 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-const TOP = ['repository', 'project', 'service', 'secretVariables', 'roles', 'agents', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'form'];
+const TOP = ['repository', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'form'];
 
 export function validConfig(raw) {
   object(raw, '', TOP);
@@ -101,13 +90,17 @@ export function validConfig(raw) {
   const worktrees = object(raw.worktrees, 'worktrees', ['folder', 'copy']);
   const qa = object(raw.qa ?? {}, 'qa', ['desktop', 'mobile']);
   const roleSet = roles(raw.roles);
+  const agentSet = agents(raw.agents, Object.keys(roleSet));
   return {
     repository: text(raw.repository, 'repository', REPOSITORY),
     project: { owner: text(project.owner, 'project.owner'), number: project.number },
     service: { urlVariable: variable(service.urlVariable, 'service.urlVariable'), tokenVariable: variable(service.tokenVariable, 'service.tokenVariable') },
     secretVariables: list(raw.secretVariables ?? [], 'secretVariables', variable, { empty: true }),
     roles: roleSet,
-    agents: agents(raw.agents, Object.keys(roleSet)),
+    agents: agentSet,
+    testers: testers(raw.testers, agentSet, Object.keys(roleSet)),
+    securityPaths: securityPaths(raw.securityPaths),
+    secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),
     checks: { form: check(checks.form, 'checks.form'), always: list(checks.always ?? [], 'checks.always', check, { empty: true }), areas: list(checks.areas ?? [], 'checks.areas', area, { empty: true }) },
