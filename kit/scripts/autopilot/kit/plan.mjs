@@ -2,6 +2,7 @@
 
 import { matchesPattern } from '../config/patterns.mjs';
 import { Refusal } from './git.mjs';
+import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
 import { LOCK_FILE, committedClean, lockBytes, onDisk, ownedPatterns, sameContent } from './project.mjs';
 
 const write = (path, entry) => ({ path, bytes: entry.bytes, executable: entry.mode === '100755' });
@@ -20,6 +21,16 @@ function finish(problems, plan, { source, tag, fetched }) {
   const files = Object.fromEntries([...fetched.kit].map(([path, entry]) => [path, entry.hash]));
   plan.writes.push({ path: LOCK_FILE, bytes: lockBytes({ source, tag, commit: fetched.commit, files }), executable: false });
   return plan;
+}
+
+function seedMcp(root, plan, problems) {
+  const disk = onDisk(root, MCP_FILE);
+  if (disk.kind === 'other') problems.push(`${MCP_FILE} is a folder or lies under a file in the project`);
+  else if (disk.kind === 'file') plan.report.kept.push(MCP_FILE);
+  else {
+    plan.writes.push({ path: MCP_FILE, bytes: mcpBytes(root), executable: false });
+    plan.report.seeded.push(MCP_FILE);
+  }
 }
 
 export function planInstall(root, target) {
@@ -46,6 +57,7 @@ export function planInstall(root, target) {
       plan.report.seeded.push(path);
     }
   }
+  seedMcp(root, plan, problems);
   return finish(problems, plan, target);
 }
 

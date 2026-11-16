@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { PROJECT_FILES, bytesOf, git, install, lockOf, releaseSource, sampleProject } from './support.mjs';
 
-const SEEDED = ['.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/task.md', 'docs/workflow/test-cases.md'];
+const SEEDED = ['.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/task.md', 'docs/workflow/test-cases.md', '.mcp.json'];
 const SAMPLE_CONFIG = {
   ...JSON.parse(PROJECT_FILES['autopilot.config.json']),
   form: { maxCodePoint: 126, maxFileLines: 350, maxFilesPerFolder: 7, docs: { folder: 'docs/', forbiddenExtensions: ['.html', '.css', '.js'], neverExempt: ['.js'] }, owners: [], otherOwner: 'the author of the change', exemptions: [{ rules: ['non-ascii'], path: 'scripts/autopilot/strings.ru.json', reason: 'the Russian texts of the autopilot, kept in one data file' }] },
@@ -22,9 +22,9 @@ const lock = first.code === 0 ? lockOf(project) : { files: {} };
 test('TC-kit-seeds-and-v1-01 install --ref v1 writes the seeds the project lacks and keeps its own template', () => {
   assert.equal(first.code, 0, first.stderr);
   const lines = first.stdout.trim().split('\n');
-  assert.equal(lines[0], `installed v1: ${Object.keys(lock.files).length} kit files written, 4 seeds written, 1 kept as the project's`);
+  assert.equal(lines[0], `installed v1: ${Object.keys(lock.files).length} kit files written, 5 seeds written, 1 kept as the project's`);
   for (const path of SEEDED) assert.ok(lines.includes(`seeded ${path}`), `no seeded line for ${path}`);
-  assert.equal(lines.filter((line) => line.startsWith('seeded ')).length, 4);
+  assert.equal(lines.filter((line) => line.startsWith('seeded ')).length, 5);
 });
 
 test('TC-kit-seeds-and-v1-01 the project template, CLAUDE.md, agent and config stay byte-identical', () => {
