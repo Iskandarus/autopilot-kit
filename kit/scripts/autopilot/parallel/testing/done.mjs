@@ -10,11 +10,11 @@ import { logEvent } from '../../run/events.mjs';
 import { currentJournal, writeTaskLines } from '../../run/journal.mjs';
 import { roundStep } from '../../shift/rounds.mjs';
 import { cardOf, setCard, toReview } from './cards.mjs';
-import { QA_GROUPS, agentOf, groupsOfAgent, shownTestOn, testOnOf, without } from './groups.mjs';
+import { agentOf, groupsOfAgent, qaGroups, shownTestOn, testOnOf, without } from './groups.mjs';
 import { allEvents, failedSinceReopen, latestTake, patchIdOf, standingOf, taskOf } from './verdicts.mjs';
 
 const RESULTS = ['pass', 'fail'];
-const USAGE = `Name the group, the issue and the verdict: test-done <${QA_GROUPS.join('|')}> <issue> <${RESULTS.join('|')}>.`;
+const usage = () => `Name the group, the issue and the verdict: test-done <${qaGroups().join('|')}> <issue> <${RESULTS.join('|')}>.`;
 
 function readCard(root, issue) {
   try {
@@ -58,7 +58,7 @@ async function moveOn(context, issue, { remaining, result, standing, task }) {
 }
 
 export async function testDoneStep(context, [group, number, result]) {
-  if (!QA_GROUPS.includes(group) || !/^[1-9]\d*$/.test(number ?? '') || !RESULTS.includes(result)) return { ok: false, reason: USAGE };
+  if (!qaGroups().includes(group) || !/^[1-9]\d*$/.test(number ?? '') || !RESULTS.includes(result)) return { ok: false, reason: usage() };
   const { root } = context;
   const issue = Number(number);
   const { card, reason } = readCard(root, issue);

@@ -20,12 +20,13 @@ export const roleRules = (role, field) => ({
   review: oneOf(role.review, `${field}.review`, REVIEWS, 'reviewer'),
 });
 
-export function testers(value = {}, agents, roleNames) {
+export function testers(value = {}, agents, roleNames, deviceKind) {
   const owners = new Map();
   return Object.fromEntries(Object.entries(object(value, 'testers')).map(([group, tester]) => {
     const field = `testers.${group}`;
     text(group, field, NAME);
     if (roleNames.includes(group)) refuse(field, 'is also a role');
+    if (group === 'browser' && deviceKind !== 'browser') refuse(field, 'needs deviceCheck.kind browser');
     object(tester, field, ['agent', 'description']);
     text(tester.agent, `${field}.agent`);
     if (!(tester.agent in agents)) refuse(`${field}.agent`, 'is not in agents');

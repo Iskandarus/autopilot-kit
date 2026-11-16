@@ -1,7 +1,7 @@
 // Which card a free tester takes: one that still needs its group and has no tester of it, half-checked cards first, then in the order they arrived.
 
 import { STATUS } from '../project.mjs';
-import { QA_GROUPS, TESTERS_PER_GROUP, groupsOfAgent, groupsOfTestOn } from './groups.mjs';
+import { TESTERS_PER_GROUP, qaGroups, groupsOfAgent, groupsOfTestOn } from './groups.mjs';
 import { arrivalOf, halfChecked } from './verdicts.mjs';
 
 const testersOn = (cards, group) => cards.filter((card) => card.status === STATUS.test && groupsOfAgent(card.agent).includes(group)).length;
@@ -35,4 +35,4 @@ export function candidates(cards, group, events) {
 }
 
 /** The groups with a free place and a card to take. */
-export const groupsToStart = (cards) => QA_GROUPS.filter((group) => placeFree(cards, group) && cards.some((card) => wantsGroup(card, group)));
+export const groupsToStart = (cards) => qaGroups().filter((group) => placeFree(cards, group) && cards.some((card) => wantsGroup(card, group)));

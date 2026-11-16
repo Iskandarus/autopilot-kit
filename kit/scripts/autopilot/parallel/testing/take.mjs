@@ -15,7 +15,7 @@ import { processAlive } from '../../service/lock.mjs';
 import { git } from '../../shell.mjs';
 import { roundStep } from '../../shift/rounds.mjs';
 import { setCard, testCards, toReview } from './cards.mjs';
-import { QA_GROUPS, agentOf, groupsOfAgent, testOnOf } from './groups.mjs';
+import { agentOf, groupsOfAgent, qaGroups, testOnOf } from './groups.mjs';
 import { candidates, placeFree } from './picker.mjs';
 import { allEvents, latestTake, standingOf, taskOf } from './verdicts.mjs';
 
@@ -133,6 +133,6 @@ async function takeFor(context, group) {
 }
 
 export async function testTakeStep(context, [group]) {
-  if (!QA_GROUPS.includes(group)) return { ok: false, reason: `Name a group: test-take <${QA_GROUPS.join('|')}>.` };
+  if (!qaGroups().includes(group)) return { ok: false, reason: `Name a group: test-take <${qaGroups().join('|')}>.` };
   return oneAtATime(context.stateDir, () => takeFor(context, group));
 }

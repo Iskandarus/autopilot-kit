@@ -1,0 +1,115 @@
+{
+  "repository": "Iskandarus/tg-resource-manager",
+  "project": { "owner": "Iskandarus", "number": 12 },
+  "service": { "urlVariable": "AUTOPILOT_API_URL", "tokenVariable": "AUTOPILOT_API_TOKEN" },
+  "secretVariables": ["SUPABASE_OWNER_PASSWORD", "TELEGRAM_2FA_PASSWORD", "TELEGRAM_PHONE_NUMBER"],
+  "roles": {
+    "flutter": { "folders": ["app/"], "description": "Works in app/ on the Flutter code" },
+    "supabase": { "folders": ["supabase/"], "description": "Works in supabase/ on migrations and policies" },
+    "ops": { "folders": ["scripts/", "ops/", ".githooks/"], "description": "Works in scripts/, ops/ and .githooks/" },
+    "design": { "folders": ["docs/design/"], "description": "Works on the mockups and the design docs" },
+    "docs": { "folders": ["docs/"], "description": "Works on the docs" }
+  },
+  "decisionFiles": ["common", "lead", "qa", "design", "app"],
+  "hooksPath": ".githooks",
+  "agents": {
+    "test-designer": "Writes the test cases of an issue",
+    "fixer": "Fixes what a review or a test found",
+    "qa-desktop": "Tests on Windows",
+    "qa-mobile": "Tests on the Android emulator",
+    "qa-both": "Tests on Windows and on the Android emulator"
+  },
+  "checks": {
+    "form": { "name": "check-repo-form", "run": ["node", "scripts/check-repo-form.mjs"] },
+    "always": [{ "name": "node --test", "run": ["node", "--test", "scripts/**/*.test.mjs"], "ownTemp": true }],
+    "areas": [
+      {
+        "folder": "app",
+        "paths": ["app/", "docs/design/system/"],
+        "checks": [
+          { "run": ["flutter", "pub", "get"] },
+          { "name": "dart format", "run": ["dart", "format", "--output=none", "--set-exit-if-changed", "lib", "test", "integration_test"] },
+          { "run": ["flutter", "analyze"] },
+          { "run": ["flutter", "test"] }
+        ]
+      },
+      {
+        "label": "office",
+        "folder": "office",
+        "paths": ["office/"],
+        "baselineWhenExists": "office/pubspec.yaml",
+        "checks": [
+          { "run": ["flutter", "pub", "get"] },
+          { "name": "dart format", "run": ["dart", "format", "--output=none", "--set-exit-if-changed", "lib", "test", "integration_test"] },
+          { "run": ["flutter", "analyze"] },
+          { "run": ["flutter", "test"] }
+        ]
+      }
+    ]
+  },
+  "dependencies": [{ "folder": "app", "files": ["app/pubspec.yaml", "app/pubspec.lock"], "run": ["flutter", "pub", "get"] }],
+  "testCases": {
+    "folders": ["app/test/", "app/integration_test/", "app/test_driver/", "app/tool/**/*_test.dart", "office/test/", "office/integration_test/", "scripts/**/*.test.mjs"],
+    "desktopPaths": ["app/", "office/"]
+  },
+  "deviceCheck": { "kind": "emulator", "serial": "emulator-5554" },
+  "worktrees": {
+    "folder": "../tgrm-wt",
+    "copy": ["app/dart_defines.json", "app/android/local.properties", "app/android/app/src/main/jniLibs/**/*.so"]
+  },
+  "qa": {
+    "desktop": [
+      {
+        "name": "The Windows DLL fetch",
+        "missing": "app/native/tdlib/windows-x64/tdjson.dll",
+        "folder": "app",
+        "run": ["powershell", "-ExecutionPolicy", "Bypass", "-File", "tool/fetch_tdlib.ps1", "-Platform", "windows"]
+      }
+    ]
+  },
+  "form": {
+    "maxCodePoint": 126,
+    "maxFileLines": 350,
+    "maxFilesPerFolder": 7,
+    "docs": { "folder": "docs/", "forbiddenExtensions": [".html", ".css", ".js"], "neverExempt": [".js"] },
+    "exemptions": [
+      { "rules": ["docs-extension"], "path": "docs/design/mockups/", "reason": "HTML mockups of boards are the source of the look; .html and .css only, .js stays refused" },
+      { "rules": ["task-ref"], "path": "docs/design/mockups/office/floor/", "reason": "the office shows an agent's task as its issue number first, so the floor boards carry sample issue numbers as the content they draw" },
+      { "rules": ["task-ref"], "path": "docs/design/mockups/office/session/", "reason": "the head of the session panel and its list show an agent's task as its issue number first, so the session boards carry sample issue numbers as the content they draw" },
+      { "rules": ["task-ref"], "path": "office/test/floor/", "reason": "the office shows an agent's task as its issue number first, so its floor tests carry sample issue numbers" },
+      { "rules": ["task-ref"], "path": "office/test/session/", "reason": "the head of the session panel shows an agent's task as its issue number first, so its tests carry sample issue numbers" },
+      { "rules": ["task-ref"], "path": "office/test/boards/states/session/panel/", "reason": "the session panel boards carry sample issue numbers, and these pumps build the same states in the app" },
+      { "rules": ["file-length", "non-ascii"], "path": "supabase/config.toml", "reason": "written by the Supabase CLI; its length and wording belong to the tool" },
+      { "rules": ["file-length"], "path": "app/pubspec.lock", "reason": "written by flutter pub get; editing it by hand breaks the resolve" },
+      { "rules": ["file-length"], "path": "office/pubspec.lock", "reason": "written by flutter pub get; editing it by hand breaks the resolve" },
+      { "rules": ["file-length", "task-ref"], "path": "office/test/boards/landmarks.json", "reason": "generated by tool/board_landmarks/check.dart, one landmark to a line, with the sample issue numbers the session boards draw; edit the boards and run the check instead" },
+      { "rules": ["folder-size"], "path": ".claude/agents/", "reason": "Claude Code reads the subagents of a project only from this one folder" },
+      { "rules": ["folder-size"], "path": "supabase/migrations/", "reason": "the Supabase CLI reads migrations from one flat folder" },
+      { "rules": ["folder-size"], "path": "supabase/rollback/", "reason": "one rollback beside every migration, flat to match the migrations folder" },
+      { "rules": ["non-ascii", "file-length"], "name": "\\.arb$", "reason": "the Russian ARB file is the one place a user-visible Russian string may live; gen-l10n reads one template file per language, so an ARB file cannot be split" },
+      { "rules": ["non-ascii"], "path": "scripts/autopilot/strings.ru.json", "reason": "the Russian texts the autopilot steps and the relay send the owner in the bot; they live in one data file so that no Russian is typed into code" },
+      { "rules": ["non-ascii", "file-length"], "name": "\\.pen$", "reason": "a pen.dev design file holds the interface text as the app shows it, and pen.dev keeps a design in one document" },
+      { "rules": ["non-ascii", "file-length", "folder-size"], "name": "^app_localizations(_[a-z_A-Z]+)?\\.dart$", "reason": "generated localizations: edit the ARB files and run the generator instead" },
+      { "rules": ["folder-size"], "path": "./", "exact": true, "reason": "the repository root holds the files tools and conventions expect there, and the autopilot kit lock beside them" },
+      { "rules": ["folder-size"], "path": "app/", "exact": true, "reason": "a Flutter project root holds the files the SDK expects there and nowhere else" },
+      { "rules": ["folder-size"], "path": "office/", "exact": true, "reason": "a Flutter project root holds the files the SDK expects there and nowhere else" },
+      { "rules": ["folder-size"], "path": "office/windows/runner/", "reason": "the Windows runner layout is generated by flutter create and fixed by Flutter" },
+      { "rules": ["folder-size"], "path": "app/android/app/src/main/res/", "reason": "Android resource folder names and contents are fixed by the platform" },
+      { "rules": ["folder-size"], "path": "app/android/gradle/wrapper/", "reason": "the Gradle wrapper layout is fixed by Gradle" },
+      { "rules": ["folder-size"], "path": "app/windows/runner/", "reason": "the Windows runner layout is generated by flutter create and fixed by Flutter" }
+    ],
+    "owners": [
+      { "prefix": ".githooks/", "owner": "the Ops engineer" },
+      { "prefix": ".github/", "owner": "Release" },
+      { "prefix": "scripts/", "owner": "the Ops engineer" },
+      { "prefix": "ops/", "owner": "the Ops engineer" },
+      { "prefix": "app/tool/", "owner": "Release" },
+      { "prefix": "app/android/", "owner": "Release" },
+      { "prefix": "app/", "owner": "the Flutter engineer" },
+      { "prefix": "office/", "owner": "the Flutter engineer" },
+      { "prefix": "supabase/", "owner": "the Supabase engineer" },
+      { "prefix": "docs/", "owner": "Docs" }
+    ],
+    "otherOwner": "the author of the change"
+  }
+}

@@ -6,7 +6,7 @@ import { readEvents } from '../../analyze/read/journal.mjs';
 import { begunTask } from '../../push/task.mjs';
 import { runFolder } from '../../run/journal.mjs';
 import { run } from '../../shell.mjs';
-import { QA_GROUPS, groupsOfTestOn, without } from './groups.mjs';
+import { groupsOfTestOn, qaGroups, without } from './groups.mjs';
 
 const EVENTS_FILE = /\.events\.jsonl$/;
 
@@ -21,7 +21,7 @@ export const ofIssue = (events, issue) => events.filter((event) => Number(event.
 
 const sinceReopen = (events) => events.slice(events.findLastIndex((event) => event.event === 'reopen') + 1);
 
-const isVerdict = (event) => event.event === 'qa' && QA_GROUPS.includes(event.group) && ['pass', 'fail'].includes(event.result);
+const isVerdict = (event) => event.event === 'qa' && qaGroups().includes(event.group) && ['pass', 'fail'].includes(event.result);
 
 export function patchIdOf(folder, head) {
   const diff = run('git', ['diff', `origin/main...${head}`], { cwd: folder });
@@ -58,20 +58,20 @@ export function verdictsOf(root, issue, { events = allEvents(root), task = taskO
   for (const event of sinceReopen(ofIssue(events, issue)).filter(isVerdict)) latest.set(event.group, event);
   const counts = (event) => current === ANY_PATCH || (current !== null && (event.patchId ?? patchIdOf(task.worktree, event.head)) === current);
   const holding = [...latest.values()].filter(counts);
-  const groupsWith = (result) => QA_GROUPS.filter((group) => holding.some((event) => event.group === group && event.result === result));
+  const groupsWith = (result) => qaGroups().filter((group) => holding.some((event) => event.group === group && event.result === result));
   return { passed: groupsWith('pass'), failed: groupsWith('fail') };
 }
 
 export function needsOf(events, issue) {
   const queued = ofIssue(events, issue).findLast((event) => event.event === 'test_queue' && Array.isArray(event.needs));
-  return queued ? QA_GROUPS.filter((group) => queued.needs.includes(group)) : null;
+  return queued ? qaGroups().filter((group) => queued.needs.includes(group)) : null;
 }
 
 /** What the task needs, its verdicts that count and what is left to check; without a queue entry the needs are what Test on and the passes name. */
 export function standingOf(root, issue, { testOn = null, events = allEvents(root) } = {}) {
   const task = taskOf(root, issue);
   const { passed, failed } = verdictsOf(root, issue, { events, task });
-  const needs = needsOf(events, issue) ?? QA_GROUPS.filter((group) => groupsOfTestOn(testOn).includes(group) || passed.includes(group));
+  const needs = needsOf(events, issue) ?? qaGroups().filter((group) => groupsOfTestOn(testOn).includes(group) || passed.includes(group));
   return { task, needs, passed, failed, left: without(needs, passed) };
 }
 

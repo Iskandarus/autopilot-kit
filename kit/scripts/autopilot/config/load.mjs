@@ -10,6 +10,8 @@ export { CONFIG_FILE, ConfigError };
 
 const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
 const NAME = /^[a-z][a-z0-9-]*$/;
+const WEB_URL = /^https?:\/\/\S+$/;
+const DEVICE_KINDS = ['emulator', 'browser', 'none'];
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/;
 
 const variable = (value, field) => text(value, field, VARIABLE);
@@ -64,9 +66,14 @@ function step(value, field, keys) {
 }
 
 function deviceCheck(value) {
-  object(value, 'deviceCheck', ['kind', 'serial']);
+  object(value, 'deviceCheck', ['kind', 'serial', 'url']);
+  if (!DEVICE_KINDS.includes(value.kind)) refuse('deviceCheck.kind', 'must be emulator, browser or none');
+  if (value.kind !== 'browser' && value.url !== undefined) refuse('deviceCheck.url', 'is used only with kind browser');
   if (value.kind === 'none') return { kind: 'none' };
-  if (value.kind !== 'emulator') refuse('deviceCheck.kind', 'must be emulator or none');
+  if (value.kind === 'browser') {
+    if (value.serial !== undefined) refuse('deviceCheck.serial', 'is not used with kind browser');
+    return { kind: 'browser', url: text(value.url, 'deviceCheck.url', WEB_URL) };
+  }
   return { kind: 'emulator', serial: text(value.serial, 'deviceCheck.serial') };
 }
 
@@ -88,9 +95,10 @@ export function validConfig(raw) {
   const checks = object(raw.checks, 'checks', ['form', 'always', 'areas']);
   const testCases = object(raw.testCases, 'testCases', ['folders', 'desktopPaths']);
   const worktrees = object(raw.worktrees, 'worktrees', ['folder', 'copy']);
-  const qa = object(raw.qa ?? {}, 'qa', ['desktop', 'mobile']);
+  const qa = object(raw.qa ?? {}, 'qa', ['desktop', 'mobile', 'browser']);
   const roleSet = roles(raw.roles);
   const agentSet = agents(raw.agents, Object.keys(roleSet));
+  const device = deviceCheck(raw.deviceCheck);
   return {
     repository: text(raw.repository, 'repository', REPOSITORY),
     project: { owner: text(project.owner, 'project.owner'), number: project.number },
@@ -98,7 +106,7 @@ export function validConfig(raw) {
     secretVariables: list(raw.secretVariables ?? [], 'secretVariables', variable, { empty: true }),
     roles: roleSet,
     agents: agentSet,
-    testers: testers(raw.testers, agentSet, Object.keys(roleSet)),
+    testers: testers(raw.testers, agentSet, Object.keys(roleSet), device.kind),
     securityPaths: securityPaths(raw.securityPaths),
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
@@ -106,7 +114,7 @@ export function validConfig(raw) {
     checks: { form: check(checks.form, 'checks.form'), always: list(checks.always ?? [], 'checks.always', check, { empty: true }), areas: list(checks.areas ?? [], 'checks.areas', area, { empty: true }) },
     dependencies: list(raw.dependencies ?? [], 'dependencies', (item, field) => ({ ...step(item, field, ['files']), files: list(item.files, `${field}.files`, folder) }), { empty: true }),
     testCases: { folders: list(testCases.folders, 'testCases.folders', pattern), desktopPaths: list(testCases.desktopPaths ?? [], 'testCases.desktopPaths', pattern, { empty: true }) },
-    deviceCheck: deviceCheck(raw.deviceCheck),
+    deviceCheck: device,
     worktrees: { folder: text(worktrees.folder, 'worktrees.folder'), copy: list(worktrees.copy ?? [], 'worktrees.copy', pattern, { empty: true }) },
     form: raw.form === undefined ? null : formSection(raw.form),
     qa: Object.fromEntries(Object.entries(qa).map(([group, steps]) => [group, list(steps, `qa.${group}`, (item, field) => ({ ...step(item, field, ['missing']), missing: folder(item.missing, `${field}.missing`) }), { empty: true })])),

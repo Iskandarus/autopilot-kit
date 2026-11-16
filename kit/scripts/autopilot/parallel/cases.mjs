@@ -49,14 +49,25 @@ export function hasTest(folder, id) {
 }
 
 const WINDOWS_LEVELS = new Set(['device', 'device-windows']);
+const ANDROID_LEVEL = 'device-android';
+const BROWSER_LEVEL = 'device-browser';
+
+/** The levels of the live cases when a browser case sits beside a device case, else null. */
+export function mixedLevels(cases) {
+  const levels = [...new Set(cases.filter(({ struck }) => !struck).map(({ level }) => level))];
+  const device = levels.filter((level) => WINDOWS_LEVELS.has(level) || level === ANDROID_LEVEL);
+  return levels.includes(BROWSER_LEVEL) && device.length > 0 ? [BROWSER_LEVEL, ...device] : null;
+}
 
 export function deviceNeed(cases, paths) {
   const live = cases.filter(({ struck }) => !struck);
   const desktop = live.some(({ level }) => WINDOWS_LEVELS.has(level));
-  const mobile = live.some(({ level }) => level === 'device-android');
+  const mobile = live.some(({ level }) => level === ANDROID_LEVEL);
+  const browser = live.some(({ level }) => level === BROWSER_LEVEL);
   if (desktop && mobile) return 'Both';
   if (desktop) return 'Desktop';
   if (mobile) return 'Mobile';
+  if (browser) return 'Browser';
   return paths.some((path) => config().testCases.desktopPaths.some((pattern) => matchesPattern(pattern, path))) ? 'Desktop' : null;
 }
 

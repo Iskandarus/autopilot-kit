@@ -1,7 +1,7 @@
 // The testers' cards on the board: the status, Agent and Test on of each card in Ready for test or In test, and the entry of a task into the queue.
 
 import { AGENT_FIELD, NO_AGENT, roleOfBranch } from '../agent.mjs';
-import { deviceNeed, readCases } from '../cases.mjs';
+import { deviceNeed, mixedLevels, readCases } from '../cases.mjs';
 import { TEST_ON_FIELD, assignTestOn } from '../fields/test-on.mjs';
 import { readItemSelect } from '../fields/select.mjs';
 import { issueBody } from '../issues.mjs';
@@ -51,9 +51,14 @@ function changedPaths(task) {
 
 function derivedNeed(root, issue, task) {
   try {
-    return deviceNeed(readCases(issueBody(root, issue)).cases, changedPaths(task));
+    const { cases } = readCases(issueBody(root, issue));
+    const mixed = mixedLevels(cases);
+    if (mixed) return { refusal: `Issue ${issue} lists ${mixed.join(' and ')} cases: a task is tested in the browser or on a device, not both. Split the task or strike one level, then call status readytest again.` };
+    const need = deviceNeed(cases, changedPaths(task));
+    if (need === 'Browser' && groupsOfTestOn(need).length === 0) return { refusal: `Issue ${issue} lists a device-browser case, but this project names no browser group in testers.` };
+    return { need };
   } catch {
-    return null;
+    return { need: null };
   }
 }
 
@@ -61,7 +66,9 @@ function derivedNeed(root, issue, task) {
 export async function queueForTest(context, issue, flagged) {
   const { root } = context;
   const before = standingOf(root, issue);
-  const need = flagged ?? derivedNeed(root, issue, before.task);
+  const derived = flagged === null ? derivedNeed(root, issue, before.task) : { need: flagged };
+  if (derived.refusal) return { ok: false, reason: derived.refusal };
+  const { need } = derived;
   const needs = need === null ? null : groupsOfTestOn(need);
   if (needs) logEvent(root, 'test_queue', { issue: Number(issue), needs });
   const left = needs ? without(needs, before.passed) : null;

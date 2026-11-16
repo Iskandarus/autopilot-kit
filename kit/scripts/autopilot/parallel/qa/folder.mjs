@@ -6,7 +6,10 @@ import { config } from '../../config/active.mjs';
 import { copyUntracked, runStep, worktreesDir } from '../worktrees.mjs';
 import { run } from '../../shell.mjs';
 
-export const QA_GROUPS = ['desktop', 'mobile'];
+export const DEVICE_GROUPS = ['desktop', 'mobile'];
+
+/** The tester groups of the project: Windows and Android always, the browser when `testers` names it. */
+export const qaGroups = () => (config().testers.browser ? [...DEVICE_GROUPS, 'browser'] : DEVICE_GROUPS);
 const COMMIT_NAME = /^[0-9A-Za-z][0-9A-Za-z._/-]*$/;
 
 export const qaFolderPath = (root, group) => join(worktreesDir(root), `qa-${group}`);
@@ -62,7 +65,7 @@ function prepare(path, group) {
 }
 
 export function qaFolderStep({ root }, [group, commit]) {
-  if (!QA_GROUPS.includes(group)) return { ok: false, reason: `Name a group: qa-folder <${QA_GROUPS.join(', ')}> <commit>.` };
+  if (!qaGroups().includes(group)) return { ok: false, reason: `Name a group: qa-folder <${qaGroups().join(', ')}> <commit>.` };
   const fetched = run('git', ['fetch', 'origin'], { cwd: root });
   const head = resolveCommit(root, commit);
   if (!head) return { ok: false, reason: `The commit ${commit ?? ''} is not in the repository or on origin${fetched.ok ? '' : ` (git fetch origin failed: ${lastLine(fetched)})`}; the folder is left as it was.` };
