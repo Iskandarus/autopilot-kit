@@ -8,7 +8,7 @@
     "supabase": { "folders": ["supabase/"], "description": "Works in supabase/ on migrations and policies", "review": "reviewer" },
     "ops": { "folders": ["scripts/", "ops/", ".githooks/"], "description": "Works in scripts/, ops/ and .githooks/", "review": "lead" },
     "design": { "folders": ["docs/design/"], "description": "Works on the mockups and the design docs", "review": "lead" },
-    "docs": { "folders": ["docs/"], "description": "Works on the docs", "review": "lead" }
+    "docs": { "folders": ["docs/"], "description": "Works on the docs", "model": "haiku", "review": "lead" }
   },
   "testers": {
     "desktop": { "agent": "qa-desktop", "description": "Tests on Windows" },
