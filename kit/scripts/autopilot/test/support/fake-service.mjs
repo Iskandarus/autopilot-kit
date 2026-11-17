@@ -16,10 +16,14 @@ async function formOf(raw, contentType) {
   return { name: file?.name ?? null, content: file ? Buffer.from(await file.arrayBuffer()) : null, caption: form.get('caption'), fields: Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string')) };
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [] } = {}) {
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null } = {}) {
   const state = { requests: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, reports: [], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
-  const polledAtByToken = new Map([[TOKEN, polledAt], ...otherProjects.map((project) => [project.token, project.polledAt])]);
-  const tokenOf = (header) => [...polledAtByToken.keys()].find((token) => header === `Bearer ${token}`);
+  const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
+  const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
+  const health = (token) => {
+    const known = projects.get(token);
+    return { ok: true, bot_polled_at: token === ownToken ? state.polledAt : known.polledAt, project: known.name, github_project: known.githubProject };
+  };
   const waiters = new Set();
   let nextId = 1;
 
@@ -149,7 +153,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
       }
       let answer;
       const token = tokenOf(request.headers.authorization);
-      if (url.pathname === '/health') answer = token ? [200, { ok: true, bot_polled_at: token === TOKEN ? state.polledAt : polledAtByToken.get(token) }] : [200, { ok: true }];
+      if (url.pathname === '/health') answer = [200, token ? health(token) : { ok: true }];
       else if (!token) answer = [401, { detail: 'A bearer token is required.' }];
       else answer = await route(request.method, url.pathname, url.searchParams, body, request.headers);
       response.writeHead(answer[0], { 'content-type': 'application/json' });
@@ -161,7 +165,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
 
   return {
     url: `http://127.0.0.1:${server.address().port}`,
-    token: TOKEN,
+    token: ownToken,
     state,
     addEvent,
     close: () => new Promise((resolve) => {

@@ -202,7 +202,7 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     configured,
     unset,
     tokenVariable,
-    health: () => call('GET', '/health'),
+    health: ({ timeoutMs } = {}) => call('GET', '/health', { timeoutMs }),
     cards: async () => (await call('GET', '/api/cards')).cards,
     postCard: (card) => call('POST', '/api/cards', { body: card }),
     postQuestion: (question) => call('POST', '/api/questions', { body: question }),
