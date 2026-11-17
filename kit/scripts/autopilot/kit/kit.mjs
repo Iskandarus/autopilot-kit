@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { UndoFailed, applyPlan } from './apply.mjs';
 import { Refusal, git, refuse } from './git.mjs';
-import { planInstall, planUpdate } from './plan.mjs';
+import { lockProblems, planInstall, planUpdate } from './plan.mjs';
 import { LOCK_FILE, readLock } from './project.mjs';
 import { checkNames, readTag } from './source.mjs';
 
@@ -73,7 +73,11 @@ export function runKit(argv, cwd = process.cwd()) {
     const source = command.from ?? lock?.source;
     checkNames(source, command.ref);
     if (command.mode === 'install' && lock && (lock.tag !== command.ref || lock.source !== source)) refuse(`the kit is already installed at ${lock.tag} from ${lock.source}: run update`);
-    if (lock && lock.tag === command.ref && lock.source === source) return { code: 0, out: [`already at ${command.ref}`], err: [] };
+    if (lock && lock.tag === command.ref && lock.source === source) {
+      const problems = lockProblems(root, lock);
+      if (problems.length > 0) throw new Refusal(problems);
+      return { code: 0, out: [`already at ${command.ref}`], err: [] };
+    }
     staging = mkdtempSync(join(tmpdir(), 'autopilot-kit-'));
     const fetched = readTag(source, command.ref, staging);
     const plan = (command.mode === 'install' ? planInstall : planUpdate)(root, { source, tag: command.ref, fetched, lock });

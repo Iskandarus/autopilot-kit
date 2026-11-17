@@ -15,6 +15,9 @@ const FLAG = '--test-on';
 /** The options the board offers: Browser joins them when `testers` names a browser group. */
 export const testOnOptions = () => (config().testers.browser ? [...TEST_ON_OPTIONS, BROWSER_OPTION] : TEST_ON_OPTIONS);
 
+/** Whether the configuration names a tester, the only case the board needs Test on. */
+export const hasTesters = () => Object.keys(config().testers).length > 0;
+
 const values = () => [...testOnOptions(), NOTHING_LEFT];
 
 export function ensureTestOnField(root) {

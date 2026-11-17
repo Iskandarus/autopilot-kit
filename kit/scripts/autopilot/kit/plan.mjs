@@ -61,15 +61,21 @@ export function planInstall(root, target) {
   return finish(problems, plan, target);
 }
 
-export function planUpdate(root, target) {
-  const { fetched, lock } = target;
-  const problems = projectOwned(root, fetched.kit);
-  const plan = { writes: [], removes: [], report: { changed: [], added: [], removed: [], released: [] } };
+/** Why the project's kit files are not the ones the lock holds: one line per file removed or edited. */
+export function lockProblems(root, lock) {
+  const problems = [];
   for (const [path, hash] of Object.entries(lock.files)) {
     const disk = onDisk(root, path);
     if (disk.kind === 'absent') problems.push(`${path} of the kit was removed in the project`);
     else if (disk.kind !== 'file' || !sameContent(disk.bytes, hash)) problems.push(`${path} of the kit was edited in the project: its hash differs from the lock`);
   }
+  return problems;
+}
+
+export function planUpdate(root, target) {
+  const { fetched, lock } = target;
+  const problems = [...projectOwned(root, fetched.kit), ...lockProblems(root, lock)];
+  const plan = { writes: [], removes: [], report: { changed: [], added: [], removed: [], released: [] } };
   for (const [path, entry] of fetched.kit) {
     const locked = lock.files[path];
     if (locked !== undefined) {

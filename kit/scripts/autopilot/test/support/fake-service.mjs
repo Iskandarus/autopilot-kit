@@ -17,7 +17,7 @@ async function formOf(raw, contentType) {
 }
 
 export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [] } = {}) {
-  const state = { requests: [], authorizations: [], rows: rowsOf(rows), events: [], cards: [], questions: [], notices: [], files: [], limits: null, reports: [], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
+  const state = { requests: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, reports: [], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
   const polledAtByToken = new Map([[TOKEN, polledAt], ...otherProjects.map((project) => [project.token, project.polledAt])]);
   const tokenOf = (header) => [...polledAtByToken.keys()].find((token) => header === `Bearer ${token}`);
   const waiters = new Set();
@@ -76,6 +76,17 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     return [200, { rows: state.rows }];
   }
 
+  function addRow(body) {
+    if (state.rows.some((candidate) => candidate.issue === body.issue)) return [409, { detail: 'The issue already has a row.' }];
+    const { position, ...fields } = body;
+    const at = position ? Math.min(position - 1, state.rows.length) : state.rows.length;
+    state.rows.splice(at, 0, { reason: '', status: 'todo', ...fields });
+    state.rows = rowsOf(state.rows);
+    state.added.push(body);
+    journal.push(`row ${body.issue} added`);
+    return [201, { rows: state.rows }];
+  }
+
   async function route(method, path, query, body, headers) {
     if (method === 'POST' && path === '/api/cards') return post(state.cards, 'card', body);
     if (method === 'POST' && path === '/api/questions') return post(state.questions, 'question', body);
@@ -87,6 +98,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     if (method === 'GET' && path === '/api/cards') return [200, { cards: [] }];
     if (method === 'GET' && path === '/api/events') return events(query);
     if (method === 'GET' && path === '/api/roadmap') return [200, { rows: [...state.rows].reverse() }];
+    if (method === 'POST' && path === '/api/roadmap/rows') return addRow(body);
     if (method === 'PUT' && path === '/api/limits') {
       state.limits = body;
       return [200, { thresholds: body.thresholds, left: body.left, resets: body.resets, reason: body.reason, reported_at: 'now' }];

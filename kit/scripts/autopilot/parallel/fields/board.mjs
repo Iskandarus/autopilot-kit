@@ -1,11 +1,11 @@
-// What start makes sure of on the board: the statuses, the Agent field with its options and the Test on field. A cut stops the rest, and next finishes the values it left without rewriting anything.
+// What start makes sure of on the board: the statuses, the Agent field with its options and, with testers, the Test on field. A cut stops the rest, and next finishes the values it left without rewriting anything.
 
 import { AGENT_FIELD, ensureAgentField } from '../agent.mjs';
 import { STATUS_FIELD, ensureStatuses } from '../project.mjs';
 import { heldFile, isHeld, readHeld } from './held-values.mjs';
 import { finishHeld } from './options.mjs';
 import { findField } from './select.mjs';
-import { TEST_ON_FIELD, ensureTestOnField, ensureTestOnOptions } from './test-on.mjs';
+import { TEST_ON_FIELD, ensureTestOnField, ensureTestOnOptions, hasTesters } from './test-on.mjs';
 
 const REWRITTEN = [STATUS_FIELD, AGENT_FIELD, TEST_ON_FIELD];
 
@@ -51,7 +51,7 @@ function ensureFields(root, warnings) {
   const agent = ensureAgentField(root);
   if (agent.created) warnings.push(`Added the project field ${AGENT_FIELD}.`);
   if (agent.added.length > 0) warnings.push(`Added options of the project field ${AGENT_FIELD}: ${agent.added.join(', ')}.`);
-  if (stopped(agent, AGENT_FIELD, warnings)) return;
+  if (stopped(agent, AGENT_FIELD, warnings) || !hasTesters()) return;
   if (ensureTestOnField(root)) {
     warnings.push(`Added the project field ${TEST_ON_FIELD}: turn it on in the Fields menu of the board's view, the API cannot show it there.`);
     return;

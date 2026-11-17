@@ -98,6 +98,17 @@ async function absentIsFine(request) {
   }
 }
 
+/** 'added' once the request went through, or 'there' when the service already holds what it adds. */
+async function addedOrThere(request) {
+  try {
+    await request;
+    return 'added';
+  } catch (error) {
+    if (error.status === 409) return 'there';
+    throw error;
+  }
+}
+
 export function connect({ url = '', token = '', urlVariable = config().service.urlVariable, tokenVariable = config().service.tokenVariable }) {
   const base = url.trim().replace(/\/+$/, '');
   const configured = base !== '' && token !== '';
@@ -202,6 +213,7 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     pendingEvents,
     ack: (id) => call('POST', `/api/events/${id}/ack`),
     roadmap: async () => (await call('GET', '/api/roadmap')).rows.sort((a, b) => a.position - b.position),
+    addRow: (row) => addedOrThere(call('POST', '/api/roadmap/rows', { body: row })),
     setRowStatus: (issue, status) => absentIsFine(call('PATCH', `/api/roadmap/rows/${issue}`, { body: { status } })),
     removeRow: (issue) => absentIsFine(call('DELETE', `/api/roadmap/rows/${issue}`)),
     reportLimits: (report) => call('PUT', '/api/limits', { body: report }),

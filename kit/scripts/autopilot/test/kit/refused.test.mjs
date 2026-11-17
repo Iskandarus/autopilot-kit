@@ -1,6 +1,6 @@
 import { TEMP } from '../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { appendFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
@@ -58,3 +58,32 @@ for (const example of examples) {
     assert.deepEqual(readdirSync(TEMP).sort(), temp);
   });
 }
+
+const sameTag = [
+  { name: 'a kit file edited', arrange: (root) => appendFileSync(join(root, 'scripts/autopilot/gates.mjs'), 'export const local = true;\n'), cause: '- scripts/autopilot/gates.mjs of the kit was edited in the project: its hash differs from the lock' },
+  { name: 'a kit file removed', arrange: (root) => rmSync(join(root, 'scripts/autopilot/gates.mjs')), cause: '- scripts/autopilot/gates.mjs of the kit was removed in the project' },
+];
+
+for (const example of sameTag) {
+  test(`TC-creator-setup-02 an update to the tag the lock holds compares every locked hash before it says already at: ${example.name}`, () => {
+    const root = installedProject();
+    example.arrange(root);
+    const files = snapshot(root);
+
+    const update = kit(root, 'update', '--ref', 'v1');
+
+    assert.equal(update.code, 1, update.stdout);
+    assert.deepEqual(update.stderr.trim().split(/\r?\n/), ['kit: update refused, nothing changed:', example.cause]);
+    assert.doesNotMatch(update.stdout, /already at/);
+    assert.deepEqual(snapshot(root), files);
+  });
+}
+
+test('TC-creator-setup-02 an update to the tag the lock holds says already at when every locked hash matches', () => {
+  const root = installedProject();
+
+  const update = kit(root, 'update', '--ref', 'v1');
+
+  assert.equal(update.code, 0, update.stderr);
+  assert.equal(update.stdout.trim(), 'already at v1');
+});

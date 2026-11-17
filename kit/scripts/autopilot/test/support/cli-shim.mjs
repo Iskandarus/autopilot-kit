@@ -1,5 +1,5 @@
 // A folder with a stand-in gh for a step run as a child process, and a git repository for it to work in, so no step touches the real GitHub or the real main folder.
-// The repository gets this project's autopilot.config.json unless `config` gives other text or null; FAKE_GH_LOG names a file where gh writes each call.
+// The repository gets this project's autopilot.config.json unless `config` gives other text or null; FAKE_GH_LOG names a file where gh writes each call, and `fakeGh` replaces the script that answers.
 
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,9 +19,9 @@ if (first === 'api' && second === 'rate_limit') {
 }
 `;
 
-export function childEnvironment(extra = {}, { config = OWN_CONFIG } = {}) {
+export function childEnvironment(extra = {}, { config = OWN_CONFIG, fakeGh = FAKE_GH } = {}) {
   const shims = mkdtempSync(join(tmpdir(), 'autopilot-shim-'));
-  writeFileSync(join(shims, 'fake-gh.mjs'), FAKE_GH);
+  writeFileSync(join(shims, 'fake-gh.mjs'), fakeGh);
   if (process.platform === 'win32') {
     writeFileSync(join(shims, 'gh.cmd'), `@"${process.execPath}" "%~dp0fake-gh.mjs" %*\r\n`);
   } else {
