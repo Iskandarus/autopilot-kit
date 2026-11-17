@@ -1,6 +1,6 @@
 // The kit's manifest, `autopilot-kit.json` at the root of its source: which files of a tag are the kit, which are seeds, and which stay in the source.
 
-import { matchesPattern, parsePattern } from '../config/patterns.mjs';
+import { isAnywhere, matchesPattern, parsePattern } from '../config/patterns.mjs';
 import { Refusal, refuse } from './git.mjs';
 
 export const MANIFEST_FILE = 'autopilot-kit.json';
@@ -22,7 +22,7 @@ export function pathProblem(path) {
 function patterns(value, field, { empty }) {
   if (value === undefined && empty) return [];
   if (!Array.isArray(value) || (!empty && value.length === 0)) refuse(`${MANIFEST_FILE}: ${field} must be a list of paths`);
-  for (const item of value) if (!parsePattern(item)) refuse(`${MANIFEST_FILE}: ${field} holds a value that is not a path, a folder/ or folder/**/*suffix`);
+  for (const item of value) if (!parsePattern(item) || isAnywhere(item)) refuse(`${MANIFEST_FILE}: ${field} holds a value that is not a path, a folder/ or folder/**/*suffix`);
   return value;
 }
 
@@ -37,7 +37,7 @@ export function readManifest(bytes) {
   const unknown = Object.keys(raw).find((key) => !KEYS.includes(key));
   if (unknown) refuse(`${MANIFEST_FILE}: ${unknown} is not a field`);
   const root = raw.root ?? '';
-  if (typeof root !== 'string' || (root !== '' && !parsePattern(root)?.tree)) refuse(`${MANIFEST_FILE}: root must be a folder ending in /`);
+  if (typeof root !== 'string' || (root !== '' && !(parsePattern(root)?.tree && root.endsWith('/')))) refuse(`${MANIFEST_FILE}: root must be a folder ending in /`);
   return { root, files: patterns(raw.files, 'files', { empty: false }), exclude: patterns(raw.exclude, 'exclude', { empty: true }), seeds: patterns(raw.seeds, 'seeds', { empty: true }) };
 }
 

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { pathProblem } from '../../kit/manifest.mjs';
+import { pathProblem, readManifest } from '../../kit/manifest.mjs';
 import { LOCK_FILE, MANIFEST_V1, commitAll, kit, kitSource, lockOf, porcelain, sampleProject, sha256, snapshot } from './support.mjs';
 
 const source = kitSource();
@@ -96,4 +96,12 @@ test('a path is refused when it is absolute, has an empty, . or .. part or start
 
   assert.deepEqual(refused.filter((path) => !pathProblem(path)), []);
   assert.deepEqual(allowed.filter((path) => pathProblem(path)), []);
+});
+
+test('a manifest root is refused unless it is a folder ending in a slash', () => {
+  const rootOf = (root) => () => readManifest(JSON.stringify({ root, files: ['scripts/'] }));
+
+  assert.throws(rootOf('a/**/*.x'), /root must be a folder ending in \//);
+  assert.throws(rootOf('kit'), /root must be a folder ending in \//);
+  assert.equal(rootOf('kit/')().root, 'kit/');
 });

@@ -5,7 +5,6 @@ import { folder, list, object, pattern, refuse, text } from './fields.mjs';
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MODELS = ['haiku', 'sonnet', 'opus'];
 const REVIEWS = ['lead', 'reviewer'];
-const ANYWHERE = /^\*\*\/\*[^*/]+$/;
 
 function oneOf(value, field, allowed, fallback) {
   if (value === undefined) return fallback;
@@ -36,11 +35,9 @@ export function testers(value = {}, agents, roleNames, deviceKind) {
   }));
 }
 
-const securityPattern = (value, field) => (ANYWHERE.test(value) ? value : pattern(value, field));
-
 export const securityPaths = (value = []) => list(value, 'securityPaths', (item, field) => {
   object(item, field, ['name', 'paths']);
-  return { name: text(item.name, `${field}.name`), paths: list(item.paths, `${field}.paths`, securityPattern) };
+  return { name: text(item.name, `${field}.name`), paths: list(item.paths, `${field}.paths`, pattern) };
 }, { empty: true });
 
 export const secretFiles = (value = []) => list(value, 'secretFiles', folder, { empty: true });

@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_FILE, ConfigError, folder, list, object, pattern, refuse, text } from './fields.mjs';
+import { CONFIG_FILE, ConfigError, folder, folderPattern, list, object, pattern, refuse, text } from './fields.mjs';
 import { formSection } from './form.mjs';
 import { ROLE_KEYS, roleRules, secretFiles, securityPaths, testers } from './rules.mjs';
 
@@ -115,7 +115,7 @@ export function validConfig(raw) {
     dependencies: list(raw.dependencies ?? [], 'dependencies', (item, field) => ({ ...step(item, field, ['files']), files: list(item.files, `${field}.files`, folder) }), { empty: true }),
     testCases: { folders: list(testCases.folders, 'testCases.folders', pattern), desktopPaths: list(testCases.desktopPaths ?? [], 'testCases.desktopPaths', pattern, { empty: true }) },
     deviceCheck: device,
-    worktrees: { folder: text(worktrees.folder, 'worktrees.folder'), copy: list(worktrees.copy ?? [], 'worktrees.copy', pattern, { empty: true }) },
+    worktrees: { folder: text(worktrees.folder, 'worktrees.folder'), copy: list(worktrees.copy ?? [], 'worktrees.copy', folderPattern, { empty: true }) },
     form: raw.form === undefined ? null : formSection(raw.form),
     qa: Object.fromEntries(Object.entries(qa).map(([group, steps]) => [group, list(steps, `qa.${group}`, (item, field) => ({ ...step(item, field, ['missing']), missing: folder(item.missing, `${field}.missing`) }), { empty: true })])),
   };

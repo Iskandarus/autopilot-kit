@@ -1,6 +1,6 @@
 // The field readers the configuration loaders share: each refuses with a line that names the field and never a value.
 
-import { parsePattern } from './patterns.mjs';
+import { isAnywhere, parsePattern } from './patterns.mjs';
 
 export const CONFIG_FILE = 'autopilot.config.json';
 
@@ -38,6 +38,11 @@ export function whole(value, field) {
 export function pattern(value, field) {
   if (!parsePattern(value)) refuse(field, 'is not a path, a folder/ or folder/**/*suffix');
   return value;
+}
+
+export function folderPattern(value, field) {
+  if (isAnywhere(value)) refuse(field, 'is not a path, a folder/ or folder/**/*suffix');
+  return pattern(value, field);
 }
 
 export function folder(value, field) {
