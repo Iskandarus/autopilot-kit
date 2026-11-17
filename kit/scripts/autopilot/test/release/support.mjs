@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const KIT_FOLDER = join(HERE, '..', '..', '..', '..');
+export const KIT_FOLDER = join(HERE, '..', '..', '..', '..');
 const KIT_CLI = join(KIT_FOLDER, 'scripts', 'autopilot', 'kit', 'kit.mjs');
 
 export const TAG = 'v0-test';
@@ -36,7 +36,7 @@ export const PROJECT_FILES = {
 /** A bare clone of the kit repository's committed HEAD, tagged `tag`, and its file URL. */
 export function releaseSource(tag = TAG) {
   const bare = join(mkdtempSync(join(TEMP, 'release-source-')), 'kit.git');
-  git(['clone', '-q', '--bare', '--no-local', pathToFileURL(git(['rev-parse', '--show-toplevel'], KIT_FOLDER).trim()).href, bare], TEMP);
+  git(['clone', '-q', '--bare', '--no-local', '--no-tags', pathToFileURL(git(['rev-parse', '--show-toplevel'], KIT_FOLDER).trim()).href, bare], TEMP);
   git(['tag', tag, 'HEAD'], bare);
   return { bare, url: pathToFileURL(bare).href };
 }
