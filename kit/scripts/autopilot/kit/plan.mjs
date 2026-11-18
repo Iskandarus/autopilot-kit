@@ -3,15 +3,16 @@
 import { matchesPattern } from '../config/patterns.mjs';
 import { Refusal } from './git.mjs';
 import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
-import { LOCK_FILE, committedClean, lockBytes, onDisk, ownedPatterns, sameContent } from './project.mjs';
+import { LOCK_FILE, committedClean, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
 
 const write = (path, entry) => ({ path, bytes: entry.bytes, executable: entry.mode === '100755' });
 
 function projectOwned(root, kit) {
   const owned = ownedPatterns(root);
+  const team = new Set(teamRecordPaths(root));
   const problems = [];
   for (const path of kit.keys()) {
-    if (owned.some((pattern) => matchesPattern(pattern, path))) problems.push(`the kit ships ${path}, which the project owns`);
+    if (team.has(path) || owned.some((pattern) => matchesPattern(pattern, path))) problems.push(`the kit ships ${path}, which the project owns`);
   }
   return problems;
 }

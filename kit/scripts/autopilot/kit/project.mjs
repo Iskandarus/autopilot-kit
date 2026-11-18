@@ -9,6 +9,9 @@ import { sha256 } from './source.mjs';
 
 export const LOCK_FILE = 'autopilot-kit.lock.json';
 
+/** The record of the files the autopilot creator wrote, each with its hash; the record and every file it lists are the project's. */
+export const TEAM_RECORD = '.claude/autopilot-team.lock.json';
+
 const HASH = /^[0-9a-f]{64}$/;
 const COMMIT = /^[0-9a-f]{40,64}$/;
 
@@ -25,6 +28,21 @@ function configuredFiles(root) {
 
 /** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, the lock, and the files the configuration names. */
 export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', '.claude/agents/', LOCK_FILE, ...configuredFiles(root)];
+
+/** The creator's team record and the paths it lists, or none when the project has no record. */
+export function teamRecordPaths(root) {
+  const file = join(root, TEAM_RECORD);
+  if (!existsSync(file)) return [];
+  let record;
+  try {
+    record = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    refuse(`${TEAM_RECORD} is not valid JSON`);
+  }
+  const files = record?.files;
+  if (files === null || typeof files !== 'object' || Array.isArray(files)) refuse(`${TEAM_RECORD} is not a record of the creator: it needs the files it wrote with their hashes`);
+  return [TEAM_RECORD, ...Object.keys(files)];
+}
 
 export function readLock(root) {
   const file = join(root, LOCK_FILE);

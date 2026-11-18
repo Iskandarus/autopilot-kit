@@ -1,4 +1,4 @@
-// The kit tests' world: a kit source as a local bare repository with tags v1, v2 and v3, a sample project, and the kit command run on it.
+// The kit tests' world: a kit source as a local bare repository with tags v1 to v5, a sample project, and the kit command run on it.
 
 import { TEMP } from '../support/temp.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -46,7 +46,12 @@ export function commitAll(root, message = 'change') {
   run(['commit', '-q', '--allow-empty', '-m', message], root);
 }
 
-/** A bare kit source at `file://` with v1, v2 (one change, one file added, one dropped) and v3 (v2 shipping project-owned files). */
+export const TEAM_RECORD = '.claude/autopilot-team.lock.json';
+
+/** Files of a team the creator writes, as v4 ships them with other bytes than the project's. */
+export const TEAM_FILES_V4 = { '.claude/settings.json': '{ "kit": 4 }\n', 'docs/workflow/team.md': '# The team of the kit\n' };
+
+/** A bare kit source at `file://` with v1, v2 (one change, one file added, one dropped), v3 (v2 shipping project-owned files), v4 (v2 shipping two team files) and v5 (v2 shipping the team record). */
 export function kitSource() {
   const work = mkdtempSync(join(TEMP, 'kit-work-'));
   run(['init', '-q'], work);
@@ -62,9 +67,17 @@ export function kitSource() {
   writeFiles(work, { 'autopilot-kit.json': JSON.stringify({ ...MANIFEST_V1, files: [...MANIFEST_V1.files, 'autopilot.config.json', '.claude/agents/'] }), 'autopilot.config.json': '{}\n', '.claude/agents/backend.md': '# Kit backend\n' });
   commitAll(work, 'v3');
   run(['tag', 'v3'], work);
+  for (const path of ['autopilot.config.json', '.claude/agents/backend.md']) rmSync(join(work, path));
+  writeFiles(work, { 'autopilot-kit.json': JSON.stringify({ ...MANIFEST_V1, files: [...MANIFEST_V1.files, ...Object.keys(TEAM_FILES_V4)] }), ...TEAM_FILES_V4 });
+  commitAll(work, 'v4');
+  run(['tag', 'v4'], work);
+  writeFiles(work, { 'autopilot-kit.json': JSON.stringify({ ...MANIFEST_V1, files: [...MANIFEST_V1.files, TEAM_RECORD] }), [TEAM_RECORD]: '{ "files": {} }\n' });
+  for (const path of Object.keys(TEAM_FILES_V4)) rmSync(join(work, path));
+  commitAll(work, 'v5');
+  run(['tag', 'v5'], work);
   const bare = join(mkdtempSync(join(TEMP, 'kit-source-')), 'kit.git');
   run(['clone', '-q', '--bare', work, bare], TEMP);
-  const commits = Object.fromEntries(['v1', 'v2', 'v3'].map((tag) => [tag, run(['rev-parse', `${tag}^{commit}`], work).trim()]));
+  const commits = Object.fromEntries(['v1', 'v2', 'v3', 'v4', 'v5'].map((tag) => [tag, run(['rev-parse', `${tag}^{commit}`], work).trim()]));
   return { bare, url: pathToFileURL(bare).href, commits };
 }
 
