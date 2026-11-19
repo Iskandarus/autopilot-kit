@@ -58,4 +58,16 @@ export function releaseLock(stateDir, holder, pid = process.pid) {
   if (lock?.holder === holder && lock.pid === pid) rmSync(lockPath(stateDir), { force: true });
 }
 
-export const lockText = (lock) => `the ${lock.holder === RELAY ? 'relay' : 'editor chat'} holds the autopilot lock (pid ${lock.pid}, since ${lock.at})`;
+export function releaseChatLock(stateDir) {
+  if (readLock(stateDir)?.holder !== CHAT) return false;
+  rmSync(lockPath(stateDir), { force: true });
+  return true;
+}
+
+function chatLockText(lock, now) {
+  const age = Math.max(0, Math.floor((now - Date.parse(lock.at)) / 60000));
+  const lapse = new Date(Date.parse(lock.at) + CHAT_LOCK_MINUTES * 60000).toISOString();
+  return `the editor chat holds the autopilot lock (pid ${lock.pid}, since ${lock.at}, ${age} min old, lapses ${lapse})`;
+}
+
+export const lockText = (lock, now = Date.now()) => (lock.holder === RELAY ? `the relay holds the autopilot lock (pid ${lock.pid}, since ${lock.at})` : chatLockText(lock, now));

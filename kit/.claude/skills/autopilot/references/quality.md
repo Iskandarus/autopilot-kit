@@ -77,6 +77,16 @@ A conflict or a newly failing test is classified before anything is changed:
 
 An agreed case is never edited or skipped without the owner.
 
+## A failed step
+
+An agent's `Failure` block says what it could not do; read its `category`, not its prose, and look at `partial` and `state` yourself before acting:
+
+- `transient`: retry the step, at most twice with a short wait; when the agent died or keeps failing, start a fresh agent with a recovery brief built from `partial`, `state` and the Status of its task notes.
+- `validation`: the brief, a case or an input is wrong; fix the brief and send it back. A case changes only with the owner's word.
+- `permission` and `business`: never retried; `ask` the owner with the `alternatives` of the block, recommended first, or put the task in Blocked (Waiting for owner when the owner has to act).
+
+An empty result from a source the agent could not read is a failure and is never taken as "nothing found": a decisions folder with none of its files is a `permission` failure, and the brief's folder is the one to fix. Record the category in the `escalation` event, `log escalation '{"issue":N,"category":"permission"}'`; `retryable` follows from it and is not recorded.
+
 ## Questions for the owner
 
 An `ask` must make sense to someone who has not followed the run:

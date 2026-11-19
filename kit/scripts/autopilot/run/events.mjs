@@ -2,6 +2,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { clearLogs } from '../relay/clear/logs.mjs';
+import { releaseChatLock } from '../service/lock.mjs';
 import { currentJournal, eventsPathOf, markFinished } from './journal.mjs';
 import { limitsData } from './limits.mjs';
 import { rotateJournal } from './rotate.mjs';
@@ -31,7 +32,7 @@ export function logEvent(root, event, data = {}, journal = currentJournal(root))
   return true;
 }
 
-export function logStep({ root }, [name, text = '{}']) {
+export function logStep({ root, stateDir, relay }, [name, text = '{}']) {
   if (!JUDGMENT_EVENTS.includes(name)) return { ok: false, reason: `"${name}" is not an event. Events: ${JUDGMENT_EVENTS.join(', ')}.` };
   let data;
   try {
@@ -43,6 +44,7 @@ export function logStep({ root }, [name, text = '{}']) {
   const journal = currentJournal(root);
   if (!logEvent(root, name, data, journal)) return { ok: false, reason: 'There is no run journal: run start first.' };
   if (name !== 'run_finished') return { ok: true };
+  if (!relay && stateDir) releaseChatLock(stateDir);
   const logs = clearLogs(root, journal);
   return logs.ok ? { ok: true, logsRemoved: logs.removed.length, busy: logs.busy } : { ok: true, logsRefused: logs.reason };
 }

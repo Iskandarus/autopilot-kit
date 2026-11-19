@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLAIN_ID, mainFolderOf } from '../../analyze/read/folders.mjs';
 import { currentJournal } from '../../run/journal.mjs';
+import { releaseChatLock } from '../../service/lock.mjs';
 import { clearLogs } from './logs.mjs';
 import { clearSession } from './remove.mjs';
 
@@ -56,11 +57,13 @@ export async function reportAndClear({ root, analyzer }, journal, session) {
   return { ok: true, cleared: true, removed: cleared.removed, busy: [...cleared.busy, ...logs.busy], logsRemoved: logs.removed.length };
 }
 
-export async function cleanupStep({ root, analyzer = ANALYZER, relay }, [session]) {
+export async function cleanupStep({ root, analyzer = ANALYZER, relay, stateDir }, [session]) {
   if (!session) return { ok: false, reason: 'Name the session: cleanup <session id>.' };
   if (!PLAIN_ID.test(session)) return { ok: false, reason: `"${session}" is not a plain session id: nothing was deleted.` };
   if (relay) return { ok: false, cleared: false, reason: 'A relay session does not run cleanup: the relay reports and clears this session after it ends. Nothing was sent or deleted.' };
   const journal = currentJournal(root);
   if (!journal) return { ok: false, reason: 'There is no open run journal to report: nothing was deleted.' };
-  return reportAndClear({ root, analyzer }, journal, session);
+  const cleared = await reportAndClear({ root, analyzer }, journal, session);
+  if (cleared.ok && stateDir) releaseChatLock(stateDir);
+  return cleared;
 }

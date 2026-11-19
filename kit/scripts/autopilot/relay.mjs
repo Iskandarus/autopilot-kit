@@ -96,7 +96,7 @@ export async function runRelay(options) {
   }
   const locked = takeLock(context.stateDir, RELAY);
   if (!locked.ok) {
-    context.log({ event: 'locked', reason: lockText(locked.lock) });
+    context.log({ event: 'locked', reason: lockText(locked.lock, context.now()) });
     return 0;
   }
   const records = recordsFolder(context.root);

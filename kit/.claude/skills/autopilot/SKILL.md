@@ -220,6 +220,10 @@ An interrupted agent is resumed with `SendMessage` only when its context is unde
 
 The working memory of a task is `<worktree>/.scratch/task-notes.md`, defined in the author agents. Every fresh author is pointed at it. You read only its Status, and only when an agent died without a usable report. `reviewer` and the testers do not read it. It is never committed and it goes with the worktree when the task merges; when the worktree cannot be removed, the merge deletes the file itself.
 
+### A failed step
+
+Every brief names the decisions folder of the main folder by its absolute path (`<main folder>/.git/autopilot/decisions/`), because in a clone of another repository the common git dir is the clone's own. An agent that cannot finish a step hands back a `Failure` block (the keys and categories are in the agent files; [failure-block.md](../../../docs/workflow/autopilot/failure-block.md) has the reasoning), and you act on its `category`: `transient` retries the step, or starts a fresh agent with a recovery brief; `validation` fixes the brief (a case only with the owner's word); `permission` and `business` go to the owner with `ask`, or the task goes to Blocked. Record it with `log escalation '{"issue":N,"category":"<category>"}'` chained onto the next step; `retryable` follows from the category. The detail is in [references/quality.md](references/quality.md).
+
 ## Corrections
 
 The owner corrects the work in two ways: a message in this chat, which reaches you between steps, or a message to the bot, which `next` returns in `notes`. A note that starts with `#N` is about that task, and `next` has already posted it on the issue as the owner's note:
