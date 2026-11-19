@@ -155,14 +155,15 @@ async function runUntilStopped() {
 
 test('the relay does not start while an editor chat holds a fresh lock, and takes over a stale chat lock or the lock of a relay that is gone', async () => {
   harness = await relayHarness({ sessions: [closing('nothing_left', 0), closing('nothing_left', 0)].map((line) => ({ closing: line })) });
-  const fresh = { holder: 'chat', pid: 1, at: new Date().toISOString() };
+  const clockStart = Date.parse('2026-10-18T12:00:00.000Z');
+  const fresh = { holder: 'chat', pid: 1, at: new Date(clockStart).toISOString() };
   lockWith(fresh);
 
   assert.equal(await harness.start(), 0);
   assert.equal(harness.calls().length, 0);
   assert.deepEqual(JSON.parse(readFileSync(join(harness.stateDir, 'lock.json'), 'utf8')), fresh);
 
-  lockWith({ ...fresh, at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString() });
+  lockWith({ ...fresh, at: new Date(clockStart - 3 * 60 * 60 * 1000).toISOString() });
   assert.deepEqual({ ...(await runUntilStopped()), at: null }, { holder: 'relay', pid: process.pid, at: null });
   rmSync(join(harness.stateDir, 'relay-stopped.json'));
   lockWith({ holder: 'relay', pid: spawnSync(process.execPath, ['-e', '']).pid, at: fresh.at });

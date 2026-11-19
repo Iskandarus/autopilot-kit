@@ -129,3 +129,37 @@ test('TC-release-chat-lock-06 the relay locked line names the editor chat, its a
   assert.match(locked.reason, /2026-11-19T12:00:00\.000Z/);
   assert.equal(lockText({ holder: RELAY, pid: 5, at: '2026-11-19T10:00:00.000Z' }), 'the relay holds the autopilot lock (pid 5, since 2026-11-19T10:00:00.000Z)');
 });
+
+test('TC-chat-lock-test-stable-01 the editor chat lock is still held at a fake 10:30Z whatever the machine clock says', async () => {
+  const { root, stateDir, lockFile } = project();
+  writeFileSync(lockFile, JSON.stringify({ holder: CHAT, pid: 7, at: '2026-11-19T10:00:00.000Z' }));
+  const now = Date.parse('2026-11-19T10:30:00.000Z');
+  const entries = [];
+  const realDateNow = Date.now;
+  Date.now = () => Date.parse('2030-01-01T00:00:00.000Z');
+
+  try {
+    await runRelay({ root, stateDir, now: () => now, log: (entry) => entries.push(entry), terminal: { isTTY: false } });
+  } finally {
+    Date.now = realDateNow;
+  }
+
+  assert.equal(entries.filter((entry) => entry.event === 'locked').length, 1);
+});
+
+test('TC-chat-lock-test-stable-02 the relay judges a chat lock by its own clock, not the machine clock', async () => {
+  const { root, stateDir, lockFile } = project();
+  const longAgo = Date.parse('2020-01-01T10:00:00.000Z');
+  writeFileSync(lockFile, JSON.stringify({ holder: CHAT, pid: 7, at: new Date(longAgo).toISOString() }));
+  const entries = [];
+
+  await runRelay({ root, stateDir, now: () => longAgo + 30 * MINUTE, log: (entry) => entries.push(entry), terminal: { isTTY: false } });
+  assert.equal(entries.filter((entry) => entry.event === 'locked').length, 1);
+
+  const later = project();
+  const at = Date.now();
+  writeFileSync(later.lockFile, JSON.stringify({ holder: CHAT, pid: 7, at: new Date(at).toISOString() }));
+  const laterEntries = [];
+  await runRelay({ root: later.root, stateDir: later.stateDir, halted: true, now: () => at + 121 * MINUTE, log: (entry) => laterEntries.push(entry), terminal: { isTTY: false } });
+  assert.equal(laterEntries.some((entry) => entry.event === 'locked'), false);
+});

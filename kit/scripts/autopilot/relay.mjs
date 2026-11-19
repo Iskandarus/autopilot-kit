@@ -94,7 +94,7 @@ export async function runRelay(options) {
     context.log({ event: 'refused', reason: held });
     return 0;
   }
-  const locked = takeLock(context.stateDir, RELAY);
+  const locked = takeLock(context.stateDir, RELAY, { now: context.now() });
   if (!locked.ok) {
     context.log({ event: 'locked', reason: lockText(locked.lock, context.now()) });
     return 0;
