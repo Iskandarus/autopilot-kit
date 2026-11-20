@@ -1,7 +1,7 @@
 // One worktree per task in the configured folder, with the untracked files the configuration names and its dependencies fetched.
 
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { config } from '../config/active.mjs';
 import { parsePattern } from '../config/patterns.mjs';
 import { git, run } from '../shell.mjs';
@@ -79,15 +79,51 @@ export function openWorktree(root, branch) {
   return { path, created: true };
 }
 
-/** Removes the task's notes, then its worktree and branch; names the worktree and the reason when git cannot remove it. */
-export function closeWorktree(root, branch) {
+const REMOVE_OPTIONS = { recursive: true, force: true, maxRetries: 3 };
+
+const lastLine = (result) => (result.stderr || result.stdout).trim().split('\n').at(-1).slice(0, 300);
+
+function unlinkGitFile(path) {
+  const link = join(path, '.git');
+  if (existsSync(link) && statSync(link).isFile()) rmSync(link, { force: true });
+}
+
+const sameFolder = (a, b) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b));
+
+function lockReason(root, path) {
+  const listed = run('git', ['worktree', 'list', '--porcelain'], { cwd: root });
+  if (!listed.ok) return 'git worktree list failed';
+  let current = null;
+  for (const line of listed.stdout.split(/[\r\n]+/).map((entry) => entry.trim())) {
+    if (line.startsWith('worktree ')) current = line.slice('worktree '.length);
+    else if (line.startsWith('locked') && current !== null && sameFolder(current, path)) return 'locked';
+  }
+  return null;
+}
+
+function removeLeftovers(root, path, remove) {
+  if (!existsSync(path) || dirname(path) !== worktreesDir(root) || ['.', '..'].includes(basename(path))) return null;
+  try {
+    unlinkGitFile(path);
+    remove(path, REMOVE_OPTIONS);
+    return null;
+  } catch (error) {
+    return error.message.trim().split('\n').at(-1).slice(0, 300);
+  }
+}
+
+/** Removes the task's notes, then its worktree, whatever git leaves of the folder, and its branch; names the folder and the reason when it still exists; a locked worktree is left alone with the reason `locked`. */
+export function closeWorktree(root, branch, remove = rmSync) {
   const path = worktreePath(root, branch);
+  const blocked = lockReason(root, path);
+  if (blocked) return { path, reason: blocked };
   rmSync(join(path, NOTES_FILE), { force: true });
-  let stuck = null;
+  let reason = null;
   if (existsSync(path)) {
     const removed = run('git', ['worktree', 'remove', '--force', path], { cwd: root });
-    if (!removed.ok) stuck = { path, reason: (removed.stderr || removed.stdout).trim().split('\n').at(-1).slice(0, 300) };
+    reason = removeLeftovers(root, path, remove) ?? (removed.ok ? null : lastLine(removed));
   }
+  const stuck = existsSync(path) ? { path, reason: reason ?? 'the folder is still there' } : null;
   run('git', ['worktree', 'prune'], { cwd: root });
   run('git', ['branch', '-D', branch], { cwd: root });
   return stuck;

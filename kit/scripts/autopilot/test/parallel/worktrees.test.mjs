@@ -56,11 +56,11 @@ for (const [name, before, after] of holdings) {
 }
 
 const removals = [
-  ['the stand-in removes the worktree', [], null],
-  ['the stand-in fails git worktree remove as for a locked file', ['git worktree remove'], /refused by the test/],
+  ['the stand-in removes the worktree', []],
+  ['the stand-in fails git worktree remove as for a locked file and the folder is removed instead', ['git worktree remove']],
 ];
 
-for (const [name, failing, reason] of removals) {
+for (const [name, failing] of removals) {
   test(`TC-token-economy-06 a merge deletes the task notes even when ${name}`, async () => {
     github.failing = new Set(failing);
     const path = worktreeFolder(context.root, BRANCH);
@@ -72,11 +72,7 @@ for (const [name, failing, reason] of removals) {
 
     assert.ok(!existsSync(join(path, NOTES)));
     assert.equal(service.state.events[0].acked, true);
-    if (reason) {
-      assert.equal(result.merged[0].worktreeNotRemoved.path, path);
-      assert.match(result.merged[0].worktreeNotRemoved.reason, reason);
-    } else {
-      assert.equal(result.merged[0].worktreeNotRemoved, undefined);
-    }
+    assert.ok(!existsSync(path));
+    assert.equal(result.merged[0].worktreeNotRemoved, undefined);
   });
 }

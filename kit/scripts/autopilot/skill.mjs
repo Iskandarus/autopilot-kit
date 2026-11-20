@@ -5,6 +5,7 @@
 //   node scripts/autopilot/skill.mjs baseline
 //   node scripts/autopilot/skill.mjs begin <issue> <branch> [--here]
 //   node scripts/autopilot/skill.mjs qa-folder <desktop|mobile> <commit>
+//   node scripts/autopilot/skill.mjs clean [--yes]
 //   node scripts/autopilot/skill.mjs done-here
 //   node scripts/autopilot/skill.mjs status <issue> <backlog|todo|progress|review|readytest|test|blocked|cancelled> [--test-on <Desktop|Mobile|Both|none>]
 //   node scripts/autopilot/skill.mjs agent <issue> <a role or agent of autopilot.config.json|none>
@@ -59,6 +60,8 @@ import { roundStep } from './shift/rounds.mjs';
 import { settledStep } from './shift/settled.mjs';
 import { openWorktree } from './parallel/worktrees.mjs';
 import { qaFolderStep } from './parallel/qa/folder.mjs';
+import { cleanStep } from './parallel/clean/step.mjs';
+import { cleanAfterSession, sessionBefore } from './parallel/clean/session.mjs';
 import { queueForTest } from './parallel/testing/cards.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testersOfNext } from './parallel/testing/resume.mjs';
@@ -140,12 +143,14 @@ async function start(context) {
   const decisions = prepareDecisions(root);
   const journal = startJournal(root);
   const missing = handoffMissing(journal);
+  const before = sessionBefore(journal);
   logEvent(root, 'session_start', process.env.CLAUDE_CODE_SESSION_ID ? { session: process.env.CLAUDE_CODE_SESSION_ID } : {}, journal);
   logLimits(root, journal);
+  const cleaning = cleanAfterSession(context, before);
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 function queueOrReason(root, rows) {
@@ -270,6 +275,7 @@ export const steps = {
   baseline,
   begin,
   'qa-folder': async (context, args) => qaFolderStep(context, args),
+  clean: async (context, args) => cleanStep(context, args),
   'done-here': async (context) => doneHere(context),
   status,
   agent,

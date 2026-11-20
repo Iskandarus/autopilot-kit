@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_FILE, ConfigError, folder, folderPattern, list, object, pattern, refuse, text } from './fields.mjs';
+import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { ROLE_KEYS, roleRules, secretFiles, securityPaths, testers } from './rules.mjs';
 
@@ -85,7 +86,7 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-const TOP = ['repository', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'form'];
+const TOP = ['repository', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form'];
 
 export function validConfig(raw) {
   object(raw, '', TOP);
@@ -116,6 +117,7 @@ export function validConfig(raw) {
     testCases: { folders: list(testCases.folders, 'testCases.folders', pattern), desktopPaths: list(testCases.desktopPaths ?? [], 'testCases.desktopPaths', pattern, { empty: true }) },
     deviceCheck: device,
     worktrees: { folder: text(worktrees.folder, 'worktrees.folder'), copy: list(worktrees.copy ?? [], 'worktrees.copy', folderPattern, { empty: true }) },
+    clean: cleanSection(raw.clean),
     form: raw.form === undefined ? null : formSection(raw.form),
     qa: Object.fromEntries(Object.entries(qa).map(([group, steps]) => [group, list(steps, `qa.${group}`, (item, field) => ({ ...step(item, field, ['missing']), missing: folder(item.missing, `${field}.missing`) }), { empty: true })])),
   };
