@@ -85,3 +85,15 @@ test('TC-form-rules-config-03 a configuration without a form section stops the c
     assert.equal(stderr, 'autopilot.config.json: form is missing.\n');
   });
 });
+
+test('a team whose board the setup has not made yet, with no project number, is checked by its form rules', () => {
+  const tree = sandboxTree(OWN_FORM, { board: false });
+  try {
+    const { status, stdout, stderr } = run(tree.root);
+    assert.equal(stderr, '');
+    assert.equal(status, 1);
+    assert.match(stdout, /^== files past 350 lines\ndocs\/a\.md/m);
+  } finally {
+    tree.remove();
+  }
+});

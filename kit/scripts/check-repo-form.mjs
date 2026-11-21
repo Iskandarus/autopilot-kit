@@ -67,7 +67,7 @@ function committedTeamPluginFindings(root) {
 
 function formRules(root) {
   try {
-    const { form } = loadConfig(root);
+    const { form } = loadConfig(root, { boardToCome: true });
     if (!form) throw new ConfigError(`${CONFIG_FILE}: form is missing.`);
     return form;
   } catch (error) {

@@ -123,7 +123,8 @@ export function validConfig(raw) {
   };
 }
 
-export function loadConfig(root) {
+/** The configuration at `root`; with `boardToCome`, one whose board the setup has not made yet, with no project number, is read too. */
+export function loadConfig(root, { boardToCome = false } = {}) {
   const file = join(root, CONFIG_FILE);
   if (!existsSync(file)) throw new ConfigError(`${CONFIG_FILE}: the file is missing at the root of the project.`);
   let raw;
@@ -132,5 +133,6 @@ export function loadConfig(root) {
   } catch {
     throw new ConfigError(`${CONFIG_FILE}: the file is not valid JSON.`);
   }
-  return validConfig(raw);
+  const waiting = boardToCome && raw?.project?.number === undefined && typeof raw?.project === 'object';
+  return validConfig(waiting ? { ...raw, project: { ...raw.project, number: 1 } } : raw);
 }
