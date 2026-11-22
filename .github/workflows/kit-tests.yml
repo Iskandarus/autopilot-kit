@@ -1,0 +1,20 @@
+name: kit-tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  kit:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: .
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test "kit/scripts/**/*.test.mjs"

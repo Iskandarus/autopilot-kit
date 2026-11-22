@@ -1,0 +1,75 @@
+# Autopilot kit
+
+The kit is the part of the Claude Code autopilot that a project commits into its own tree: the scripts that run the loop of tasks (the steps, the relay, the run reports), a repository form check, git hooks and the skills `/autopilot` and `/analyze-autopilot`. A project installs it at a tag, keeps a lock of every file it wrote, and moves to a newer tag with one command.
+
+The kit is code and files only. The autopilot loop reads a roadmap and asks its owner questions through an autopilot service, a separate project that this repository does not hold; the kit names the service's address and token variables in the project's `autopilot.config.json`.
+
+## Requirements
+
+- Node 22 or newer and git on the PATH.
+- A project that is a git repository, with its own `autopilot.config.json` at the root (the kit refuses to install without one that loads).
+- The GitHub CLI `gh`, signed in, for the steps that touch issues and the project board.
+
+## Install
+
+From a clone of this repository, into a project:
+
+```
+git clone https://github.com/Iskandarus/autopilot-kit.git
+node autopilot-kit/kit/scripts/autopilot/kit/kit.mjs install --from https://github.com/Iskandarus/autopilot-kit.git --ref v6 --project <project>
+```
+
+Install writes the kit files and `autopilot-kit.lock.json`, which holds the source, the tag, the commit and the hash of every kit file it wrote. Commit the lock with the files. A second run at the same tag compares every kit file with its hash in the lock and prints `already at v6`.
+
+## Update
+
+From inside the project, after a clean checkout of its own changes:
+
+```
+node scripts/autopilot/kit/kit.mjs update --ref <tag>
+```
+
+An update refuses, and changes nothing, when a kit file was edited or removed in the project: a kit file belongs to the kit, and a change to it goes into this repository. An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/`, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists.
+
+## What a tag ships
+
+`autopilot-kit.json` at the root says what a tag ships: `root` is the folder that maps to the project's root (`kit/`), `files` are the kit files, `exclude` leaves out what stays here (the kit's own tests and live checks), and `seeds` are written only where the project has no file of that path and then belong to the project: the issue and pull request templates and `docs/workflow/test-cases.md`. `.mcp.json` is a seed the kit fills in: it is written from `service.urlVariable` and `service.tokenVariable` of the project's `autopilot.config.json`, kept whole when it exists, and never rewritten by an update.
+
+The Russian texts of the autopilot are in `scripts/autopilot/strings.ru.json`, the one kit file with non-ASCII characters. A project whose form check forbids them exempts it in the form section of its `autopilot.config.json`:
+
+```json
+{
+  "form": {
+    "exemptions": [
+      {
+        "rules": ["non-ascii"],
+        "path": "scripts/autopilot/strings.ru.json",
+        "reason": "the Russian texts of the autopilot, kept in one data file"
+      }
+    ]
+  }
+}
+```
+
+Releases are the tags `v1`, `v2` and on; a tag marks a kit release and nothing else. The workflow docs that the skills link to (`docs/workflow/autopilot.md`, `team.md` and the notes under `docs/workflow/autopilot/`) are the project's own and do not ship.
+
+## Layout
+
+- `kit/` - the tree that maps to a project's root: `scripts/`, `.claude/skills/`, `.githooks/`, `.github/`, `docs/workflow/`, `.mcp.json` and an `autopilot.config.json` the kit's own tests read
+- `autopilot-kit.json` - the manifest of what a tag ships
+- `autopilot.config.json` - the configuration of this repository for the form check and the tests run from its root
+
+## Tests and form check
+
+From the root of a clone:
+
+```
+node --test "kit/scripts/**/*.test.mjs"
+node kit/scripts/check-repo-form.mjs
+```
+
+The tests are offline: fake services stand in for GitHub and the autopilot service, and every test removes the temp folders it makes. A few tests run only with an environment variable that names a live check (`AUTOPILOT_LIVE_CLAUDE=1` for a signed-in `claude`) and skip without it.
+
+## Contributing
+
+Read [CLAUDE.md](CLAUDE.md) for the rules of the work. A change comes with its test, on a branch of its own and through a pull request; a release is a new `v<n>` tag.
