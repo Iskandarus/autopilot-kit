@@ -1,0 +1,95 @@
+{
+  "repository": "Iskandarus/autopilot-kit",
+  "project": {
+    "owner": "Iskandarus",
+    "number": 1
+  },
+  "service": {
+    "urlVariable": "AUTOPILOT_API_URL",
+    "tokenVariable": "AUTOPILOT_API_TOKEN"
+  },
+  "roles": {
+    "ops": {
+      "folders": [
+        "kit/"
+      ],
+      "description": "Works in kit/ on the autopilot kit"
+    }
+  },
+  "securityPaths": [
+    {
+      "name": "the service client of the kit",
+      "paths": [
+        "kit/scripts/autopilot/service/",
+        "kit/scripts/autopilot/owner/"
+      ]
+    }
+  ],
+  "checks": {
+    "form": {
+      "name": "check-repo-form",
+      "run": [
+        "node",
+        "kit/scripts/check-repo-form.mjs"
+      ]
+    },
+    "always": [
+      {
+        "name": "node --test",
+        "run": [
+          "node",
+          "--test",
+          "kit/scripts/**/*.test.mjs"
+        ],
+        "ownTemp": true
+      }
+    ]
+  },
+  "testCases": {
+    "folders": [
+      "kit/scripts/**/*.test.mjs"
+    ]
+  },
+  "deviceCheck": {
+    "kind": "none"
+  },
+  "worktrees": {
+    "folder": "../wt",
+    "copy": []
+  },
+  "form": {
+    "maxCodePoint": 126,
+    "maxFileLines": 350,
+    "maxFilesPerFolder": 7,
+    "docs": {
+      "folder": "docs/",
+      "forbiddenExtensions": [
+        ".html",
+        ".css",
+        ".js"
+      ],
+      "neverExempt": [
+        ".js"
+      ]
+    },
+    "exemptions": [
+      {
+        "rules": [
+          "non-ascii"
+        ],
+        "path": "kit/scripts/autopilot/strings.ru.json",
+        "reason": "the Russian texts of the kit, kept in one data file so that no Russian is typed into code"
+      },
+      {
+        "rules": [
+          "folder-size"
+        ],
+        "path": "./",
+        "exact": true,
+        "reason": "the root holds the kit folder, its manifest and the repository files; this file is not a project config: it holds the form section that the kit form check reads when run from the root"
+      }
+    ],
+    "owners": [],
+    "otherOwner": "the author of the change"
+  }
+}
