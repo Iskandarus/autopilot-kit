@@ -76,6 +76,13 @@
       "paths": [
         "kit/.githooks/"
       ]
+    },
+    {
+      "name": "the limits the autopilot puts on its own agents",
+      "paths": [
+        "kit/scripts/autopilot/settings.json",
+        "kit/scripts/autopilot/shift/rounds.mjs"
+      ]
     }
   ],
   "hooksPath": ".githooks",
