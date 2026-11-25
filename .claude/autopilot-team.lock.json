@@ -1,0 +1,265 @@
+{
+  "creator": "22057a5cd786f744838a1b1dc65592e3a869a9c8",
+  "spec": {
+    "spec": 1,
+    "project": {
+      "name": "autopilot-kit",
+      "repository": "Iskandarus/autopilot-kit",
+      "summary": "The autopilot kit: the Node scripts, skills, git hooks and seed files that a project commits into its own tree to run the Claude Code autopilot (the steps of the task loop, the relay, the run reports and a repository form check), installed at a tag, kept by a lock of every file it wrote and moved to a newer tag with one command. The kit/ tree maps to a project's root, autopilot-kit.json says what a tag ships, and every release is a tag v<n>.",
+      "board": {
+        "owner": "Iskandarus",
+        "number": 16
+      }
+    },
+    "owner": {
+      "language": "Russian",
+      "level": "Developer",
+      "channel": "bot",
+      "merges": "The owner merges, squash only."
+    },
+    "service": {
+      "urlVariable": "AUTOPILOT_KIT_AUTOPILOT_URL",
+      "tokenVariable": "AUTOPILOT_KIT_AUTOPILOT_TOKEN"
+    },
+    "secretVariables": [],
+    "secretFiles": [],
+    "roles": {
+      "core": {
+        "folders": [
+          "kit/"
+        ],
+        "title": "Node engineer",
+        "description": "Works in kit/ on the autopilot kit",
+        "duties": "the kit's scripts and their tests, its skills, git hooks and seed files, and the manifest autopilot-kit.json",
+        "reason": "the kit is one tree of Node scripts that change together, so it has one writer",
+        "rules": [
+          "A kit file changes here, in kit/, and never in the copy installed at the root; a change to the layout of kit/ or to autopilot-kit.json changes the format every project reads and gets a release of its own.",
+          "A change arrives with its test beside the script it covers, as kit/scripts/**/*.test.mjs, and a new regression test is checked against the code as it was: undo the fix, watch it fail, put the fix back.",
+          "A test that makes folders in the temp folder imports kit/scripts/autopilot/test/support/temp.mjs or the sandbox before anything else and leaves the temp folder as it found it.",
+          "Tests stay offline and machine-independent: fakes stand in for GitHub and the autopilot service; a live check lives in kit/scripts/autopilot/live/, is run by name and says in its header what it needs.",
+          "Every text the autopilot sends the owner is a key of kit/scripts/autopilot/strings.ru.json; no Russian is typed into code.",
+          "The kit keeps no dependency: plain Node 22 ES modules and the standard library."
+        ],
+        "traps": [
+          "The root autopilot.config.json is read by the kit's tests and form check from the repository root, so a change to it is followed by the full suite.",
+          "The root scripts/ holds the kit installed at a tag for this repository's own autopilot: a fix made there is lost at the next update and belongs in kit/."
+        ]
+      },
+      "ops": {
+        "folders": [
+          "scripts/",
+          ".githooks/"
+        ],
+        "review": "lead",
+        "title": "ops engineer",
+        "description": "Works in scripts/ and .githooks/ on the installed kit",
+        "duties": "the kit installed at the root for this repository's own autopilot, moved to each new tag after a release, and the release tag itself",
+        "reason": "the autopilot of this repository runs from the kit installed at the root, which every release moves to the new tag",
+        "decisions": [
+          "lead"
+        ],
+        "rules": [
+          "The installed kit moves only with node scripts/autopilot/kit/kit.mjs update --ref <tag> and is never edited by hand; a change to a kit file goes to kit/.",
+          "A release tag v<n> is annotated and cut on main only after the tests and the form check are green and the owner said yes; a released tag is never moved."
+        ]
+      },
+      "docs": {
+        "folders": [
+          "docs/"
+        ],
+        "review": "lead",
+        "model": "haiku",
+        "title": "docs writer",
+        "description": "Works on README.md and docs/",
+        "duties": "README.md, the design notes and measurements under docs/ and the workflow docs",
+        "reason": "the owner's rules keep reasoning, measurements and history in docs/, never in the code or in CLAUDE.md",
+        "decisions": [
+          "lead"
+        ],
+        "rules": [
+          "Markdown prose is one paragraph per line, never wrapped by hand.",
+          "A doc says what a thing is and why it is so, never which task brought it."
+        ]
+      }
+    },
+    "deviceCheck": {
+      "kind": "none"
+    },
+    "checks": {
+      "always": [
+        {
+          "name": "node --test",
+          "run": [
+            "node",
+            "--test",
+            "kit/scripts/**/*.test.mjs"
+          ],
+          "ownTemp": true
+        }
+      ]
+    },
+    "testCases": {
+      "folders": [
+        "kit/scripts/**/*.test.mjs"
+      ]
+    },
+    "worktrees": {
+      "folder": "../wt",
+      "copy": []
+    },
+    "securityPaths": [
+      {
+        "name": "the service client of the kit",
+        "paths": [
+          "kit/scripts/autopilot/service/",
+          "kit/scripts/autopilot/owner/"
+        ]
+      },
+      {
+        "name": "the push of branches and the opening of pull requests",
+        "paths": [
+          "kit/scripts/autopilot/push/"
+        ]
+      },
+      {
+        "name": "the install and update of the kit into a project",
+        "paths": [
+          "kit/scripts/autopilot/kit/"
+        ]
+      },
+      {
+        "name": "the removal of worktrees and builds",
+        "paths": [
+          "kit/scripts/autopilot/parallel/clean/",
+          "kit/scripts/autopilot/parallel/worktrees.mjs"
+        ]
+      },
+      {
+        "name": "the git hooks the kit ships",
+        "paths": [
+          "kit/.githooks/"
+        ]
+      }
+    ],
+    "rules": [
+      {
+        "title": "No interface string in code",
+        "bullets": [
+          "Every text the autopilot sends the owner lives in `kit/scripts/autopilot/strings.ru.json`, the one file with non-keyboard characters; code names its key and never types the text."
+        ]
+      }
+    ],
+    "decisionFiles": [
+      "common",
+      "lead"
+    ],
+    "decisions": {
+      "common": [
+        "The team writes every question, card and report to the owner in Russian; everything in git stays English (owner, setup).",
+        "The kit keeps no dependency and no formatter or linter: plain Node 22 ES modules and the standard library (owner, setup).",
+        "Nothing a new worktree needs lies outside git, and the project has no secret variable or secret file besides the two service variables (owner, setup).",
+        "The team runs a live check of kit/scripts/autopilot/live/ by itself when a task touches it, after telling the owner which check runs and what it spends (owner, setup).",
+        "A live check that opens a window on the desktop runs only after the owner's yes (owner, setup).",
+        "A check that needs a real project runs on a copy of a neighbouring project's code under D:/tmp, without its team, and removes the copy when done (owner, setup).",
+        "The team never touches the other projects in D:/Programming, the VPS, the autopilot service or a released tag (owner, setup).",
+        "The full suite runs once per task, before the hand-back, holding cpu exclusive in the machine's shared resources file; while a task is in work only the test files the change touches run (creator, setup)."
+      ],
+      "lead": [
+        "The owner decides only the number and the time of a release; the team decides everything else (owner, setup).",
+        "The team cuts the release tag after the owner's yes (owner, setup).",
+        "At most two tasks run at once, and only independent ones with no files in common (owner, setup).",
+        "After its third round a task goes to the owner with a split into named parts or a named change of approach (owner, setup).",
+        "The owner hears of each finished task with a short report and the output of its checks, and sometimes tries the change in a project after the release (owner, setup).",
+        "While the owner is away the team goes on with every task that does not wait for an answer (owner, setup).",
+        "The only budget is the Claude Code plan, kept by the kit's limit thresholds, and the computer is loaded only as the machine's shared resources rules allow (owner, setup).",
+        "No tester for now: the offline tests and the live checks prove the kit (owner, setup).",
+        "The work is tracked on board 16 of Iskandarus, Autopilot Kit, and the autopilot of this repository runs on the owner's Windows computer (owner, setup)."
+      ]
+    },
+    "notTaken": [
+      {
+        "choice": "A tester on a throwaway project",
+        "reason": "the owner keeps the offline tests and the live checks as the proof of the kit for now"
+      },
+      {
+        "choice": "A formatter or a linter",
+        "reason": "the kit keeps no dependency, and either would bring a package manifest and its folder of packages"
+      },
+      {
+        "choice": "A role for .github/",
+        "reason": "its one workflow only runs the tests, and the owner does not rely on the checks that run on GitHub"
+      },
+      {
+        "choice": "A decisions file for the product's behaviour",
+        "reason": "the kit has no server and no app of its own, so common and lead hold its decisions"
+      }
+    ],
+    "firstTasks": [
+      {
+        "title": "Kit v7 carries no text of the project it came from",
+        "type": "enhancement"
+      },
+      {
+        "title": "Let a gate check name its time limit and end its whole tree on a timeout",
+        "type": "bug"
+      },
+      {
+        "title": "Steps that run checks and the relay's sessions run at below-normal priority",
+        "type": "enhancement"
+      },
+      {
+        "title": "A machine setting puts every project's worktrees outside the projects folder",
+        "type": "enhancement"
+      },
+      {
+        "title": "The bot's report caption lists only the tasks of the session it reports",
+        "type": "enhancement"
+      }
+    ],
+    "form": {
+      "maxCodePoint": 126,
+      "maxFileLines": 350,
+      "maxFilesPerFolder": 7,
+      "exemptions": [
+        {
+          "rules": [
+            "non-ascii"
+          ],
+          "path": "kit/scripts/autopilot/strings.ru.json",
+          "reason": "the Russian texts of the kit, kept in one data file so that no Russian is typed into code"
+        },
+        {
+          "rules": [
+            "folder-size"
+          ],
+          "path": "./",
+          "exact": true,
+          "reason": "the root holds the kit folder, its manifest, the installed kit and the repository files"
+        }
+      ]
+    }
+  },
+  "files": {
+    ".claude/CLAUDE.md": "8ff606ee3af21755817ce41850f8672f0dd8894444a404bac27832160297affa",
+    ".claude/agents/core.md": "8b9da3704d216f9d35c80ddaa9db6fcb65f13c3c9c1536f460e1d506c03feaab",
+    ".claude/agents/docs.md": "5f71c24a1747e2c0b73188802098058a408eb66a4dcc513b0fbf7df9e1d8ad68",
+    ".claude/agents/fixer.md": "2c5c38c11931494adf6bbaa09799b1c397210aa01ad23c8dc954b075c4636839",
+    ".claude/agents/ops.md": "558aac930a798e0a9c0e41ee36fb5362409ae704c8c942f5bebea248c5905c6a",
+    ".claude/agents/reviewer.md": "cb5e1fbd8797eb34ecab9c77be03713c5b22fc199a3fb3f9ae5be19cd0ffc1a4",
+    ".claude/agents/test-designer.md": "8b22922f465f8f2551c2e111063683c44db333e4b65c7d6f1ba80b07c8655359",
+    ".claude/settings.json": "fdea37e8a2ec1c9352770e233b74b8521d07bce223dbd7fb84d6a26ca10d3bc1",
+    ".github/ISSUE_TEMPLATE/bug.md": "edab271f37965e846ecb4e24b847e13adfa7112c2d4d49a27e9e067726a10ba5",
+    ".github/ISSUE_TEMPLATE/config.yml": "13064e7bea658e01e718b414fbb7b3b244f36411fe25ee2055c151f7b534547a",
+    ".github/ISSUE_TEMPLATE/task.md": "048867ea08c0a7b3f02230daa46846be5e1182583d7f79f5a4d28b6d22537f69",
+    ".github/pull_request_template.md": "623509f2fe572620048d1a3ad46272833c65857a3a28523a268b873c0ea5406e",
+    ".mcp.json": "c667296de34b59f2af4e62dbea1d13859fdc7b81b2486408724099a521946b0c",
+    "docs/ops/service.md": "dd5fa521137ea80ed87f7079d32e4bf9c9556afd44fdd6072d4be2816469e0fc",
+    "docs/workflow/autopilot.md": "b9f62bd88df8e949d8601c506b2b49bfeb862790815743962bb5199ff35591f2",
+    "docs/workflow/autopilot/failure-block.md": "7cefedf522853d877dee1f5537e15f0189c7d8a742c27543261d3f30ebf248bf",
+    "docs/workflow/autopilot/relay.md": "5e9348911032eb2bb0084ae1218fbb8c89e618f188c43a39f89a960fa81227b6",
+    "docs/workflow/autopilot/run-journal.md": "02fbf8d45dcfd57744a3763b4a2c049a16c3a5f1102693e8a3d7a7927e573194",
+    "docs/workflow/autopilot/testers.md": "6f5ede79c1531f6de3fa357d8329b7c6509f70e011ddd0647afe20fd1cfe3405",
+    "docs/workflow/team.md": "e11f554f7fb477caf4e631af35ed91212eadeec8f132421a96fd14f6912f957d",
+    "docs/workflow/test-cases.md": "04d4c845bd1c4f1364f2fa51cb639bed06e125699ec2c41922067fa0681d9119"
+  }
+}
