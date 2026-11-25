@@ -1,0 +1,117 @@
+// What the owner did in the bot, read from the service as events: each is carried out, and only then acknowledged.
+
+import { cleanTree } from '../gates.mjs';
+import { askedQuestion } from '../owner/ask.mjs';
+import { setThreshold } from '../parallel/limits.mjs';
+import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
+import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
+import { closeWorktree } from '../parallel/worktrees.mjs';
+import { logEvent } from '../run/events.mjs';
+import { run } from '../shell.mjs';
+import { clearPostedOf, handedOverFrom, openState, requestStop, setHandedOverFrom } from './state.mjs';
+
+export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
+
+function pullMain(root) {
+  const branch = run('git', ['branch', '--show-current'], { cwd: root });
+  if (!branch.ok || branch.stdout.trim() !== 'main' || !cleanTree(root)) return false;
+  return run('git', ['pull', '--ff-only'], { cwd: root }).ok;
+}
+
+async function keepOpen(context, event, issue) {
+  const step = handedOverFrom(context.stateDir, issue) === 'blocked' ? 'blocked' : 'todo';
+  await moveTaskOrFail(context, issue, step);
+  commentOnce(context.root, issue, `PR #${event.pr} is merged, and the issue stays open for the rest of its work.`, `event ${event.id}`);
+  return { stillOpen: true, status: step };
+}
+
+async function settle(context, event, issue, pull) {
+  if (!pull.issues.includes(issue) && issueState(context.root, issue).open) return keepOpen(context, event, issue);
+  const { agent } = await finishTask(context, issue);
+  setHandedOverFrom(context.stateDir, issue, null);
+  return agent.ok ? {} : { agent };
+}
+
+async function merge(context, event, report) {
+  const { ok, refusal, reason, sha } = event.data;
+  if (event.issue) clearPostedOf(context.stateDir, event.issue);
+  if (!ok && refusal !== 'merged') {
+    report.notMerged.push({ pr: event.pr, issue: event.issue, refusal, reason });
+    return;
+  }
+  const pull = closingPullRequest(context.root, event.pr);
+  const issue = event.issue ?? pull.issues[0] ?? null;
+  const pulled = pullMain(context.root);
+  const stuck = pull.branch ? closeWorktree(context.root, pull.branch) : null;
+  const settled = issue ? await settle(context, event, issue, pull) : {};
+  if (issue) logEvent(context.root, 'merged', { issue, pr: event.pr });
+  report.merged.push({ pr: event.pr, issue, sha: sha ?? null, pulled, ...(stuck ? { worktreeNotRemoved: stuck } : {}), ...settled, ...(ok ? {} : { mergedBefore: true }) });
+}
+
+async function sendBack(context, event) {
+  clearPostedOf(context.stateDir, event.issue);
+  addLabel(context.root, event.issue, REOPENED_LABEL);
+  await moveTaskOrFail(context, event.issue, 'todo');
+  commentOnce(context.root, event.issue, `Owner: send back (in Russian):\n\n${event.data.text}`, `event ${event.id}`);
+  logEvent(context.root, 'sent_back', { issue: event.issue });
+}
+
+async function answer(context, event, report) {
+  clearPostedOf(context.stateDir, event.issue);
+  await moveTaskOrFail(context, event.issue, 'todo');
+  const typed = event.data.kind ? event.data.kind === 'text' : (event.data.option ?? null) === null;
+  const heading = typed ? "Owner's answer (in Russian):" : "Owner's answer:";
+  commentOnce(context.root, event.issue, `${heading}\n\n${event.data.text}`, `event ${event.id}`);
+  logEvent(context.root, 'answered', { issue: event.issue });
+  const question = askedQuestion(context.root, event.issue);
+  report.answered.push({ issue: event.issue, answer: event.data.text, ...(question ? { question } : {}), decide: DECIDE });
+}
+
+async function skip(context, event, report) {
+  report.skipped.push({ issue: event.issue, pr: event.pr });
+}
+
+async function note(context, event, report) {
+  if (event.issue) commentOnce(context.root, event.issue, `Owner's note (in Russian):\n\n${event.data.text}`, `event ${event.id}`);
+  report.notes.push({ at: event.at, issue: event.issue, text: event.data.text });
+}
+
+async function stop(context, event) {
+  requestStop(context.stateDir, event.data.mode);
+}
+
+async function limit(context, event) {
+  setThreshold(event.data.percent, event.data.window ?? null);
+}
+
+const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
+
+export async function handleEvents(context) {
+  const report = { notes: [], merged: [], notMerged: [], answered: [], skipped: [], failed: [] };
+  let lastSeen = 0;
+  for (const event of await context.service.pendingEvents()) {
+    try {
+      const handler = HANDLERS[event.kind];
+      if (!handler) throw new Error(`Unknown event kind "${event.kind}".`);
+      await handler(context, event, report);
+      await context.service.ack(event.id);
+    } catch (error) {
+      report.failed.push({ id: event.id, kind: event.kind, issue: event.issue ?? null, reason: error.message.replace(/\s+/g, ' ').slice(0, 300) });
+    }
+    lastSeen = Math.max(lastSeen, event.id);
+  }
+  const state = openState(context.stateDir);
+  state.data.lastSeen = Math.max(state.data.lastSeen, lastSeen);
+  state.save();
+  return report;
+}
+
+export async function dropOldStops(context) {
+  let dropped = 0;
+  for (const event of await context.service.pendingEvents()) {
+    if (event.kind !== 'stop') continue;
+    await context.service.ack(event.id);
+    dropped += 1;
+  }
+  return dropped;
+}

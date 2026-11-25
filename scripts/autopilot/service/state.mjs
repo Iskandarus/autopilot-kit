@@ -1,0 +1,84 @@
+// What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, and the task a chat alone holds the main folder for.
+
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const STOP_FILES = { graceful: 'STOP', now: 'STOP_NOW' };
+
+export function openState(stateDir) {
+  const file = join(stateDir, 'service.json');
+  const data = { lastSeen: 0, limitsWarned: {}, handedOver: {}, posted: {} };
+  if (existsSync(file)) {
+    try {
+      Object.assign(data, JSON.parse(readFileSync(file, 'utf8')));
+    } catch {
+      rmSync(file, { force: true });
+    }
+  }
+  const save = () => {
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(file, JSON.stringify(data, null, 2));
+  };
+  return { data, save };
+}
+
+export function handedOverFrom(stateDir, issue) {
+  return openState(stateDir).data.handedOver[issue] ?? null;
+}
+
+export function setHandedOverFrom(stateDir, issue, step) {
+  const state = openState(stateDir);
+  if (step) state.data.handedOver[issue] = step;
+  else delete state.data.handedOver[issue];
+  state.save();
+}
+
+export function wasPosted(stateDir, key) {
+  return openState(stateDir).data.posted[key] === true;
+}
+
+export function markPosted(stateDir, key) {
+  const state = openState(stateDir);
+  state.data.posted[key] = true;
+  state.save();
+}
+
+export function clearPosted(stateDir, key) {
+  const state = openState(stateDir);
+  delete state.data.posted[key];
+  state.save();
+}
+
+export function clearPostedOf(stateDir, issue) {
+  const state = openState(stateDir);
+  for (const key of Object.keys(state.data.posted)) {
+    if (key.split(' ')[1] === String(issue)) delete state.data.posted[key];
+  }
+  state.save();
+}
+
+export function mainFolderTask(stateDir) {
+  return openState(stateDir).data.mainFolderTask ?? null;
+}
+
+export function setMainFolderTask(stateDir, task) {
+  const state = openState(stateDir);
+  if (task) state.data.mainFolderTask = task;
+  else delete state.data.mainFolderTask;
+  state.save();
+}
+
+export function requestStop(stateDir, mode) {
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(join(stateDir, STOP_FILES[mode] ?? STOP_FILES.graceful), new Date().toISOString());
+}
+
+export function clearStops(stateDir) {
+  for (const name of Object.values(STOP_FILES)) rmSync(join(stateDir, name), { force: true });
+}
+
+export function stopFile(stateDir) {
+  if (existsSync(join(stateDir, STOP_FILES.now))) return 'now';
+  if (existsSync(join(stateDir, STOP_FILES.graceful))) return 'graceful';
+  return null;
+}

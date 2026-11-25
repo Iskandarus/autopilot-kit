@@ -1,0 +1,62 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge*)",
+      "Bash(gh repo *)",
+      "Bash(gh api *)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main)",
+      "Bash(git push *:main *)",
+      "Bash(git push *main'*)",
+      "Bash(git push *main\"*)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(git push * +*)",
+      "Bash(git push * :*)",
+      "Bash(git push *--force)",
+      "Bash(git push *--force *)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push *--m*)",
+      "Bash(git push *--al*)",
+      "Bash(git push *--b*)",
+      "Bash(git push *--de*)",
+      "Bash(git push *--pru*)",
+      "Bash(git push -d*)",
+      "Bash(git push * -d)",
+      "Bash(git push * -d *)",
+      "Bash(git -* push)",
+      "Bash(git -* push *)",
+      "Bash(git *--no-ver*)",
+      "Bash(git *hooksPath*)",
+      "Bash(git *hookspath*)",
+      "Bash(git -c *)",
+      "Bash(git -* -c *)",
+      "Bash(git *--config-env*)",
+      "Bash(git config * *)",
+      "Bash(git -* config * *)",
+      "Bash(*GIT_CONFIG*)",
+      "Bash(git update-ref *)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean *)",
+      "Bash(git branch -D *)",
+      "Bash(git branch * -D *)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(rm -r -f *)",
+      "mcp__github__merge_pull_request",
+      "mcp__github__push_files",
+      "mcp__github__create_or_update_file",
+      "mcp__github__delete_file",
+      "mcp__github__update_pull_request_branch"
+    ]
+  },
+  "disabledMcpjsonServers": [
+    "roadmap"
+  ],
+  "statusLine": {
+    "type": "command",
+    "command": "node scripts/autopilot/parallel/limits.mjs"
+  }
+}

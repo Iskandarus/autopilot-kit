@@ -1,0 +1,87 @@
+// A task's status: the board is its source, and the task's roadmap row in the service carries a copy.
+
+import { clearPosted, setHandedOverFrom } from '../service/state.mjs';
+import { issueView } from './issues.mjs';
+import { NO_AGENT, roleOfBranch, trySetAgent } from './agent.mjs';
+import { STATUS, readCard, trySetStatus } from './project.mjs';
+
+export function stepOf(title) {
+  return Object.keys(STATUS).find((step) => STATUS[step] === title) ?? null;
+}
+
+async function tryRow(change) {
+  try {
+    return await change();
+  } catch (error) {
+    console.warn(`Roadmap row not changed: ${error.message}`);
+    return false;
+  }
+}
+
+const CLEARS_AGENT = ['readytest', 'done', 'cancelled'];
+
+export async function moveTask({ root, service }, number, step) {
+  const url = issueView(root, number).url;
+  const card = readCard(root, number);
+  const from = card?.status ?? '';
+  if (card?.archived) return { board: false, row: false, agent: null, archived: true, from };
+  const board = trySetStatus(root, url, STATUS[step]);
+  const row = await tryRow(() => service.setRowStatus(number, step));
+  const agent = CLEARS_AGENT.includes(step) ? trySetAgent(root, url, NO_AGENT) : null;
+  return { board, row, agent, from };
+}
+
+export function assignAgent({ root }, number, name) {
+  return trySetAgent(root, issueView(root, number).url, name);
+}
+
+export function assignBranchRole(context, number, branch) {
+  const role = roleOfBranch(branch);
+  return role ? { role, ...assignAgent(context, number, role) } : null;
+}
+
+export async function moveTaskOrFail(context, number, step) {
+  const moved = await moveTask(context, number, step);
+  if (!moved.board) throw new Error(`The card of issue ${number} did not move to ${STATUS[step]}.`);
+  return moved;
+}
+
+function boardStep(root, number) {
+  const card = readCard(root, number);
+  return card ? stepOf(card.status) : null;
+}
+
+/** Moves the task to the owner, remembering the column it left. */
+export async function handOver(context, number) {
+  const from = boardStep(context.root, number);
+  if (from !== 'owner') setHandedOverFrom(context.stateDir, number, from);
+  return moveTask(context, number, 'owner');
+}
+
+export async function handOverOrRetry(context, number, again, posted) {
+  const moved = await handOver(context, number);
+  if (moved.board) {
+    clearPosted(context.stateDir, posted);
+    return null;
+  }
+  return { ok: false, retry: true, reason: `The card of issue ${number} did not move to ${STATUS.owner}, and the owner has been told already. Call ${again} again; nothing is posted twice.` };
+}
+
+export async function finishTask({ root, service }, number) {
+  const url = issueView(root, number).url;
+  if (!trySetStatus(root, url, STATUS.done)) throw new Error(`The card of issue ${number} did not move to Done.`);
+  const agent = trySetAgent(root, url, NO_AGENT);
+  await tryRow(() => service.removeRow(number));
+  return { agent };
+}
+
+export async function syncRows(service, changes, closed) {
+  let changed = 0;
+  for (const { issue, status } of changes) {
+    if (await tryRow(() => service.setRowStatus(issue, status))) changed += 1;
+  }
+  for (const { issue } of closed) {
+    if (await tryRow(() => service.removeRow(issue))) changed += 1;
+  }
+  return changed;
+}

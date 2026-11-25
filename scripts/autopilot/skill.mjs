@@ -1,0 +1,327 @@
+#!/usr/bin/env node
+// The steps the /autopilot skill runs from the main chat, which manages several tasks at once, each in its own worktree.
+//   node scripts/autopilot/skill.mjs start
+//   node scripts/autopilot/skill.mjs next
+//   node scripts/autopilot/skill.mjs baseline
+//   node scripts/autopilot/skill.mjs begin <issue> <branch> [--here]
+//   node scripts/autopilot/skill.mjs qa-folder <desktop|mobile> <commit>
+//   node scripts/autopilot/skill.mjs clean [--yes]
+//   node scripts/autopilot/skill.mjs done-here
+//   node scripts/autopilot/skill.mjs status <issue> <backlog|todo|progress|review|readytest|test|blocked|cancelled> [--test-on <Desktop|Mobile|Both|none>]
+//   node scripts/autopilot/skill.mjs agent <issue> <a role or agent of autopilot.config.json|none>
+//   node scripts/autopilot/skill.mjs test-on <issue> [Desktop|Mobile|Both|none]
+//   node scripts/autopilot/skill.mjs test-take <desktop|mobile>
+//   node scripts/autopilot/skill.mjs test-done <desktop|mobile> <issue> <pass|fail>
+//   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
+//   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
+//   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
+//   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
+//   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
+//   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
+//   node scripts/autopilot/skill.mjs log <event> [json]
+//   node scripts/autopilot/skill.mjs decide <text> [--for <role,...>]
+//   node scripts/autopilot/skill.mjs wait [minutes]
+//   node scripts/autopilot/skill.mjs limit [5h|7d] [<percent 1 to 90>|reset]
+//   node scripts/autopilot/skill.mjs rate-limit
+//   node scripts/autopilot/skill.mjs stalled [minutes]
+//   node scripts/autopilot/skill.mjs recover
+//   node scripts/autopilot/skill.mjs cleanup <session id>
+//   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
+//   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
+//   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
+//   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
+//   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
+// What is specific to the project comes from autopilot.config.json at the root of the main folder; a file that does not fit stops every step with exit 2.
+// The owner and the roadmap are reached through the autopilot service at the address and with the token of the variables it names.
+// Every step prints one line of JSON for the chat to read; it carries "stop": "graceful" or "now" once the owner asked to stop.
+
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { baseline, baselineState } from './baseline.mjs';
+import { cleanTree } from './gates.mjs';
+import { askStep } from './owner/ask.mjs';
+import { readyStep } from './owner/ready.mjs';
+import { pushStep } from './push/step.mjs';
+import { markRows } from './parallel/rows/conflicts.mjs';
+import { commentOnce, setDependency } from './parallel/issues.mjs';
+import { hideCommentStep } from './parallel/links/hide-comment.mjs';
+import { subissueStep } from './parallel/links/subissue.mjs';
+import { rateLimitStep } from './parallel/graphql-limit/read.mjs';
+import { applyThresholdArgs, readLimits } from './parallel/limits.mjs';
+import { resetTexts } from './relay/limits/format.mjs';
+import { warnOfLowLimits } from './relay/limits/warn.mjs';
+import { NO_AGENT, agentOptions } from './parallel/agent.mjs';
+import { ensureBoard, finishWaiting } from './parallel/fields/board.mjs';
+import { assignTestOn, testOnFlag, testOnStep } from './parallel/fields/test-on.mjs';
+import { STATUS } from './parallel/project.mjs';
+import { queue } from './parallel/rows/queue.mjs';
+import { assignAgent, assignBranchRole, moveTask, syncRows } from './parallel/tasks.mjs';
+import { roundStep } from './shift/rounds.mjs';
+import { settledStep } from './shift/settled.mjs';
+import { openWorktree } from './parallel/worktrees.mjs';
+import { qaFolderStep } from './parallel/qa/folder.mjs';
+import { cleanStep } from './parallel/clean/step.mjs';
+import { cleanAfterSession, sessionBefore } from './parallel/clean/session.mjs';
+import { queueForTest } from './parallel/testing/cards.mjs';
+import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
+import { testersOfNext } from './parallel/testing/resume.mjs';
+import { testTakeStep } from './parallel/testing/take.mjs';
+import { cleanupStep } from './relay/clear/cleanup.mjs';
+import { RELAY_ENV } from './relay/session/run.mjs';
+import { handoffMissing } from './relay/handoff.mjs';
+import { recoverStep } from './relay/recover.mjs';
+import { stalledStep } from './relay/stalled.mjs';
+import { continueStep } from './run/continue.mjs';
+import { logEvent, logLimits, logStep } from './run/events.mjs';
+import { decideStep } from './run/decisions/decide.mjs';
+import { prepareDecisions } from './run/decisions/files.mjs';
+import { currentJournal, eventsPathOf, startJournal, writeTaskLines } from './run/journal.mjs';
+import { config, openProject } from './config/active.mjs';
+import { ConfigError } from './config/load.mjs';
+import { projectBlock } from './config/rules.mjs';
+import { LONG_POLL_SECONDS, connect, settingsFromEnvironment } from './service/api.mjs';
+import { dropOldStops, handleEvents } from './service/events.mjs';
+import { checkService } from './service/health.mjs';
+import { CHAT, lockText, renewChatLock, takeLock } from './service/lock.mjs';
+import { clearStops, openState, stopFile } from './service/state.mjs';
+import { text } from './service/texts.mjs';
+import { git, run } from './shell.mjs';
+import { mainFolderRefusal } from './solo/guard.mjs';
+import { beginHere, doneHere } from './solo/here.mjs';
+
+const DEFAULT_WAIT_MINUTES = 8;
+const STOP_CHECK_MS = 5000;
+const ARCHIVED_REASON = 'The card of this issue is archived, so nothing was changed. Bring it back with gh project item-archive --undo, or tell the owner.';
+const FAILS_WITH_EXIT = new Set(['rate-limit']);
+const STEP_STATUS = ['backlog', 'todo', 'progress', 'review', 'readytest', 'test', 'blocked', 'cancelled'];
+
+export function withStop({ stateDir }, value) {
+  const stop = value.stop ?? (stateDir ? stopFile(stateDir) : null);
+  return stop ? { ...value, stop } : value;
+}
+
+async function reportLimits(service) {
+  const { left, resets, low, thresholds, reason } = readLimits();
+  const why = low.length > 0 ? low.join('; ') : reason ?? null;
+  await service.reportLimits({ left, resets: resetTexts(resets, Date.now()), thresholds, reason: why ? why.slice(0, 500) : null }).catch(() => null);
+}
+
+function relayTookOver({ relay, stateDir }) {
+  if (relay) return null;
+  const held = renewChatLock(stateDir);
+  if (held.ok) return null;
+  return { ok: false, stop: 'now', reason: `Stopped: ${lockText(held.lock)}, so this chat acts on nothing more. Let the relay run, or stop it before running the autopilot in the editor chat again.` };
+}
+
+async function start(context) {
+  const { root, stateDir, service, relay } = context;
+  const held = mainFolderRefusal(root, stateDir);
+  if (held) return { ok: false, reason: held };
+  if (!relay) {
+    const locked = takeLock(stateDir, CHAT);
+    if (!locked.ok) return { ok: false, reason: `Not started: ${lockText(locked.lock)}. Let the relay finish, or stop it, before running the autopilot in the editor chat.` };
+    clearStops(stateDir);
+  }
+  const warnings = [];
+  const limits = readLimits();
+  if (!limits.known) warnings.push(`Plan limits unknown, so they are not checked: ${limits.reason}`);
+  if (config().hooksPath) git(['config', 'core.hooksPath', config().hooksPath], root);
+  if (!cleanTree(root)) warnings.push('The main folder has uncommitted changes: commit them on their branch first.');
+  if (!run('gh', ['auth', 'status'], { cwd: root }).ok) warnings.push('gh is not signed in.');
+  const device = config().deviceCheck;
+  if (device.kind === 'emulator' && !run('adb', ['devices'], { cwd: root }).stdout.includes(device.serial)) warnings.push(`${device.serial} is not running: device checks will fail.`);
+  const board = ensureBoard(root);
+  warnings.push(...board.warnings);
+  const checked = await checkService(service);
+  warnings.push(...checked.warnings);
+  if (checked.usable) {
+    if (!relay) await dropOldStops(context).catch((error) => warnings.push(`Old stop requests are not cleared: ${error.message}`));
+    await reportLimits(service);
+    const notice = await service.notify(text(relay ? 'startRelay' : 'startEditor'));
+    if (notice === 'missing') warnings.push('The service has no /api/notices yet, so notices do not reach the owner: redeploy it.');
+  }
+  const decisions = prepareDecisions(root);
+  const journal = startJournal(root);
+  const missing = handoffMissing(journal);
+  const before = sessionBefore(journal);
+  logEvent(root, 'session_start', process.env.CLAUDE_CODE_SESSION_ID ? { session: process.env.CLAUDE_CODE_SESSION_ID } : {}, journal);
+  logLimits(root, journal);
+  const cleaning = cleanAfterSession(context, before);
+  const ok = warnings.length === 0;
+  const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
+  if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
+  return { ok, warnings, ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+}
+
+function queueOrReason(root, rows) {
+  try {
+    return { listed: queue(root, rows) };
+  } catch (error) {
+    return { reason: `The issues of the roadmap rows are not readable: ${error.message.trim().split('\n').at(-1)}` };
+  }
+}
+
+async function next(context) {
+  const held = mainFolderRefusal(context.root, context.stateDir);
+  if (held) return { ok: false, stop: 'now', reason: held };
+  const taken = relayTookOver(context);
+  if (taken) return taken;
+  let owner;
+  try {
+    owner = await handleEvents(context);
+  } catch (error) {
+    return { ok: false, notes: [], reason: `The owner's events are not readable: ${error.message}` };
+  }
+  await reportLimits(context.service);
+  logLimits(context.root);
+  await warnOfLowLimits(context);
+  if (withStop(context, {}).stop) return owner;
+  const board = finishWaiting(context.root);
+  const valuesLeft = board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {};
+  const rows = await context.service.roadmap();
+  const testers = await testersOfNext(context, rows);
+  const { listed, reason } = queueOrReason(context.root, testers.requeued ? await context.service.roadmap() : rows);
+  if (!listed) return { ...owner, ok: false, reason, ...valuesLeft };
+  const { changes, ...lists } = listed;
+  await syncRows(context.service, changes, lists.removed);
+  const warnings = [...board.warnings, lists.warning, ...markRows(context.root, lists)].filter(Boolean);
+  return { ...lists, warning: warnings.length > 0 ? warnings.join(' ') : null, ...valuesLeft, ...testers, ...owner };
+}
+
+function takenFromBacklogNote(root, number) {
+  try {
+    commentOnce(root, number, 'Taken from Backlog by the autopilot because Todo had nothing to start.', 'taken-from-backlog');
+    return null;
+  } catch (error) {
+    return { ok: false, reason: error.message };
+  }
+}
+
+async function begin(context, [number, branch, ...flags]) {
+  if (!/^[1-9]\d*$/.test(number ?? '')) return { ok: false, reason: 'Name the issue by its number: begin <issue> <branch> [--here].' };
+  if (flags.some((flag) => flag !== '--here')) return { ok: false, reason: 'begin takes only --here after the branch.' };
+  if (flags.includes('--here')) return beginHere(context, number, branch);
+  const worktree = openWorktree(context.root, branch);
+  const journal = currentJournal(context.root);
+  if (journal) {
+    logEvent(context.root, 'begin', { issue: Number(number), branch, worktree: worktree.path }, journal);
+    writeTaskLines(journal, number, [`- branch: ${branch}`, `- worktree: ${worktree.path}`]);
+  }
+  const moved = await moveTask(context, number, 'progress');
+  if (moved.archived) return { ok: false, archived: true, reason: ARCHIVED_REASON, ...worktree };
+  const note = moved.from === STATUS.backlog ? takenFromBacklogNote(context.root, number) : null;
+  const agent = assignBranchRole(context, number, branch);
+  return { ok: true, ...worktree, ...(agent ? { agent } : {}), ...(note ? { comment: note } : {}) };
+}
+
+async function agent(context, [number, name]) {
+  const options = [...agentOptions(), NO_AGENT];
+  if (!options.includes(name)) return { ok: false, reason: `Agent is one of ${options.join(', ')}.` };
+  const set = assignAgent(context, number, name);
+  return set.ok ? { ok: true, agent: name } : { ok: false, reason: set.reason };
+}
+
+async function status(context, [number, name, ...flags]) {
+  if (!STEP_STATUS.includes(name)) return { ok: false, reason: `Status is one of ${STEP_STATUS.join(', ')}.` };
+  const testOn = testOnFlag(flags);
+  if (testOn.reason) return { ok: false, reason: testOn.reason };
+  if (name === 'readytest') return queueForTest(context, number, testOn.value);
+  const moved = await moveTask(context, number, name);
+  return { ok: moved.board, row: moved.row, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value) } : {}) };
+}
+
+async function wait(context, [minutes]) {
+  const taken = relayTookOver(context);
+  if (taken) return { ownerActed: false, ...taken };
+  const until = Date.now() + Number(minutes ?? DEFAULT_WAIT_MINUTES) * 60 * 1000;
+  const after = openState(context.stateDir).data.lastSeen;
+  while (Date.now() < until && stopFile(context.stateDir) !== 'now') {
+    const left = until - Date.now();
+    const seconds = Math.max(1, Math.min(LONG_POLL_SECONDS, Math.ceil(left / 1000)));
+    const slice = Math.min(left, context.stopCheckMs ?? STOP_CHECK_MS);
+    const poll = new AbortController();
+    const cut = setTimeout(() => { poll.abort(); }, slice);
+    try {
+      const events = await context.service.events({ after, wait: seconds, limit: 1, signal: poll.signal });
+      if (events.length > 0) return { ownerActed: true };
+    } catch {
+      if (!poll.signal.aborted) await new Promise((resolve) => { setTimeout(resolve, slice); });
+    } finally {
+      clearTimeout(cut);
+    }
+  }
+  return { ownerActed: false };
+}
+
+async function depend(context, [issue, blocker]) {
+  const number = (text) => /^[1-9]\d*$/.test(text ?? '');
+  if (!number(issue) || !number(blocker) || issue === blocker) return { ok: false, reason: 'Name two different issues: depend <issue> <blocking issue>.' };
+  return setDependency(context.root, issue, blocker);
+}
+
+async function limit(context, args) {
+  try {
+    if (args.length > 0) applyThresholdArgs(args);
+  } catch (error) {
+    return { ok: false, reason: error.message };
+  }
+  await reportLimits(context.service);
+  return { ok: true, ...readLimits() };
+}
+
+export const steps = {
+  start,
+  next,
+  baseline,
+  begin,
+  'qa-folder': async (context, args) => qaFolderStep(context, args),
+  clean: async (context, args) => cleanStep(context, args),
+  'done-here': async (context) => doneHere(context),
+  status,
+  agent,
+  'test-on': async (context, args) => testOnStep(context, args),
+  'test-take': async (context, args) => testTakeStep(context, args),
+  'test-done': async (context, args) => testDoneStep(context, args),
+  reopen: async (context, args) => reopenStep(context, args),
+  round: async (context, args) => roundStep(context, args),
+  push: async (context, args) => pushStep(context, args),
+  ready: async (context, args) => readyStep(context, args),
+  ask: async (context, args) => askStep(context, args),
+  log: async (context, args) => logStep(context, args),
+  decide: async (context, args) => decideStep(context, args),
+  wait,
+  limit,
+  'rate-limit': async (context) => rateLimitStep(context),
+  stalled: async (context, args) => stalledStep(context, args),
+  recover: async (context) => recoverStep(context),
+  cleanup: async (context, args) => cleanupStep(context, args),
+  depend,
+  subissue: async (context, args) => subissueStep(context, args),
+  'hide-comment': async (context, args) => hideCommentStep(context, args),
+  settled: async (context, args) => settledStep(context, args),
+  continue: async (context, args) => continueStep(context, args),
+};
+
+async function main() {
+  const [step, ...args] = process.argv.slice(2);
+  let context = { stateDir: '' };
+  const print = (value) => console.log(JSON.stringify(withStop(context, value)));
+  try {
+    const root = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
+    openProject(root);
+    context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), relay: process.env[RELAY_ENV] || null };
+    if (!steps[step]) {
+      print({ ok: false, reason: `Unknown step "${step}". Steps: ${Object.keys(steps).join(', ')}.` });
+      process.exitCode = 2;
+      return;
+    }
+    const value = await steps[step](context, args);
+    print(value);
+    if (value.ok === false && FAILS_WITH_EXIT.has(step)) process.exitCode = 1;
+  } catch (error) {
+    print({ ok: false, reason: error.message.slice(0, 800) });
+    process.exitCode = error instanceof ConfigError ? 2 : 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -1,0 +1,51 @@
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths and the secret files.
+
+import { folder, list, object, pattern, refuse, text } from './fields.mjs';
+
+const NAME = /^[a-z][a-z0-9-]*$/;
+const MODELS = ['haiku', 'sonnet', 'opus'];
+const REVIEWS = ['lead', 'reviewer'];
+
+function oneOf(value, field, allowed, fallback) {
+  if (value === undefined) return fallback;
+  if (!allowed.includes(value)) refuse(field, `must be ${allowed.slice(0, -1).join(', ')} or ${allowed.at(-1)}`);
+  return value;
+}
+
+export const ROLE_KEYS = ['model', 'review'];
+
+export const roleRules = (role, field) => ({
+  model: oneOf(role.model, `${field}.model`, MODELS, 'sonnet'),
+  review: oneOf(role.review, `${field}.review`, REVIEWS, 'reviewer'),
+});
+
+export function testers(value = {}, agents, roleNames, deviceKind) {
+  const owners = new Map();
+  return Object.fromEntries(Object.entries(object(value, 'testers')).map(([group, tester]) => {
+    const field = `testers.${group}`;
+    text(group, field, NAME);
+    if (roleNames.includes(group)) refuse(field, 'is also a role');
+    if (group === 'browser' && deviceKind !== 'browser') refuse(field, 'needs deviceCheck.kind browser');
+    object(tester, field, ['agent', 'description']);
+    text(tester.agent, `${field}.agent`);
+    if (!(tester.agent in agents)) refuse(`${field}.agent`, 'is not in agents');
+    if (owners.has(tester.agent)) refuse(`${field}.agent`, `repeats an agent of testers.${owners.get(tester.agent)}`);
+    owners.set(tester.agent, group);
+    return [group, { agent: tester.agent, description: text(tester.description, `${field}.description`) }];
+  }));
+}
+
+export const securityPaths = (value = []) => list(value, 'securityPaths', (item, field) => {
+  object(item, field, ['name', 'paths']);
+  return { name: text(item.name, `${field}.name`), paths: list(item.paths, `${field}.paths`, pattern) };
+}, { empty: true });
+
+export const secretFiles = (value = []) => list(value, 'secretFiles', folder, { empty: true });
+
+/** What `start` prints for the skill: the roles with their folders, model and review, the testers, the security paths and the secret files. */
+export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets }) => ({
+  roles: Object.fromEntries(Object.entries(roles).map(([name, { folders, model, review }]) => [name, { folders, model, review }])),
+  testers: groups,
+  securityPaths: security,
+  secretFiles: secrets,
+});

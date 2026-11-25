@@ -1,0 +1,25 @@
+// The page frame of the report: body, head, tiles, charts, task rows and the folded tables.
+
+export const LAYOUT = [
+  '*{box-sizing:border-box}',
+  'body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:1rem .75rem 2rem;background:var(--bg);color:var(--text);overflow-wrap:anywhere}',
+  'main{max-width:84rem;margin:0 auto}',
+  'h1{font-size:1.35rem;margin:0 0 .25rem}h2{font-size:1.1rem;margin:1.6rem 0 .6rem}h3{font-size:.95rem;margin:.9rem 0 .4rem}',
+  'a{color:var(--link)}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:2px}',
+  '.muted{color:var(--muted)}.note{color:var(--warn)}',
+  '.card,.tile,details{background:var(--card);border:1px solid var(--line);border-radius:.6rem}',
+  '.card{padding:.7rem .9rem}',
+  '.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:.6rem;margin:1rem 0}',
+  '.tile{padding:.6rem .8rem}.tile b{display:block;font-size:1.4rem;line-height:1.2}.tile span{color:var(--muted);font-size:.85rem}',
+  '.charts{display:grid;gap:.8rem}@media (min-width:48rem){.charts{display:block;columns:2;column-gap:.8rem}.charts>figure.card{break-inside:avoid;margin:0 0 .8rem}}figure.card{margin:0}figcaption{font-weight:600;margin-bottom:.4rem}.chart{width:100%;max-width:30rem;height:auto;display:block}',
+  '.chart text{font:16px system-ui,sans-serif}.chart .lbl{fill:var(--text)}.chart .val{fill:var(--muted)}.chart .hit{fill:transparent}.chart a:focus-visible .hit{stroke:var(--link);stroke-width:2}',
+  '.s1 .bar{fill:var(--s1)}.s2 .bar{fill:var(--s2)}.s3 .bar{fill:var(--s3)}.s4 .bar{fill:var(--s4)}',
+  '.chart .grid{stroke:var(--line);stroke-width:1}.chart .line{fill:none;stroke-width:2.5;stroke-linejoin:round}.chart .l1{stroke:var(--s1)}.chart .l2{stroke:var(--s2);stroke-dasharray:6 4}.chart .dot1{fill:var(--s1)}.chart .dot2{fill:var(--s2)}',
+  '.group-done{margin:.8rem 0}.count{color:var(--muted);font-weight:400}.group-done>summary{font-size:.95rem}details.more,details.group-done{margin:.4rem 0}',
+  'ul.rows{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}ul.rows li{padding:.6rem .8rem}',
+  '.rows .meta,.meta{color:var(--muted);font-size:.9rem}',
+  'li:target,details:target{outline:2px solid var(--link)}',
+  '.wide{overflow-x:auto}table{border-collapse:collapse;min-width:100%;margin:.4rem 0}',
+  'th,td{text-align:left;padding:.3rem .5rem;border-bottom:1px solid var(--line);white-space:nowrap}',
+  'dl{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margin:.4rem 0}dt{color:var(--muted)}dd{margin:0;font-weight:600}',
+].join('\n');
