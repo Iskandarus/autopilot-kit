@@ -2,20 +2,48 @@
   "repository": "Iskandarus/autopilot-kit",
   "project": {
     "owner": "Iskandarus",
-    "number": 1
+    "number": 16
   },
   "service": {
-    "urlVariable": "AUTOPILOT_API_URL",
-    "tokenVariable": "AUTOPILOT_API_TOKEN"
+    "urlVariable": "AUTOPILOT_KIT_AUTOPILOT_URL",
+    "tokenVariable": "AUTOPILOT_KIT_AUTOPILOT_TOKEN"
   },
+  "secretVariables": [],
   "roles": {
-    "ops": {
+    "core": {
       "folders": [
         "kit/"
       ],
-      "description": "Works in kit/ on the autopilot kit"
+      "description": "Works in kit/ on the autopilot kit",
+      "model": "sonnet",
+      "review": "reviewer"
+    },
+    "ops": {
+      "folders": [
+        "scripts/",
+        ".githooks/"
+      ],
+      "description": "Works in scripts/ and .githooks/ on the installed kit",
+      "model": "sonnet",
+      "review": "lead"
+    },
+    "docs": {
+      "folders": [
+        "docs/"
+      ],
+      "description": "Works on README.md and docs/",
+      "model": "haiku",
+      "review": "lead"
     }
   },
+  "agents": {
+    "test-designer": "Writes the test cases of an issue",
+    "fixer": "Fixes what a review found"
+  },
+  "decisionFiles": [
+    "common",
+    "lead"
+  ],
   "securityPaths": [
     {
       "name": "the service client of the kit",
@@ -23,8 +51,41 @@
         "kit/scripts/autopilot/service/",
         "kit/scripts/autopilot/owner/"
       ]
+    },
+    {
+      "name": "the push of branches and the opening of pull requests",
+      "paths": [
+        "kit/scripts/autopilot/push/"
+      ]
+    },
+    {
+      "name": "the install and update of the kit into a project",
+      "paths": [
+        "kit/scripts/autopilot/kit/"
+      ]
+    },
+    {
+      "name": "the removal of worktrees and builds",
+      "paths": [
+        "kit/scripts/autopilot/parallel/clean/",
+        "kit/scripts/autopilot/parallel/worktrees.mjs"
+      ]
+    },
+    {
+      "name": "the git hooks the kit ships",
+      "paths": [
+        "kit/.githooks/"
+      ]
+    },
+    {
+      "name": "the limits the autopilot puts on its own agents",
+      "paths": [
+        "kit/scripts/autopilot/settings.json",
+        "kit/scripts/autopilot/shift/rounds.mjs"
+      ]
     }
   ],
+  "hooksPath": ".githooks",
   "checks": {
     "form": {
       "name": "check-repo-form",
@@ -43,8 +104,10 @@
         ],
         "ownTemp": true
       }
-    ]
+    ],
+    "areas": []
   },
+  "dependencies": [],
   "testCases": {
     "folders": [
       "kit/scripts/**/*.test.mjs"
@@ -75,6 +138,34 @@
     "exemptions": [
       {
         "rules": [
+          "folder-size"
+        ],
+        "path": ".claude/agents/",
+        "reason": "Claude Code reads the subagents of a project only from this one folder"
+      },
+      {
+        "rules": [
+          "non-ascii"
+        ],
+        "path": "scripts/autopilot/strings.ru.json",
+        "reason": "the texts the autopilot kit sends the owner, kept in one data file so that none is typed into code"
+      },
+      {
+        "rules": [
+          "file-length"
+        ],
+        "path": ".claude/autopilot-team.lock.json",
+        "reason": "the team creator record holds the whole spec of the team in one file, which the creator writes and reads back"
+      },
+      {
+        "rules": [
+          "file-length"
+        ],
+        "path": "autopilot.config.json",
+        "reason": "the kit configuration of the team, one JSON file the creator writes and the kit reads, longer than the ceiling on a large project"
+      },
+      {
+        "rules": [
           "non-ascii"
         ],
         "path": "kit/scripts/autopilot/strings.ru.json",
@@ -86,10 +177,27 @@
         ],
         "path": "./",
         "exact": true,
-        "reason": "the root holds the kit folder, its manifest and the repository files; this file is not a project config: it holds the form section that the kit form check reads when run from the root"
+        "reason": "the root holds the kit folder, its manifest, the installed kit and the repository files"
       }
     ],
-    "owners": [],
+    "owners": [
+      {
+        "prefix": ".githooks/",
+        "owner": "the ops engineer"
+      },
+      {
+        "prefix": "scripts/",
+        "owner": "the ops engineer"
+      },
+      {
+        "prefix": "docs/",
+        "owner": "the docs writer"
+      },
+      {
+        "prefix": "kit/",
+        "owner": "the Node engineer"
+      }
+    ],
     "otherOwner": "the author of the change"
   }
 }

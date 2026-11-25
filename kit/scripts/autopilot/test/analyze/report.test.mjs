@@ -1,6 +1,6 @@
 import '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,12 +8,14 @@ import { promisify } from 'node:util';
 import { afterEach, beforeEach, test } from 'node:test';
 import { newestJournal } from '../../analyze/analyze.mjs';
 import { caption } from '../../analyze/report.mjs';
+import { loadConfig } from '../../config/load.mjs';
 import { text as ru } from '../../service/texts.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { SESSION, analyzeBuilt, buildRun } from './attribution-support.mjs';
 import { ANALYZER, analyzeRun, copyRun, PRICES } from './support.mjs';
 
 const run = promisify(execFile);
+const ANALYZED_SERVICE = loadConfig(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()).service;
 const CAPTION = [
   ru('captionHead', { run: '2026-10-16', handed: 2, merged: 1, limits: ru('captionLimits', { five: '18%', week: '3%' }), lead: '63%', unpriced: '' }),
   ru('captionTask5h', { key: 7401, share: 6.8 }),
@@ -35,7 +37,7 @@ afterEach(() => service.close());
 
 async function send(options) {
   const { journal, projects } = copyRun('basic', options);
-  const env = { ...process.env, AUTOPILOT_API_URL: service.url, AUTOPILOT_API_TOKEN: service.token };
+  const env = { ...process.env, [ANALYZED_SERVICE.urlVariable]: service.url, [ANALYZED_SERVICE.tokenVariable]: service.token };
   const { stdout } = await run(process.execPath, [ANALYZER, journal, '--send', '--prices', PRICES, '--projects', projects], { env });
   return { printed: JSON.parse(stdout), journal };
 }
