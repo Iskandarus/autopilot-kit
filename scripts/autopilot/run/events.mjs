@@ -1,0 +1,50 @@
+// Appends the events of a run to the log beside the journal; the Lead's judgments and the steps that know a fact. run_finished also clears the run's logs.
+
+import { appendFileSync } from 'node:fs';
+import { clearLogs } from '../relay/clear/logs.mjs';
+import { releaseChatLock } from '../service/lock.mjs';
+import { currentJournal, eventsPathOf, markFinished } from './journal.mjs';
+import { limitsData } from './limits.mjs';
+import { rotateJournal } from './rotate.mjs';
+
+export const JUDGMENT_EVENTS = [
+  'session_start', 'baseline', 'test_design', 'review', 'triage', 'qa', 'test_take', 'final_gate', 'conflict', 'escalation', 'user_wait', 'ticket_stopped', 'compaction', 'handoff', 'run_finished',
+];
+
+const SAMPLE_LIMITS_AFTER = ['handoff', 'run_finished'];
+
+function append(journal, event, data) {
+  appendFileSync(eventsPathOf(journal), `${JSON.stringify({ ...data, ts: new Date().toISOString(), event })}\n`);
+}
+
+export function logLimits(root, journal = currentJournal(root)) {
+  const data = journal ? limitsData() : null;
+  if (data) append(journal, 'limits', data);
+  return data !== null;
+}
+
+export function logEvent(root, event, data = {}, journal = currentJournal(root)) {
+  if (!journal) return false;
+  append(journal, event, data);
+  if (event === 'handoff') rotateJournal(journal);
+  if (SAMPLE_LIMITS_AFTER.includes(event)) logLimits(root, journal);
+  if (event === 'run_finished') markFinished(journal);
+  return true;
+}
+
+export function logStep({ root, stateDir, relay }, [name, text = '{}']) {
+  if (!JUDGMENT_EVENTS.includes(name)) return { ok: false, reason: `"${name}" is not an event. Events: ${JUDGMENT_EVENTS.join(', ')}.` };
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'The data is not valid JSON.' };
+  }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return { ok: false, reason: 'The data must be a JSON object.' };
+  const journal = currentJournal(root);
+  if (!logEvent(root, name, data, journal)) return { ok: false, reason: 'There is no run journal: run start first.' };
+  if (name !== 'run_finished') return { ok: true };
+  if (!relay && stateDir) releaseChatLock(stateDir);
+  const logs = clearLogs(root, journal);
+  return logs.ok ? { ok: true, logsRemoved: logs.removed.length, busy: logs.busy } : { ok: true, logsRefused: logs.reason };
+}

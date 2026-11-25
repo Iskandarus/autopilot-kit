@@ -1,0 +1,98 @@
+# Quality gates of the autopilot
+
+Read this when you design the tests of an issue, triage a finding or a QA bug, decide whether a task is done, classify a conflict or a failing test after a rebase, or write a question for the owner. The format of the cases is in [docs/workflow/test-cases.md](../../../../docs/workflow/test-cases.md).
+
+## The baseline
+
+`start` prints `baselineNeeded: true` when `origin/main` has not been found green yet. Run `node scripts/autopilot/skill.mjs baseline` in the background and hand out no task until it answers. It checks the main folder is clean and on `main`, pulls, and either skips a commit recorded green (`baselineGreen` in `.autopilot/service.json`) or runs the checks of `autopilot.config.json` (the form check, `checks.always` and the commands of `checks.areas`), with the output in `<git-common-dir>/autopilot/logs/baseline-<sha>.log`. `result: "pass"` or `"skipped"`: go on. `result: "fail"`: stop and report in the chat; the step has already told the owner. Failures that are known are accepted only by the owner's word.
+
+## Test design before `begin`
+
+An issue without a `## Test cases` section or a `Slug:` line is not started. A small task (The stages of the skill) is the exception: its author writes the cases first and you weigh them as below. Send any other to `test-designer`, several issues in one prompt when they are close, with the issue numbers and the main folder to read from. Use `sonnet`; use `opus` for a task that changes a path of `securityPaths` in the `project` block `start` prints (the list is in `autopilot.config.json`).
+
+Then you weigh the output:
+
+1. Read each case against the issue and the code. Drop a case that tests implementation, add one that a criterion needs, make the values concrete.
+2. Write the slug, the cases, Files / modules, Suggested model and dependencies into the issue body with `gh issue edit N --body-file <file>`, in the sections of `.github/ISSUE_TEMPLATE/task.md`.
+3. Set the dependencies as GitHub issue dependencies with `node scripts/autopilot/skill.mjs depend <issue> <blocking issue>`, never with `gh api` (the relay's deny list refuses it), and name them in the Dependencies section.
+4. Take the product questions of the output to the owner with `ask` before the task starts; the task waits, others go on.
+5. The branch is `<role>/<slug>`. The author is started with the model the issue suggests.
+
+An issue that already has cases and a slug goes straight to `begin`.
+
+## Triage of review findings and QA bugs
+
+Read the code at each finding or bug yourself; do not forward a claim you have not looked at. Decide one of:
+
+- **Fix:** it goes back to the author.
+- **Reject:** a one-line reason.
+- **Follow-up:** a new issue in Backlog, for something real but outside this task.
+- **Ask the owner:** a product decision, or a finding that contradicts a case.
+
+Post the findings and your decision on each as one pull request comment.
+
+QA bugs, from each tester's report; the verdict goes in with `test-done <group> N pass|fail`, and `reopen` waits until no tester is on the card:
+
+- A bug of a case or of an acceptance criterion: a fail, then `reopen N "<bugs>"` naming the case IDs, with both groups' reports when both failed.
+- A bug outside the cases but inside the criteria: add a new case with the next number to the issue body, a regression test first; a fail, then `reopen`.
+- A bug outside the task: a Backlog issue, and it does not hold this task, so alone it is a pass.
+- A bug that contradicts an agreed case, or a behaviour nothing defines: `ask`.
+
+## Rounds
+
+A round is any pass of a task back to an agent after its author's first hand-back of the work, whatever sent it back:
+
+| Kind | The pass |
+| --- | --- |
+| `review` | The author after a Lead review with a finding that needs understanding |
+| `fixer` | The `fixer` with mechanical findings |
+| `qa` | The author after `reopen`; `reopen` records it itself after `test-done` failures, one round for both groups |
+| `owner` | The author after the owner's send back or answer |
+| `conflict` | An agent after a rebase that conflicts or breaks a test; `test-take` records it itself for a card whose rebase conflicts |
+
+Record each with `node scripts/autopilot/skill.mjs round N <kind>` before the agent starts, except the two a step records. It writes a `round` event and the task's `rounds` line in the journal and prints the count; the analyzer counts the same events, so its report and the cap agree. The first author pass, the resume of a small task's author after it handed back its cases, a recovery brief for an agent that stopped before its hand-back, the reviewer and the testers are not rounds.
+
+After the third round the step refuses with `capped: true`. Then commit what is done, send it with `push N` and `ask`: what keeps coming back (the findings or bugs that return, and why the rounds did not settle them), and two kinds of option, splitting the task into parts you name or going on with a named change of approach, the one you recommend first. Only the owner's answer or send back after the latest round allows the next one, so every round after the third needs the owner again.
+
+## Done, before `ready`
+
+- Every case passes: the unit and integration tests by ID, the device cases in the testers' reports, each group's verdict recorded with `test-done`.
+- Every acceptance criterion has evidence.
+- The checks are green on a head that contains the current `origin/main`.
+- Every finding and bug is triaged.
+- No deviation or question is open.
+- The branch merges cleanly.
+- The pull request description carries the cases table and the "Done" list with every item ticked by you.
+
+`ready` refuses, in this order, after "not open" and "conflicts": a head without the current `origin/main`, an unticked `- [ ]` item in the description, a unit or integration case with no test named by its ID, and failing checks.
+
+## After a rebase
+
+A conflict or a newly failing test is classified before anything is changed:
+
+- **A bug of this task:** back to its author.
+- **A bug in code merged earlier:** a small fix in this round, said in the pull request; or a bug issue in Backlog and the task to Blocked.
+- **A brittle test:** the author fixes the test and keeps every expectation.
+- **A contradiction between requirements:** stop and ask the owner.
+
+An agreed case is never edited or skipped without the owner.
+
+## A failed step
+
+An agent's `Failure` block says what it could not do; read its `category`, not its prose, and look at `partial` and `state` yourself before acting:
+
+- `transient`: retry the step, at most twice with a short wait; when the agent died or keeps failing, start a fresh agent with a recovery brief built from `partial`, `state` and the Status of its task notes.
+- `validation`: the brief, a case or an input is wrong; fix the brief and send it back. A case changes only with the owner's word.
+- `permission` and `business`: never retried; `ask` the owner with the `alternatives` of the block, recommended first, or put the task in Blocked (Waiting for owner when the owner has to act).
+
+An empty result from a source the agent could not read is a failure and is never taken as "nothing found": a decisions folder with none of its files is a `permission` failure, and the brief's folder is the one to fix. Record the category in the `escalation` event, `log escalation '{"issue":N,"category":"permission"}'`; `retryable` follows from it and is not recorded.
+
+## Questions for the owner
+
+An `ask` must make sense to someone who has not followed the run:
+
+- Ask nothing that the decisions files already answer: read the Lead files first, and when `ask` refuses with entries in `decisions`, act on the one that answers the question; add `--decisions-read` only when none does.
+- Open with one or two sentences on the situation, and explain any term.
+- Give each option's consequence in the question text.
+- The recommended option goes first and ends with `(recommended)`; the step refuses the question otherwise and posts nothing.
+- Each button is under 60 characters.

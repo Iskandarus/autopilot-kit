@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Installs the autopilot kit into a project from a tag of its source, or updates it to another tag, keeping a lock of every kit file it wrote.
+
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { UndoFailed, applyPlan } from './apply.mjs';
+import { Refusal, git, refuse } from './git.mjs';
+import { lockProblems, planInstall, planUpdate } from './plan.mjs';
+import { LOCK_FILE, readLock } from './project.mjs';
+import { checkNames, readTag } from './source.mjs';
+
+const USAGE = [
+  'usage: node scripts/autopilot/kit/kit.mjs install --from <source> --ref <tag> [--project <folder>]',
+  '       node scripts/autopilot/kit/kit.mjs update --ref <tag> [--from <source>] [--project <folder>]',
+].join('\n');
+
+class UsageError extends Error {}
+
+function parse(argv) {
+  const [mode, ...rest] = argv;
+  if (mode !== 'install' && mode !== 'update') throw new UsageError(`unknown command ${mode ?? '(none)'}`);
+  const options = {};
+  for (let index = 0; index < rest.length; index += 2) {
+    const name = rest[index]?.replace(/^--/, '');
+    if (!['from', 'ref', 'project'].includes(name) || rest[index] === name || rest[index + 1] === undefined) throw new UsageError(`unknown or empty option ${rest[index]}`);
+    options[name] = rest[index + 1];
+  }
+  if (!options.ref) throw new UsageError('--ref <tag> is required');
+  if (mode === 'install' && !options.from) throw new UsageError('install needs --from <source>');
+  return { mode, ...options };
+}
+
+function projectRoot(folder) {
+  const top = git(['rev-parse', '--show-toplevel'], { cwd: folder });
+  return top.ok ? resolve(String(top.stdout).trim()) : folder;
+}
+
+const listed = (label, paths) => paths.map((path) => `${label} ${path}`);
+
+function summary(mode, lock, tag, report) {
+  if (mode === 'install') {
+    return [`installed ${tag}: ${report.written.length + report.replaced.length} kit files written, ${report.seeded.length} seeds written, ${report.kept.length} kept as the project's`, ...listed('replaced', report.replaced), ...listed('seeded', report.seeded)];
+  }
+  const { changed, added, removed, released } = report;
+  return [`updated ${lock.tag} -> ${tag}: ${changed.length} changed, ${added.length} added, ${removed.length} removed`, ...listed('changed', changed), ...listed('added', added), ...listed('removed', removed), ...listed('left to the project', released)];
+}
+
+/** The lines that say why a kit command stopped and whether it left the project as it was. */
+export function failureLines(mode, error) {
+  if (error instanceof Refusal) return [`kit: ${mode} refused, nothing changed:`, ...error.causes.map((cause) => `- ${cause}`)];
+  if (error instanceof UndoFailed) return [`kit: ${mode} failed and could not put everything back: ${error.cause.message}`, ...error.failed.map((step) => `- could not ${step}`)];
+  return [`kit: ${mode} failed and changed nothing: ${error.message}`];
+}
+
+/** Runs one kit command in `cwd` and answers its exit code with the lines it printed. */
+export function runKit(argv, cwd = process.cwd()) {
+  let command;
+  try {
+    command = parse(argv);
+  } catch (error) {
+    if (error instanceof UsageError) return { code: 2, out: [], err: [`kit: ${error.message}`, USAGE] };
+    throw error;
+  }
+  let staging = null;
+  try {
+    const folder = resolve(cwd, command.project ?? '.');
+    if (!existsSync(folder) || !statSync(folder).isDirectory()) refuse(`the project folder ${folder} does not exist`);
+    const root = projectRoot(folder);
+    const lock = readLock(root);
+    if (command.mode === 'update' && !lock) refuse(`no ${LOCK_FILE} in the project: run install first`);
+    const source = command.from ?? lock?.source;
+    checkNames(source, command.ref);
+    if (command.mode === 'install' && lock && (lock.tag !== command.ref || lock.source !== source)) refuse(`the kit is already installed at ${lock.tag} from ${lock.source}: run update`);
+    if (lock && lock.tag === command.ref && lock.source === source) {
+      const problems = lockProblems(root, lock);
+      if (problems.length > 0) throw new Refusal(problems);
+      return { code: 0, out: [`already at ${command.ref}`], err: [] };
+    }
+    staging = mkdtempSync(join(tmpdir(), 'autopilot-kit-'));
+    const fetched = readTag(source, command.ref, staging);
+    const plan = (command.mode === 'install' ? planInstall : planUpdate)(root, { source, tag: command.ref, fetched, lock });
+    const backups = join(staging, 'backups');
+    mkdirSync(backups);
+    applyPlan(root, plan, backups);
+    return { code: 0, out: summary(command.mode, lock, command.ref, plan.report), err: [] };
+  } catch (error) {
+    return { code: 1, out: [], err: failureLines(command.mode, error) };
+  } finally {
+    if (staging) rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const { code, out, err } = runKit(process.argv.slice(2));
+  if (out.length > 0) console.log(out.join('\n'));
+  if (err.length > 0) console.error(err.join('\n'));
+  process.exitCode = code;
+}

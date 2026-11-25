@@ -1,0 +1,96 @@
+// The project side of the kit: the files the project owns, the lock of what the kit wrote, and what is on disk and in git at a path.
+
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONFIG_FILE, ConfigError, loadConfig } from '../config/load.mjs';
+import { git, lines, refuse } from './git.mjs';
+import { pathProblem } from './manifest.mjs';
+import { sha256 } from './source.mjs';
+
+export const LOCK_FILE = 'autopilot-kit.lock.json';
+
+/** The record of the files the autopilot creator wrote, each with its hash; the record and every file it lists are the project's. */
+export const TEAM_RECORD = '.claude/autopilot-team.lock.json';
+
+const HASH = /^[0-9a-f]{64}$/;
+const COMMIT = /^[0-9a-f]{40,64}$/;
+
+function configuredFiles(root) {
+  if (!existsSync(join(root, CONFIG_FILE))) return [];
+  try {
+    const config = loadConfig(root);
+    return [...config.dependencies.flatMap((step) => step.files), ...config.worktrees.copy, ...Object.values(config.qa).flat().map((step) => step.missing)];
+  } catch (error) {
+    if (error instanceof ConfigError) refuse(error.message.replace(/\.$/, ''));
+    throw error;
+  }
+}
+
+/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, the lock, and the files the configuration names. */
+export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', '.claude/agents/', LOCK_FILE, ...configuredFiles(root)];
+
+/** The creator's team record and the paths it lists, or none when the project has no record. */
+export function teamRecordPaths(root) {
+  const file = join(root, TEAM_RECORD);
+  if (!existsSync(file)) return [];
+  let record;
+  try {
+    record = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    refuse(`${TEAM_RECORD} is not valid JSON`);
+  }
+  const files = record?.files;
+  if (files === null || typeof files !== 'object' || Array.isArray(files)) refuse(`${TEAM_RECORD} is not a record of the creator: it needs the files it wrote with their hashes`);
+  return [TEAM_RECORD, ...Object.keys(files)];
+}
+
+export function readLock(root) {
+  const file = join(root, LOCK_FILE);
+  if (!existsSync(file)) return null;
+  let lock;
+  try {
+    lock = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    refuse(`${LOCK_FILE} is not valid JSON`);
+  }
+  const files = lock?.files;
+  const valid = typeof lock?.source === 'string' && typeof lock.tag === 'string' && COMMIT.test(lock.commit ?? '') && typeof files === 'object' && files !== null && !Array.isArray(files) && Object.values(files).every((hash) => HASH.test(hash));
+  if (!valid) refuse(`${LOCK_FILE} is not a lock of the kit: it needs source, tag, commit and the hash of every file`);
+  const unsafe = Object.keys(files).find((path) => pathProblem(path));
+  if (unsafe) refuse(`${LOCK_FILE} names ${unsafe}, which ${pathProblem(unsafe)}`);
+  return lock;
+}
+
+export function lockBytes({ source, tag, commit, files }) {
+  const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return Buffer.from(`${JSON.stringify({ source, tag, commit, files: sorted }, null, 2)}\n`);
+}
+
+/** What is at `path`: `{kind: 'absent'}`, `{kind: 'file', bytes}` or `{kind: 'other'}` for a folder or a path under a file. */
+export function onDisk(root, path) {
+  const file = join(root, path);
+  try {
+    if (!statSync(file).isFile()) return { kind: 'other' };
+  } catch (error) {
+    return { kind: error.code === 'ENOENT' ? 'absent' : 'other' };
+  }
+  return { kind: 'file', bytes: readFileSync(file) };
+}
+
+/** Whether `bytes` are the content of `hash`, also when a checkout turned its line ends into CRLF. */
+export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(bytes.toString('latin1').replace(/\r\n/g, '\n'), 'latin1')) === hash);
+
+/** The paths git holds unchanged in the project, or an empty set when it is not a repository. */
+export function committedClean(root) {
+  const tracked = git(['ls-files', '-z'], { cwd: root });
+  const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all'], { cwd: root });
+  if (!tracked.ok || !status.ok) return new Set();
+  const clean = new Set(lines(tracked.stdout, '\0'));
+  const entries = lines(status.stdout, '\0');
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    clean.delete(entry.slice(3));
+    if (/^[RC]/.test(entry)) clean.delete(entries[(index += 1)]);
+  }
+  return clean;
+}
