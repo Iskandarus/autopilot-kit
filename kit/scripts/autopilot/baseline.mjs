@@ -1,6 +1,6 @@
 // The checks on origin/main in the main folder, run once per commit before any task is handed out.
 
-import { baselineChecks, cleanTree, logPath, runChecks } from './gates.mjs';
+import { baselineChecks, cleanTree, logPath, runGate } from './gates.mjs';
 import { logEvent } from './run/events.mjs';
 import { openState } from './service/state.mjs';
 import { text } from './service/texts.mjs';
@@ -27,14 +27,14 @@ export async function baseline({ root, stateDir, service }) {
   const state = openState(stateDir);
   if (state.data.baselineGreen === sha) return { ok: true, result: 'skipped', sha };
   const log = logPath(root, `baseline-${sha.slice(0, SHORT_SHA)}.log`);
-  const failures = runChecks(baselineChecks(root), log);
+  const { failures, timedOut } = runGate(baselineChecks(root), log);
   if (failures.length > 0) {
     const told = state.data.baselineRed === sha;
     state.data.baselineRed = sha;
     state.save();
     if (!told) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
     logEvent(root, 'baseline', { result: 'fail', sha });
-    return { ok: false, result: 'fail', sha, failures, log };
+    return { ok: false, result: 'fail', sha, failures, timedOut, log };
   }
   state.data.baselineGreen = sha;
   delete state.data.baselineRed;

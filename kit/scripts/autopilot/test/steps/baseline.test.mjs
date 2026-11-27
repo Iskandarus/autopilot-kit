@@ -139,3 +139,24 @@ test('baseline tells the owner again for a new red commit and forgets the red on
   assert.equal(after.baselineGreen, SHA);
   assert.equal(after.baselineRed, undefined);
 });
+
+test('TC-check-timeout-tree-05 baseline names a timed-out check among the failures and in timedOut', async () => {
+  github.timingOut.add('flutter test');
+
+  const result = await steps.baseline(context);
+
+  assert.equal(result.result, 'fail');
+  assert.deepEqual(result.failures, ['flutter test']);
+  assert.deepEqual(result.timedOut, ['flutter test']);
+  assert.match(readFileSync(result.log, 'utf8'), /=> flutter test timed out after 0 min \(limit 30 min\)\n/);
+});
+
+test('TC-check-timeout-tree-05 baseline answers timedOut [] for a check that fails with status 1', async () => {
+  github.failing.add('flutter test');
+
+  const result = await steps.baseline(context);
+
+  assert.equal(result.result, 'fail');
+  assert.deepEqual(result.failures, ['flutter test']);
+  assert.deepEqual(result.timedOut, []);
+});
