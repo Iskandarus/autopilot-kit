@@ -138,9 +138,6 @@ export function runGate(checks, log) {
   return { failures, timedOut };
 }
 
-/** The names of the checks that failed; an `ownTemp` check also fails on what it leaves in its temp folder. */
-export const runChecks = (checks, log) => runGate(checks, log).failures;
-
 export function checksPass(folder, pr, issue) {
   const checks = readyChecks(folder, pr.paths);
   const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);

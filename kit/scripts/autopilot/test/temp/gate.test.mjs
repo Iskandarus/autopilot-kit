@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { test } from 'node:test';
-import { runChecks, scriptChecks } from '../../gates.mjs';
+import { runGate, scriptChecks } from '../../gates.mjs';
 import { alive, checkFolders, releaseAndRemove } from './cleanup.mjs';
 
 const LEAVES = "import { mkdirSync } from 'node:fs';\nimport { tmpdir } from 'node:os';\nimport { join } from 'node:path';\nmkdirSync(join(tmpdir(), 'leak-abc'));\n";
@@ -20,7 +20,7 @@ function nodeTestsRunning(script) {
 test('TC-tests-clean-temp-03 the node test check fails on what its run leaves in its temp folder, and removes the folder', () => {
   const { check, log } = nodeTestsRunning(LEAVES);
 
-  const failures = runChecks([check], log);
+  const failures = runGate([check], log).failures;
 
   assert.deepEqual(failures, ['node --test']);
   assert.match(readFileSync(log, 'utf8'), /=> node --test passed, and left in its temp folder: leak-abc\n/);
@@ -42,7 +42,7 @@ test('TC-temp-gate-test-steady-01 TC-tests-clean-temp-03 a temp folder a process
   const before = checkFolders();
   const { check, log } = nodeTestsRunning(HOLDS);
 
-  const failures = runChecks([check], log);
+  const failures = runGate([check], log).failures;
 
   assert.deepEqual(failures, ['node --test']);
   const pid = Number(readFileSync(join(check.cwd, 'holder.pid'), 'utf8'));
@@ -57,7 +57,7 @@ test('TC-temp-gate-test-steady-02 TC-tests-clean-temp-03 the node test check pas
   const before = checkFolders();
   const { check, log } = nodeTestsRunning("console.log('nothing left');\n");
 
-  const failures = runChecks([check], log);
+  const failures = runGate([check], log).failures;
 
   assert.deepEqual(failures, []);
   assert.match(readFileSync(log, 'utf8'), /=> node --test passed\n/);
