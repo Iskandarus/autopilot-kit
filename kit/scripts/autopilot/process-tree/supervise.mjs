@@ -25,6 +25,11 @@ function endRunningTree() {
   if (child && !exited) endTree(child.pid);
 }
 
+process.on('uncaughtException', (error) => {
+  endRunningTree();
+  process.stderr.write(`the supervisor of the check failed: ${error.stack ?? error}\n`, () => process.exit(1));
+});
+
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => {
     endRunningTree();
@@ -32,10 +37,34 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
-const { command, args, timeoutMs, settleMs } = JSON.parse(process.argv[2]);
+const { command, args, timeoutMs, settleMs, keepBytes } = JSON.parse(process.argv[2]);
 
+/** The last `keepBytes` of a stream, and how many bytes before them were cut. */
+function tail() {
+  return { chunks: [], bytes: 0, cut: 0 };
+}
 
-const output = { stdout: '', stderr: '' };
+function keep(kept, chunk) {
+  kept.chunks.push(chunk);
+  kept.bytes += chunk.length;
+  while (kept.bytes - kept.chunks[0].length >= keepBytes) {
+    const dropped = kept.chunks.shift();
+    kept.bytes -= dropped.length;
+    kept.cut += dropped.length;
+  }
+  const over = kept.bytes - keepBytes;
+  if (over <= 0) return;
+  kept.chunks[0] = kept.chunks[0].subarray(over);
+  kept.bytes -= over;
+  kept.cut += over;
+}
+
+function textOf(kept, name) {
+  const text = Buffer.concat(kept.chunks).toString('utf8');
+  return kept.cut > 0 ? `[the first ${kept.cut} bytes of ${name} were cut, the last ${keepBytes} are kept]\n${text}` : text;
+}
+
+const output = { stdout: tail(), stderr: tail() };
 let timedOut = false;
 let durationMs = null;
 let finished = false;
@@ -45,19 +74,14 @@ child = spawn(command, args, { shell: onWindows, detached: !onWindows, stdio: ['
 const started = Date.now();
 if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
 
-for (const name of ['stdout', 'stderr']) {
-  child[name].setEncoding('utf8');
-  child[name].on('data', (chunk) => {
-    output[name] += chunk;
-  });
-}
+for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
 
 function finish(status, note) {
   if (finished) return;
   finished = true;
   clearTimeout(timer);
-  const stderr = `${output.stderr}${note ? `${note}\n` : ''}`;
-  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: output.stdout, stderr };
+  const stderr = `${textOf(output.stderr, 'stderr')}${note ? `${note}\n` : ''}`;
+  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: textOf(output.stdout, 'stdout'), stderr };
   process.stdout.write(JSON.stringify(outcome), () => process.exit(0));
 }
 
