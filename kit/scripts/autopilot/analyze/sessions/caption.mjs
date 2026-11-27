@@ -10,7 +10,7 @@ const REASONS = { batch: 'captionReasonBatch', nothing_left: 'captionReasonNothi
 const timeOf = (event) => Date.parse(event.ts);
 const rise = (value) => (value === null ? text('captionUnknownValue') : `+${value}%`);
 
-function spanOf(events, session) {
+export function spanOf(events, session) {
   const starts = events
     .filter((event) => event.event === 'session_start' && typeof event.session === 'string' && !Number.isNaN(timeOf(event)))
     .sort((a, b) => timeOf(a) - timeOf(b));
