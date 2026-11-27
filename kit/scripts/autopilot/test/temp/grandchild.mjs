@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 const POLL_MS = 25;
 
-export const GONE_BOUND_MS = 10000;
+const GONE_BOUND_MS = 10000;
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -11,8 +11,8 @@ function alive(pid) {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (error) {
-    return error.code === 'EPERM';
+  } catch {
+    return false;
   }
 }
 

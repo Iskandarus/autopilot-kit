@@ -114,28 +114,39 @@ test('TC-check-timeout-tree-07 a check that exits while a process it started hol
   }
 });
 
-function startGrandchild(folder, lifetimeMs) {
-  const code = `const { spawn } = require('node:child_process'); const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, ${lifetimeMs})'], { detached: true, stdio: 'ignore' }); child.unref(); console.log(child.pid);`;
+function startGrandchild(folder, body) {
+  const code = `const { spawn } = require('node:child_process'); const child = spawn(process.execPath, ['-e', ${JSON.stringify(body)}], { detached: true, stdio: 'ignore' }); child.unref(); console.log(child.pid);`;
   const pid = Number(spawnSync(process.execPath, ['-e', code], { encoding: 'utf8' }).stdout);
   writeFileSync(join(folder, 'grandchild.pid'), String(pid));
   return pid;
 }
 
+const LIVES_20_S = 'setTimeout(() => {}, 20000)';
+
+const EXIT_DELAY_MS = 400;
+
+function exitsAfterRelease(releaseFile) {
+  return `const fs = require('node:fs'); const watch = setInterval(() => { if (fs.existsSync(${JSON.stringify(releaseFile)})) { clearInterval(watch); setTimeout(() => process.exit(), ${EXIT_DELAY_MS}); } }, 10); setTimeout(() => process.exit(), 20000);`;
+}
+
 test('TC-gate-timeout-leftover-01 the end of a test waits until the killed grandchild is gone', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
-  const pid = startGrandchild(folder, 600);
+  const release = join(folder, 'release');
+  const pid = startGrandchild(folder, exitsAfterRelease(release));
   assert.doesNotThrow(() => process.kill(pid, 0));
+  const boundMs = 8000;
   const started = Date.now();
 
-  endGrandchild(folder, { kill() {}, boundMs: 5000 });
+  endGrandchild(folder, { kill: () => writeFileSync(release, ''), boundMs });
 
+  const elapsed = Date.now() - started;
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
-  assert.ok(Date.now() - started < 5000);
+  assert.ok(elapsed >= EXIT_DELAY_MS && elapsed < boundMs, `the wait took ${elapsed} ms`);
 });
 
 test('TC-gate-timeout-leftover-02 a grandchild still alive at the bound fails the test with its pid', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
-  const pid = startGrandchild(folder, 20000);
+  const pid = startGrandchild(folder, LIVES_20_S);
   try {
     const started = Date.now();
 
