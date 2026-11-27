@@ -26,7 +26,7 @@ drive(clock, new Promise(() => {})).catch((error) => {
 });
 `;
 
-test('TC-relay-test-drive-bound-01 drive gives up on a relay that never finishes, and its process exits', { timeout: CASE_TIMEOUT_MS }, async () => {
+test('TC-relay-tests-under-load-04 TC-relay-test-drive-bound-01 drive gives up on a relay that never finishes, and its process exits', { timeout: CASE_TIMEOUT_MS }, async () => {
   const failed = await run(process.execPath, ['--input-type=module', '-e', STUCK_RELAY], { timeout: CHILD_TIMEOUT_MS }).then(() => null, (error) => error);
 
   assert.ok(failed, 'the process of a stuck relay exited 0');
