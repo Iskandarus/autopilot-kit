@@ -131,13 +131,12 @@ function taskLine(key, task, metrics) {
   return text('captionTaskRun', { key, share: Math.round((task.runShare ?? 0) * 100) });
 }
 
-export function caption(metrics, opening = []) {
+export function caption(metrics, opening = [], sessionTasks = undefined) {
   const unpriced = metrics.unpriced.length > 0 ? text('captionUnpriced') : '';
   const runHead = text(opening.length > 0 ? 'captionRunHead' : 'captionHead', { run: metrics.run, handed: metrics.handed, merged: metrics.merged, limits: limitsText(metrics), lead: percent(metrics.leadShare), unpriced });
   const head = [...opening, runHead].join('\n');
-  const lines = Object.entries(metrics.tasks)
+  const lines = (sessionTasks ?? Object.entries(metrics.tasks).sort(bySize))
     .filter(([key]) => key !== UNASSIGNED)
-    .sort(bySize)
     .map(([key, task]) => taskLine(key, task, metrics));
   const kept = [];
   let length = head.length;

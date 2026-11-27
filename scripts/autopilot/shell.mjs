@@ -1,11 +1,14 @@
 // Runs git, gh and the checks; on Windows through the shell, so .cmd launchers resolve; gh goes to the configured repository.
+// With `endTree`, a command that runs out of time is ended with its whole process tree.
 
 import { spawnSync } from 'node:child_process';
 import { ghEnvironment } from './config/active.mjs';
+import { runEndingTree } from './process-tree/run.mjs';
 
 const onWindows = process.platform === 'win32';
 
 function spawn(command, args, options) {
+  if (options.endTree) return runEndingTree(command, args, options);
   const result = spawnSync(command, args, {
     cwd: options.cwd,
     input: options.input,

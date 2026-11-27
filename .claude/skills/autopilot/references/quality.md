@@ -6,6 +6,8 @@ Read this when you design the tests of an issue, triage a finding or a QA bug, d
 
 `start` prints `baselineNeeded: true` when `origin/main` has not been found green yet. Run `node scripts/autopilot/skill.mjs baseline` in the background and hand out no task until it answers. It checks the main folder is clean and on `main`, pulls, and either skips a commit recorded green (`baselineGreen` in `.autopilot/service.json`) or runs the checks of `autopilot.config.json` (the form check, `checks.always` and the commands of `checks.areas`), with the output in `<git-common-dir>/autopilot/logs/baseline-<sha>.log`. `result: "pass"` or `"skipped"`: go on. `result: "fail"`: stop and report in the chat; the step has already told the owner. Failures that are known are accepted only by the owner's word.
 
+Each check runs to its own time limit: `timeoutMinutes` on an entry of `checks.always` or of an area's `checks` names it in minutes, any number above 0 (`"timeoutMinutes": 60` for a suite that takes half an hour on a quiet machine), and a check that names none has 30 minutes. A check that runs out of time is ended with its whole process tree (by `taskkill /T /F` on its pid, or by its process group on a POSIX system) before the next check starts, and its log line gives the time it ran and its limit: `=> unit tests timed out after 30 min (limit 30 min)`. `taskkill /T` finds the tree by parent pids, so a process whose parent exited before the limit is not reached. The `fail` answer names such a check in `failures` and also in `timedOut` (`[]` when none timed out), so a slow or loaded machine reads apart from a red check: say which it was when you report.
+
 ## Test design before `begin`
 
 An issue without a `## Test cases` section or a `Slug:` line is not started. A small task (The stages of the skill) is the exception: its author writes the cases first and you weigh them as below. Send any other to `test-designer`, several issues in one prompt when they are close, with the issue numbers and the main folder to read from. Use `sonnet`; use `opus` for a task that changes a path of `securityPaths` in the `project` block `start` prints (the list is in `autopilot.config.json`).
@@ -64,7 +66,7 @@ After the third round the step refuses with `capped: true`. Then commit what is 
 - The branch merges cleanly.
 - The pull request description carries the cases table and the "Done" list with every item ticked by you.
 
-`ready` refuses, in this order, after "not open" and "conflicts": a head without the current `origin/main`, an unticked `- [ ]` item in the description, a unit or integration case with no test named by its ID, and failing checks.
+`ready` refuses, in this order, after "not open" and "conflicts": a head without the current `origin/main`, an unticked `- [ ]` item in the description, a unit or integration case with no test named by its ID, and failing checks. The refusal for failing checks marks a check that ran out of its time limit with `(timed out)` and carries `timedOut`, the names of those checks (`[]` when every failed check ended by itself); the limits are those of the baseline above.
 
 ## After a rebase
 
