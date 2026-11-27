@@ -20,7 +20,7 @@ function endTree(pid) {
   } catch {}
 }
 
-/** Ends the tree of a check that has not exited; the pid of one that has may already belong to another process. */
+/** Ends the tree of the check while it has not exited. */
 function endRunningTree() {
   if (child && !exited) endTree(child.pid);
 }
@@ -60,7 +60,10 @@ function keep(kept, chunk) {
 }
 
 function textOf(kept, name) {
-  const text = Buffer.concat(kept.chunks).toString('utf8');
+  const buffer = Buffer.concat(kept.chunks);
+  let start = 0;
+  while (kept.cut > 0 && start < 3 && (buffer[start] & 0xc0) === 0x80) start += 1;
+  const text = buffer.subarray(start).toString('utf8');
   return kept.cut > 0 ? `[the first ${kept.cut} bytes of ${name} were cut, the last ${keepBytes} are kept]\n${text}` : text;
 }
 

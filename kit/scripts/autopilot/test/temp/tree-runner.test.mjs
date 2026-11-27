@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { runEndingTree } from '../../process-tree/run.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('../../process-tree/supervise.mjs', import.meta.url));
 
@@ -26,9 +25,10 @@ function grandchildPid(folder) {
 test('the runner keeps the last bytes of a stream past its cap, with a line saying how much was cut', () => {
   const folder = folderWith({ 'loud.mjs': "for (let i = 0; i < 50; i += 1) process.stdout.write('a'.repeat(100));\nprocess.stdout.write('END');\nprocess.stderr.write('quiet');\n" });
 
-  const result = runEndingTree('node', ['loud.mjs'], { cwd: folder, timeoutMs: 30000, keepBytes: 1000 });
+  const supervised = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify({ command: 'node', args: ['loud.mjs'], timeoutMs: 30000, settleMs: 2000, keepBytes: 1000 })], { cwd: folder, encoding: 'utf8', windowsHide: true });
+  const result = JSON.parse(supervised.stdout);
 
-  assert.equal(result.ok, true);
+  assert.equal(result.status === 0 && !result.timedOut, true);
   assert.equal(result.stdout, `[the first 4003 bytes of stdout were cut, the last 1000 are kept]\n${'a'.repeat(997)}END`);
   assert.equal(result.stderr, 'quiet');
 });

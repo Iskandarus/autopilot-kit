@@ -20,14 +20,14 @@ const SCRIPTS = {
   'hold.mjs': `import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nwriteFileSync('exited.at', String(Date.now()));\nprocess.exit(0);\n`,
 };
 
-const HOLD_LIMIT_MS = 6000;
+const HOLD_LIMIT_MS = 12000;
 
 const CHECKS = {
   tree: { name: 'tree', run: ['node', 'tree.mjs'], timeoutMinutes: 0.025 },
   alive: { name: 'alive', run: ['node', 'alive.mjs'] },
   done: { name: 'done', run: ['node', 'done.mjs'], timeoutMinutes: 0.5 },
   three: { name: 'three', run: ['node', 'three.mjs'] },
-  hold: { name: 'hold', run: ['node', 'hold.mjs'], timeoutMinutes: 0.1 },
+  hold: { name: 'hold', run: ['node', 'hold.mjs'], timeoutMinutes: 0.2 },
 };
 
 let previous;

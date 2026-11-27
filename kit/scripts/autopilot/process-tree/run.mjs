@@ -19,8 +19,8 @@ function unreadable(result) {
 }
 
 /** The answer of shell.mjs's `run`, with `durationMs`; no process of the command is left when it answers a timeout. */
-export function runEndingTree(command, args, { cwd, env, timeoutMs, keepBytes = KEEP_BYTES } = {}) {
-  const result = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify({ command, args, timeoutMs, settleMs: SETTLE_MS, keepBytes })], {
+export function runEndingTree(command, args, { cwd, env, timeoutMs } = {}) {
+  const result = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify({ command, args, timeoutMs, settleMs: SETTLE_MS, keepBytes: KEEP_BYTES })], {
     cwd,
     env,
     encoding: 'utf8',
