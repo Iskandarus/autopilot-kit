@@ -16,6 +16,8 @@ import { keep, readKept, withLive } from './read/kept.mjs';
 import { computeMetrics } from './metrics.mjs';
 import { DEFAULT_PRICES, loadPrices } from './prices.mjs';
 import { sessionLines } from './sessions/caption.mjs';
+import { sessionTasks } from './sessions/tasks.mjs';
+import { attribute } from './attribute/attribute.mjs';
 import { caption, htmlReport, markdownReport } from './report.mjs';
 import { fetchTitles, ghTitles } from './html/titles.mjs';
 import { readSubagents, readTranscript } from './read/transcripts.mjs';
@@ -84,18 +86,21 @@ export function measure(journalPath, { prices = DEFAULT_PRICES, projects } = {})
   keep(stem, kept);
   const skippedLines = skippedEvents + [...leads, ...subagents].reduce((total, transcript) => total + transcript.skippedLines, 0);
   const run = basename(stem).match(/^run-(\d{4}-\d{2}-\d{2})/)?.[1] ?? basename(stem);
-  const computed = computeMetrics({ run, tasks: journal.tasks, events, sources, leads, subagents, prices: loadPrices(prices), skippedLines });
-  return { stem, events, metrics: { ...computed, missingSessions: missing } };
+  const priced = loadPrices(prices);
+  const computed = computeMetrics({ run, tasks: journal.tasks, events, sources, leads, subagents, prices: priced, skippedLines });
+  const agents = attribute(subagents, { tasks: journal.tasks, events, sources });
+  return { stem, events, metrics: { ...computed, missingSessions: missing }, work: { leads, agents, prices: priced } };
 }
 
 export const issuesOf = (metrics) => Object.keys(metrics.tasks).filter((key) => /^[0-9]+$/.test(key));
 
-export function render({ stem, events, metrics }, { session, titles = {} } = {}) {
+export function render({ stem, events, metrics, work }, { session, titles = {} } = {}) {
   const files = { metrics: `${stem}.metrics.json`, html: `${stem}.report.html`, md: `${stem}.report.md` };
   writeFileSync(files.metrics, `${JSON.stringify(metrics, null, 2)}\n`);
   writeFileSync(files.html, htmlReport(metrics, { titles }));
   writeFileSync(files.md, markdownReport(metrics));
-  return { metrics, files, caption: caption(metrics, session === undefined ? [] : sessionLines(events, session)) };
+  if (session === undefined) return { metrics, files, caption: caption(metrics) };
+  return { metrics, files, caption: caption(metrics, sessionLines(events, session), sessionTasks(events, session, work)) };
 }
 
 export function analyze(journalPath, { prices, projects, session, titles } = {}) {

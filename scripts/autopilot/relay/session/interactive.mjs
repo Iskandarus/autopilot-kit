@@ -2,6 +2,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectName } from '../../config/active.mjs';
 import { mainFolderOf } from '../../analyze/read/folders.mjs';
 import { runFolder } from '../../run/journal.mjs';
 import { endOfExit } from '../ends/classify.mjs';
@@ -19,7 +20,7 @@ export const TURN_END_GRACE_MS = 30 * 1000;
 export const NO_TRANSCRIPT = 'no transcript appeared within 2 minutes of its start';
 const DROPPED = ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_PID'];
 
-export const windowName = ({ number, kind, id }) => `TGRM relay ${number} ${kind} ${id.slice(0, 8)}`;
+export const windowName = ({ number, kind, id }) => `${projectName()} relay ${number} ${kind} ${id.slice(0, 8)}`;
 
 export const interactiveEnv = (env) => Object.fromEntries(Object.entries(env).filter(([name]) => !DROPPED.includes(name.toUpperCase())));
 
