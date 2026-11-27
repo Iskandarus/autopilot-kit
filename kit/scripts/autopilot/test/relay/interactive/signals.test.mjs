@@ -63,7 +63,7 @@ for (const [signal, holds] of [['SIGINT', true], ['SIGBREAK', true], ['SIGHUP', 
 
     assert.equal(next, 0);
     assert.equal(host.opened.length, 2);
-    assert.equal(host.opened[1].title, 'TGRM relay 1 recover bbbbbbbb');
+    assert.equal(host.opened[1].title, 'example-project relay 1 recover bbbbbbbb');
     assert.match(readFileSync(promptFileOf(runs, SECOND), 'utf8'), new RegExp(`The last session was cut: it was stopped with the relay \\(${signal}\\)\\.`));
   });
 }

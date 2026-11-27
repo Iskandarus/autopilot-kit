@@ -13,7 +13,7 @@ const NEW = 'dddddddd-4444-4444-8444-444444444444';
 const at = (minute) => `2026-10-26T10:${String(minute).padStart(2, '0')}:00.0000000Z`;
 const RECORD = { id: OLD, host: { pid: 30, created: at(0) }, claude: { pid: 31, created: at(1) } };
 const LEFT_OVER = [
-  { pid: 31, ppid: 30, name: 'claude.exe', commandLine: `claude --remote-control "TGRM relay 1 start cccccccc" --session-id ${OLD}`, created: at(1) },
+  { pid: 31, ppid: 30, name: 'claude.exe', commandLine: `claude --remote-control "example-project relay 1 start cccccccc" --session-id ${OLD}`, created: at(1) },
   { pid: 32, ppid: 31, name: 'conhost.exe', commandLine: '', created: at(1) },
   { pid: 33, ppid: 31, name: 'bash.exe', commandLine: 'bash -c "sleep 600"', created: at(2) },
   { pid: 34, ppid: 31, name: 'node.exe', commandLine: 'reused id of an older parent', created: at(0) },

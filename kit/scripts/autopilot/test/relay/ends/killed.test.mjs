@@ -27,7 +27,7 @@ test('TC-relay-session-ends-03 a window killed after its last turn or inside a r
 
   assert.equal(harness.host.opened.length, 3);
   for (const id of [FIRST, SECOND_ID, THIRD]) assert.equal(sessionLine(logged, id).cut, WHY);
-  assert.deepEqual(harness.host.opened.map((window) => window.title.split(' ').slice(0, 4).join(' ')), ['TGRM relay 1 start', 'TGRM relay 2 recover', 'TGRM relay 3 recover']);
+  assert.deepEqual(harness.host.opened.map((window) => window.title.split(' ').slice(0, 4).join(' ')), ['example-project relay 1 start', 'example-project relay 2 recover', 'example-project relay 3 recover']);
   for (const id of [SECOND_ID, THIRD]) assert.match(promptOf(harness, id), /\nThe last session was cut: it exited with code 1 without its closing line\.\n/);
   assert.equal(harness.counter.polls, 0);
   assert.equal(logged.some((entry) => entry.event === 'waiting'), false);

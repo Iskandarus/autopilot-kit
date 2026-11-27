@@ -19,7 +19,7 @@ const SKILL = fileURLToPath(new URL('../../skill.mjs', import.meta.url));
 const RELAY = fileURLToPath(new URL('../../relay.mjs', import.meta.url));
 const ANALYZE = fileURLToPath(new URL('../../analyze/analyze.mjs', import.meta.url));
 const SANDBOX_TOKEN = 'k-sb-9f3c1e';
-const TGRM_TOKEN = 'k-tgrm-77d0a2';
+const PROJECT_TOKEN = 'k-example-77d0a2';
 const LITERAL = 'k-sb-literal-5b8e44';
 
 let service;
@@ -63,7 +63,7 @@ const holds = (line, value) => new RegExp(`(?<![\\w-])${escaped(value)}(?![\\w-]
 for (const [name, raw, field] of EXAMPLES) {
   test(`TC-autopilot-project-config-03 ${name}: every step exits 2 with one line naming the file${field ? ` and ${field}` : ''}, no value, and no request`, () => {
     const ghLog = join(mkdtempSync(join(tmpdir(), 'config-gh-')), 'gh.log');
-    const extra = { AUTOPILOT_SANDBOX_URL: service.url, AUTOPILOT_SANDBOX_TOKEN: SANDBOX_TOKEN, AUTOPILOT_API_URL: service.url, AUTOPILOT_API_TOKEN: TGRM_TOKEN, FAKE_GH_LOG: ghLog, NODE_NO_WARNINGS: '1' };
+    const extra = { AUTOPILOT_SANDBOX_URL: service.url, AUTOPILOT_SANDBOX_TOKEN: SANDBOX_TOKEN, AUTOPILOT_API_URL: service.url, AUTOPILOT_API_TOKEN: PROJECT_TOKEN, FAKE_GH_LOG: ghLog, NODE_NO_WARNINGS: '1' };
     const { cwd, env } = childEnvironment(extra, { config: raw === null ? null : JSON.stringify(raw) });
     const values = [...leaves(raw ?? {}), ...leaves(extra), LITERAL].filter((value) => value.length >= 3);
 
@@ -87,13 +87,13 @@ test('TC-autopilot-project-config-03 a token variable that is not set makes star
   const folder = mainFolder();
   writeConfig(folder.root, sandboxConfig());
   useConfig(loadConfig(folder.root));
-  const settings = settingsFromEnvironment({ AUTOPILOT_SANDBOX_URL: service.url, AUTOPILOT_API_TOKEN: TGRM_TOKEN });
+  const settings = settingsFromEnvironment({ AUTOPILOT_SANDBOX_URL: service.url, AUTOPILOT_API_TOKEN: PROJECT_TOKEN });
 
   const result = await steps.start({ ...folder, service: connect(settings) });
 
   assert.ok(result.warnings.includes('AUTOPILOT_SANDBOX_TOKEN is not set: the owner gets no cards and the roadmap is not readable.'), result.warnings.join(' | '));
   const printed = JSON.stringify(result);
-  assert.ok(!printed.includes(TGRM_TOKEN));
+  assert.ok(!printed.includes(PROJECT_TOKEN));
   assert.ok(!printed.includes(service.url));
   assert.deepEqual(service.state.requests, []);
 });

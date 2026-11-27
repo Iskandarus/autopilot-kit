@@ -49,7 +49,7 @@ test('TC-relay-remote-control-01 with interactive each session opens one named w
   const code = await drive(harness.sessionClock, harness.start({ out, env }));
 
   assert.equal(code, 0);
-  assert.deepEqual(host.opened.map((window) => window.title), ['TGRM relay 1 start aaaaaaaa', 'TGRM relay 2 continue bbbbbbbb']);
+  assert.deepEqual(host.opened.map((window) => window.title), ['example-project relay 1 start aaaaaaaa', 'example-project relay 2 continue bbbbbbbb']);
   assert.deepEqual(host.opened.map((window) => window.cwd), [root, root]);
   const prompts = ['/autopilot batch=3 start', `/autopilot batch=3 continue from the journal ${journal}`];
   host.opened.forEach((window, index) => {

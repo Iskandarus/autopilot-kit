@@ -111,7 +111,7 @@ test('with no journal argument the analyzer takes the newest journal of the auto
 });
 
 const limits = (five) => ({ event: 'limits', used: { '5h': five, '7d': 1 }, resets: { '5h': 1000, '7d': 5000 } });
-const worker = (id, role, rest = {}) => ({ id, role, prompt: 'Issue 7601: do the work.', folders: { 'd:/programming/main': 1 }, ...rest });
+const worker = (id, role, rest = {}) => ({ id, role, prompt: 'Issue 7601: do the work.', folders: { 'C:/work/main': 1 }, ...rest });
 
 test('TC-roles-only-01 the report lists a general-purpose agent with its task, description and shares', () => {
   const run = buildRun({

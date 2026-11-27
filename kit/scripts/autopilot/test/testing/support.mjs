@@ -56,7 +56,7 @@ export function testerRepos(issues) {
   writeFileSync(events, line({ ts: SESSION_START, event: 'session_start' }));
   const worktrees = {};
   for (const issue of issues) {
-    const worktree = join(base, 'tgrm-wt', branchOf(issue).replace(/\//g, '-'));
+    const worktree = join(base, 'example-wt', branchOf(issue).replace(/\//g, '-'));
     gitIn(root, 'worktree', 'add', '-q', '--no-track', '-b', branchOf(issue), worktree, 'origin/main');
     commitIn(worktree, fileOf(issue), 'task line\n', `Change the file of ${issue}`);
     appendFileSync(events, line({ ts: SESSION_START, event: 'begin', issue, branch: branchOf(issue), worktree }));

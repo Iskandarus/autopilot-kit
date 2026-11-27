@@ -28,3 +28,6 @@ export function openProject(root) {
 
 /** The environment of a gh call of the steps: `base` with GH_REPO set to the configured repository. */
 export const ghEnvironment = (base = process.env) => ({ ...base, GH_REPO: config().repository });
+
+/** The name the autopilot gives a project in window and session names: the last segment of `repository`. */
+export const projectName = () => config().repository.split('/').at(-1);

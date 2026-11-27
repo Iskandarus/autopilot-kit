@@ -1,6 +1,6 @@
 {
-  "repository": "Iskandarus/tg-resource-manager",
-  "project": { "owner": "Iskandarus", "number": 12 },
+  "repository": "example-owner/example-project",
+  "project": { "owner": "example-owner", "number": 1 },
   "service": { "urlVariable": "AUTOPILOT_API_URL", "tokenVariable": "AUTOPILOT_API_TOKEN" },
   "secretVariables": ["SUPABASE_OWNER_PASSWORD", "TELEGRAM_2FA_PASSWORD", "TELEGRAM_PHONE_NUMBER"],
   "roles": {
@@ -69,7 +69,7 @@
   },
   "deviceCheck": { "kind": "emulator", "serial": "emulator-5554" },
   "worktrees": {
-    "folder": "../tgrm-wt",
+    "folder": "../example-wt",
     "copy": ["app/dart_defines.json", "app/android/local.properties", "app/android/app/src/main/jniLibs/**/*.so"]
   },
   "qa": {

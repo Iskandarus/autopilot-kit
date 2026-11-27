@@ -122,7 +122,7 @@ test('TC-device-case-groups-03 with no device case an app path needs Desktop and
   const none = readCases('## Test cases\n\nNone (a change to the scripts)\n').cases;
   for (const cases of [unit, none]) {
     assert.equal(deviceNeed(cases, ['app/lib/x.dart']), 'Desktop');
-    assert.equal(deviceNeed(cases, ['docs/a.md', 'README.md', 'docs/design/tg-resource-manager.pen']), null);
+    assert.equal(deviceNeed(cases, ['docs/a.md', 'README.md', 'docs/design/example-project.pen']), null);
     assert.equal(deviceNeed(cases, ['docs/a.md', 'app/test/x_test.dart']), 'Desktop');
   }
 });

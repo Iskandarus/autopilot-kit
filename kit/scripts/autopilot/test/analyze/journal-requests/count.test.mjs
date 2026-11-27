@@ -14,8 +14,8 @@ const request = (...content) => ({ model: OPUS, output: 10, content });
 
 const REQUESTS = [
   request(bash(`cat >> ${JOURNAL} <<'EOF'\n- 337: ready posted\nEOF`)),
-  request(bash(`cd /d/Programming/tg-resource-manager && J=${JOURNAL} && sed -i 's/^- \\[ \\] a/- [x] a/' $J && grep -n "a" $J | head -2`)),
-  request(tool('Edit', { file_path: `D:\\Programming\\tg-resource-manager\\${JOURNAL.replaceAll('/', '\\')}`, old_string: 'a', new_string: 'b' })),
+  request(bash(`cd /d/Programming/example-project && J=${JOURNAL} && sed -i 's/^- \\[ \\] a/- [x] a/' $J && grep -n "a" $J | head -2`)),
+  request(tool('Edit', { file_path: `C:\\work\\example-project\\${JOURNAL.replaceAll('/', '\\')}`, old_string: 'a', new_string: 'b' })),
   request(bash(`node scripts/autopilot/skill.mjs log triage '{"issue":337,"fixed":1}' 2>/dev/null`)),
   request(bash(`cat >> ${JOURNAL} <<'EOF'\n- 337: merged\nEOF\nnode scripts/autopilot/skill.mjs next 2>/dev/null`)),
   { ...request(bash(`echo "- 337: comment" >> ${JOURNAL}`)), id: 'shared' },

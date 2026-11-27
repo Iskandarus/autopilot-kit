@@ -30,7 +30,7 @@ async function windowWith(writes) {
   harness = await relayHarness({ sessions: [] });
   const clock = idleClock();
   const host = fakeWindowHost({ clock, projects: harness.projects, plans: [{ writes: [{ at: 0, entries: [typed('/autopilot start')] }, ...writes] }] });
-  const running = runInteractiveSession({ root: harness.root, name: 'TGRM relay 1 start cccccccc', host, clock, idleMs: IDLE_MS, env: {} }, ID, '/autopilot start');
+  const running = runInteractiveSession({ root: harness.root, name: 'example-project relay 1 start cccccccc', host, clock, idleMs: IDLE_MS, env: {} }, ID, '/autopilot start');
   let outcome = null;
   running.then((value) => { outcome = value; });
   return { clock, window: () => host.opened[0], running, outcome: () => outcome };

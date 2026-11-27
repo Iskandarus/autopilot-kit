@@ -41,7 +41,7 @@ for (const { name, module, ending, status, viaTest } of ENDINGS) {
     assert.equal(result.status, status, result.stderr);
     const seen = JSON.parse(readFileSync(info, 'utf8'));
     assert.ok(seen.temp.startsWith(given), `the process worked in ${seen.temp}, outside ${given}`);
-    assert.match(basename(seen.temp), /^tgrm-test-probe-/);
+    assert.match(basename(seen.temp), /^kit-test-probe-/);
     assert.ok(seen.made.includes('one') && seen.made.includes('two'), `the process made ${seen.made.join(', ')}`);
     if (module === 'sandbox.mjs') assert.ok(seen.home.startsWith(seen.temp), `the sandbox home ${seen.home} is outside ${seen.temp}`);
     assert.deepEqual(readdirSync(given), []);

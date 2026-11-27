@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { enabledTeamPlugins } from './enabled-team-plugins.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'check-repo-form.mjs');
-const MARKETPLACE = { name: 'tgrm-teams', plugins: [{ name: 'example-team', source: './plugins/example-team' }] };
+const MARKETPLACE = { name: 'example-teams', plugins: [{ name: 'example-team', source: './plugins/example-team' }] };
 const SECTION = '== team plugins enabled in the committed settings';
 
 function repoWith(settings) {
@@ -36,14 +36,14 @@ function check(root) {
 }
 
 test('TC-team-plugin-08 committed settings that enable a plugin of the marketplace fail the check and name it', () => {
-  const run = check(repoWith({ enabledPlugins: { 'example-team@tgrm-teams': true } }));
+  const run = check(repoWith({ enabledPlugins: { 'example-team@example-teams': true } }));
   assert.equal(run.code, 1);
-  assert.match(run.out, /\.claude\/settings\.json enables example-team@tgrm-teams/);
+  assert.match(run.out, /\.claude\/settings\.json enables example-team@example-teams/);
 });
 
 test('TC-team-plugin-08 a false entry, an absent entry or a plugin of another marketplace passes', () => {
   for (const settings of [
-    { enabledPlugins: { 'example-team@tgrm-teams': false } },
+    { enabledPlugins: { 'example-team@example-teams': false } },
     { permissions: { allow: [] } },
     { enabledPlugins: { 'logo-design@logo-design-skill': true } },
   ]) {
@@ -54,7 +54,7 @@ test('TC-team-plugin-08 a false entry, an absent entry or a plugin of another ma
 });
 
 test('TC-team-plugin-08 enabledTeamPlugins lists only the true entries of the marketplace', () => {
-  const settings = { enabledPlugins: { 'a@tgrm-teams': true, 'b@tgrm-teams': false, 'c@other': true } };
-  assert.deepEqual(enabledTeamPlugins(settings, MARKETPLACE), ['a@tgrm-teams']);
+  const settings = { enabledPlugins: { 'a@example-teams': true, 'b@example-teams': false, 'c@other': true } };
+  assert.deepEqual(enabledTeamPlugins(settings, MARKETPLACE), ['a@example-teams']);
   assert.deepEqual(enabledTeamPlugins(settings, null), []);
 });

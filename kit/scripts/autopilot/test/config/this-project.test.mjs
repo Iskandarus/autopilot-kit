@@ -65,12 +65,12 @@ test('TC-autopilot-project-config-01 an office/ change adds the four commands na
   assert.deepEqual(planOf(baselineChecks(root)).map(({ line }) => line), [...FLUTTER, NODE_TEST, FORM]);
 });
 
-test('TC-autopilot-project-config-01 begin 900 ops/x opens <parent of root>/tgrm-wt/ops-x and copies the defines, local.properties and the .so files', async () => {
+test('TC-autopilot-project-config-01 begin 900 ops/x opens <parent of root>/example-wt/ops-x and copies the defines, local.properties and the .so files', async () => {
   writeFiles(context.root, { 'app/dart_defines.json': '{}', 'app/android/local.properties': 'sdk.dir=x', [`${JNI}/libtdjson.so`]: 'so', [`${JNI}/notes.txt`]: 'not copied' });
 
   const result = await steps.begin(context, [String(ISSUE), 'ops/x']);
 
-  const path = join(dirname(context.root), 'tgrm-wt', 'ops-x');
+  const path = join(dirname(context.root), 'example-wt', 'ops-x');
   assert.equal(result.ok, true);
   assert.equal(result.path, path);
   assert.equal(readFileSync(join(path, 'app/dart_defines.json'), 'utf8'), '{}');
@@ -104,15 +104,15 @@ test('TC-autopilot-project-config-01 a case ID is found in app/test, app/integra
   assert.deepEqual(found, [true, true, true, true, true, false, false, false]);
 });
 
-test('TC-autopilot-project-config-01 board calls go to Project 12 of Iskandarus, and a card is read from Iskandarus/tg-resource-manager', async () => {
+test('TC-autopilot-project-config-01 board calls go to Project 1 of example-owner, and a card is read from example-owner/example-project', async () => {
   await steps.status(context, [String(ISSUE), 'progress']);
 
   const board = github.commands.filter((line) => line.startsWith('gh project ') && line.includes('--owner'));
   assert.ok(board.length > 0);
-  for (const line of board) assert.match(line, / 12 --owner Iskandarus --format json/);
+  for (const line of board) assert.match(line, / 1 --owner example-owner --format json/);
   const reads = github.commands.filter((line) => line.includes('query=@-'));
   assert.ok(reads.length > 0);
-  for (const line of reads) assert.match(line, /-F owner=Iskandarus -F name=tg-resource-manager -F number=900$/);
+  for (const line of reads) assert.match(line, /-F owner=example-owner -F name=example-project -F number=900$/);
 });
 
 test('TC-autopilot-project-config-01 agent accepts the ten options of this project, and no other', async () => {

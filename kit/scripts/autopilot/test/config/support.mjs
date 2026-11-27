@@ -9,8 +9,8 @@ import { CONFIG_FILE } from '../../config/load.mjs';
 export const OWN_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
 export const sandboxConfig = () => ({
-  repository: 'Iskandarus/autopilot-sandbox',
-  project: { owner: 'Iskandarus', number: 3 },
+  repository: 'example-owner/example-sandbox',
+  project: { owner: 'example-owner', number: 3 },
   service: { urlVariable: 'AUTOPILOT_SANDBOX_URL', tokenVariable: 'AUTOPILOT_SANDBOX_TOKEN' },
   roles: { backend: { folders: ['api/'], description: 'Works in api/ on the service' }, docs: { folders: ['docs/'], description: 'Works on the docs' } },
   checks: {

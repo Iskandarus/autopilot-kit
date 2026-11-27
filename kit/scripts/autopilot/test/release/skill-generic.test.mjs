@@ -12,7 +12,7 @@ const [SKILL, QUALITY, BATCHES] = SKILL_FILES;
 
 const ASSUMPTIONS = [
   'flutter', '\\bdart\\b', 'dart_defines', '\\.arb\\b', 'supabase', 'postgrest', '\\brls\\b', 'tdlib', 'code from Telegram', 'sign-in', 'app lock', 'checksums?', 'integrity of parts',
-  'qa-desktop', 'qa-mobile', 'qa-both', '\\bwindows\\b', 'emulator', '\\badb\\b', 'android', 'tg-resource-manager', 'tgrm', '\\boffice/', 'app/', 'docs/design', 'mockups?', '\\.pen\\b',
+  'qa-desktop', 'qa-mobile', 'qa-both', '\\bwindows\\b', 'emulator', '\\badb\\b', 'android', '\\boffice/', 'app/', 'docs/design', 'mockups?', '\\.pen\\b',
   'scripts/(?!autopilot/)', '\\.githooks/', 'autopilot_service', 'deploy/',
 ].map((pattern) => new RegExp(pattern, 'i'));
 

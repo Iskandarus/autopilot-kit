@@ -21,7 +21,7 @@ export function makeRepo() {
   writeFileSync(join(root, 'app', 'tracked.txt'), 'tracked\n');
   gitIn(root, 'add', '.');
   gitIn(root, 'commit', '-q', '-m', 'Start');
-  const wt = join(base, 'tgrm-wt');
+  const wt = join(base, 'example-wt');
   mkdirSync(wt);
   return { base, root, wt, context: { root } };
 }

@@ -71,7 +71,7 @@ Send back and an answer are carried out by `next` itself: the owner's text goes 
 
 ## The board
 
-The task's card on the GitHub Project (number 12) is in one of ten columns:
+The task's card on the GitHub Project (the `project.number` of `autopilot.config.json`) is in one of ten columns:
 
 | Column | The task |
 | --- | --- |

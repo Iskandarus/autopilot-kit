@@ -88,6 +88,6 @@ for (const [name, prompt] of Object.entries(toFile)) {
 
     assert.equal(readFileSync(file, 'utf8'), prompt);
     assert.equal(arg, `Read ${file} and follow it exactly.`);
-    assert.doesNotThrow(() => startLine({ title: 'TGRM relay 1 start ffffffff', args: [arg], minimized: true }));
+    assert.doesNotThrow(() => startLine({ title: 'example-project relay 1 start ffffffff', args: [arg], minimized: true }));
   });
 }

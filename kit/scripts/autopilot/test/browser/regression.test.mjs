@@ -64,13 +64,25 @@ test('TC-kit-browser-tester-06 a Both card is taken by both groups and a fail wi
   assert.equal(failed.waitFor, 'mobile');
 });
 
-test('TC-kit-browser-tester-06 the configuration of tg-resource-manager loads unchanged', () => {
+test('TC-kit-browser-tester-06 the configuration of example-project loads unchanged', () => {
   const folder = mainFolder();
-  writeConfig(folder.root, fixtureText('tgrm.autopilot.config.json'));
+  writeConfig(folder.root, fixtureText('example.autopilot.config.json'));
 
   const loaded = loadConfig(folder.root);
 
   assert.deepEqual(loaded.deviceCheck, { kind: 'emulator', serial: 'emulator-5554' });
   assert.deepEqual(Object.keys(loaded.testers), []);
   assert.equal(loaded.testers.browser, undefined);
+});
+
+test('TC-kit-neutral-text-04 the neutral fixture loads with its repository, project number and worktrees folder', () => {
+  const folder = mainFolder();
+  writeConfig(folder.root, fixtureText('example.autopilot.config.json'));
+
+  const loaded = loadConfig(folder.root);
+
+  assert.equal(loaded.repository, 'example-owner/example-project');
+  assert.deepEqual(loaded.project, { owner: 'example-owner', number: 1 });
+  assert.equal(loaded.worktrees.folder, '../example-wt');
+  assert.deepEqual(loaded.deviceCheck, { kind: 'emulator', serial: 'emulator-5554' });
 });

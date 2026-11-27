@@ -48,7 +48,7 @@ test('TC-relay-session-ends-02 a stop while the relay waits after an end by hand
 
   assert.equal(await drive(harness.sessionClock, current.start({ resume: true })), 0);
   assert.equal(harness.host.opened.length, 2);
-  assert.equal(harness.host.opened[1].title, `TGRM relay 1 recover ${SECOND.slice(0, 8)}`);
+  assert.equal(harness.host.opened[1].title, `example-project relay 1 recover ${SECOND.slice(0, 8)}`);
   assert.match(promptOf(harness, SECOND), /^\/autopilot recover batch=3 from the journal .+\nThe last session was cut: it was ended by hand in its window \(exit 129\)\.\n/);
 });
 

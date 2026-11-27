@@ -58,7 +58,7 @@ test('TC-subissue-and-hide-comment-05 hide-comment answers ok false for a spent 
 
 test('TC-subissue-and-hide-comment-08 hide-comment refuses a comment on a pull request and one of another repository, sends nothing, and still hides one of this repository', async () => {
   const journal = [];
-  const github = fakeGitHub({ journal, commentNodes: { IC_pr: { pullRequest: 735, hidden: false }, IC_other: { issue: 5, hidden: false, repository: 'Iskandarus/other' }, IC_ok: shown() } });
+  const github = fakeGitHub({ journal, commentNodes: { IC_pr: { pullRequest: 735, hidden: false }, IC_other: { issue: 5, hidden: false, repository: 'example-owner/other' }, IC_ok: shown() } });
   const context = mainFolder();
 
   const onPull = await hide(context, ['IC_pr']);
@@ -67,7 +67,7 @@ test('TC-subissue-and-hide-comment-08 hide-comment refuses a comment on a pull r
   assert.equal(onPull.ok, false);
   assert.match(onPull.reason, /pull request/);
   assert.equal(elsewhere.ok, false);
-  assert.match(elsewhere.reason, /Iskandarus\/other/);
+  assert.match(elsewhere.reason, /example-owner\/other/);
   assert.deepEqual(mutations(journal), []);
   assert.equal(github.commentNodes.IC_pr.hidden, false);
   assert.equal(github.commentNodes.IC_other.hidden, false);

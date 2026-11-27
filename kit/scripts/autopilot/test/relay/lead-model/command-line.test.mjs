@@ -62,9 +62,9 @@ test('TC-relay-lead-model-01 with a model every interactive session holds --mode
 });
 
 test('TC-relay-lead-model-01 a full model id passes through the interactive start line and does not throw', () => {
-  const args = claudeArgs({ name: 'TGRM relay 1 start aaaaaaaa', id: FIRST, prompt: '/autopilot start', model: 'claude-sonnet-5-5' });
+  const args = claudeArgs({ name: 'example-project relay 1 start aaaaaaaa', id: FIRST, prompt: '/autopilot start', model: 'claude-sonnet-5-5' });
 
-  const line = startLine({ title: 'TGRM relay 1 start aaaaaaaa', args });
+  const line = startLine({ title: 'example-project relay 1 start aaaaaaaa', args });
 
   assert.ok(line.includes(' --model claude-sonnet-5-5 '));
 });
