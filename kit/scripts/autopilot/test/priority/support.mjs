@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { constants } from 'node:os';
+import { config, useConfig } from '../../config/active.mjs';
+import { validConfig } from '../../config/load.mjs';
+import { replacePriority } from '../../process-tree/priority.mjs';
+import { replaceRunner } from '../../shell.mjs';
+import { sandboxConfig } from '../config/support.mjs';
+
+export const BELOW_NORMAL = constants.priority.PRIORITY_BELOW_NORMAL;
+
+export function twoChecks(priority) {
+  const raw = sandboxConfig();
+  raw.checks.areas = [];
+  raw.checks.always = [{ name: 'first', run: ['first'] }];
+  if (priority !== undefined) raw.checks.priority = priority;
+  return raw;
+}
+
+export function withPriority(priority) {
+  const current = config();
+  return useConfig({ ...current, checks: { ...current.checks, priority } });
+}
+
+/** Puts fakes for the priority call, the stderr writer and the check runner in place; the log holds the order of calls. */
+export function recorders({ refuse } = {}) {
+  const log = [];
+  const stderr = [];
+  replacePriority({
+    set: (pid, value) => {
+      log.push(`priority(${value})`);
+      assert.equal(pid, process.pid);
+      if (refuse) throw Object.assign(new Error('refused'), { code: refuse });
+    },
+    write: (line) => stderr.push(line),
+  });
+  replaceRunner((command) => {
+    log.push(command);
+    return { ok: true, status: 0, timedOut: false, stdout: '', stderr: '' };
+  });
+  return { log, stderr };
+}
+
+export const restore = (previous) => {
+  replacePriority(null);
+  replaceRunner(null);
+  if (previous) useConfig(previous);
+};
+
+export { validConfig };

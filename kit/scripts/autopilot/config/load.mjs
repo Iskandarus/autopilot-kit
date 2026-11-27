@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_FILE, ConfigError, folder, folderPattern, list, object, pattern, refuse, text } from './fields.mjs';
+import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { ROLE_KEYS, roleRules, secretFiles, securityPaths, testers } from './rules.mjs';
@@ -23,6 +24,11 @@ const CHECK_TIMEOUT_MINUTES = 30;
 
 function minutes(value, field) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) refuse(field, 'must be a number of minutes above 0');
+  return value;
+}
+
+function priority(value = PRIORITIES[0]) {
+  if (!PRIORITIES.includes(value)) refuse('checks.priority', `must be ${PRIORITIES.map((name) => `"${name}"`).join(' or ')}`);
   return value;
 }
 
@@ -105,7 +111,7 @@ export function validConfig(raw) {
   const project = object(raw.project, 'project', ['owner', 'number']);
   if (!Number.isInteger(project.number) || project.number < 1) refuse('project.number', 'must be a whole number above 0');
   const service = object(raw.service, 'service', ['urlVariable', 'tokenVariable']);
-  const checks = object(raw.checks, 'checks', ['form', 'always', 'areas']);
+  const checks = object(raw.checks, 'checks', ['form', 'always', 'areas', 'priority']);
   const testCases = object(raw.testCases, 'testCases', ['folders', 'desktopPaths']);
   const worktrees = object(raw.worktrees, 'worktrees', ['folder', 'copy']);
   const qa = object(raw.qa ?? {}, 'qa', ['desktop', 'mobile', 'browser']);
@@ -124,7 +130,7 @@ export function validConfig(raw) {
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),
-    checks: { form: check(checks.form, 'checks.form'), always: list(checks.always ?? [], 'checks.always', check, { empty: true }), areas: list(checks.areas ?? [], 'checks.areas', area, { empty: true }) },
+    checks: { form: check(checks.form, 'checks.form'), always: list(checks.always ?? [], 'checks.always', check, { empty: true }), areas: list(checks.areas ?? [], 'checks.areas', area, { empty: true }), priority: priority(checks.priority) },
     dependencies: list(raw.dependencies ?? [], 'dependencies', (item, field) => ({ ...step(item, field, ['files']), files: list(item.files, `${field}.files`, folder) }), { empty: true }),
     testCases: { folders: list(testCases.folders, 'testCases.folders', pattern), desktopPaths: list(testCases.desktopPaths ?? [], 'testCases.desktopPaths', pattern, { empty: true }) },
     deviceCheck: device,
