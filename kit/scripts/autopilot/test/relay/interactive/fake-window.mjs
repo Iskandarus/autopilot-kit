@@ -4,8 +4,9 @@
 import { appendFileSync, mkdirSync, utimesSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { POLL_MS } from '../../../relay/session/interactive.mjs';
+import { NO_PROGRESS_MS, SECOND, waitFor } from '../wait/wait.mjs';
 
-export const SECOND = 1000;
+export { SECOND };
 export const MINUTE = 60 * SECOND;
 
 const at = (index) => `2026-10-18T12:00:${String(index % 60).padStart(2, '0')}.000Z`;
@@ -60,21 +61,18 @@ export function fakeWindowHost({ clock, projects, plans = [], order = [] }) {
   return { open, opened };
 }
 
-const DRIVE_LIMIT_MS = 20 * SECOND;
-
-export async function drive(clock, running) {
+export async function drive(clock, running, { bound = NO_PROGRESS_MS, ...options } = {}) {
   let done = false;
   running.then(() => { done = true; }, () => { done = true; });
-  const started = Date.now();
   let polls = 0;
-  while (!done) {
-    if (Date.now() - started > DRIVE_LIMIT_MS) throw new Error(`The relay did not finish within ${DRIVE_LIMIT_MS / SECOND} s of real time, after ${polls} polls of its session clock.`);
+  const tick = () => {
     if (clock.pending() > 0) {
       clock.advance(POLL_MS);
       polls += 1;
     }
-    await new Promise((resolve) => { setImmediate(resolve); });
-  }
+  };
+  const failure = () => `The relay did not finish within ${bound / SECOND} s of real time, after ${polls} polls of its session clock.`;
+  await waitFor(() => done, failure, { sleep: () => new Promise((resolve) => { setImmediate(resolve); }), tick, bound, ...options });
   return running;
 }
 

@@ -8,6 +8,7 @@ import { readMark } from '../limit-resume/support.mjs';
 import { until } from '../support.mjs';
 import { drive } from '../interactive/fake-window.mjs';
 import { IDS, closedByHand, costState, endsRelay, exitsWith, lastPrompt, notices, promptOf, stoppedAtOpen } from './support.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const [, SECOND] = IDS;
 const WHY = 'it was ended by hand in its window (exit 129)';
@@ -35,7 +36,7 @@ async function assertStoppedWithCut(running) {
   assert.deepEqual(notices(harness), [closedByHand(WHY), STOPPED_BY_OWNER]);
 }
 
-test('TC-relay-session-ends-02 a stop while the relay waits after an end by hand is acknowledged, leaves the mark with the cut and exits 0, and --resume recovers', { timeout: 30000 }, async () => {
+test('TC-relay-session-ends-02 a stop while the relay waits after an end by hand is acknowledged, leaves the mark with the cut and exits 0, and --resume recovers', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { running } = await waitingAfterHand();
   const stop = current.harness.service.addEvent('stop', { data: { mode: 'graceful' } });
 
@@ -52,7 +53,7 @@ test('TC-relay-session-ends-02 a stop while the relay waits after an end by hand
   assert.match(promptOf(harness, SECOND), /^\/autopilot recover batch=3 from the journal .+\nThe last session was cut: it was ended by hand in its window \(exit 129\)\.\n/);
 });
 
-test('TC-relay-session-ends-02 a STOP file written while the relay waits after an end by hand stops it the same way, before a note that wakes it', { timeout: 30000 }, async () => {
+test('TC-relay-session-ends-02 a STOP file written while the relay waits after an end by hand stops it the same way, before a note that wakes it', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { running } = await waitingAfterHand();
   writeFileSync(join(current.harness.stateDir, 'STOP'), 'graceful');
   current.harness.service.addEvent('note', { data: { text: 'go on' } });

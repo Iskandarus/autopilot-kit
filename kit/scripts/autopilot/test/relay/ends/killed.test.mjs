@@ -6,6 +6,7 @@ import { stopped } from '../../support/notices.mjs';
 import { readMark } from '../limit-resume/support.mjs';
 import { MINUTE, SECOND, drive, lead, typed } from '../interactive/fake-window.mjs';
 import { IDS, endsRelay, exitsWith, notices, promptOf, sessionLine } from './support.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const [FIRST, SECOND_ID, THIRD] = IDS;
 const WHY = 'it exited with code 1 without its closing line';
@@ -19,7 +20,7 @@ const killedInTurn = () => ({
   exit: { at: MINUTE + SECOND, code: 1 },
 });
 
-test('TC-relay-session-ends-03 a window killed after its last turn or inside a running one is cut and recovered at once, and three such sessions stop the relay with no mark', { timeout: 30000 }, async () => {
+test('TC-relay-session-ends-03 a window killed after its last turn or inside a running one is cut and recovered at once, and three such sessions stop the relay with no mark', { timeout: CASE_TIMEOUT_MS }, async () => {
   current = await endsRelay([exitsWith(1, []), killedInTurn(), exitsWith(1, [])]);
   const { harness, logged } = current;
 

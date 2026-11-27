@@ -10,6 +10,7 @@ import { startLine } from '../../../relay/window/launch.mjs';
 import { writeMark } from '../limit-resume/support.mjs';
 import { relayHarness } from '../support.mjs';
 import { closingText, drive, lead, turnEnd, typed } from './fake-window.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const ID = 'ffffffff-6666-4666-8666-666666666666';
 const CUT = 'it exited with code 1 and no closing line';
@@ -42,7 +43,7 @@ afterEach(async () => {
   harness = null;
 });
 
-test('TC-relay-remote-control-04 the multi-line recover prompt is written whole to the prompt file and the command line points at it', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-04 the multi-line recover prompt is written whole to the prompt file and the command line points at it', { timeout: CASE_TIMEOUT_MS }, async () => {
   harness = await relayHarness({
     ids: [ID],
     worktrees: WORKTREES,

@@ -10,6 +10,7 @@ import { readMarker } from '../../../relay/stop/marker.mjs';
 import { LOCK_FILE } from '../../../service/lock.mjs';
 import { closing, relayHarness, until } from '../support.mjs';
 import { MINUTE, closingText, drive, lead, turnEnd, typed } from './fake-window.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
 const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';
@@ -32,7 +33,7 @@ const lockHeld = () => existsSync(join(harness.stateDir, LOCK_FILE));
 const lastNotice = () => JSON.stringify(harness.service.state.notices.at(-1) ?? null);
 
 for (const [signal, holds] of [['SIGINT', true], ['SIGBREAK', true], ['SIGHUP', false]]) {
-  test(`TC-relay-no-orphan-session-01 ${signal} while a session runs ends it once before the lock goes, leaves the cut and exits 0, and the next start recovers`, { timeout: 30000 }, async () => {
+  test(`TC-relay-no-orphan-session-01 ${signal} while a session runs ends it once before the lock goes, leaves the cut and exits 0, and the next start recovers`, { timeout: CASE_TIMEOUT_MS }, async () => {
     const signals = new EventEmitter();
     let lockAtEnd = null;
     harness = await relayHarness({
@@ -69,7 +70,7 @@ for (const [signal, holds] of [['SIGINT', true], ['SIGBREAK', true], ['SIGHUP', 
 }
 
 for (const [signal, holds] of [['SIGINT', true], ['SIGHUP', false]]) {
-  test(`TC-relay-no-orphan-session-01 ${signal} while the relay waits for the owner ends no session, leaves no cut and exits 0`, { timeout: 30000 }, async () => {
+  test(`TC-relay-no-orphan-session-01 ${signal} while the relay waits for the owner ends no session, leaves no cut and exits 0`, { timeout: CASE_TIMEOUT_MS }, async () => {
     const signals = new EventEmitter();
     harness = await relayHarness({ ids: [FIRST], windows: [planned('nothing_left', 0)] });
     const { host, order, stateDir, sessionClock } = harness;
@@ -88,7 +89,7 @@ for (const [signal, holds] of [['SIGINT', true], ['SIGHUP', false]]) {
   });
 }
 
-test('TC-relay-no-orphan-session-01 Ctrl+C while a headless session runs ends its claude and leaves the cut', { timeout: 30000 }, async () => {
+test('TC-relay-no-orphan-session-01 Ctrl+C while a headless session runs ends its claude and leaves the cut', { timeout: CASE_TIMEOUT_MS }, async () => {
   const signals = new EventEmitter();
   harness = await relayHarness({ sessions: [{ closing: closing('batch_done', 1), delayMs: 60000 }] });
 

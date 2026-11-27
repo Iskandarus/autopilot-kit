@@ -7,6 +7,7 @@ import { SETTINGS } from '../../../relay/session/run.mjs';
 import { closing, relayHarness } from '../support.mjs';
 import { drive } from '../interactive/fake-window.mjs';
 import { IDS, stoppedAtOpen } from './support.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const [FIRST] = IDS;
 
@@ -16,7 +17,7 @@ afterEach(() => harness?.service.close());
 
 const quiet = { out: { isTTY: false, write: () => {} } };
 
-test('TC-relay-session-ends-05 with no flag the relay opens a window and starts no claude -p', { timeout: 30000 }, async () => {
+test('TC-relay-session-ends-05 with no flag the relay opens a window and starts no claude -p', { timeout: CASE_TIMEOUT_MS }, async () => {
   harness = await relayHarness({ ids: IDS, windows: [stoppedAtOpen(() => harness)] });
   const options = optionsOf([]);
   assert.equal(options.interactive, true);
@@ -29,7 +30,7 @@ test('TC-relay-session-ends-05 with no flag the relay opens a window and starts 
   assert.deepEqual(harness.calls(), []);
 });
 
-test('TC-relay-session-ends-05 with --headless the relay runs claude -p with the prompt on stdin and no wait ceiling, and opens no window', { timeout: 30000 }, async () => {
+test('TC-relay-session-ends-05 with --headless the relay runs claude -p with the prompt on stdin and no wait ceiling, and opens no window', { timeout: CASE_TIMEOUT_MS }, async () => {
   harness = await relayHarness({ ids: IDS, windows: [] });
   harness.plan([{ closing: closing('batch_done', 1), files: { [join(harness.stateDir, 'STOP')]: 'graceful' } }]);
   const options = optionsOf(['--headless']);

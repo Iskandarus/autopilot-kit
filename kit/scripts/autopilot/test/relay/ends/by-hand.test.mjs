@@ -7,6 +7,7 @@ import { STOPPED_BY_OWNER, stopped } from '../../support/notices.mjs';
 import { until } from '../support.mjs';
 import { drive } from '../interactive/fake-window.mjs';
 import { IDS, bridgeSession, closedByHand, costState, endsRelay, exitsWith, fileHistory, lastPrompt, notices, promptOf, sessionLine, stoppedAtOpen } from './support.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const [FIRST, SECOND, THIRD, FOURTH] = IDS;
 
@@ -22,7 +23,7 @@ const ENDS = [
 ];
 
 for (const [end, code, tail] of ENDS) {
-  test(`TC-relay-session-ends-01 a window ended by hand (${end}) is cut, reported and cleared, tells the owner once and opens nothing until a note, then recovers`, { timeout: 30000 }, async () => {
+  test(`TC-relay-session-ends-01 a window ended by hand (${end}) is cut, reported and cleared, tells the owner once and opens nothing until a note, then recovers`, { timeout: CASE_TIMEOUT_MS }, async () => {
     current = await endsRelay([exitsWith(code, tail), stoppedAtOpen]);
     const { harness, logged } = current;
     const why = `it was ended by hand in its window (exit ${code})`;
@@ -52,7 +53,7 @@ for (const [end, code, tail] of ENDS) {
   });
 }
 
-test('TC-relay-session-ends-01 a service that does not answer when the window is closed by hand is asked again, so an older event does not start the next session', { timeout: 30000 }, async () => {
+test('TC-relay-session-ends-01 a service that does not answer when the window is closed by hand is asked again, so an older event does not start the next session', { timeout: CASE_TIMEOUT_MS }, async () => {
   let older = null;
   const oldNote = (current) => ({ ...exitsWith(129, [costState(), lastPrompt(), costState()]), onOpen: () => { older = current().service.addEvent('note', { data: { text: 'older' } }); } });
   current = await endsRelay([oldNote, stoppedAtOpen]);
@@ -85,7 +86,7 @@ test('TC-relay-session-ends-01 a service that does not answer when the window is
   assert.equal(harness.host.opened.length, 2);
 });
 
-test('TC-relay-session-ends-01 a session ended by hand leaves the count of sessions that handed nothing as it was', { timeout: 30000 }, async () => {
+test('TC-relay-session-ends-01 a session ended by hand leaves the count of sessions that handed nothing as it was', { timeout: CASE_TIMEOUT_MS }, async () => {
   current = await endsRelay([exitsWith(1, []), exitsWith(1, []), exitsWith(129, [costState(), lastPrompt(), costState()]), exitsWith(1, [])]);
   const { harness, logged } = current;
 
