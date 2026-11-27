@@ -161,12 +161,16 @@ test('TC-gate-timeout-leftover-02 a grandchild still alive at the bound fails th
 test('TC-gate-timeout-leftover-03 with no grandchild, or one already gone, the end returns at once and kills nothing', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
   const killed = [];
-  const started = Date.now();
+  const fakeKill = (pid) => killed.push(pid);
 
-  endGrandchild(folder, { kill: (pid) => killed.push(pid) });
+  const noFileStarted = performance.now();
+  endGrandchild(folder, { kill: fakeKill });
+  const noFileMs = performance.now() - noFileStarted;
   writeFileSync(join(folder, 'grandchild.pid'), '2147483646');
-  endGrandchild(folder, { kill: (pid) => killed.push(pid) });
+  const goneStarted = performance.now();
+  endGrandchild(folder, { kill: fakeKill });
+  const goneMs = performance.now() - goneStarted;
 
-  assert.ok(Date.now() - started < 100);
+  assert.ok(noFileMs + goneMs < 100, `the waits took ${noFileMs + goneMs} ms`);
   assert.deepEqual(killed, []);
 });
