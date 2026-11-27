@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const SUPERVISOR = fileURLToPath(new URL('./supervise.mjs', import.meta.url));
 const SUPERVISOR_MARGIN_MS = 60 * 1000;
+export const SETTLE_MS = 2000;
 
 function unreadable(result) {
   return {
@@ -18,7 +19,7 @@ function unreadable(result) {
 
 /** The answer of shell.mjs's `run`, with `durationMs`; no process of the command is left when it answers a timeout. */
 export function runEndingTree(command, args, { cwd, env, timeoutMs } = {}) {
-  const result = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify({ command, args, timeoutMs })], {
+  const result = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify({ command, args, timeoutMs, settleMs: SETTLE_MS })], {
     cwd,
     env,
     encoding: 'utf8',
