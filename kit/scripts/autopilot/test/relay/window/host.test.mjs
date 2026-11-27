@@ -39,7 +39,7 @@ const TREE = [
   { pid: 12, ppid: 11, name: 'node.exe', commandLine: 'node mcp-server', created: at(2) },
   { pid: 13, ppid: 11, name: 'bash.exe', commandLine: 'bash -c x', created: at(0) },
 ];
-const OPEN = { title: 'TGRM relay 1 start aaaaaaaa', command: 'claude', args: ['--remote-control', 'TGRM relay 1 start aaaaaaaa', '--session-id', ID, '--settings', 'S.json', '/autopilot start'], cwd: 'D:/main', env: { PATH: 'p' }, id: ID };
+const OPEN = { title: 'example-project relay 1 start aaaaaaaa', command: 'claude', args: ['--remote-control', 'example-project relay 1 start aaaaaaaa', '--session-id', ID, '--settings', 'S.json', '/autopilot start'], cwd: 'D:/main', env: { PATH: 'p' }, id: ID };
 
 test('the relay opens a session window minimized through the cmd start line, and records its root with its creation time', () => {
   const { spawn, spawned } = spawner();
@@ -47,7 +47,7 @@ test('the relay opens a session window minimized through the cmd start line, and
 
   const window = host.open(OPEN);
 
-  assert.deepEqual(spawned, [{ line: 'start "TGRM relay 1 start aaaaaaaa" /MIN /WAIT claude --remote-control "TGRM relay 1 start aaaaaaaa" --session-id aaaaaaaa-1111-4111-8111-111111111111 --settings S.json "/autopilot start" & exit !errorlevel!', cwd: 'D:/main', env: { PATH: 'p' } }]);
+  assert.deepEqual(spawned, [{ line: 'start "example-project relay 1 start aaaaaaaa" /MIN /WAIT claude --remote-control "example-project relay 1 start aaaaaaaa" --session-id aaaaaaaa-1111-4111-8111-111111111111 --settings S.json "/autopilot start" & exit !errorlevel!', cwd: 'D:/main', env: { PATH: 'p' } }]);
   assert.deepEqual(window.root, { pid: 10, created: at(1) });
 });
 

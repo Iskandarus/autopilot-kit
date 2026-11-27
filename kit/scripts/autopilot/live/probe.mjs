@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { projectName } from '../config/active.mjs';
 import { SETTINGS } from '../relay/session/run.mjs';
 import { agentPrompt } from './session.mjs';
 import { endProcesses, hostOf, pseudoConsoles } from '../relay/window/processes.mjs';
@@ -112,7 +113,7 @@ export async function runProbe(scenario, { minutes = 15, exact = false } = {}) {
   const prompts = { agent: () => promptFile(`agent-${minutes}`, agentPrompt(minutes)), busy: () => promptFile('busy', BUSY_PROMPT) };
   const prompt = prompts[scenario]?.() ?? READY_PROMPT;
   const settings = exact ? SETTINGS : probeSettings(scenario);
-  const session = startSession({ name: `TGRM spike ${scenario}`, prompt, settings });
+  const session = startSession({ name: `${projectName()} spike ${scenario}`, prompt, settings });
   const result = await run(session);
   const data = { ...base(session), scenario, finishedAt: new Date().toISOString(), exit: session.exit, limitWrites: session.limitWrites, ...result };
   return { path: record(`${scenario}-${session.id}.json`, data), data };

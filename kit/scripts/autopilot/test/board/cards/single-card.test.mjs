@@ -82,7 +82,7 @@ test('TC-pack-autopilot-steps-02 a single-card read that hits the rate limit rea
   assert.equal(cardOf(context.root, ISSUE), null);
 });
 
-test('TC-pack-autopilot-steps-02 an issue on two projects reads the card of project 12', async () => {
+test('TC-pack-autopilot-steps-02 an issue on two projects reads the card of Project 1', async () => {
   await arrange();
   github.foreignCards[ISSUE] = [{ project: 7, status: 'Done' }];
 

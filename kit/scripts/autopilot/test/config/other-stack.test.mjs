@@ -27,7 +27,7 @@ beforeEach(async () => {
   writeConfig(folder.root, sandboxConfig());
   writeFiles(folder.root, { 'api/a.py': 'x = 1\n', 'app/dart_defines.json': '{}', 'app/pubspec.yaml': 'name: app\n' });
   useConfig(loadConfig(folder.root));
-  const env = { AUTOPILOT_SANDBOX_URL: service.url, AUTOPILOT_SANDBOX_TOKEN: 'k-sb', AUTOPILOT_API_URL: service.url, AUTOPILOT_API_TOKEN: 'k-tgrm' };
+  const env = { AUTOPILOT_SANDBOX_URL: service.url, AUTOPILOT_SANDBOX_TOKEN: 'k-sb', AUTOPILOT_API_URL: service.url, AUTOPILOT_API_TOKEN: 'k-example' };
   context = { ...folder, service: connect(settingsFromEnvironment(env)) };
 });
 
@@ -75,7 +75,7 @@ test('TC-autopilot-project-config-02 agent 7 flutter is refused naming backend, 
   assert.equal(result.reason, 'Agent is one of backend, docs, none.');
 });
 
-test('TC-autopilot-project-config-02 every service request carries Bearer k-sb and never k-tgrm, and board calls go to Project 3', async () => {
+test('TC-autopilot-project-config-02 every service request carries Bearer k-sb and never k-example, and board calls go to Project 3', async () => {
   await steps.start(context);
   await steps.begin(context, [String(ISSUE), 'backend/login']);
   await steps.status(context, [String(ISSUE), 'review']);
@@ -84,8 +84,8 @@ test('TC-autopilot-project-config-02 every service request carries Bearer k-sb a
   for (const header of service.state.authorizations) assert.equal(header, 'Bearer k-sb');
   const board = github.commands.filter((line) => line.startsWith('gh project ') && line.includes('--owner'));
   assert.ok(board.length > 0);
-  for (const line of board) assert.match(line, / 3 --owner Iskandarus --format json/);
-  for (const line of github.commands.filter((command) => command.includes('query=@-'))) assert.match(line, /owner=Iskandarus -F name=autopilot-sandbox/);
+  for (const line of board) assert.match(line, / 3 --owner example-owner --format json/);
+  for (const line of github.commands.filter((command) => command.includes('query=@-'))) assert.match(line, /owner=example-owner -F name=example-sandbox/);
 });
 
 test('TC-autopilot-project-config-02 with no hooksPath and no decisionFiles start sets no hooks path, and decide takes only common and lead', async () => {

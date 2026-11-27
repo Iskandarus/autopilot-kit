@@ -46,7 +46,7 @@ test('every step is recorded with the note typed for it, and each end step ends 
   assert.deepEqual(Object.keys(saved), STEPS.map((step) => `owner-${step.id}.json`));
   for (const step of STEPS) assert.equal(saved[`owner-${step.id}.json`].note, `note ${step.id}`);
   assert.deepEqual(calls.filter(([kind]) => kind === 'start').map(([, name, settings]) => [name, settings]), [
-    ['TGRM spike 1', 'exact.json'], ...STEPS.filter((step) => step.end).map((step) => [`TGRM spike ${step.id}`, 'probe.json']),
+    ['example-project spike 1', 'exact.json'], ...STEPS.filter((step) => step.end).map((step) => [`example-project spike ${step.id}`, 'probe.json']),
   ]);
   assert.equal(calls.filter(([kind]) => kind === 'end').length, 1 + STEPS.filter((step) => step.end).length);
   assert.ok(printed.some((line) => line.includes('Step 01-window')));
@@ -58,7 +58,7 @@ test('when the input ends the open session is ended and the run reports it stopp
   const finished = await guide({ ask: answers('none'), print: () => {}, watch }).run(STEPS);
   assert.equal(finished, false);
   assert.deepEqual(Object.keys(saved), ['owner-01-window.json']);
-  assert.deepEqual(calls.at(-1), ['end', 'TGRM spike 1']);
+  assert.deepEqual(calls.at(-1), ['end', 'example-project spike 1']);
 });
 
 test('stopping the sitting ends the open session, waits for its end and opens no other', async () => {
@@ -76,7 +76,7 @@ test('stopping the sitting ends the open session, waits for its end and opens no
   let stopped = false;
   const stopping = run.stop().then(() => { stopped = true; });
   await new Promise((resolve) => { setImmediate(resolve); });
-  assert.deepEqual(calls.filter(([kind]) => kind === 'end'), [['end', 'TGRM spike 1']]);
+  assert.deepEqual(calls.filter(([kind]) => kind === 'end'), [['end', 'example-project spike 1']]);
   assert.equal(stopped, false);
   finishEnd();
   await stopping;

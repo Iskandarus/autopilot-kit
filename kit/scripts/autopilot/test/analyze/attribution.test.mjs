@@ -12,7 +12,7 @@ import { SESSION, analyzeBuilt, buildRun, taskOfAgents } from './attribution-sup
 const begin = (issue, worktree, branch) => ({ event: 'begin', issue, branch, worktree });
 const agent = (id, prompt, folders = {}) => ({ id, role: 'ops', firstPrompt: prompt, folders });
 const hash = (number) => `#${number}`;
-const main = { 'd:/programming/main': 4 };
+const main = { 'C:/work/main': 4 };
 
 function attributed(agents, { journal = '', events = [] } = {}) {
   const parsed = parseJournal(journal);
@@ -45,7 +45,7 @@ test('TC-analyze-by-worktree-03 kept agents of a cleared session are attributed 
     history: '## Session 1\n\n- 257: begin docs/relay-trial (D:/x/docs-relay-trial)\n',
     kept: {
       [SESSION]: [
-        record('k1', { folders: { 'd:/x/docs-relay-trial/docs': 5, 'd:/programming/main': 9 } }),
+        record('k1', { folders: { 'd:/x/docs-relay-trial/docs': 5, 'C:/work/main': 9 } }),
         record('k2', { folders: { 'd:/x/flutter-c': 3 } }),
         record('k3', {}),
         record('k4', { firstPrompt: 'Handle issue 296 now.' }),
@@ -60,7 +60,7 @@ test('TC-analyze-by-worktree-03 kept agents of a cleared session are attributed 
   assert.deepEqual(first.attribution, { worktree: 2, journal: 1, prompt: 1, unassigned: 0 });
   assert.deepEqual(second.tasks, first.tasks);
   assert.deepEqual(second.attribution, first.attribution);
-  assert.deepEqual(JSON.parse(readFileSync(run.keptFile, 'utf8'))[SESSION][0].folders, { 'd:/x/docs-relay-trial/docs': 5, 'd:/programming/main': 9 });
+  assert.deepEqual(JSON.parse(readFileSync(run.keptFile, 'utf8'))[SESSION][0].folders, { 'd:/x/docs-relay-trial/docs': 5, 'C:/work/main': 9 });
   assert.deepEqual(JSON.parse(readFileSync(run.keptFile, 'utf8'))[SESSION][2].folders, {});
 });
 
@@ -98,7 +98,7 @@ test('TC-analyze-by-worktree-04 a hash number counts only when it is a known iss
 
 test('TC-analyze-by-worktree-05 an agent that names nothing is listed with its description in the metrics and both reports, and the caption stays the same', () => {
   const prompt = `\n\n  Tidy <b>the</b> docs & ${'x'.repeat(200)}\nSecond line.`;
-  const run = buildRun({ agents: [{ id: 'u1', role: 'docs', prompt, folders: { 'd:/programming/main': 2 } }] });
+  const run = buildRun({ agents: [{ id: 'u1', role: 'docs', prompt, folders: { 'C:/work/main': 2 } }] });
 
   const { metrics, md, html } = analyzeBuilt(run);
 
@@ -131,11 +131,11 @@ test('TC-analyze-by-worktree-06 the worktree with the most lines decides, a name
     begin(7505, 'D:/wt/ops-d', 'ops/d'),
   ];
   const agents = [
-    agent('f1', 'Go.', { 'd:/wt/ops-a/app': 6, 'd:/wt/ops-ab': 5, 'd:/programming/main': 1 }),
-    agent('f2', 'Go.', { 'd:/programming/main': 3, 'd:/wt/ops-a': 2 }),
+    agent('f1', 'Go.', { 'd:/wt/ops-a/app': 6, 'd:/wt/ops-ab': 5, 'C:/work/main': 1 }),
+    agent('f2', 'Go.', { 'C:/work/main': 3, 'd:/wt/ops-a': 2 }),
     agent('f3', 'Go.', { 'd:/wt/ops-d': 4, 'd:/wt/ops-c': 4 }),
     agent('f4', 'Go.', { 'd:/wt/ops-abc': 9 }),
-    agent('f5', 'Go.', { 'd:/programming/main': 7 }),
+    agent('f5', 'Go.', { 'C:/work/main': 7 }),
   ];
 
   const first = attributed(agents, { events });

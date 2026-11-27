@@ -10,7 +10,7 @@ const assistant = (text, timestamp, extra = {}) => ({ type: 'assistant', timesta
 const CLOSING = '{"status":"batch_done","handedOver":0,"agentsRunning":0}';
 
 test('the transcript of a session is under the project folder named for the working directory', () => {
-  assert.equal(projectFolder('D:\\Programming\\tgrm-wt\\ops-relay-remote-control-spike'), 'D--Programming-tgrm-wt-ops-relay-remote-control-spike');
+  assert.equal(projectFolder('C:\\work\\example-wt\\ops-relay-remote-control-spike'), 'C--work-example-wt-ops-relay-remote-control-spike');
   assert.equal(transcriptPath('D:\\a_b', 'id-1', 'H'), join('H', '.claude', 'projects', 'D--a-b', 'id-1.jsonl'));
 });
 

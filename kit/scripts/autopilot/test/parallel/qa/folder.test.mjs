@@ -11,7 +11,7 @@ let repos;
 let calls;
 let context;
 
-const folderOf = (group) => join(repos.base, 'tgrm-wt', `qa-${group}`);
+const folderOf = (group) => join(repos.base, 'example-wt', `qa-${group}`);
 const pubGets = () => calls.filter(({ line }) => line === 'flutter pub get');
 const fetches = () => calls.filter(({ line }) => line.includes('fetch_tdlib.ps1'));
 const qaFolder = (group, commit) => steps['qa-folder'](context, [group, commit]);

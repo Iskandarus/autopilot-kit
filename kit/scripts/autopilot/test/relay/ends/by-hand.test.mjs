@@ -46,7 +46,7 @@ for (const [end, code, tail] of ENDS) {
 
     assert.equal(await running, 0);
     assert.equal(harness.host.opened.length, 2);
-    assert.equal(harness.host.opened[1].title, `TGRM relay 2 recover ${SECOND.slice(0, 8)}`);
+    assert.equal(harness.host.opened[1].title, `example-project relay 2 recover ${SECOND.slice(0, 8)}`);
     assert.match(promptOf(harness, SECOND), new RegExp(`\\nThe last session was cut: ${why.replace(/[()]/g, '\\$&')}\\.\\n`));
     assert.deepEqual(notices(harness), [closedByHand(why), STOPPED_BY_OWNER]);
   });

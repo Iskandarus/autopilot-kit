@@ -23,5 +23,5 @@ for (const [example, command, counted] of [
 
 test('TC-journal-no-own-call-04 a request with no tool call and an edit of another file are not journal requests', () => {
   assert.equal(journalOnly([]), false);
-  assert.equal(journalOnly([{ name: 'Edit', input: { file_path: 'D:/Programming/tgrm-wt/ops-a/.scratch/review-1.md' } }]), false);
+  assert.equal(journalOnly([{ name: 'Edit', input: { file_path: 'C:/work/example-wt/ops-a/.scratch/review-1.md' } }]), false);
 });

@@ -7,7 +7,7 @@ import { basename, join } from 'node:path';
 
 const testFile = basename(process.argv[1] ?? 'node').replace(/\.test\.mjs$|\.m?js$/, '').replace(/[^\w.-]/g, '-').slice(0, 24);
 
-export const TEMP = mkdtempSync(join(tmpdir(), `tgrm-test-${testFile}-`));
+export const TEMP = mkdtempSync(join(tmpdir(), `kit-test-${testFile}-`));
 for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = TEMP;
 
 process.on('exit', () => {

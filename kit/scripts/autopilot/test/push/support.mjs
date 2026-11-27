@@ -43,7 +43,7 @@ export function taskRepos({ begun = true } = {}) {
   gitIn(root, 'remote', 'add', 'origin', origin);
   gitIn(root, 'push', '-q', 'origin', 'main');
   gitIn(root, 'fetch', '-q', 'origin');
-  const worktree = join(base, 'tgrm-wt', BRANCH.replace(/\//g, '-'));
+  const worktree = join(base, 'example-wt', BRANCH.replace(/\//g, '-'));
   gitIn(root, 'worktree', 'add', '-q', '--no-track', '-b', BRANCH, worktree, 'origin/main');
   commitIn(worktree, FILE, 'task line\n', 'Change the line for the task');
   if (begun) writeBegin(root, { issue: ISSUE, branch: BRANCH, worktree });

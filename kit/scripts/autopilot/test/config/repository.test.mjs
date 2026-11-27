@@ -12,7 +12,7 @@ import { fakeService } from '../support/fake-service.mjs';
 import { sandboxConfig, writeConfig } from './support.mjs';
 
 const ISSUE = 7;
-const SANDBOX = 'Iskandarus/autopilot-sandbox';
+const SANDBOX = 'example-owner/example-sandbox';
 const quiet = { out: { isTTY: false, write: () => {} } };
 
 let outerRepository;
@@ -33,7 +33,7 @@ afterEach(async () => {
   else process.env.GH_REPO = outerRepository;
 });
 
-test('TC-autopilot-project-config-02 every gh call of the steps goes to Iskandarus/autopilot-sandbox, and the process environment keeps no GH_REPO', async () => {
+test('TC-autopilot-project-config-02 every gh call of the steps goes to example-owner/example-sandbox, and the process environment keeps no GH_REPO', async () => {
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Login', status: 'todo' }] });
   closeService = () => service.close();
   const github = fakeGitHub({ board: { [ISSUE]: 'Todo' } });

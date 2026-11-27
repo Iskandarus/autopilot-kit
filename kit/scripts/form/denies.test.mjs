@@ -19,7 +19,7 @@ const deniedBy = (command) => rules.filter((rule) => matches(rule, command));
 
 const refused = {
   'a push naming main': ['git push origin main', 'git push -u origin main', 'git push origin HEAD:main', 'git push origin HEAD:refs/heads/main', "git push origin 'main'", 'git push origin "HEAD:main"'],
-  'a push with an option before push': ['git -C D:/Programming/tg-resource-manager push origin HEAD:main', 'git -C . push', 'git --git-dir=D:/repo/.git push origin ops/x', 'git --no-pager push origin ops/x'],
+  'a push with an option before push': ['git -C C:/work/example-project push origin HEAD:main', 'git -C . push', 'git --git-dir=D:/repo/.git push origin ops/x', 'git --no-pager push origin ops/x'],
   'a forced, deleting or mirror push, abbreviated too': ['git push --force origin ops/x', 'git push -f', 'git push origin +ops/x', 'git push origin :ops/x', 'git push --delete origin ops/x', 'git push --del origin ops/x', 'git push origin -d ops/x', 'git push -d origin ops/x', 'git push --m origin', 'git push --b origin', 'git push --mirror origin', 'git push --mirr origin', 'git push --all origin', 'git push --branches origin', 'git push --prune origin ops/x'],
   'a skipped hook anywhere in a git command': ['git push --no-verify origin ops/x', 'git push origin ops/x --no-veri', 'git commit --no-verify -m Fix', 'git -C D:/wt merge --no-verify ops/x'],
   'a commit through git -C whose message reads like a push or a config': ['git -C D:/wt commit -m "Fix push handling"', 'git -C D:/wt commit -m "Pass -c to the parser"', 'git -C D:/wt commit -m "Move config to the new path"'],
@@ -38,11 +38,11 @@ const allowed = [
   'git push --force-with-lease origin ops/batch-sessions',
   'git push origin ops/domain-main-fix',
   'git commit -m "Refuse a push to main, a branch deletion and a mirror push"',
-  'git -C D:/Programming/tgrm-wt/ops-x status --short',
+  'git -C C:/work/example-wt/ops-x status --short',
   'git -C D:/wt diff --stat origin/main...HEAD',
   'git -C D:/wt commit -m "Fix the cleanup"',
   'git config user.name',
-  'git worktree add --no-track -b ops/x D:/Programming/tgrm-wt/ops-x origin/main',
+  'git worktree add --no-track -b ops/x C:/work/example-wt/ops-x origin/main',
   'git rebase origin/main',
 ];
 

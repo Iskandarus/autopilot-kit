@@ -11,7 +11,7 @@ const SEED_FILES = ['.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/tas
 
 const ASSUMPTIONS = [
   'flutter', '\\bdart\\b', '\\.arb\\b', 'emulator', '\\badb\\b', 'android', '\\bwindows\\b', 'device-windows', 'device-android', 'pen\\.dev', '\\.pen\\b', 'mockups',
-  'supabase', 'postgrest', '\\brls\\b', 'tdlib', 'telegram', 'tg-resource-manager', 'tgrm', 'Iskandarus', 'app/', 'office/', 'dart_defines',
+  'supabase', 'postgrest', '\\brls\\b', 'tdlib', 'telegram', 'app/', 'office/', 'dart_defines',
 ].map((pattern) => new RegExp(pattern, 'i'));
 
 function scan(folder) {

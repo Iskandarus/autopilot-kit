@@ -20,7 +20,7 @@ let repos;
 let context;
 let commit;
 
-const folderOf = (group) => join(repos.base, 'tgrm-wt', `qa-${group}`);
+const folderOf = (group) => join(repos.base, 'example-wt', `qa-${group}`);
 const listed = () => gitIn(repos.root, 'worktree', 'list', '--porcelain');
 const detachedAt = (group) => gitIn(folderOf(group), 'rev-parse', 'HEAD') === commit && gitIn(folderOf(group), 'branch', '--show-current') === '';
 
@@ -35,7 +35,7 @@ beforeEach(async () => {
   repos = taskRepos();
   context = { ...mainFolder(), root: repos.root, service: connect({ url: service.url, token: service.token }) };
   commit = gitIn(repos.root, 'rev-parse', 'origin/main');
-  gitIn(repos.root, 'worktree', 'add', '-q', '--no-track', '-b', MERGED_BRANCH, join(repos.base, 'tgrm-wt', 'flutter-x'), 'origin/main');
+  gitIn(repos.root, 'worktree', 'add', '-q', '--no-track', '-b', MERGED_BRANCH, join(repos.base, 'example-wt', 'flutter-x'), 'origin/main');
   for (const group of ['desktop', 'mobile']) await steps['qa-folder'](context, [group, commit]);
 });
 
@@ -49,7 +49,7 @@ test('TC-qa-own-folder-space-04 the tidy-up after a merge leaves both QA folders
   const result = await steps.next(context);
 
   assert.equal(result.merged[0].pr, PR);
-  assert.ok(!existsSync(join(repos.base, 'tgrm-wt', 'flutter-x')));
+  assert.ok(!existsSync(join(repos.base, 'example-wt', 'flutter-x')));
   for (const group of ['desktop', 'mobile']) {
     assert.ok(detachedAt(group));
     assert.ok(listed().includes(`qa-${group}`));

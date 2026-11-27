@@ -11,14 +11,14 @@ test('the window environment drops the autopilot and the parent claude session v
 });
 
 test('the session runs interactive with Remote Control under its name, its id, auto permissions and the given settings', () => {
-  assert.deepEqual(claudeArgs({ name: 'TGRM spike 1', id: 'abc', prompt: 'Reply READY.', settings: 'S.json' }), [
-    '--remote-control', 'TGRM spike 1', '--session-id', 'abc', '--permission-mode', 'auto', '--settings', 'S.json', 'Reply READY.',
+  assert.deepEqual(claudeArgs({ name: 'example-project spike 1', id: 'abc', prompt: 'Reply READY.', settings: 'S.json' }), [
+    '--remote-control', 'example-project spike 1', '--session-id', 'abc', '--permission-mode', 'auto', '--settings', 'S.json', 'Reply READY.',
   ]);
 });
 
 test('the start line titles the window, waits for claude and exits with its code', () => {
-  const line = startLine({ title: 'TGRM spike 1', args: ['--remote-control', 'TGRM spike 1', 'D:\\a b\\s.json', 'Reply READY.'] });
-  assert.equal(line, 'start "TGRM spike 1" /WAIT claude --remote-control "TGRM spike 1" "D:\\a b\\s.json" "Reply READY." & exit !errorlevel!');
+  const line = startLine({ title: 'example-project spike 1', args: ['--remote-control', 'example-project spike 1', 'D:\\a b\\s.json', 'Reply READY.'] });
+  assert.equal(line, 'start "example-project spike 1" /WAIT claude --remote-control "example-project spike 1" "D:\\a b\\s.json" "Reply READY." & exit !errorlevel!');
 });
 
 test('the start line refuses an argument cmd would rewrite', () => {

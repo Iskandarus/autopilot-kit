@@ -40,7 +40,7 @@ test('TC-lighter-small-tasks-01 every notification of an agent counts as a Lead 
 test('TC-lighter-small-tasks-02 a background command, an unclaimed agent and a quoted notification are no wake-up of a task', () => {
   const run = buildRun({
     events,
-    agents: [...agents, { id: 'a9', prompt: 'Look around.', folders: { 'd:/programming/main': 1 } }],
+    agents: [...agents, { id: 'a9', prompt: 'Look around.', folders: { 'C:/work/main': 1 } }],
     lead: [marked('b5d65wnun'), marked('a9'), quoted('a1')],
   });
 

@@ -22,7 +22,7 @@ export function mainFolder() {
 }
 
 export function worktreeFolder(root, branch) {
-  const path = join(root, '..', 'tgrm-wt', branch.replace(/\//g, '-'));
+  const path = join(root, '..', 'example-wt', branch.replace(/\//g, '-'));
   mkdirSync(path, { recursive: true });
   return path;
 }
