@@ -1,26 +1,29 @@
-import { mainFolder } from '../support/sandbox.mjs';
-import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { useConfig } from '../../config/active.mjs';
-import { runGate } from '../../gates.mjs';
-import { lowerPriority, replacePriority } from '../../process-tree/priority.mjs';
-import { replaceRunner } from '../../shell.mjs';
-import { restore, twoChecks, validConfig } from './support.mjs';
+import assert from 'node:assert/strict';
+import { replacePriority } from '../../process-tree/priority.mjs';
+import { runStep } from '../../skill.mjs';
+import { closing, relayHarness, until } from '../relay/support.mjs';
+import { restore } from './support.mjs';
 
-let previous = null;
+let harness;
 
-afterEach(() => restore(previous));
+afterEach(async () => {
+  restore(null);
+  await harness?.service.close();
+});
 
-test('TC-low-priority-04 one line in total across two gates and a later lowering of the same process', () => {
-  const { root } = mainFolder();
-  previous = useConfig(validConfig(twoChecks()));
+test('TC-low-priority-04 one line in total across two gate runs and a relay session in the same process', async () => {
+  harness = await relayHarness({ sessions: [{ closing: closing('batch_done', 1) }, { closing: closing('nothing_left', 0) }] });
   const stderr = [];
+  const table = { baseline: () => ({ ok: true }) };
   replacePriority({ set: () => { throw Object.assign(new Error('refused'), { code: 'EACCES' }); }, write: (line) => stderr.push(line) });
-  replaceRunner(() => ({ ok: true, status: 0, timedOut: false, stdout: '', stderr: '' }));
-  const checks = [{ name: 'a', command: 'check1', args: [], cwd: root, timeoutMs: 1000 }];
-  runGate(checks, join(root, 'g.log'));
-  runGate(checks, join(root, 'g.log'));
-  lowerPriority('belowNormal');
+  await runStep('baseline', {}, [], table);
+  await runStep('baseline', {}, [], table);
   assert.equal(stderr.length, 1);
+  const finished = harness.start({ batch: 2 });
+  await until(() => harness.calls().length >= 2, 'two sessions');
+  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
+  await finished;
+  assert.equal(stderr.length, 1);
+  assert.match(stderr[0], /EACCES/);
 });

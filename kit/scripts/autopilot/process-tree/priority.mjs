@@ -4,8 +4,7 @@ import { constants, setPriority } from 'node:os';
 
 export const PRIORITIES = ['belowNormal', 'normal'];
 
-const underNodeTest = () => process.env.NODE_TEST_CONTEXT !== undefined;
-const SYSTEM = { set: (pid, value) => { if (!underNodeTest()) setPriority(pid, value); }, write: (line) => process.stderr.write(line) };
+const SYSTEM = { set: setPriority, write: (line) => process.stderr.write(line) };
 
 let calls = SYSTEM;
 let tried = false;

@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
-import { lowerPriority } from './process-tree/priority.mjs';
 import { gh, git, run } from './shell.mjs';
 
 const MINUTE_MS = 60 * 1000;
@@ -124,7 +123,6 @@ function outcomeOf(result, timeoutMs, ranMs) {
 
 /** Runs the checks one after another into `log`, each to its own limit, and names those that failed and, of them, those that timed out. */
 export function runGate(checks, log) {
-  lowerPriority(config().checks.priority);
   writeFileSync(log, '');
   const failures = [];
   const timedOut = [];

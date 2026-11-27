@@ -4,54 +4,62 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../config/active.mjs';
 import { baselineChecks, readyChecks, runGate } from '../../gates.mjs';
+import { runStep } from '../../skill.mjs';
 import { recorders, restore, twoChecks, validConfig } from './support.mjs';
 
 let previous = null;
 
 afterEach(() => restore(previous));
 
-function gateWith(priority) {
+function stepsWith(priority, paths = []) {
   const { root } = mainFolder();
   previous = useConfig(validConfig(twoChecks(priority)));
-  return { root, log: join(root, 'gate.log') };
+  const log = join(root, 'gate.log');
+  const planned = { baseline: baselineChecks(root), ready: readyChecks(root, paths) };
+  const table = Object.fromEntries(Object.entries(planned).map(([name, checks]) => [name, () => runGate(checks, log)]));
+  return { table, planned, log };
 }
 
 const commandsOf = (checks) => checks.map(({ command }) => command);
 
-test('TC-low-priority-01 the gate lowers the priority before the first check, for baseline and for ready', () => {
-  const { root, log } = gateWith();
-  const steps = { baseline: baselineChecks(root), ready: readyChecks(root, ['api/app.py']) };
-  for (const [step, checks] of Object.entries(steps)) {
+test('TC-low-priority-01 a step lowers the priority before its first check, for baseline and for ready', async () => {
+  const { table, planned } = stepsWith(undefined, ['api/app.py']);
+  for (const step of ['baseline', 'ready']) {
     const { log: calls } = recorders();
-    runGate(checks, log);
-    assert.equal(checks.length, 2, step);
-    assert.deepEqual(calls, ['priority(10)', ...commandsOf(checks)], step);
+    await runStep(step, {}, [], table);
+    assert.equal(planned[step].length, 2, step);
+    assert.deepEqual(calls, ['priority(10)', ...commandsOf(planned[step])], step);
   }
 });
 
-test('TC-low-priority-03 the gate lowers for "belowNormal" and for the field absent, and never for "normal"', () => {
+test('TC-low-priority-01 a step that runs no checks does not lower the priority', async () => {
+  const { table } = stepsWith();
+  const { log: calls } = recorders();
+  await runStep('status', {}, [], { ...table, status: () => ({ ok: true }) });
+  assert.deepEqual(calls, []);
+});
+
+test('TC-low-priority-03 a step lowers for "belowNormal" and for the field absent, and never for "normal"', async () => {
   for (const [priority, expected] of [['normal', []], ['belowNormal', ['priority(10)']], [undefined, ['priority(10)']]]) {
-    const { root, log } = gateWith(priority);
-    const checks = readyChecks(root, []);
+    const { table, planned } = stepsWith(priority);
     const { log: calls } = recorders();
-    runGate(checks, log);
-    assert.deepEqual(calls, [...expected, ...commandsOf(checks)], String(priority));
+    await runStep('ready', {}, [], table);
+    assert.deepEqual(calls, [...expected, ...commandsOf(planned.ready)], String(priority));
   }
 });
 
-test('TC-low-priority-04 a refusal with EACCES or ESRCH leaves the checks and the result as they were and tells stderr once', () => {
+test('TC-low-priority-04 a refusal with EACCES or ESRCH leaves the checks and the result as they were and tells stderr once', async () => {
   for (const code of ['EACCES', 'ESRCH']) {
-    const { root, log } = gateWith();
-    const checks = readyChecks(root, []);
+    const { table, planned } = stepsWith();
     recorders();
-    const expected = runGate(checks, log);
+    const expected = await runStep('ready', {}, [], table);
     const refused = recorders({ refuse: code });
-    assert.deepEqual(runGate(checks, log), expected);
-    assert.deepEqual(refused.log, ['priority(10)', ...commandsOf(checks)]);
+    assert.deepEqual(await runStep('ready', {}, [], table), expected);
+    assert.deepEqual(refused.log, ['priority(10)', ...commandsOf(planned.ready)]);
     assert.equal(refused.stderr.length, 1);
     assert.match(refused.stderr[0], new RegExp(code));
     assert.equal(refused.stderr[0].trim().split('\n').length, 1);
-    runGate(checks, log);
+    await runStep('baseline', {}, [], table);
     assert.equal(refused.stderr.length, 1);
   }
 });

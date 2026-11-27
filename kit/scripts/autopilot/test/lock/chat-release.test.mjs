@@ -6,12 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { cleanupStep } from '../../relay/clear/cleanup.mjs';
+import { replacePriority } from '../../process-tree/priority.mjs';
 import { runRelay } from '../../relay.mjs';
 import { startJournal } from '../../run/journal.mjs';
 import { logStep } from '../../run/events.mjs';
 import { CHAT, RELAY, lockText, readLock, renewChatLock, takeLock } from '../../service/lock.mjs';
 
 const MINUTE = 60 * 1000;
+
+replacePriority({ set: () => {} });
 
 function project() {
   const root = mkdtempSync(join(tmpdir(), 'chat-release-'));
