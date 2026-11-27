@@ -7,7 +7,7 @@ import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
 import { gh, git, run } from './shell.mjs';
 
-const CHECK_TIMEOUT_MS = 30 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 const UNTICKED = /^[ \t]*[-*][ \t]+\[ \][ \t]*(.*)$/gm;
 
 export function cleanTree(root) {
@@ -71,7 +71,14 @@ export function shortHead(folder) {
   return git(['rev-parse', '--short', 'HEAD'], folder);
 }
 
-const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp }) => ({ name: `${name}${suffix}`, command, args, cwd, ...(ownTemp ? { ownTemp } : {}) });
+const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes }) => ({
+  name: `${name}${suffix}`,
+  command,
+  args,
+  cwd,
+  timeoutMs: Math.round(timeoutMinutes * MINUTE_MS),
+  ...(ownTemp ? { ownTemp } : {}),
+});
 
 export const formCheck = (folder) => checkIn(folder)(config().checks.form);
 
@@ -91,10 +98,12 @@ export function baselineChecks(root) {
   return [...present.flatMap((area) => areaChecks(root, area)), ...scriptChecks(root), formCheck(root)];
 }
 
-function runInOwnTemp(command, args, cwd) {
+const runCheck = (command, args, options) => run(command, args, { ...options, endTree: true });
+
+function runInOwnTemp(command, args, options) {
   const temp = mkdtempSync(join(tmpdir(), 'autopilot-check-'));
   const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
-  const result = run(command, args, { cwd, timeoutMs: CHECK_TIMEOUT_MS, env });
+  const result = runCheck(command, args, { ...options, env });
   const leftovers = readdirSync(temp);
   try {
     rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
@@ -104,22 +113,33 @@ function runInOwnTemp(command, args, cwd) {
   return { result, leftovers };
 }
 
-/** Runs the checks one after another into `log` and names those that failed; an `ownTemp` check also fails on what it leaves in its temp folder. */
-export function runChecks(checks, log) {
+const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
+
+function outcomeOf(result, timeoutMs, ranMs) {
+  if (result.ok) return 'passed';
+  if (result.timedOut) return `timed out after ${span(ranMs, timeoutMs)} (limit ${span(timeoutMs, timeoutMs)})`;
+  return `failed with ${result.status}`;
+}
+
+/** Runs the checks one after another into `log`, each to its own limit, and names those that failed and, of them, those that timed out. */
+export function runGate(checks, log) {
   writeFileSync(log, '');
   const failures = [];
-  for (const { name, command, args, cwd, ownTemp } of checks) {
-    const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, cwd) : { result: run(command, args, { cwd, timeoutMs: CHECK_TIMEOUT_MS }), leftovers: [] };
-    const outcome = result.ok ? 'passed' : result.timedOut ? 'timed out' : `failed with ${result.status}`;
+  const timedOut = [];
+  for (const { name, command, args, cwd, ownTemp, timeoutMs } of checks) {
+    const started = Date.now();
+    const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, { cwd, timeoutMs }) : { result: runCheck(command, args, { cwd, timeoutMs }), leftovers: [] };
+    const ranMs = result.durationMs ?? Date.now() - started;
     const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
-    appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcome}${left}\n\n`);
+    appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
     if (!result.ok || leftovers.length > 0) failures.push(name);
+    if (!result.ok && result.timedOut) timedOut.push(name);
   }
-  return failures;
+  return { failures, timedOut };
 }
 
 export function checksPass(folder, pr, issue) {
   const checks = readyChecks(folder, pr.paths);
   const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);
-  return { failures: runChecks(checks, log), log };
+  return { ...runGate(checks, log), log };
 }

@@ -315,3 +315,25 @@ test('TC-steps-in-russian-04 ready with a flag that has no value posts no card',
   assert.match(result.reason, /--ru-title needs a value/);
   assert.deepEqual(service.state.cards, []);
 });
+
+test('TC-check-timeout-tree-05 ready refuses a timed-out check by name and carries it in timedOut', async () => {
+  arrange({ pull: { files: ['app/lib/main.dart'] } });
+  github.timingOut.add('flutter test');
+
+  const result = await ready();
+
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /Failed on the branch head: flutter test \(timed out\)\./);
+  assert.deepEqual(result.timedOut, ['flutter test']);
+  assert.deepEqual(service.state.cards, []);
+});
+
+test('TC-check-timeout-tree-05 ready answers timedOut [] for a check that fails with status 1', async () => {
+  arrange({ pull: { files: ['app/lib/main.dart'] }, failing: ['flutter test'] });
+
+  const result = await ready();
+
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /Failed on the branch head: flutter test\./);
+  assert.deepEqual(result.timedOut, []);
+});

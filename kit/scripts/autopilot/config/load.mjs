@@ -19,10 +19,22 @@ const variable = (value, field) => text(value, field, VARIABLE);
 
 const command = (value, field) => list(value, field, (item, at) => text(item, at));
 
+const CHECK_TIMEOUT_MINUTES = 30;
+
+function minutes(value, field) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) refuse(field, 'must be a number of minutes above 0');
+  return value;
+}
+
 function check(value, field) {
-  object(value, field, ['name', 'run', 'ownTemp']);
+  object(value, field, ['name', 'run', 'ownTemp', 'timeoutMinutes']);
   const run = command(value.run, `${field}.run`);
-  return { name: value.name === undefined ? run.join(' ') : text(value.name, `${field}.name`), run, ownTemp: value.ownTemp === true };
+  return {
+    name: value.name === undefined ? run.join(' ') : text(value.name, `${field}.name`),
+    run,
+    ownTemp: value.ownTemp === true,
+    timeoutMinutes: value.timeoutMinutes === undefined ? CHECK_TIMEOUT_MINUTES : minutes(value.timeoutMinutes, `${field}.timeoutMinutes`),
+  };
 }
 
 function area(value, field) {

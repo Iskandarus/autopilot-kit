@@ -17,6 +17,8 @@ function flagsRefusal({ words, flags }) {
   return null;
 }
 
+const refused = ({ refusal, timedOut }) => ({ ok: false, reason: refusal, ...(timedOut ? { timedOut } : {}) });
+
 function passGates(root, number, pr) {
   const pull = pullRequest(pr, root);
   if (!pull.open) return { refusal: `Pull request #${pr} is not open.` };
@@ -27,8 +29,8 @@ function passGates(root, number, pr) {
   if (unticked.length > 0) return { refusal: `The pull request description has unticked items: ${unticked.join('; ')}. Do them or tick them, then call ready again.` };
   const refusal = casesRefusal(path, issueBody(root, number), number);
   if (refusal) return { refusal };
-  const { failures, log } = checksPass(path, pull, number);
-  if (failures.length > 0) return { refusal: `Failed on the branch head: ${failures.join(', ')}. The output is in ${log}. Fix on the branch and call ready again.` };
+  const { failures, timedOut, log } = checksPass(path, pull, number);
+  if (failures.length > 0) return { refusal: `Failed on the branch head: ${failures.map((name) => (timedOut.includes(name) ? `${name} (timed out)` : name)).join(', ')}. The output is in ${log}. Fix on the branch and call ready again.`, timedOut };
   return { pull };
 }
 
@@ -65,10 +67,10 @@ export async function readyStep(context, [number, pr, ...rest]) {
     const posted = `card ${number} ${pr} ${pullRequest(pr, context.root).head}`;
     if (wasPosted(context.stateDir, posted)) return botHandOver(context, number, pr, posted, split);
     const gated = passGates(context.root, number, pr);
-    if (gated.refusal) return { ok: false, reason: gated.refusal };
+    if (gated.refusal) return refused(gated);
     return botHandOver(context, number, pr, posted, split);
   }
-  const { refusal, pull } = passGates(context.root, number, pr);
-  if (refusal) return { ok: false, reason: refusal };
-  return soloHandOver(context, number, pull);
+  const gated = passGates(context.root, number, pr);
+  if (gated.refusal) return refused(gated);
+  return soloHandOver(context, number, gated.pull);
 }

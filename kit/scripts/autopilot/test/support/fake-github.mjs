@@ -13,6 +13,7 @@ import { NORMAL } from './rate-limit.mjs';
 const ok = (stdout = '') => ({ ok: true, status: 0, timedOut: false, stdout, stderr: '' });
 const json = (value) => ok(JSON.stringify(value));
 const refused = (line) => ({ ok: false, status: 1, timedOut: false, stdout: '', stderr: `refused by the test: ${line}` });
+const outOfTime = () => ({ ok: false, status: null, timedOut: true, stdout: '', stderr: '' });
 
 const MARKER = /\n\n<!-- autopilot [^>]* -->$/;
 const ISSUE_ID_BASE = 900000;
@@ -30,6 +31,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     branch,
     dirty,
     failing: new Set(failing),
+    timingOut: new Set(),
     comments: [],
     commands: [],
     ghRepositories: [],
@@ -217,6 +219,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     model.commands.push(line);
     model.folders.push({ line, cwd: options.cwd });
     if ([...model.failing].some((prefix) => line.startsWith(prefix))) return refused(line);
+    if ([...model.timingOut].some((prefix) => line.startsWith(prefix))) return outOfTime();
     if (command === 'git') return model.realGit ? systemRun(command, args, options) : git(args, options.cwd);
     if (command === 'gh') model.ghRepositories.push(options.env?.GH_REPO);
     if (command === 'gh') return gh(args, options.input);
