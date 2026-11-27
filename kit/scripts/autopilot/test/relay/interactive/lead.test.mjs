@@ -5,6 +5,7 @@ import { runInteractiveSession } from '../../../relay/session/interactive.mjs';
 import { idleClock } from '../idle/clock.mjs';
 import { closing, relayHarness } from '../support.mjs';
 import { MINUTE, SECOND, fakeWindowHost, lead, turnEnd, typed } from './fake-window.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const ID = 'cccccccc-3333-4333-8333-333333333333';
 const IDLE_MS = 120 * MINUTE;
@@ -32,7 +33,7 @@ const notTheClosing = {
 };
 
 for (const [name, writes] of Object.entries(notTheClosing)) {
-  test(`TC-relay-remote-control-02 the closing line in ${name} does not end the session, which is cut by silence at minute 121`, { timeout: 20000 }, async () => {
+  test(`TC-relay-remote-control-02 the closing line in ${name} does not end the session, which is cut by silence at minute 121`, { timeout: CASE_TIMEOUT_MS }, async () => {
     const { clock, window, running } = await windowWith(writes.map((write) => ({ at: MINUTE, ...write })));
 
     clock.advance(121 * MINUTE - 5 * SECOND);
@@ -49,7 +50,7 @@ for (const [name, writes] of Object.entries(notTheClosing)) {
 }
 
 for (const subtype of ['turn_duration', 'stop_hook_summary']) {
-  test(`TC-relay-remote-control-02 the Lead's closing line followed by ${subtype} ends the session at the next poll`, { timeout: 20000 }, async () => {
+  test(`TC-relay-remote-control-02 the Lead's closing line followed by ${subtype} ends the session at the next poll`, { timeout: CASE_TIMEOUT_MS }, async () => {
     const { clock, window, running } = await windowWith([{ at: MINUTE, entries: [lead(`Nothing is left.\n${NOTHING_LEFT}`), turnEnd(subtype)] }]);
 
     clock.advance(MINUTE - 5 * SECOND);
@@ -64,7 +65,7 @@ for (const subtype of ['turn_duration', 'stop_hook_summary']) {
   });
 }
 
-test('TC-relay-remote-control-02 the Lead closing line with no end of turn ends the session 30 s after the relay first saw it, not at 29 s', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-02 the Lead closing line with no end of turn ends the session 30 s after the relay first saw it, not at 29 s', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { clock, window, running, outcome } = await windowWith([{ at: MINUTE, entries: [lead(`Nothing is left.\n${NOTHING_LEFT}`)] }]);
 
   clock.advance(MINUTE + 29 * SECOND);
@@ -80,7 +81,7 @@ test('TC-relay-remote-control-02 the Lead closing line with no end of turn ends 
   assert.deepEqual(session.closing, closing('nothing_left', 0));
 });
 
-test('TC-relay-remote-control-02 a closing line followed within 30 s by a Lead entry with other text does not end the session at the grace, which is cut by silence later', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-02 a closing line followed within 30 s by a Lead entry with other text does not end the session at the grace, which is cut by silence later', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { clock, window, running } = await windowWith([
     { at: MINUTE, entries: [lead(`Nothing is left.\n${NOTHING_LEFT}`)] },
     { at: MINUTE + 12 * SECOND, entries: [lead('One more thing to check first.', 'tool_use')] },
@@ -102,7 +103,7 @@ test('TC-relay-remote-control-02 a closing line followed within 30 s by a Lead e
   assert.equal(session.closing, null);
 });
 
-test('TC-relay-remote-control-02 a closing line written again after a Lead entry with other text ends the session 30 s after the new line was seen', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-02 a closing line written again after a Lead entry with other text ends the session 30 s after the new line was seen', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { clock, window, running } = await windowWith([
     { at: MINUTE, entries: [lead(`Nothing is left.\n${NOTHING_LEFT}`)] },
     { at: MINUTE + 12 * SECOND, entries: [lead('One more thing to check first.', 'tool_use')] },

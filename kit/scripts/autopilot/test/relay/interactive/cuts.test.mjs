@@ -6,6 +6,7 @@ import { STOPPED_BY_OWNER, stoppedUntil } from '../../support/notices.mjs';
 import { readMark, steppedClock, texts } from '../limit-resume/support.mjs';
 import { relayHarness, until } from '../support.mjs';
 import { MINUTE, SECOND, closingText, drive, lead, turnEnd, typed } from './fake-window.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const FIRST = 'dddddddd-4444-4444-8444-444444444444';
 const SECOND_ID = 'eeeeeeee-5555-4555-8555-555555555555';
@@ -41,7 +42,7 @@ async function assertCutOnce({ running, logged, window }, at, why) {
   return line;
 }
 
-test('TC-relay-remote-control-03 a session whose agent transcript grows while the main one is still is cut 120 minutes after the agent last grew, not by the mtime', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-03 a session whose agent transcript grows while the main one is still is cut 120 minutes after the agent last grew, not by the mtime', { timeout: CASE_TIMEOUT_MS }, async () => {
   const agentGrows = (minute) => ({ at: minute * MINUTE, file: 'agent-a', entries: [lead(`agent step ${minute}`, 'tool_use', { isSidechain: true })], mtime: AN_HOUR_AGO() });
   const relay = await relayWith({
     writes: [
@@ -58,7 +59,7 @@ test('TC-relay-remote-control-03 a session whose agent transcript grows while th
   await assertCutOnce(relay, 210 * MINUTE, 'its transcripts did not change for 120 minutes and it was stopped');
 });
 
-test('TC-relay-remote-control-03 a session with no transcript 2 minutes after its start is cut then', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-03 a session with no transcript 2 minutes after its start is cut then', { timeout: CASE_TIMEOUT_MS }, async () => {
   const relay = await relayWith({ writes: [] });
 
   relay.advanceTo(2 * MINUTE - 5 * SECOND);
@@ -69,7 +70,7 @@ test('TC-relay-remote-control-03 a session with no transcript 2 minutes after it
   assert.equal(line.handedOver, 0);
 });
 
-test('TC-relay-remote-control-03 a plan limit hit in the transcript ends the session at the next poll and stops the relay until the reset', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-03 a plan limit hit in the transcript ends the session at the next poll and stops the relay until the reset', { timeout: CASE_TIMEOUT_MS }, async () => {
   const limitEntry = lead("You've hit your session limit", 'stop_sequence', {
     isApiErrorMessage: true,
     error: 'rate_limit',
@@ -99,7 +100,7 @@ test('TC-relay-remote-control-03 a plan limit hit in the transcript ends the ses
   assert.equal(harness.host.opened.length, 1);
 });
 
-test('a window whose root was skipped at its end leaves the skip, its reason and the sweep in the session log line', { timeout: 20000 }, async () => {
+test('a window whose root was skipped at its end leaves the skip, its reason and the sweep in the session log line', { timeout: CASE_TIMEOUT_MS }, async () => {
   const skipped = { pid: 4001, created: null, reason: 'its creation time was never recorded' };
   const stray = { pid: 4020, ppid: 2, name: 'claude.exe', created: START };
   const relay = await relayWith({

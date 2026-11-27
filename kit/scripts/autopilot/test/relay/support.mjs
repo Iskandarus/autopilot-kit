@@ -11,19 +11,13 @@ import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { idleClock } from './idle/clock.mjs';
 import { fakeWindowHost } from './interactive/fake-window.mjs';
+import { folderProgress, until, watching } from './wait/wait.mjs';
 
 export const FAKE_CLAUDE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'relay-drivers', 'fake-claude.mjs');
-const UNTIL_MS = 20000;
 
 export const closing = (status, handedOver) => ({ status, handedOver, agentsRunning: 0 });
 
-export async function until(check, what) {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > UNTIL_MS) throw new Error(`Timed out waiting for ${what}.`);
-    await new Promise((resolve) => { setTimeout(resolve, 10); });
-  }
-}
+export { until };
 
 export function fakeClock(start = '2026-10-18T12:00:00.000Z') {
   let at = new Date(start).getTime();
@@ -70,6 +64,7 @@ export async function relayHarness({ sessions, worktrees = {}, ids, journalText 
   process.env.FAKE_CLAUDE_PLAN = planFile;
   process.env.AUTOPILOT_API_URL = service.url;
   process.env.AUTOPILOT_API_TOKEN = service.token;
+  watching(() => `${service.state.requests.length}|${folderProgress(HOME, dirname(github.commonDir), dirname(root))}`);
   const client = connect({ url: service.url, token: service.token });
   const counter = { polls: 0 };
   const watched = {

@@ -8,6 +8,7 @@ import { afterEach, test } from 'node:test';
 import { runSession } from '../../relay/session/run.mjs';
 import { idleClock } from './idle/clock.mjs';
 import { FAKE_CLAUDE, closing, relayHarness, until } from './support.mjs';
+import { CASE_TIMEOUT_MS } from './wait/wait.mjs';
 
 const IDLE_MS = 60 * 60 * 1000;
 
@@ -88,7 +89,7 @@ async function timedSession(step) {
 
 const heldPipes = (ms) => ({ closing: closing('nothing_left', 0), holdPipesMs: ms });
 
-test('TC-relay-timer-race-01 a session settles once the exit grace of the clock has passed even when a process it left keeps the output open', { timeout: 15000 }, async () => {
+test('TC-relay-timer-race-01 a session settles once the exit grace of the clock has passed even when a process it left keeps the output open', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { clock, running, exited } = await timedSession(heldPipes(HOLD_MS));
 
   await exited();
@@ -99,7 +100,7 @@ test('TC-relay-timer-race-01 a session settles once the exit grace of the clock 
   assert.deepEqual(session.closing, closing('nothing_left', 0));
 });
 
-test('TC-relay-timer-race-02 the exit grace is the clock: 1999 ms after the exit the session is unsettled and 2000 ms settles it', { timeout: 15000 }, async () => {
+test('TC-relay-timer-race-02 the exit grace is the clock: 1999 ms after the exit the session is unsettled and 2000 ms settles it', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { clock, running, exited } = await timedSession(heldPipes(HOLD_MS));
   let settled = false;
   running.then(() => { settled = true; });
@@ -115,7 +116,7 @@ test('TC-relay-timer-race-02 the exit grace is the clock: 1999 ms after the exit
   assert.equal(settled, true);
 });
 
-test('TC-relay-timer-race-03 the idle watch no longer runs once the process exited, so nothing is stopped after the exit', { timeout: 15000 }, async () => {
+test('TC-relay-timer-race-03 the idle watch no longer runs once the process exited, so nothing is stopped after the exit', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { clock, running, exited } = await timedSession(heldPipes(HOLD_MS));
 
   await exited();
@@ -128,7 +129,7 @@ test('TC-relay-timer-race-03 the idle watch no longer runs once the process exit
   assert.equal(session.why, null);
 });
 
-test('TC-relay-timer-race-04 a session that writes nothing for the idle limit is stopped and counts as cut', { timeout: 15000 }, async () => {
+test('TC-relay-timer-race-04 a session that writes nothing for the idle limit is stopped and counts as cut', { timeout: CASE_TIMEOUT_MS }, async () => {
   const { clock, running } = await timedSession({ closing: closing('nothing_left', 0), delayMs: 30000 });
 
   clock.advance(IDLE_MS);

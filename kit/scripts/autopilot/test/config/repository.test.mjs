@@ -10,6 +10,7 @@ import { closing, relayHarness } from '../relay/support.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { sandboxConfig, writeConfig } from './support.mjs';
+import { CASE_TIMEOUT_MS } from '../relay/wait/wait.mjs';
 
 const ISSUE = 7;
 const SANDBOX = 'example-owner/example-sandbox';
@@ -53,7 +54,7 @@ test('TC-autopilot-project-config-02 every gh call of the steps goes to example-
   assert.equal(process.env.GH_REPO, undefined);
 });
 
-test('TC-autopilot-project-config-02 a relay session started after the project is opened gets no GH_REPO in its environment', { timeout: 30000 }, async () => {
+test('TC-autopilot-project-config-02 a relay session started after the project is opened gets no GH_REPO in its environment', { timeout: CASE_TIMEOUT_MS }, async () => {
   const harness = await relayHarness({ ids: IDS, windows: [] });
   closeService = () => harness.service.close();
   writeConfig(harness.root, sandboxConfig());

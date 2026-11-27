@@ -7,6 +7,7 @@ import { afterEach, test } from 'node:test';
 import { closeLeftOvers, recordPath, recordSession, recordsFolder } from '../../../relay/window/records.mjs';
 import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../interactive/fake-window.mjs';
 import { relayHarness } from '../support.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const OLD = 'cccccccc-3333-4333-8333-333333333333';
 const NEW = 'dddddddd-4444-4444-8444-444444444444';
@@ -54,7 +55,7 @@ test('TC-relay-no-orphan-session-03 a record whose claude pid now belongs to ano
   assert.deepEqual(readdirSync(folder), []);
 });
 
-test('TC-relay-no-orphan-session-03 a matching record ends its claude and the descendants born after their parents in one kill before the new relay opens its first window', { timeout: 20000 }, async () => {
+test('TC-relay-no-orphan-session-03 a matching record ends its claude and the descendants born after their parents in one kill before the new relay opens its first window', { timeout: CASE_TIMEOUT_MS }, async () => {
   harness = await relayHarness({
     ids: [NEW],
     windows: [{

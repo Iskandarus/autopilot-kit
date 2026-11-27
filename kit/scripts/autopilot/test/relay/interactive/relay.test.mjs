@@ -6,6 +6,7 @@ import { afterEach, test } from 'node:test';
 import { SETTINGS } from '../../../relay/session/run.mjs';
 import { closing, relayHarness } from '../support.mjs';
 import { MINUTE, closingText, drive, lead, turnEnd, typed } from './fake-window.mjs';
+import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
 const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';
@@ -37,7 +38,7 @@ function recordingOut(order) {
   return { lines, out: { isTTY: false, write } };
 }
 
-test('TC-relay-remote-control-01 with interactive each session opens one named window with the interactive command and the relay env, and is reported and cleared in order', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-01 with interactive each session opens one named window with the interactive command and the relay env, and is reported and cleared in order', { timeout: CASE_TIMEOUT_MS }, async () => {
   harness = await relayHarness({
     ids: [FIRST, SECOND],
     windows: [planned('batch_done', 1), planned('stopped', 0, { onOpen: () => harness.service.addEvent('stop', { data: { mode: 'graceful' } }) })],
@@ -74,7 +75,7 @@ test('TC-relay-remote-control-01 with interactive each session opens one named w
   assert.equal(lines.some((line) => line.includes(LEAD_TEXT) || line.includes('Batch over')), false);
 });
 
-test('TC-relay-remote-control-01 without interactive the relay runs claude -p and opens no window', { timeout: 20000 }, async () => {
+test('TC-relay-remote-control-01 without interactive the relay runs claude -p and opens no window', { timeout: CASE_TIMEOUT_MS }, async () => {
   harness = await relayHarness({ sessions: [] });
   harness.plan([{ closing: closing('batch_done', 1), files: { [join(harness.stateDir, 'STOP')]: 'graceful' } }]);
   const { out } = recordingOut([]);
