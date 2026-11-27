@@ -17,7 +17,7 @@ const SCRIPTS = {
   'alive.mjs': "import { readFileSync } from 'node:fs';\nconst pid = Number(readFileSync('grandchild.pid', 'utf8'));\ntry {\n  process.kill(pid, 0);\n  process.exit(1);\n} catch {\n  process.exit(0);\n}\n",
   'done.mjs': "setTimeout(() => console.log('done'), 200);\n",
   'three.mjs': 'process.exitCode = 3;\n',
-  'hold.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nprocess.exit(0);\n`,
+  'hold.mjs': `import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nwriteFileSync('exited.at', String(Date.now()));\nprocess.exit(0);\n`,
 };
 
 const HOLD_LIMIT_MS = 6000;
@@ -108,12 +108,10 @@ test('TC-check-timeout-tree-03 a check under its limit is untouched, and a faili
 test('TC-check-timeout-tree-07 a check that exits while a process it started holds its output passes within the settle time, and no tree is ended', () => {
   const { folder, checks, log } = gateOf('hold');
   try {
-    const started = Date.now();
-
     const { failures, timedOut } = runGate(checks, log);
 
-    const took = Date.now() - started;
-    assert.ok(took < SETTLE_MS + 1500 && took < HOLD_LIMIT_MS - 2000, `the gate took ${took} ms`);
+    const sinceExit = Date.now() - Number(readFileSync(join(folder, 'exited.at'), 'utf8'));
+    assert.ok(sinceExit < SETTLE_MS + 1500 && sinceExit < HOLD_LIMIT_MS / 2, `the gate returned ${sinceExit} ms after the check exited`);
     assert.deepEqual(failures, []);
     assert.deepEqual(timedOut, []);
     const written = readFileSync(log, 'utf8');
