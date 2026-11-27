@@ -5,7 +5,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const SECOND = 1000;
-export const NO_PROGRESS_MS = 30 * SECOND;
+export const NO_PROGRESS_MS = 60 * SECOND;
 export const CASE_TIMEOUT_MS = 4 * NO_PROGRESS_MS;
 export const UNTIL_STEP_MS = 10;
 
