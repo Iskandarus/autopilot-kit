@@ -1,12 +1,15 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
-import { ConfigError, validConfig } from '../../../config/load.mjs';
+import { ConfigError, loadConfig, validConfig } from '../../../config/load.mjs';
 import { baselineChecks, readyChecks, runGate } from '../../../gates.mjs';
 import { replaceRunner } from '../../../shell.mjs';
-import { sandboxConfig } from '../support.mjs';
+import { OWN_ROOT, sandboxConfig } from '../support.mjs';
+
+const QUALITY = join(OWN_ROOT, '.claude', 'skills', 'autopilot', 'references', 'quality.md');
 
 let previous = null;
 
@@ -59,4 +62,19 @@ test('TC-check-timeout-tree-04 a limit that is not a finite number of minutes ab
       assert.throws(() => validConfig(raw), (error) => error instanceof ConfigError && error.message === `autopilot.config.json: ${field} must be a number of minutes above 0.`, `${JSON.stringify(value)} at ${field}`);
     }
   }
+});
+
+test('TC-check-timeout-tree-06 the kit config keeps 30 minutes for each check, and the quality reference names the limit and the timedOut answer', () => {
+  const kit = loadConfig(OWN_ROOT);
+  const checks = [kit.checks.form, ...kit.checks.always, ...kit.checks.areas.flatMap((area) => area.checks)];
+  assert.ok(checks.length > 1);
+  assert.deepEqual(checks.map(({ timeoutMinutes }) => timeoutMinutes), checks.map(() => 30));
+
+  const reference = readFileSync(QUALITY, 'utf8');
+  const section = (heading) => reference.split(/^## /m).find((part) => part.startsWith(heading));
+  assert.match(reference, /`timeoutMinutes`/);
+  assert.match(reference, /30 minutes/);
+  assert.match(section('The baseline'), /`timeoutMinutes`/);
+  assert.match(section('The baseline'), /`timedOut`/);
+  assert.match(section('Done, before `ready`'), /`timedOut`/);
 });
