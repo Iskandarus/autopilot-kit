@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { ROOT_VARIABLE } from '../../../parallel/worktrees/folder.mjs';
 import { connect } from '../../../service/api.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { snapshot } from '../../clean/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
-import { VARIABLE, caseFolder, initRepo, withFolder, withRoot } from './support.mjs';
+import { caseFolder, initRepo, withFolder, withRoot } from './support.mjs';
 
 const ISSUE = 7301;
 const BRANCH = 'ops/refused-task';
@@ -51,7 +52,7 @@ for (const value of values) {
 
     for (const answer of answers) {
       assert.equal(answer.ok, false);
-      assert.equal(answer.reason, `${VARIABLE} must be an absolute path: ${value}.`);
+      assert.equal(answer.reason, `${ROOT_VARIABLE} must be an absolute path: ${value}.`);
     }
     assert.equal(unchanged, true);
     assert.equal(existsSync(join(t, 'autopilot-repo-x', 'example-wt')), false);
@@ -66,8 +67,7 @@ for (const folder of folders) {
 
     for (const answer of answers) {
       assert.equal(answer.ok, false);
-      assert.ok(answer.reason.includes(VARIABLE), answer.reason);
-      assert.ok(answer.reason.includes(folder), answer.reason);
+      assert.equal(answer.reason, `worktrees.folder ${folder} ends in no folder name to put under ${ROOT_VARIABLE} ${join(t, 'machine')}.`);
     }
     assert.equal(unchanged, true);
     assert.equal(existsSync(join(t, 'machine')), false);
