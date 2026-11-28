@@ -6,7 +6,7 @@ import { UNASSIGNED } from '../attribute/attribute.mjs';
 import { tokensOf } from '../metrics.mjs';
 import { costOf } from '../prices.mjs';
 import { SHARE_SCALE, round } from './rounding.mjs';
-import { spanOf } from './caption.mjs';
+import { spanOf } from './span.mjs';
 
 const RATIO_DIGITS = 1e3;
 const WORK_EVENTS = new Set(['begin', 'round', 'ready', 'ask']);

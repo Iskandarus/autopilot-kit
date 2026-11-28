@@ -1,14 +1,17 @@
 // The head of the report: the run, its period, the latest session, and the tiles of the key figures.
 
 import { text } from '../../../service/texts.mjs';
-import { reasonText } from '../../sessions/caption.mjs';
 import { dateOf, dateTimeOf, escape, minutesOf, ratioPercent, unknown } from '../format.mjs';
 
 const SHORT_ID = 8;
+const END_REASONS = { batch: 'captionReasonBatch', nothing_left: 'captionReasonNothingLeft', stopped: 'captionReasonStopped' };
 
 const weekKnown = (metrics) => metrics.limit7d !== null && metrics.limit7d !== undefined;
 const startOf = (row) => (row.startedAt ? Date.parse(row.startedAt) : 0);
-export const endText = (end) => (end === null || end === undefined ? text('reportEndUnknown') : reasonText(end));
+export function endText(end) {
+  if (end === null || end === undefined) return text('reportEndUnknown');
+  return END_REASONS[end] ? text(END_REASONS[end]) : text('captionReasonOther', { reason: end });
+}
 
 function periodOf(metrics) {
   const dates = (metrics.sessions ?? []).filter((row) => row.startedAt).map((row) => dateOf(row.startedAt)).sort();

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { limitUse } from '../limits.mjs';
 import { PLAIN_ID } from '../read/folders.mjs';
-import { spanOf } from '../sessions/caption.mjs';
+import { spanOf } from '../sessions/span.mjs';
 import { sessionTasks } from '../sessions/tasks.mjs';
 import { shapedValue } from './shape.mjs';
 

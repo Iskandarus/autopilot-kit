@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import { attribute } from '../../analyze/attribute/attribute.mjs';
 import { parseJournal } from '../../analyze/read/journal.mjs';
 import { parseSources } from '../../analyze/read/sources.mjs';
-import { caption } from '../../analyze/report.mjs';
 import { text as ru } from '../../service/texts.mjs';
 import { SESSION, analyzeBuilt, buildRun, taskOfAgents } from './attribution-support.mjs';
 
@@ -96,7 +95,7 @@ test('TC-analyze-by-worktree-04 a hash number counts only when it is a known iss
   assert.deepEqual(result, { h1: '7401', h2: 'unassigned' });
 });
 
-test('TC-analyze-by-worktree-05 an agent that names nothing is listed with its description in the metrics and both reports, and the caption stays the same', () => {
+test('TC-analyze-by-worktree-05 an agent that names nothing is listed with its description in the metrics and both reports', () => {
   const prompt = `\n\n  Tidy <b>the</b> docs & ${'x'.repeat(200)}\nSecond line.`;
   const run = buildRun({ agents: [{ id: 'u1', role: 'docs', prompt, folders: { 'C:/work/main': 2 } }] });
 
@@ -110,8 +109,6 @@ test('TC-analyze-by-worktree-05 an agent that names nothing is listed with its d
   assert.ok(md.includes(`| u1 | docs | ${description} |`));
   assert.match(html, /Tidy &lt;b&gt;the&lt;\/b&gt; docs &amp; x/);
   assert.doesNotMatch(html, /Tidy <b>/);
-  assert.equal(caption(metrics), caption({ ...metrics, unassignedAgents: [] }));
-  assert.doesNotMatch(caption(metrics), /Tidy/);
 });
 
 test('TC-analyze-by-worktree-05 the list heading is absent when every agent has a task', () => {
