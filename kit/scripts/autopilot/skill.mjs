@@ -77,6 +77,7 @@ import { logEvent, logLimits, logStep } from './run/events.mjs';
 import { decideStep } from './run/decisions/decide.mjs';
 import { prepareDecisions } from './run/decisions/files.mjs';
 import { currentJournal, eventsPathOf, startJournal, writeTaskLines } from './run/journal.mjs';
+import { kitUpdate, kitUpdateText } from './newer-kit/notice.mjs';
 import { config, openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { projectBlock } from './config/rules.mjs';
@@ -136,10 +137,11 @@ async function start(context) {
   warnings.push(...board.warnings);
   const checked = await checkService(service);
   warnings.push(...checked.warnings);
+  const update = kitUpdate(context);
   if (checked.usable) {
     if (!relay) await dropOldStops(context).catch((error) => warnings.push(`Old stop requests are not cleared: ${error.message}`));
     await reportLimits(service);
-    const notice = await service.notify(text(relay ? 'startRelay' : 'startEditor'));
+    const notice = await service.notify([text(relay ? 'startRelay' : 'startEditor'), ...(update ? [kitUpdateText(update)] : [])].join('\n'));
     if (notice === 'missing') warnings.push('The service has no /api/notices yet, so notices do not reach the owner: redeploy it.');
   }
   const decisions = prepareDecisions(root);
@@ -152,7 +154,7 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 function queueOrReason(root, rows) {
