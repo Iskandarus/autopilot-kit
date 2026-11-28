@@ -3,7 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { config } from '../../config/active.mjs';
-import { copyUntracked, runStep, worktreesDir } from '../worktrees.mjs';
+import { copyUntracked, runStep } from '../worktrees.mjs';
+import { worktreesDir, worktreesFolder } from '../worktrees/folder.mjs';
 import { run } from '../../shell.mjs';
 
 export const DEVICE_GROUPS = ['desktop', 'mobile'];
@@ -66,6 +67,8 @@ function prepare(path, group) {
 
 export function qaFolderStep({ root }, [group, commit]) {
   if (!qaGroups().includes(group)) return { ok: false, reason: `Name a group: qa-folder <${qaGroups().join(', ')}> <commit>.` };
+  const refused = worktreesFolder(root).reason;
+  if (refused) return { ok: false, reason: refused };
   const fetched = run('git', ['fetch', 'origin'], { cwd: root });
   const head = resolveCommit(root, commit);
   if (!head) return { ok: false, reason: `The commit ${commit ?? ''} is not in the repository or on origin${fetched.ok ? '' : ` (git fetch origin failed: ${lastLine(fetched)})`}; the folder is left as it was.` };
