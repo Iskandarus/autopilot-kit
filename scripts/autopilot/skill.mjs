@@ -204,6 +204,7 @@ async function begin(context, [number, branch, ...flags]) {
   if (flags.some((flag) => flag !== '--here')) return { ok: false, reason: 'begin takes only --here after the branch.' };
   if (flags.includes('--here')) return beginHere(context, number, branch);
   const worktree = openWorktree(context.root, branch);
+  if (worktree.reason) return { ok: false, reason: worktree.reason };
   const journal = currentJournal(context.root);
   if (journal) {
     logEvent(context.root, 'begin', { issue: Number(number), branch, worktree: worktree.path }, journal);
