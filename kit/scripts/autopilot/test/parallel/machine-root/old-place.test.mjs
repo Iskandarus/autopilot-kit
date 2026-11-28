@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
-import { caseFolder, gitIn, servedProject, withRoot } from './support.mjs';
+import { gitIn } from '../../clean/support.mjs';
+import { caseFolder, servedProject, withRoot } from './support.mjs';
 
 const KEPT = 7301;
 const FRESH = 7302;

@@ -6,10 +6,10 @@ import { afterEach, test } from 'node:test';
 import { connect } from '../../../service/api.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
-import { snapshot } from '../../clean/support.mjs';
+import { gitIn, snapshot } from '../../clean/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
-import { caseFolder, gitIn, initRepo, withRoot } from './support.mjs';
+import { caseFolder, initRepo, withRoot } from './support.mjs';
 
 const ISSUE = 7303;
 const BRANCH = 'ops/taken';

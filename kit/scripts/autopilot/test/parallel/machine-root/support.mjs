@@ -1,17 +1,14 @@
 // A real main folder with a bare origin in the temp folder, and the machine worktrees root set for the length of one call.
 
 import { TEMP } from '../../support/sandbox.mjs';
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { config, useConfig } from '../../../config/active.mjs';
+import { ROOT_VARIABLE } from '../../../parallel/worktrees/folder.mjs';
 import { connect } from '../../../service/api.mjs';
+import { gitIn } from '../../clean/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
-
-export const VARIABLE = 'AUTOPILOT_WORKTREES_ROOT';
-
-export const gitIn = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 const LOCAL_CONFIG = [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']];
 
@@ -38,14 +35,14 @@ export const caseFolder = () => mkdtempSync(join(TEMP, 'wt-root-'));
 
 /** Runs `act` with the variable set to `value`, or unset for `undefined`, and puts back what was there. */
 export async function withRoot(value, act) {
-  const before = process.env[VARIABLE];
-  if (value === undefined) delete process.env[VARIABLE];
-  else process.env[VARIABLE] = value;
+  const before = process.env[ROOT_VARIABLE];
+  if (value === undefined) delete process.env[ROOT_VARIABLE];
+  else process.env[ROOT_VARIABLE] = value;
   try {
     return await act();
   } finally {
-    if (before === undefined) delete process.env[VARIABLE];
-    else process.env[VARIABLE] = before;
+    if (before === undefined) delete process.env[ROOT_VARIABLE];
+    else process.env[ROOT_VARIABLE] = before;
   }
 }
 
