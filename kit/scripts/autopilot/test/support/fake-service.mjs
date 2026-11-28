@@ -1,5 +1,4 @@
 // A stand-in for the autopilot service on a local port: the routes the autopilot calls, keeping what it was sent and every request for the test to read.
-// The session schema route answers `sessionSchema` (an object or raw text with 200, or a [status, body] pair); the session post answers from the `sessionAnswers` queue of [status, body], then 201, or 200 with duplicate for a session already sent.
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
