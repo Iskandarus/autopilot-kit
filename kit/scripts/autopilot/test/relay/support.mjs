@@ -61,8 +61,7 @@ export async function relayHarness({ sessions, worktrees = {}, ids, journalText 
   const temp = join(TEMP, 'claude', name);
   const log = join(dirname(github.commonDir), 'claude-calls.jsonl');
   const planFile = join(dirname(github.commonDir), 'claude-plan.json');
-  const withLead = (session) => ({ ...session, files: { ...leadTranscript({ projects }), ...session.files } });
-  const plan = (planned) => writeFileSync(planFile, JSON.stringify({ log, sessions: planned?.map(withLead) }));
+  const plan = (planned) => writeFileSync(planFile, JSON.stringify({ log, sessions: planned }));
   plan(sessions);
   process.env.FAKE_CLAUDE_PLAN = planFile;
   process.env.AUTOPILOT_API_URL = service.url;
@@ -106,14 +105,9 @@ const AGENT_USAGE = JSON.stringify({ type: 'assistant', message: { id: 'm-a', mo
 
 const withoutUndefined = (options) => Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
 
-const LEAD_LINE = '{"type":"user","timestamp":"2026-10-18T11:00:00.000Z","message":{"content":"Lead"}}\n';
-
-/** The Lead transcript of a session; `{session}` by default, for a plan of the fake claude. */
-export const leadTranscript = ({ projects }, session = '{session}') => ({ [join(projects, `${session}.jsonl`)]: LEAD_LINE });
-
 export function sessionLayout({ projects, temp }, session) {
   return {
-    ...leadTranscript({ projects }, session),
+    [join(projects, `${session}.jsonl`)]: '{"type":"user","timestamp":"2026-10-18T11:00:00.000Z","message":{"content":"Lead"}}\n',
     [join(projects, session, 'subagents', 'agent-a.jsonl')]: `{"type":"user","message":{"content":"Agent"}}\n${AGENT_USAGE}\n`,
     [join(projects, session, 'subagents', 'agent-a.meta.json')]: '{"agentType":"flutter"}',
     [join(projects, session, 'tool-results', 'x.txt')]: 'tool output',
