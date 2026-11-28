@@ -4,6 +4,7 @@ import { ServiceError } from '../../service/api.mjs';
 import { sessionBody, sessionSource } from './body.mjs';
 
 const SCHEMA_ROUTE = 'GET /api/sessions/schema';
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function schemaFault(answer) {
@@ -13,6 +14,7 @@ function schemaFault(answer) {
 }
 
 const refusal = (error) => ({ ok: false, retry: false, error });
+const isTime = (value) => ISO_TIME.test(value) && Number.isFinite(Date.parse(value));
 
 function failure(error) {
   if (!(error instanceof ServiceError)) throw error;
@@ -24,9 +26,10 @@ function failure(error) {
 }
 
 /** `{ok: true, sent: true}`, with `duplicate: true` when the service already kept the session, or `{ok: false, retry, error}`. */
-export async function sendSession(service, measured, { session, project }) {
+export async function sendSession(service, measured, { session, project, startedAt }) {
   if (!session) return refusal('Name the session: --session <id>. Nothing was sent.');
-  const source = sessionSource(measured, { session, project });
+  if (startedAt !== undefined && !isTime(startedAt)) return refusal(`--started-at takes an ISO time such as 2026-10-18T11:00:00.000Z, not "${startedAt}". Nothing was sent.`);
+  const source = sessionSource(measured, { session, project, passedStart: startedAt });
   if (source === undefined) return refusal(`Session ${session} has no line in the events or in its transcript: there is nothing to report.`);
   try {
     const answer = await service.sessionSchema();

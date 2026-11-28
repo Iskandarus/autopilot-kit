@@ -33,9 +33,9 @@ export function startedAt(events, session, folder) {
   return at === undefined ? null : new Date(at).toISOString();
 }
 
-/** The session's figures under the analyzer's names, or undefined when the session has no line at all. */
-export function sessionSource({ metrics, events, work, folder }, { session, project }) {
-  const started = startedAt(events, session, folder);
+/** The session's figures under the analyzer's names, or undefined when it has no line at all and no start was passed. */
+export function sessionSource({ metrics, events, work, folder }, { session, project, passedStart }) {
+  const started = startedAt(events, session, folder) ?? (passedStart === undefined ? null : new Date(passedStart).toISOString());
   if (started === null) return undefined;
   const span = spanOf(events, session) ?? [];
   const distinct = (name) => new Set(span.filter((event) => event.event === name && event.issue !== undefined).map((event) => String(event.issue))).size;

@@ -1,4 +1,4 @@
-// The run analyzer: node analyze.mjs [journal path] [--send] [--prices <file>] [--projects <folder>] [--session <id>]; prints one line of JSON.
+// The run analyzer: node analyze.mjs [journal path] [--send] [--prices <file>] [--projects <folder>] [--session <id>] [--started-at <iso>]; prints one line of JSON.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { sendSession } from './session-data/send.mjs';
 import { fetchTitles, ghTitles } from './html/titles.mjs';
 import { readSubagents, readTranscript } from './read/transcripts.mjs';
 
-const USAGE = 'Usage: analyze.mjs [journal path] [--send] [--prices <file>] [--projects <folder>] [--session <id>]';
+const USAGE = 'Usage: analyze.mjs [journal path] [--send] [--prices <file>] [--projects <folder>] [--session <id>] [--started-at <iso>]';
 
 export function projectFolder(journalPath, home = homedir()) {
   const main = dirname(dirname(dirname(resolve(journalPath))));
@@ -47,13 +47,14 @@ const gitCommonDir = () => gitPath('--git-common-dir');
 
 function options(argv) {
   const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
-  const flagValues = new Set([value('--prices'), value('--projects'), value('--session')]);
+  const flagValues = new Set([value('--prices'), value('--projects'), value('--session'), value('--started-at')]);
   return {
     journal: argv.find((arg) => !arg.startsWith('--') && !flagValues.has(arg)),
     send: argv.includes('--send'),
     prices: value('--prices') ?? DEFAULT_PRICES,
     projects: value('--projects'),
     session: value('--session'),
+    startedAt: argv.includes('--started-at') ? (value('--started-at') ?? '') : undefined,
   };
 }
 
@@ -106,7 +107,7 @@ export function analyze(journalPath, { prices, projects, titles } = {}) {
 }
 
 export async function main(argv, { service = connect(settingsFromEnvironment()), commonDir = gitCommonDir(), lookupTitle = ghTitles, titleTimeoutMs } = {}) {
-  const { send, prices, projects, session, ...named } = options(argv);
+  const { send, prices, projects, session, startedAt, ...named } = options(argv);
   const journal = named.journal ?? (commonDir ? newestJournal(commonDir) : undefined);
   if (!journal || !existsSync(journal)) return { ok: false, error: USAGE };
   const measured = measure(journal, { prices, projects });
@@ -114,7 +115,7 @@ export async function main(argv, { service = connect(settingsFromEnvironment()),
   const { files } = render(measured, { titles });
   const result = { ok: true, metrics: files.metrics, html: files.html, md: files.md };
   if (!send) return result;
-  return { ...result, ...(await sendSession(service, measured, { session, project: config().repository })) };
+  return { ...result, ...(await sendSession(service, measured, { session, startedAt, project: config().repository })) };
 }
 
 function openProjectOf(folder) {
