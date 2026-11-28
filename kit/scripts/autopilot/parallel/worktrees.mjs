@@ -1,4 +1,4 @@
-// One worktree per task in the worktree folder, with the untracked files the configuration names and its dependencies fetched.
+// One worktree per task in the worktree folder, with the untracked files the configuration names and its dependencies fetched; a task's worktree registered elsewhere is used and removed where git has it.
 
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -6,7 +6,7 @@ import { config } from '../config/active.mjs';
 import { parsePattern } from '../config/patterns.mjs';
 import { git, run } from '../shell.mjs';
 import { pathKey, worktreesDir, worktreesFolder } from './worktrees/folder.mjs';
-import { worktreeRecords } from './worktrees/records.mjs';
+import { branchRecord, worktreeRecords } from './worktrees/records.mjs';
 
 export { worktreesDir };
 
@@ -75,10 +75,14 @@ function readRecords(root) {
   }
 }
 
-/** Opens the branch's worktree in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused. */
+/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused. */
 export function openWorktree(root, branch) {
   const folder = worktreesFolder(root);
   if (folder.reason) return { reason: folder.reason };
+  const { records, reason } = readRecords(root);
+  if (reason) return { reason };
+  const registered = branchRecord(records, root, branch);
+  if (registered) return reopen(root, registered.path);
   const path = join(folder.dir, folderName(branch));
   if (existsSync(path)) {
     return reopen(root, path);
@@ -123,8 +127,9 @@ export function closeWorktree(root, branch, remove = rmSync) {
   const folder = worktreesFolder(root);
   const { records, reason: unread } = readRecords(root);
   if (unread) return { path: folder.dir ? join(folder.dir, folderName(branch)) : null, reason: 'git worktree list failed' };
-  if (folder.reason) return { path: null, reason: folder.reason };
-  const path = join(folder.dir, folderName(branch));
+  const registered = branchRecord(records, root, branch);
+  if (folder.reason) return { path: registered?.path ?? null, reason: folder.reason };
+  const path = registered?.path ?? join(folder.dir, folderName(branch));
   if (records.some((record) => record.key === pathKey(path) && record.locked)) return { path, reason: 'locked' };
   const ours = inFolder(path, folder.dir);
   if (ours) rmSync(join(path, NOTES_FILE), { force: true });
