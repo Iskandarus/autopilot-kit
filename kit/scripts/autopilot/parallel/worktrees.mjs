@@ -8,8 +8,6 @@ import { git, run } from '../shell.mjs';
 import { pathKey, worktreesDir, worktreesFolder } from './worktrees/folder.mjs';
 import { branchRecord, isRegistered, worktreeRecords } from './worktrees/records.mjs';
 
-export { worktreesDir };
-
 const SCRATCH_LINE = '.scratch/';
 const NOTES_FILE = join('.scratch', 'task-notes.md');
 const STEP_TIMEOUT_MS = 15 * 60 * 1000;
