@@ -6,7 +6,7 @@ import { config } from '../config/active.mjs';
 import { parsePattern } from '../config/patterns.mjs';
 import { git, run } from '../shell.mjs';
 import { pathKey, worktreesDir, worktreesFolder } from './worktrees/folder.mjs';
-import { branchRecord, worktreeRecords } from './worktrees/records.mjs';
+import { branchRecord, isRegistered, worktreeRecords } from './worktrees/records.mjs';
 
 export { worktreesDir };
 
@@ -75,7 +75,7 @@ function readRecords(root) {
   }
 }
 
-/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused. */
+/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused or holds a folder git does not register. */
 export function openWorktree(root, branch) {
   const folder = worktreesFolder(root);
   if (folder.reason) return { reason: folder.reason };
@@ -85,6 +85,7 @@ export function openWorktree(root, branch) {
   if (registered) return reopen(root, registered.path);
   const path = join(folder.dir, folderName(branch));
   if (existsSync(path)) {
+    if (!isRegistered(records, path)) return { reason: `${path} exists, and git of this project names no worktree there; begin left it as it is.` };
     return reopen(root, path);
   }
   mkdirSync(folder.dir, { recursive: true });

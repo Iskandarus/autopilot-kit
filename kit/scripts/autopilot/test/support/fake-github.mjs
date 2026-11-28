@@ -1,9 +1,10 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
+// git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
 
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { replaceRunner, systemRun } from '../../shell.mjs';
 import { agentOptions as configuredAgents } from '../../parallel/agent.mjs';
 import { STATUS } from '../../parallel/project.mjs';
@@ -102,8 +103,18 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     }
   }
 
+  const added = [];
+
+  function worktreeList(root) {
+    const planted = join(root, '..', 'example-wt');
+    const folders = existsSync(planted) ? readdirSync(planted, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => join(planted, entry.name)) : [];
+    const paths = [...new Set([root, ...added.filter((path) => existsSync(path)), ...folders].map((path) => resolve(path)))];
+    return ok(paths.map((path) => `worktree ${path}\n`).join('\n'));
+  }
+
   function git(args, cwd) {
     const line = args.join(' ');
+    if (line === 'worktree list --porcelain') return worktreeList(cwd);
     if (line === 'status --short' && model.worktrees[cwd]) return ok(model.worktrees[cwd].status ?? '');
     if (line === 'diff --stat origin/main...HEAD' && model.worktrees[cwd]) return ok(model.worktrees[cwd].diff ?? '');
     if (line === 'branch --show-current') return ok(model.branch);
@@ -120,7 +131,10 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'rev-parse origin/main') return ok(model.originMain);
     if (line === 'merge-base --is-ancestor origin/main HEAD') return model.containsMain ? ok('') : { ...refused(line), stderr: '' };
     if (args[0] === 'grep') return grep(args);
-    if (line.startsWith('worktree add')) checkOut(args.find((arg) => isAbsolute(arg)));
+    if (line.startsWith('worktree add')) {
+      added.push(args.find((arg) => isAbsolute(arg)));
+      checkOut(added.at(-1));
+    }
     if (line.startsWith('worktree remove')) journal.push(`worktree removed ${basename(args.at(-1))}`);
     if (args[0] === 'branch' && args[1] === '-D') journal.push(`branch deleted ${args[2]}`);
     return ok('');
