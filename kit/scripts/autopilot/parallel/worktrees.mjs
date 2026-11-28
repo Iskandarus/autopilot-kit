@@ -125,10 +125,9 @@ function removeLeftovers(path, remove) {
 export function closeWorktree(root, branch, remove = rmSync) {
   const folder = worktreesFolder(root);
   const { records, reason: unread } = readRecords(root);
-  if (unread) return { path: folder.dir ? join(folder.dir, folderName(branch)) : null, reason: 'git worktree list failed' };
-  const registered = branchRecord(records, root, branch);
-  if (folder.reason) return { path: registered?.path ?? null, reason: folder.reason };
-  const path = registered?.path ?? join(folder.dir, folderName(branch));
+  if (folder.reason) return { path: (records && branchRecord(records, root, branch)?.path) ?? null, reason: folder.reason };
+  if (unread) return { path: join(folder.dir, folderName(branch)), reason: 'git worktree list failed' };
+  const path = branchRecord(records, root, branch)?.path ?? join(folder.dir, folderName(branch));
   if (records.some((record) => record.key === pathKey(path) && record.locked)) return { path, reason: 'locked' };
   const ours = inFolder(path, folder.dir);
   if (ours) rmSync(join(path, NOTES_FILE), { force: true });
