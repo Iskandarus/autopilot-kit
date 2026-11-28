@@ -25,9 +25,10 @@ import { playSession } from './relay/session/play.mjs';
 import { stopOnSignals, trackedHost } from './relay/stop/signals.mjs';
 import { hostedWindows } from './relay/window/hosted.mjs';
 import { closeLeftOvers, recordsFolder } from './relay/window/records.mjs';
-import { openProject } from './config/active.mjs';
+import { config, openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { connect, settingsFromEnvironment } from './service/api.mjs';
+import { lowerPriority } from './process-tree/priority.mjs';
 import { dropOldStops } from './service/events.mjs';
 import { RELAY, lockText, releaseLock, takeLock } from './service/lock.mjs';
 import { clearStops } from './service/state.mjs';
@@ -103,6 +104,7 @@ export async function runRelay(options) {
   if (context.interactive) context.window = trackedHost(context.window ?? hostedWindows({ folder: records }), context);
   const signals = stopOnSignals(context);
   try {
+    lowerPriority(config().checks.priority);
     closeLeftOvers({ folder: records, ...context.processes, log: context.log });
     const loop = relayLoop(context);
     loop.catch(() => {});
