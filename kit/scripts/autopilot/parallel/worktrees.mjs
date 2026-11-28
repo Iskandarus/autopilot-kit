@@ -121,7 +121,18 @@ function removeLeftovers(path, remove) {
   }
 }
 
-/** Removes the task's notes, then its worktree, whatever git leaves of a folder in the worktree folder, and its branch; names the folder and the reason when it still exists; a locked worktree is left alone with the reason `locked`, and a refused worktree folder removes nothing. */
+const foreign = (records, path) => existsSync(join(path, '.git')) && !isRegistered(records, path);
+
+function removeFolder(root, records, path, dir, remove) {
+  if (!existsSync(path)) return null;
+  const ours = inFolder(path, dir);
+  if (ours) rmSync(join(path, NOTES_FILE), { force: true });
+  const removed = isRegistered(records, path) ? run('git', ['worktree', 'remove', '--force', path], { cwd: root }) : null;
+  const reason = (ours ? removeLeftovers(path, remove) : null) ?? (removed && !removed.ok ? lastLine(removed) : null);
+  return existsSync(path) ? { path, reason: reason ?? 'the folder is still there' } : null;
+}
+
+/** Removes the task's notes, then its worktree, whatever git leaves of a folder in the worktree folder, and its branch; names the folder and the reason when it still exists; a locked worktree is left alone with the reason `locked`, a folder with a `.git` that git of this project does not register is left as it is, and a refused worktree folder removes nothing. */
 export function closeWorktree(root, branch, remove = rmSync) {
   const folder = worktreesFolder(root);
   const { records, reason: unread } = readRecords(root);
@@ -129,14 +140,7 @@ export function closeWorktree(root, branch, remove = rmSync) {
   if (unread) return { path: join(folder.dir, folderName(branch)), reason: 'git worktree list failed' };
   const path = branchRecord(records, root, branch)?.path ?? join(folder.dir, folderName(branch));
   if (records.some((record) => record.key === pathKey(path) && record.locked)) return { path, reason: 'locked' };
-  const ours = inFolder(path, folder.dir);
-  if (ours) rmSync(join(path, NOTES_FILE), { force: true });
-  let reason = null;
-  if (existsSync(path)) {
-    const removed = run('git', ['worktree', 'remove', '--force', path], { cwd: root });
-    reason = (ours ? removeLeftovers(path, remove) : null) ?? (removed.ok ? null : lastLine(removed));
-  }
-  const stuck = existsSync(path) ? { path, reason: reason ?? 'the folder is still there' } : null;
+  const stuck = foreign(records, path) ? { path, reason: `${path} holds a .git, and git of this project names no worktree there; the close left it as it is.` } : removeFolder(root, records, path, folder.dir, remove);
   run('git', ['worktree', 'prune'], { cwd: root });
   run('git', ['branch', '-D', branch], { cwd: root });
   return stuck;
