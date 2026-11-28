@@ -3,7 +3,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { config } from '../../config/active.mjs';
-import { copyUntracked, runStep, worktreesDir } from '../worktrees.mjs';
+import { copyUntracked, runStep } from '../worktrees.mjs';
+import { worktreesDir, worktreesFolder } from '../worktrees/folder.mjs';
+import { isRegistered, worktreeRecords } from '../worktrees/records.mjs';
 import { run } from '../../shell.mjs';
 
 export const DEVICE_GROUPS = ['desktop', 'mobile'];
@@ -33,6 +35,14 @@ function dependencyStamp(path, { files }, index) {
 
 const stampCurrent = (stamp) => existsSync(stamp.file) && readFileSync(stamp.file, 'utf8') === stamp.value;
 
+function unregistered(root, path) {
+  try {
+    return isRegistered(worktreeRecords(root), path) ? null : `${path} exists, and git of this project names no worktree there; the folder is left as it was.`;
+  } catch (error) {
+    return error.message;
+  }
+}
+
 function place(root, path, head) {
   if (!existsSync(path)) {
     run('git', ['worktree', 'prune'], { cwd: root });
@@ -40,6 +50,8 @@ function place(root, path, head) {
     const added = run('git', ['worktree', 'add', '--detach', path, head], { cwd: root });
     return added.ok ? { created: true } : { failed: `git worktree add failed: ${lastLine(added)}` };
   }
+  const foreign = unregistered(root, path);
+  if (foreign) return { failed: foreign };
   const before = run('git', ['rev-parse', 'HEAD'], { cwd: path });
   if (!before.ok) return { failed: `${path} exists and is not a git worktree: ${lastLine(before)}` };
   const moved = run('git', ['checkout', '--detach', '--force', head], { cwd: path });
@@ -66,6 +78,8 @@ function prepare(path, group) {
 
 export function qaFolderStep({ root }, [group, commit]) {
   if (!qaGroups().includes(group)) return { ok: false, reason: `Name a group: qa-folder <${qaGroups().join(', ')}> <commit>.` };
+  const refused = worktreesFolder(root).reason;
+  if (refused) return { ok: false, reason: refused };
   const fetched = run('git', ['fetch', 'origin'], { cwd: root });
   const head = resolveCommit(root, commit);
   if (!head) return { ok: false, reason: `The commit ${commit ?? ''} is not in the repository or on origin${fetched.ok ? '' : ` (git fetch origin failed: ${lastLine(fetched)})`}; the folder is left as it was.` };

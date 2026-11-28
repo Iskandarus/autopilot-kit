@@ -23,7 +23,9 @@ function passGates(root, number, pr) {
   const pull = pullRequest(pr, root);
   if (!pull.open) return { refusal: `Pull request #${pr} is not open.` };
   if (!pull.mergeable) return { refusal: `Pull request #${pr} conflicts with main: rebase on origin/main and push.` };
-  const path = currentBranch(root) === pull.branch ? root : openWorktree(root, pull.branch).path;
+  const opened = currentBranch(root) === pull.branch ? { path: root } : openWorktree(root, pull.branch);
+  if (opened.reason) return { refusal: opened.reason };
+  const { path } = opened;
   if (!containsMain(path)) return { refusal: 'The branch head does not contain the current origin/main: rebase on origin/main and push, then call ready again.' };
   const unticked = untickedItems(pull.body);
   if (unticked.length > 0) return { refusal: `The pull request description has unticked items: ${unticked.join('; ')}. Do them or tick them, then call ready again.` };
