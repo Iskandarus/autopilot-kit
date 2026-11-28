@@ -1,4 +1,5 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
+// With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
 
@@ -24,7 +25,7 @@ const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a
 export const issueUrl = (number) => `https://github.com/owner/repo/issues/${number}`;
 export const pullUrl = (number) => `https://github.com/owner/repo/pull/${number}`;
 
-export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n' } = {}) {
+export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false } = {}) {
   const model = {
     issues,
     board: new Map(Object.entries(board).map(([number, status]) => [Number(number), status])),
@@ -78,6 +79,8 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     batchRefusedOver: Infinity,
     batchTimesOutOver: Infinity,
     realGit,
+    lsRemote,
+    lsRemoteCalls: [],
     commonDir: join(mkdtempSync(join(tmpdir(), 'autopilot-git-')), '.git'),
   };
   model.excludeFile = join(dirname(model.commonDir), 'common', 'info', 'exclude');
@@ -142,7 +145,13 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
 
   const fields = fakeBoard(model, journal);
 
+  function issueList() {
+    const open = Object.entries(model.issues).filter(([, issue]) => issue.state === 'OPEN' && issue.title);
+    return json(open.map(([number, issue]) => ({ number: Number(number), title: issue.title })));
+  }
+
   function issueCommand([verb, number, ...rest], input) {
+    if (verb === 'list') return issueList();
     const target = issue(Number(number));
     if (verb === 'view') {
       const fields = rest[1];
@@ -228,12 +237,20 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     return refused(args.join(' '));
   }
 
+  function lsRemoteAnswer(options) {
+    model.lsRemoteCalls.push({ env: options.env, timeoutMs: options.timeoutMs });
+    const { stdout = '', status = 0, timedOut = false } = model.lsRemote;
+    return { ok: status === 0 && !timedOut, status: timedOut ? null : status, timedOut, stdout, stderr: '' };
+  }
+
   replaceRunner((command, args, options = {}) => {
     const line = [command, ...args].join(' ');
     model.commands.push(line);
     model.folders.push({ line, cwd: options.cwd });
     if ([...model.failing].some((prefix) => line.startsWith(prefix))) return refused(line);
     if ([...model.timingOut].some((prefix) => line.startsWith(prefix))) return outOfTime();
+    if (line.startsWith('git ls-remote') && realLsRemote) return systemRun(command, args, options);
+    if (line.startsWith('git ls-remote') && model.lsRemote) return lsRemoteAnswer(options);
     if (command === 'git') return model.realGit ? systemRun(command, args, options) : git(args, options.cwd);
     if (command === 'gh') model.ghRepositories.push(options.env?.GH_REPO);
     if (command === 'gh') return gh(args, options.input);

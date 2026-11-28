@@ -1,6 +1,7 @@
 {
   "startEditor": "Автопилот запущен в чате редактора.",
   "startRelay": "Автопилот: релей начал сессию.",
+  "startKitUpdate": "Установленный кит автопилота: {current}, вышел {latest}. Обновление пойдёт обычной задачей.",
   "limitWindowLine": "{window}: осталось {left}%, сброс {reset}",
   "limitThresholdLine": "{window}: порог {threshold}%",
   "timeLeftMinutes": "через {minutes} мин",
