@@ -6,6 +6,7 @@ import { analyze, main } from '../../../../analyze/analyze.mjs';
 import { fetchTitles, titlesQuery } from '../../../../analyze/html/titles.mjs';
 import { connect } from '../../../../service/api.mjs';
 import { fakeService } from '../../../support/fake-service.mjs';
+import { SESSION } from '../../session-data/support.mjs';
 import { PRICES, copyRun } from '../../support.mjs';
 import { text as ru } from '../../../../service/texts.mjs';
 import { build, fixture, withoutLimits } from '../support.mjs';
@@ -24,7 +25,7 @@ afterEach(() => service.close());
 
 async function sendWith(lookupTitle, titleTimeoutMs) {
   const { journal, projects } = copyRun('basic');
-  const result = await main([journal, '--send', '--prices', PRICES, '--projects', projects], { service: connect({ url: service.url, token: service.token }), commonDir: undefined, lookupTitle, titleTimeoutMs });
+  const result = await main([journal, '--send', '--session', SESSION, '--prices', PRICES, '--projects', projects], { service: connect({ url: service.url, token: service.token }), commonDir: undefined, lookupTitle, titleTimeoutMs });
   return { result, html: readFileSync(result.html, 'utf8') };
 }
 
@@ -35,7 +36,7 @@ test('TC-run-report-glance-11 a title missing from the list leaves the bare numb
 
   assert.equal(result.ok, true);
   assert.equal(result.sent, true);
-  assert.equal(service.state.reports.length, 1);
+  assert.equal(service.state.sessions.length, 1);
   assert.ok(html.includes(`${H}7401 Title 7401`));
   assert.ok(html.includes(`${H}7402`));
   assert.equal(html.includes(`${H}7402 `), false);
@@ -49,7 +50,7 @@ test('TC-run-report-glance-11 a lookup that throws for the whole list still writ
 
   assert.equal(result.ok, true);
   assert.equal(result.sent, true);
-  assert.equal(service.state.reports.length, 1);
+  assert.equal(service.state.sessions.length, 1);
   assert.ok(html.includes(`${H}7401`));
   assert.ok(html.includes(`${H}7402`));
   assert.equal(html.includes('undefined'), false);
@@ -144,7 +145,7 @@ for (const [name, answer] of Object.entries(FAILURES)) {
 
     assert.equal(result.ok, true);
     assert.equal(result.sent, true);
-    assert.equal(service.state.reports.length, 1);
+    assert.equal(service.state.sessions.length, 1);
     assert.ok(html.includes(`${H}7401`));
     assert.ok(html.includes(`${H}7402`));
     assert.equal(html.includes(`${H}7401 `), false);
@@ -163,7 +164,7 @@ test('TC-report-titles-03 when the call gives errors beside partial data the goo
 
   assert.equal(result.ok, true);
   assert.equal(result.sent, true);
-  assert.equal(service.state.reports.length, 1);
+  assert.equal(service.state.sessions.length, 1);
   assert.ok(html.includes(`${H}7401 Add rename`));
   assert.ok(html.includes(`${H}7402`));
   assert.equal(html.includes(`${H}7402 `), false);

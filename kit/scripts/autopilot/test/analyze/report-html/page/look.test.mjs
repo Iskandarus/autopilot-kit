@@ -2,15 +2,11 @@ import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { caption, markdownReport } from '../../../../analyze/report.mjs';
+import { markdownReport } from '../../../../analyze/report.mjs';
 import { text as ru } from '../../../../service/texts.mjs';
 import { build, fixture } from '../support.mjs';
 
 const MARKDOWN_HASH = '9fdf20ec4a538ae42f1f09ba4404eafd0d972c772439f2c97221a7bb49af60fa';
-const CAPTION = [
-  ru('captionHead', { run: '2026-10-18', handed: 2, merged: 1, limits: ru('captionLimits', { five: '44%', week: '82%' }), lead: '31%', unpriced: ru('captionUnpriced') }),
-  ...[[7401, 20], [7402, 12], [7403, 0], [7404, 0]].map(([key, share]) => ru('captionTask5h', { key, share })),
-].join('\n');
 const SERIES = ['--s1', '--s2', '--s3', '--s4'];
 const DOTS = ['--ok', '--caution', '--bad', '--idle'];
 const TEXT_PAIRS = [
@@ -85,9 +81,8 @@ test('TC-run-report-glance-12 the page respects reduced motion and focus, is Rus
   assert.match(sheet, /min-height:44px/);
 });
 
-test('TC-run-report-glance-12 the Markdown report and the caption are as they were before the HTML report changed', () => {
+test('TC-run-report-glance-12 the Markdown report is as it was before the HTML report changed', () => {
   const metrics = fixture();
 
   assert.equal(createHash('sha256').update(markdownReport(metrics)).digest('hex'), MARKDOWN_HASH);
-  assert.equal(caption(metrics), CAPTION);
 });

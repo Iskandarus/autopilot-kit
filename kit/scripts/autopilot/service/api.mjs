@@ -14,11 +14,13 @@ export const LONG_POLL_SECONDS = 50;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
 const EVENT_PAGE = 100;
 const FILE_TIMEOUT_MS = 60 * 60 * 1000;
+const SESSION_TIMEOUT_MS = 60 * 1000;
 
 export class ServiceError extends Error {
-  constructor(message, status) {
+  constructor(message, status, detail = undefined) {
     super(message);
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -130,7 +132,7 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
       throw new ServiceError(`The service at ${base} does not answer: ${error.cause?.code ?? error.name}`, 0);
     }
     const data = parsed(await response.text());
-    if (!response.ok) throw new ServiceError(`${method} ${path.split('?')[0]} answered ${response.status}: ${describe(data)}`, response.status);
+    if (!response.ok) throw new ServiceError(`${method} ${path.split('?')[0]} answered ${response.status}: ${describe(data)}`, response.status, Array.isArray(data?.detail) ? data.detail : undefined);
     return data;
   }
 
@@ -182,21 +184,6 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     return 'sent';
   }
 
-  async function sendReport(path, fields) {
-    const { size } = await stat(path);
-    const name = basename(path);
-    const form = formFrame(name, fields);
-    const headers = { authorization: `Bearer ${token}`, 'content-type': form.type, 'content-length': form.head.length + size + form.tail.length };
-    let answer;
-    try {
-      answer = await postStream(`${base}/api/reports`, headers, formBody(form, path));
-    } catch (error) {
-      throw new ServiceError(`The service at ${base} did not take ${name}: ${error.code ?? error.name}`, 0);
-    }
-    if (answer.status !== 201) throw new ServiceError(`POST /api/reports answered ${answer.status}: ${describe(parsed(answer.text))}`, answer.status);
-    return parsed(answer.text);
-  }
-
   return {
     url: base,
     configured,
@@ -208,7 +195,8 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     postQuestion: (question) => call('POST', '/api/questions', { body: question }),
     notify,
     sendFile,
-    sendReport,
+    sessionSchema: () => call('GET', '/api/sessions/schema'),
+    postSession: (body) => call('POST', '/api/sessions', { body, timeoutMs: SESSION_TIMEOUT_MS }),
     events,
     pendingEvents,
     ack: (id) => call('POST', `/api/events/${id}/ack`),

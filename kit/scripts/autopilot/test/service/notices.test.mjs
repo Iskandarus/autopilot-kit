@@ -4,7 +4,6 @@ import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, test } from 'node:test';
-import { caption } from '../../analyze/report.mjs';
 import { stopNotice } from '../../relay/stop/limit-wait.mjs';
 import { saveLimits } from '../../parallel/limits.mjs';
 import { connect } from '../../service/api.mjs';
@@ -74,15 +73,6 @@ test('TC-steps-in-russian-05 the relay stop notices equal their templates with t
   assert.equal(stopNotice({ reason: 'plan limits low: 5h 12% left', resumeAt: Date.parse(at) }), text('relayStoppedResume', { reason: 'plan limits low: 5h 12% left', at }));
   assert.equal(stopNotice({ reason: 'plan limit reached: unknown', limit: true }), text('relayStoppedByHand', { reason: 'plan limit reached: unknown', command: RESUME_COMMAND }));
   assert.equal(stopNotice({ reason: 'stop requested' }), text('relayStopped', { reason: 'stop requested' }));
-});
-
-test('TC-steps-in-russian-05 the batch report caption equals its templates', () => {
-  const metrics = { run: '2026-10-16', handed: 1, merged: 1, limit5h: 12, limit7d: null, leadShare: 0.5, unpriced: [], tasks: { 7401: { share5h: 6.8, runShare: 0.3 } } };
-
-  assert.equal(caption(metrics), [
-    text('captionHead', { run: '2026-10-16', handed: 1, merged: 1, limits: text('captionLimits', { five: '12%', week: text('captionUnknownValue') }), lead: '50%', unpriced: '' }),
-    text('captionTask5h', { key: 7401, share: 6.8 }),
-  ].join('\n'));
 });
 
 test('TC-steps-in-russian-05 no notify call of the steps and the relay has a literal text', () => {

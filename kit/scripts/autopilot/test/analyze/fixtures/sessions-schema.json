@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "Tokens": {
+      "additionalProperties": false,
+      "properties": {
+        "input": { "minimum": 0, "type": "integer" },
+        "output": { "minimum": 0, "type": "integer" },
+        "cache_write": { "minimum": 0, "type": "integer" },
+        "cache_read": { "minimum": 0, "type": "integer" },
+        "total": { "minimum": 0, "type": "integer" }
+      },
+      "required": ["input", "output", "cache_write", "cache_read", "total"],
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "properties": {
+        "tokens": { "$ref": "#/$defs/Tokens" },
+        "share_5h": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+        "share_7d": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+        "run_share": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+        "rounds": { "minimum": 0, "type": "integer" },
+        "outcome": { "anyOf": [{ "enum": ["merged", "waiting", "sent_back", "in_progress"], "type": "string" }, { "type": "null" }], "default": null }
+      },
+      "required": ["tokens", "rounds"],
+      "type": "object"
+    },
+    "LimitSample": {
+      "additionalProperties": false,
+      "properties": {
+        "at": { "format": "date-time", "type": "string" },
+        "used_5h": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+        "used_7d": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null }
+      },
+      "required": ["at"],
+      "type": "object"
+    },
+    "WakeUps": {
+      "additionalProperties": false,
+      "properties": {
+        "agents": { "minimum": 0, "type": "integer" },
+        "other": { "minimum": 0, "type": "integer" }
+      },
+      "required": ["agents", "other"],
+      "type": "object"
+    },
+    "Run": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "handed": { "minimum": 0, "type": "integer" },
+        "merged": { "minimum": 0, "type": "integer" },
+        "limit_5h": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+        "limit_7d": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+        "lead_share": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+        "tokens": { "anyOf": [{ "$ref": "#/$defs/Tokens" }, { "type": "null" }], "default": null },
+        "wake_ups": { "anyOf": [{ "$ref": "#/$defs/WakeUps" }, { "type": "null" }], "default": null },
+        "interruptions": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "default": null },
+        "skipped_lines": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "default": null },
+        "attribution": { "additionalProperties": { "minimum": 0, "type": "integer" }, "type": "object" },
+        "tasks": { "additionalProperties": { "$ref": "#/$defs/Task" }, "type": "object" },
+        "limit_samples": { "items": { "$ref": "#/$defs/LimitSample" }, "type": "array" },
+        "sessions": { "items": { "additionalProperties": true, "type": "object" }, "type": "array" }
+      },
+      "required": ["id", "handed", "merged"],
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1, "type": "integer" },
+    "session_id": { "type": "string" },
+    "project": { "type": "string" },
+    "started_at": { "format": "date-time", "type": "string" },
+    "end_reason": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
+    "handed": { "minimum": 0, "type": "integer" },
+    "merged": { "minimum": 0, "type": "integer" },
+    "begun": { "minimum": 0, "type": "integer" },
+    "rise_5h": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+    "rise_7d": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+    "lead_model": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
+    "lead_share_5h": { "anyOf": [{ "type": "number" }, { "type": "null" }], "default": null },
+    "lead_context": { "anyOf": [{ "additionalProperties": true, "type": "object" }, { "type": "null" }], "default": null },
+    "tasks": { "additionalProperties": { "$ref": "#/$defs/Task" }, "type": "object" },
+    "run": { "$ref": "#/$defs/Run" }
+  },
+  "required": ["schema_version", "session_id", "project", "started_at", "handed", "merged", "begun", "tasks", "run"],
+  "title": "SessionReport",
+  "type": "object"
+}

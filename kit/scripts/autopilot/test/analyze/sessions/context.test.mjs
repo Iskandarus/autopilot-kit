@@ -1,7 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { caption } from '../../../analyze/report.mjs';
 import { text as ru } from '../../../service/texts.mjs';
 import { OPUS, SONNET, analyzeSessions, start, taskJournal } from './support.mjs';
 
@@ -82,12 +81,4 @@ test('TC-context-in-report-04 requests count once per message id, a synthetic en
 
   assert.deepEqual(metrics.sessions[0].leadContext, { start: 20000, peak: 30000, end: 30000, average: 25000 });
   assert.equal(metrics.agentContexts[0].requests, 2);
-});
-
-test('TC-context-in-report-05 the caption is the same text with and without the context figures', () => {
-  const { metrics, caption: sent } = analyzeSessions(AGENTS_RUN);
-  const without = { ...metrics, sessions: metrics.sessions.map(({ leadContext, ...row }) => row), agentContexts: [] };
-
-  assert.equal(sent, caption(without));
-  assert.ok(metrics.agentContexts.length > 0 && metrics.sessions.every((row) => row.leadContext !== null));
 });

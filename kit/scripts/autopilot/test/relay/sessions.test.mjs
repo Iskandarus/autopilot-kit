@@ -73,7 +73,7 @@ test('TC-batch-sessions-01 the relay runs the sessions one after another, waits 
   assert.deepEqual(between.filter((entry) => entry === 'poll'), ['poll']);
   assert.equal(service.state.events.find((event) => event.kind === 'merge').acked, false);
   assert.equal(service.state.events.find((event) => event.kind === 'stop').acked, true);
-  assert.equal(service.state.reports.length, 4);
+  assert.equal(service.state.sessions.length, 4);
 });
 
 const EXIT_GRACE_MS = 2000;

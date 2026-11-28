@@ -107,7 +107,7 @@ const withoutUndefined = (options) => Object.fromEntries(Object.entries(options)
 
 export function sessionLayout({ projects, temp }, session) {
   return {
-    [join(projects, `${session}.jsonl`)]: '{"type":"user","message":{"content":"Lead"}}\n',
+    [join(projects, `${session}.jsonl`)]: '{"type":"user","timestamp":"2026-10-18T11:00:00.000Z","message":{"content":"Lead"}}\n',
     [join(projects, session, 'subagents', 'agent-a.jsonl')]: `{"type":"user","message":{"content":"Agent"}}\n${AGENT_USAGE}\n`,
     [join(projects, session, 'subagents', 'agent-a.meta.json')]: '{"agentType":"flutter"}',
     [join(projects, session, 'tool-results', 'x.txt')]: 'tool output',
