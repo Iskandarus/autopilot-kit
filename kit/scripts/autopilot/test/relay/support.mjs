@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projectName } from '../../analyze/read/folders.mjs';
+import { replacePriority } from '../../process-tree/priority.mjs';
 import { runRelay } from '../../relay.mjs';
 import { connect } from '../../service/api.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -46,6 +47,7 @@ export const listed = (folder, files) => Object.keys(files).map((path) => relati
 export const EMPTY_JOURNAL = 'Status: running\n# Autopilot run 2026-10-18 11:00\n\n## Tasks in flight\n\n## Handoff\n';
 
 export async function relayHarness({ sessions, worktrees = {}, ids, journalText = EMPTY_JOURNAL, windows } = {}) {
+  replacePriority({ set: () => {} });
   const order = [];
   const service = await fakeService({ journal: order });
   const github = fakeGitHub({ worktrees });
