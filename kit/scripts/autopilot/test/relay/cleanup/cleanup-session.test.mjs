@@ -4,7 +4,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { connect } from '../../../service/api.mjs';
-import { text } from '../../../service/texts.mjs';
 import { steps } from '../../../skill.mjs';
 import { relayHarness, sessionLayout, write } from '../support.mjs';
 
@@ -40,11 +39,12 @@ test('TC-session-report-caption-04 cleanup S1 hands the analyzer --session S1 al
   assert.deepEqual(argv, [harness.journal, '--send', '--session', 'S1']);
 });
 
-test('TC-session-report-caption-04 the report sent by cleanup S1 describes S1, not S2', async () => {
+test('TC-session-report-caption-04 the session data sent by cleanup S1 describes S1, not S2', async () => {
   const result = await steps.cleanup(context(), ['S1']);
 
   assert.equal(result.ok, true);
-  const [report] = harness.service.state.reports;
-  assert.equal(report.caption.split('\n')[0], text('captionSessionIdleNothingLeft', { session: 'S1' }));
-  assert.doesNotMatch(report.caption, new RegExp(text('captionReasonBatch')));
+  const [{ body }] = harness.service.state.sessions;
+  assert.equal(body.session_id, 'S1');
+  assert.equal(body.started_at, '2026-10-18T11:00:00.000Z');
+  assert.deepEqual([body.handed, body.merged, body.begun], [0, 0, 0]);
 });

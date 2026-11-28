@@ -36,7 +36,7 @@ test('TC-report-once-01 cleanup S1 under the relay refuses, starts no analyzer, 
   assert.equal(result.cleared, false);
   assert.match(result.reason, /relay reports and clears this session after it ends/);
   assert.equal(existsSync(marker), false);
-  assert.deepEqual(harness.service.state.reports, []);
+  assert.deepEqual(harness.service.state.sessions, []);
   assert.deepEqual(harness.service.state.notices, []);
   assert.deepEqual(everything(), before);
 });
@@ -59,7 +59,7 @@ test('TC-report-once-03 cleanup S1 in the editor chat sends one report and clear
 
   assert.equal(result.ok, true);
   assert.equal(result.cleared, true);
-  assert.equal(harness.service.state.reports.length, 1);
+  assert.equal(harness.service.state.sessions.length, 1);
   const left = clearable();
   assert.deepEqual(left, []);
 });
@@ -70,7 +70,7 @@ test('TC-report-once-04 the relay sends one report after the session, before it 
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 
-  assert.equal(harness.service.state.reports.length, 1);
+  assert.equal(harness.service.state.sessions.length, 1);
   const reported = harness.order.findIndex((entry) => /^report /.test(entry));
   assert.ok(reported >= 0 && reported < harness.order.indexOf('cleared S1'));
   const left = clearable();

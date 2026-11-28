@@ -1,10 +1,14 @@
 // A stand-in for the autopilot service on a local port: the routes the autopilot calls, keeping what it was sent and every request for the test to read.
+// The session schema route answers `sessionSchema` (an object or raw text with 200, or a [status, body] pair); the session post answers from the `sessionAnswers` queue of [status, body], then 201, or 200 with duplicate for a session already sent.
 
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const CLOSE_GRACE_MS = 15;
 const KEEP_ALIVE_MS = 60 * 1000;
 export const TOKEN = 'test-token';
+export const SESSION_SCHEMA = JSON.parse(readFileSync(new URL('../analyze/fixtures/sessions-schema.json', import.meta.url), 'utf8'));
+const SCHEMA_ANSWER = { schema_version: 1, schema: SESSION_SCHEMA };
 
 function rowsOf(rows) {
   return rows.map((row, index) => ({ reason: '', status: 'todo', ...row, position: index + 1 }));
@@ -16,8 +20,8 @@ async function formOf(raw, contentType) {
   return { name: file?.name ?? null, content: file ? Buffer.from(await file.arrayBuffer()) : null, caption: form.get('caption'), fields: Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string')) };
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null } = {}) {
-  const state = { requests: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, reports: [], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [] } = {}) {
+  const state = { requests: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], sessionAnswers: [...sessionAnswers], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
   const health = (token) => {
@@ -65,11 +69,18 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     return [201, { message_id: 600 + state.files.length, name: form.name, size: form.content.length }];
   }
 
-  function sendReport(form) {
-    if (state.refused.has('report')) return [502, { detail: 'Telegram did not take the report: refused by the test' }];
-    state.reports.push(form);
-    journal.push(`report ${form.name}`);
-    return [201, { id: state.reports.length, file_id: `FID-${state.reports.length}` }];
+  function schemaAnswer() {
+    if (Array.isArray(sessionSchema)) return sessionSchema;
+    return [200, sessionSchema];
+  }
+
+  function postSession(body, headers) {
+    state.sessions.push({ contentType: headers['content-type'] ?? '', body });
+    journal.push(`report ${body?.session_id ?? ''}`.trim());
+    const queued = state.sessionAnswers.shift();
+    if (queued) return queued;
+    const posted = state.sessions.filter((sent) => sent.body?.session_id === body?.session_id).length > 1;
+    return posted ? [200, { session_id: body.session_id, duplicate: true }] : [201, { session_id: body?.session_id, duplicate: false, message_id: 700 + state.sessions.length }];
   }
 
   function row(issue, change) {
@@ -98,7 +109,8 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     if (path === '/api/files' && !state.filesRoute) return [404, { detail: 'Not Found' }];
     if (method === 'GET' && path === '/api/files') return [200, { max_bytes: state.fileLimit }];
     if (method === 'POST' && path === '/api/files') return sendFile(body, headers);
-    if (method === 'POST' && path === '/api/reports') return sendReport(body);
+    if (method === 'GET' && path === '/api/sessions/schema') return schemaAnswer();
+    if (method === 'POST' && path === '/api/sessions') return postSession(body, headers);
     if (method === 'GET' && path === '/api/cards') return [200, { cards: [] }];
     if (method === 'GET' && path === '/api/events') return events(query);
     if (method === 'GET' && path === '/api/roadmap') return [200, { rows: [...state.rows].reverse() }];
@@ -157,7 +169,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
       else if (!token) answer = [401, { detail: 'A bearer token is required.' }];
       else answer = await route(request.method, url.pathname, url.searchParams, body, request.headers);
       response.writeHead(answer[0], { 'content-type': 'application/json' });
-      response.end(JSON.stringify(answer[1]));
+      response.end(typeof answer[1] === 'string' ? answer[1] : JSON.stringify(answer[1]));
     });
   });
   server.keepAliveTimeout = KEEP_ALIVE_MS;

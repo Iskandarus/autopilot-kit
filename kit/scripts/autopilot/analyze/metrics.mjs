@@ -14,7 +14,7 @@ const COST_DIGITS = 1e6;
 const RATIO_DIGITS = 1e3;
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
-function tokensOf(messages) {
+export function tokensOf(messages) {
   const tokens = {
     input: sum(messages.map((message) => message.input)),
     output: sum(messages.map((message) => message.output)),

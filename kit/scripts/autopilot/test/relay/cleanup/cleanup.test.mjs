@@ -63,7 +63,7 @@ test('TC-batch-sessions-02 the relay sends the report of S1 first and then clear
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 
-  const reported = harness.order.findIndex((entry) => /^report run-2026-10-18-1100\.report\.html$/.test(entry));
+  const reported = harness.order.findIndex((entry) => /^report S1$/.test(entry));
   assert.ok(reported >= 0, 'the report reached the service');
   assert.ok(reported < harness.order.indexOf('cleared S1'), 'the report came before the clearing');
   const after = everything();
@@ -91,6 +91,7 @@ test('TC-batch-sessions-02 the next report still counts the subagents of S1 afte
   assert.equal(metrics.roles.flutter.tokens.total, 300);
 });
 
+const refuseTheReport = () => harness.service.state.sessionAnswers.push([502, { detail: 'Telegram did not take the session report: refused by the test' }]);
 const chatContext = () => ({ root: harness.root, stateDir: harness.stateDir, service: connect({ url: harness.service.url, token: harness.service.token }) });
 const keptRunFiles = () => Object.fromEntries([harness.journal, join(harness.runs, 'run-2026-10-18-1100.events.jsonl')].map((path) => [path, readFileSync(path, 'utf8')]));
 
@@ -103,21 +104,21 @@ test('TC-batch-sessions-02 cleanup S1 as the editor chat step sends the report i
 
   assert.equal(result.ok, true);
   assert.equal(readFileSync(metricsPath(), 'utf8'), atReport.text);
-  assert.equal(harness.service.state.reports.length, 1);
+  assert.equal(harness.service.state.sessions.length, 1);
   assert.equal(result.removed.length, 3);
   assertClearedS1(before, { ...sessionFiles(), ...keptRunFiles() });
 });
 
 test('TC-batch-sessions-03 cleanup S1 as the editor chat step deletes nothing when the report fails', async () => {
   write(s1);
-  harness.service.state.refused.add('report');
+  refuseTheReport();
   const before = sessionFiles();
 
   const result = await steps.cleanup(chatContext(), ['S1']);
 
   assert.equal(result.ok, false);
   assert.equal(result.kind, 'report_failed');
-  assert.match(result.reason, /POST \/api\/reports answered 502/);
+  assert.match(result.reason, /POST \/api\/sessions answered 502/);
   assert.deepEqual(sessionFiles(), before);
 });
 
@@ -136,12 +137,12 @@ for (const id of ['../S2', '..\\S2', 'S1/../S2', '..']) {
 
 const failures = [
   { name: 'an analyzer that exits non-zero', analyzer: [process.execPath, '-e', 'process.exit(3)'], reason: /the analyzer exited with code 3/ },
-  { name: 'a service that answers 502 to the report', refuse: 'report', reason: /POST \/api\/reports answered 502/ },
+  { name: 'a service that answers 502 to the report', refuse: true, reason: /POST \/api\/sessions answered 502/ },
 ];
 
 for (const example of failures) {
   test(`TC-batch-sessions-03 with ${example.name} nothing is deleted, the owner is told, the relay stops and the journal says S1 was not cleared`, async () => {
-    if (example.refuse) harness.service.state.refused.add(example.refuse);
+    if (example.refuse) refuseTheReport();
     const before = sessionFiles();
 
     const code = await harness.start(example.analyzer ? { analyzer: example.analyzer } : {});
@@ -167,7 +168,7 @@ test('TC-batch-sessions-03 a refused cleanup after a sent report gets its own no
   const code = await harness.start();
 
   assert.equal(code, 0);
-  assert.equal(harness.service.state.reports.length, 1);
+  assert.equal(harness.service.state.sessions.length, 1);
   assert.equal(harness.service.state.notices.length, 1);
   assert.ok(harness.service.state.notices[0].text.startsWith(text('notClearedCleanup', { session: 'S1', reason: 'A link or not a plain folder on the way' }).slice(0, -2)));
   assert.equal(readFileSync(join(outside, 'keep.txt'), 'utf8'), 'not the session');

@@ -61,7 +61,7 @@ test('TC-batch-sessions-04 after a session cut with code 137 the next prompt sta
     { worktree: 'D:/wt/flutter-a', status: 'M app/lib/a.dart', diff: '1 file changed, 4 insertions' },
     { worktree: 'D:/wt/docs-b', status: 'clean', diff: 'no diff' },
   ]);
-  assert.ok(harness.order.indexOf('report run-2026-10-18-1100.report.html') < harness.order.indexOf('cleared S1'));
+  assert.ok(harness.order.indexOf('report S1') < harness.order.indexOf('cleared S1'));
   assert.equal(existsSync(join(harness.projects, 'S1', 'subagents')), false);
   assert.equal(existsSync(join(harness.temp, 'S1', 'tasks')), false);
   assert.equal(existsSync(join(harness.projects, 'S1.jsonl')), true);
