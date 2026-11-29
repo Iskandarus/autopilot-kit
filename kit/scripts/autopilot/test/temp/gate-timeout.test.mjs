@@ -140,7 +140,7 @@ test('TC-gate-timeout-leftover-01 TC-load-proof-time-bounds-06 the end of a test
   assert.doesNotThrow(() => process.kill(pid, 0));
   const clock = fakeClock();
 
-  endGrandchild(folder, { kill: () => writeFileSync(release, ''), boundMs: 20000, now: clock.now, sleep: (ms) => { clock.sleeps.push(ms); realSleep(ms); } });
+  endGrandchild(folder, { kill: () => writeFileSync(release, ''), boundMs: 20000, now: clock.now, sleep: (ms) => { clock.injected.sleep(ms); realSleep(ms); } });
 
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   assert.ok(clock.sleeps.length > 0, 'the end waited for the grandchild');
