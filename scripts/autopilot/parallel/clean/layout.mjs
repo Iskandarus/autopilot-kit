@@ -1,33 +1,16 @@
 // Where the project's worktrees are: the main folder, the worktree folder, the records git keeps, the QA folders and the cache folders the configuration names.
 
-import { existsSync, realpathSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { config } from '../../config/active.mjs';
-import { run } from '../../shell.mjs';
 import { qaFolderPath, qaGroups } from '../qa/folder.mjs';
-import { worktreesDir } from '../worktrees.mjs';
+import { pathKey, worktreesDir } from '../worktrees/folder.mjs';
+import { worktreeRecords } from '../worktrees/records.mjs';
 
-export function pathKey(path) {
-  const full = resolve(path);
-  const real = existsSync(full) ? realpathSync.native(full) : full;
-  return process.platform === 'win32' ? real.toLowerCase() : real;
-}
-
-export const insideKey = (key, parent) => key.startsWith(`${parent}${sep}`);
-
-function registeredWorktrees(root) {
-  const listed = run('git', ['worktree', 'list', '--porcelain'], { cwd: root });
-  if (!listed.ok) throw new Error(`git worktree list failed: ${(listed.stderr || listed.stdout).trim().split('\n').at(-1)}`);
-  const records = [];
-  for (const line of listed.stdout.split(/\r?\n/)) {
-    if (line.startsWith('worktree ')) records.push({ path: resolve(line.slice('worktree '.length)), locked: false });
-    else if (line.startsWith('locked')) records.at(-1).locked = true;
-  }
-  return records.map((record) => ({ ...record, key: pathKey(record.path) }));
-}
+export { insideKey, pathKey } from '../worktrees/folder.mjs';
 
 export function cleanLayout(root) {
-  const registered = registeredWorktrees(root);
+  const registered = worktreeRecords(root);
   const qaKeys = new Map(qaGroups().map((group) => [pathKey(qaFolderPath(root, group)), qaFolderPath(root, group)]));
   return {
     root,

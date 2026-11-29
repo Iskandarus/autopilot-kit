@@ -19,7 +19,7 @@ const prompt = await new Promise((resolve) => {
   process.stdin.on('end', () => resolve(text));
 });
 writeFileSync(running, session);
-appendFileSync(plan.log, `${JSON.stringify({ args, prompt, session, overlap, pid: process.pid, env: { AUTOPILOT_STALL_MINUTES: process.env.AUTOPILOT_STALL_MINUTES, AUTOPILOT_RELAY: process.env.AUTOPILOT_RELAY, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, GH_REPO: process.env.GH_REPO } })}\n`);
+appendFileSync(plan.log, `${JSON.stringify({ args, prompt, session, overlap, pid: process.pid, env: { AUTOPILOT_STALL_MINUTES: process.env.AUTOPILOT_STALL_MINUTES, AUTOPILOT_RELAY: process.env.AUTOPILOT_RELAY, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, GH_REPO: process.env.GH_REPO, AUTOPILOT_WORKTREES_ROOT: process.env.AUTOPILOT_WORKTREES_ROOT } })}\n`);
 
 const step = plan.sessions[index] ?? { closing: null, exit: 1 };
 for (const [path, content] of Object.entries(step.files ?? {})) {
