@@ -1,5 +1,5 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
-// With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system.
+// With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system, under the cut of its caller or, when realLsRemote is a number, under that many ms.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
 
@@ -249,7 +249,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     model.folders.push({ line, cwd: options.cwd });
     if ([...model.failing].some((prefix) => line.startsWith(prefix))) return refused(line);
     if ([...model.timingOut].some((prefix) => line.startsWith(prefix))) return outOfTime();
-    if (line.startsWith('git ls-remote') && realLsRemote) return systemRun(command, args, options);
+    if (line.startsWith('git ls-remote') && realLsRemote) return systemRun(command, args, realLsRemote === true ? options : { ...options, timeoutMs: realLsRemote });
     if (line.startsWith('git ls-remote') && model.lsRemote) return lsRemoteAnswer(options);
     if (command === 'git') return model.realGit ? systemRun(command, args, options) : git(args, options.cwd);
     if (command === 'gh') model.ghRepositories.push(options.env?.GH_REPO);
