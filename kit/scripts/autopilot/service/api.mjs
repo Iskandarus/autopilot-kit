@@ -197,6 +197,10 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     sendFile,
     sessionSchema: () => call('GET', '/api/sessions/schema'),
     postSession: (body) => call('POST', '/api/sessions', { body, timeoutMs: SESSION_TIMEOUT_MS }),
+    sessions: ({ from, to } = {}) => {
+      const query = new URLSearchParams(Object.entries({ from, to }).filter(([, value]) => value !== undefined)).toString();
+      return call('GET', `/api/sessions${query ? `?${query}` : ''}`, { timeoutMs: SESSION_TIMEOUT_MS });
+    },
     events,
     pendingEvents,
     ack: (id) => call('POST', `/api/events/${id}/ack`),

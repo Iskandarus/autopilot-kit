@@ -35,7 +35,7 @@ export function newestJournal(commonDir) {
   return names.length === 0 ? undefined : join(folder, names.at(-1));
 }
 
-function gitPath(flag) {
+export function gitPath(flag) {
   try {
     return execFileSync('git', ['rev-parse', '--path-format=absolute', flag], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
@@ -43,7 +43,7 @@ function gitPath(flag) {
   }
 }
 
-const gitCommonDir = () => gitPath('--git-common-dir');
+export const gitCommonDir = () => gitPath('--git-common-dir');
 
 function options(argv) {
   const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
@@ -118,7 +118,7 @@ export async function main(argv, { service = connect(settingsFromEnvironment()),
   return { ...result, ...(await sendSession(service, measured, { session, startedAt, project: config().repository })) };
 }
 
-function openProjectOf(folder) {
+export function openProjectOf(folder) {
   try {
     if (folder) openProject(folder);
     return true;
