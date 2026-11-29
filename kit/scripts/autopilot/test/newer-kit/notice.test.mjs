@@ -143,6 +143,8 @@ test('TC-newer-kit-notice-04 a fresh cache with the lock moved to the cached tag
   assert.deepEqual(calls(), []);
 });
 
+const REAL_LOOKUP_CUT_MS = 300000;
+
 function bareRepository(refs) {
   const base = mkdtempSync(join(tmpdir(), 'autopilot-kit-remote-'));
   const bare = join(base, 'kit.git');
@@ -157,15 +159,15 @@ function bareRepository(refs) {
   return { bare, base };
 }
 
-test('TC-newer-kit-notice-05 real git reads the tags of a bare repository, and a missing source changes nothing', async () => {
+test('TC-newer-kit-notice-05 TC-load-proof-time-bounds-05 real git reads the tags of a bare repository, and a missing source changes nothing', async () => {
   const { bare, base } = bareRepository([['tag', 'v6'], ['tag', 'v7'], ['annotated', 'v10'], ['branch', 'nightly']]);
   try {
-    const found = await open({ lock: { source: bare, tag: 'v7' }, github: { realLsRemote: true } });
+    const found = await open({ lock: { source: bare, tag: 'v7' }, github: { realLsRemote: REAL_LOOKUP_CUT_MS } });
 
     const result = await found.start();
 
     assert.deepEqual(result.kitUpdate, { current: 'v7', latest: 'v10', task: null });
-    const missing = await open({ lock: { source: join(base, 'absent.git'), tag: 'v7' }, github: { realLsRemote: true } });
+    const missing = await open({ lock: { source: join(base, 'absent.git'), tag: 'v7' }, github: { realLsRemote: REAL_LOOKUP_CUT_MS } });
     assert.ok(!('kitUpdate' in await missing.start()));
   } finally {
     rmSync(base, { recursive: true, force: true });
