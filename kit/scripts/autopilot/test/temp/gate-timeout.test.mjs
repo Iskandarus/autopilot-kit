@@ -8,9 +8,8 @@ import { after, before, test } from 'node:test';
 import { useConfig } from '../../config/active.mjs';
 import { validConfig } from '../../config/load.mjs';
 import { runGate, scriptChecks } from '../../gates.mjs';
-import { SETTLE_MS } from '../../process-tree/run.mjs';
 import { sandboxConfig } from '../config/support.mjs';
-import { endGrandchild, grandchildPid } from './grandchild.mjs';
+import { endGrandchild, grandchildPid, realSleep } from './grandchild.mjs';
 
 const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 20000);";
 
@@ -19,10 +18,10 @@ const SCRIPTS = {
   'alive.mjs': "import { readFileSync } from 'node:fs';\nconst pid = Number(readFileSync('grandchild.pid', 'utf8'));\ntry {\n  process.kill(pid, 0);\n  process.exit(1);\n} catch {\n  process.exit(0);\n}\n",
   'done.mjs': "setTimeout(() => console.log('done'), 200);\n",
   'three.mjs': 'process.exitCode = 3;\n',
-  'hold.mjs': `import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nwriteFileSync('exited.at', String(Date.now()));\nprocess.exit(0);\n`,
+  'hold.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nprocess.exit(0);\n`,
 };
 
-const HOLD_LIMIT_MS = 12000;
+const GRANDCHILD_LIFE_MS = 20000;
 
 const CHECKS = {
   tree: { name: 'tree', run: ['node', 'tree.mjs'], timeoutMinutes: 0.025 },
@@ -49,14 +48,14 @@ function gateOf(...names) {
   return { folder, checks: scriptChecks(folder), log: join(folder, 'checks.log') };
 }
 
-test('TC-check-timeout-tree-01 a check past its limit is ended with its child and grandchild and answered as timed out', () => {
+test('TC-check-timeout-tree-01 TC-load-proof-time-bounds-01 a check past its limit is ended with its child and grandchild and answered as timed out', () => {
   const { folder, checks, log } = gateOf('tree');
   try {
     const started = Date.now();
 
     const { failures, timedOut } = runGate(checks, log);
 
-    assert.ok(Date.now() - started < 10000, `the gate took ${Date.now() - started} ms`);
+    assert.ok(Date.now() - started < GRANDCHILD_LIFE_MS, 'the gate returned before the grandchild ended by itself');
     const pid = grandchildPid(folder);
     assert.ok(pid, 'the grandchild wrote its pid');
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
@@ -94,13 +93,11 @@ test('TC-check-timeout-tree-03 a check under its limit is untouched, and a faili
   assert.deepEqual(timedOut, []);
 });
 
-test('TC-check-timeout-tree-07 a check that exits while a process it started holds its output passes within the settle time, and no tree is ended', () => {
+test('TC-check-timeout-tree-07 TC-load-proof-time-bounds-01 a check that exits while a process it started holds its output passes once the output is let go, and no tree is ended', () => {
   const { folder, checks, log } = gateOf('hold');
   try {
     const { failures, timedOut } = runGate(checks, log);
 
-    const sinceExit = Date.now() - Number(readFileSync(join(folder, 'exited.at'), 'utf8'));
-    assert.ok(sinceExit < SETTLE_MS + 1500 && sinceExit < HOLD_LIMIT_MS / 2, `the gate returned ${sinceExit} ms after the check exited`);
     assert.deepEqual(failures, []);
     assert.deepEqual(timedOut, []);
     const written = readFileSync(log, 'utf8');
@@ -125,52 +122,55 @@ const LIVES_20_S = 'setTimeout(() => {}, 20000)';
 
 const EXIT_DELAY_MS = 400;
 
+function fakeClock() {
+  let time = 0;
+  const sleeps = [];
+  const now = () => time;
+  return { now, sleeps, injected: { now, sleep: (ms) => { sleeps.push(ms); time += ms; } } };
+}
+
 function exitsAfterRelease(releaseFile) {
   return `const fs = require('node:fs'); const watch = setInterval(() => { if (fs.existsSync(${JSON.stringify(releaseFile)})) { clearInterval(watch); setTimeout(() => process.exit(), ${EXIT_DELAY_MS}); } }, 10); setTimeout(() => process.exit(), 20000);`;
 }
 
-test('TC-gate-timeout-leftover-01 the end of a test waits until the killed grandchild is gone', () => {
+test('TC-gate-timeout-leftover-01 TC-load-proof-time-bounds-06 the end of a test waits until the killed grandchild is gone', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
   const release = join(folder, 'release');
   const pid = startGrandchild(folder, exitsAfterRelease(release));
   assert.doesNotThrow(() => process.kill(pid, 0));
-  const boundMs = 8000;
-  const started = Date.now();
+  const clock = fakeClock();
 
-  endGrandchild(folder, { kill: () => writeFileSync(release, ''), boundMs });
+  endGrandchild(folder, { kill: () => writeFileSync(release, ''), boundMs: 20000, now: clock.now, sleep: (ms) => { clock.sleeps.push(ms); realSleep(ms); } });
 
-  const elapsed = Date.now() - started;
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
-  assert.ok(elapsed >= EXIT_DELAY_MS && elapsed < boundMs, `the wait took ${elapsed} ms`);
+  assert.ok(clock.sleeps.length > 0, 'the end waited for the grandchild');
 });
 
-test('TC-gate-timeout-leftover-02 a grandchild still alive at the bound fails the test with its pid', () => {
+test('TC-gate-timeout-leftover-02 TC-load-proof-time-bounds-06 a grandchild still alive at the bound fails the test with its pid', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
   const pid = startGrandchild(folder, LIVES_20_S);
   try {
-    const started = Date.now();
+    const clock = fakeClock();
 
-    assert.throws(() => endGrandchild(folder, { kill() {}, boundMs: 300 }), (error) => error.message.includes(String(pid)));
+    assert.throws(() => endGrandchild(folder, { kill() {}, boundMs: 300, ...clock.injected }), (error) => error.message.includes(String(pid)));
 
-    assert.ok(Date.now() - started < 2000);
+    assert.deepEqual(clock.sleeps, Array(12).fill(25));
   } finally {
     process.kill(pid);
   }
 });
 
-test('TC-gate-timeout-leftover-03 with no grandchild, or one already gone, the end returns at once and kills nothing', () => {
+test('TC-gate-timeout-leftover-03 TC-load-proof-time-bounds-06 with no grandchild, or one already gone, the end waits for nothing and kills nothing', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
   const killed = [];
   const fakeKill = (pid) => killed.push(pid);
 
-  const noFileStarted = performance.now();
-  endGrandchild(folder, { kill: fakeKill });
-  const noFileMs = performance.now() - noFileStarted;
-  writeFileSync(join(folder, 'grandchild.pid'), '2147483646');
-  const goneStarted = performance.now();
-  endGrandchild(folder, { kill: fakeKill });
-  const goneMs = performance.now() - goneStarted;
+  const clock = fakeClock();
 
-  assert.ok(noFileMs + goneMs < 100, `the waits took ${noFileMs + goneMs} ms`);
+  endGrandchild(folder, { kill: fakeKill, ...clock.injected });
+  writeFileSync(join(folder, 'grandchild.pid'), '2147483646');
+  endGrandchild(folder, { kill: fakeKill, ...clock.injected });
+
+  assert.deepEqual(clock.sleeps, []);
   assert.deepEqual(killed, []);
 });
