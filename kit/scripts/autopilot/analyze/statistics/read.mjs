@@ -39,8 +39,8 @@ function nothingIn({ run, from, to }) {
   return from !== undefined ? `The service holds no session that ended on or after ${from}.` : `The service holds no session that ended on or before ${to}.`;
 }
 
-function failure(error) {
-  if (!(error instanceof ServiceError)) throw error;
+function failure(error, url) {
+  if (!(error instanceof ServiceError)) return `The service at ${url} does not answer: ${error.cause?.code ?? error.code ?? error.name}`;
   if (error.status !== 422 || !Array.isArray(error.detail)) return error.message;
   return `${ROUTE} answered 422: ${error.detail.map((item) => `${item?.field ?? ''}: ${item?.reason ?? ''}`).join('; ')}`;
 }
@@ -56,7 +56,7 @@ export async function main(argv, { service = connect(settingsFromEnvironment()),
   try {
     answer = await service.sessions(read.run === undefined ? read : {});
   } catch (error) {
-    return { ok: false, error: failure(error) };
+    return { ok: false, error: failure(error, service.url) };
   }
   if (!Array.isArray(answer?.sessions)) return { ok: false, error: `${ROUTE} answered 200 with no sessions list.` };
   const sessions = read.run === undefined ? answer.sessions : answer.sessions.filter((session) => session?.run?.id === read.run);

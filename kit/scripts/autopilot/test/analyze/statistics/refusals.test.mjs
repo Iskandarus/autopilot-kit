@@ -4,7 +4,7 @@ import { afterEach, test } from 'node:test';
 import { main } from '../../../analyze/statistics/read.mjs';
 import { connect } from '../../../service/api.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
-import { files, project, readStatistics } from './support.mjs';
+import { cutOffService, files, project, readStatistics } from './support.mjs';
 
 const PERIOD = ['--from', '2026-11-28', '--to', '2026-11-29'];
 
@@ -56,6 +56,12 @@ test('TC-analyze-from-service-05 a service that does not answer is named with th
   await service.close();
 
   assert.equal(await refusal(PERIOD, { url }), `The service at ${url} does not answer: ECONNREFUSED`);
+});
+
+test('TC-analyze-from-service-05 a body cut off after the headers is a service that does not answer', async () => {
+  service = await cutOffService();
+
+  assert.equal(await refusal(PERIOD), `The service at ${service.url} does not answer: UND_ERR_SOCKET`);
 });
 
 for (const [name, settings] of [['url', (url, token) => ({ url: '', token })], ['token', (url) => ({ url, token: '' })]]) {
