@@ -1,7 +1,7 @@
-import '../../../support/sandbox.mjs';
+import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { OPUS, SONNET, analyzeSessions, at3, limits, ready, start, taskJournal } from '../../sessions/support.mjs';
+import { OPUS, SONNET, analyzeSessions, at3, limits, ready, start, taskJournal } from './support.mjs';
 
 const A = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const B = 'bbbbbbbb-0000-4000-8000-00000000000b';

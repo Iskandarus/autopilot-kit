@@ -19,8 +19,8 @@ async function formOf(raw, contentType) {
   return { name: file?.name ?? null, content: file ? Buffer.from(await file.arrayBuffer()) : null, caption: form.get('caption'), fields: Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string')) };
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [] } = {}) {
-  const state = { requests: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], sessionAnswers: [...sessionAnswers], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer = { sessions: [] } } = {}) {
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
   const health = (token) => {
@@ -110,6 +110,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     if (method === 'POST' && path === '/api/files') return sendFile(body, headers);
     if (method === 'GET' && path === '/api/sessions/schema') return schemaAnswer();
     if (method === 'POST' && path === '/api/sessions') return postSession(body, headers);
+    if (method === 'GET' && path === '/api/sessions') return Array.isArray(state.sessionsAnswer) ? state.sessionsAnswer : [200, state.sessionsAnswer];
     if (method === 'GET' && path === '/api/cards') return [200, { cards: [] }];
     if (method === 'GET' && path === '/api/events') return events(query);
     if (method === 'GET' && path === '/api/roadmap') return [200, { rows: [...state.rows].reverse() }];
@@ -155,6 +156,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
       const contentType = request.headers['content-type'] ?? '';
       const body = contentType.startsWith('multipart/form-data') ? await formOf(raw, contentType) : raw.length > 0 ? JSON.parse(raw) : undefined;
       state.requests.push(`${request.method} ${url.pathname}`);
+      state.urls.push(`${request.method} ${url.pathname}${url.search}`);
       state.authorizations.push(request.headers.authorization ?? '');
       const polling = request.method === 'GET' && url.pathname === '/api/events';
       if (polling) {

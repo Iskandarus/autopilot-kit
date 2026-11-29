@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { newestJournal } from '../../analyze/analyze.mjs';
-import { text as ru } from '../../service/texts.mjs';
 import { SESSION, analyzeBuilt, buildRun } from './attribution-support.mjs';
 import { analyzeRun } from './support.mjs';
 
@@ -27,25 +26,21 @@ test('TC-roles-only-01 the report lists a general-purpose agent with its task, d
     agents: [worker('g1', 'general-purpose', { description: 'Survey the relay tests' }), worker('o1', 'ops')],
   });
 
-  const { metrics, md, html } = analyzeBuilt(run);
+  const { metrics, md } = analyzeBuilt(run);
 
   assert.deepEqual(metrics.generalAgents, [{ id: 'g1', task: '7601', description: 'Survey the relay tests', share5h: 10, share7d: 0, runShare: 0.5 }]);
   assert.match(md, /## General-purpose agents\n\n\| Agent \| Task \| Description \| Share of 5h limit \| Share of week limit \| Share of run \|\n.*\n\| g1 \| 7601 \| Survey the relay tests \| 10% \| 0% \| 50% \|/);
   assert.match(md, /^- General-purpose agents: 1$/m);
-  assert.match(html, new RegExp(`<summary>${ru('reportTableGeneral')}</summary>.*<tr><td>g1<\/td><td>7601<\/td><td>Survey the relay tests<\/td><td>10%<\/td><td>0%<\/td><td>50%<\/td><\/tr>`));
-  assert.match(html, new RegExp(`<dt>${ru('reportFactGeneral')}</dt><dd>1</dd>`));
 });
 
 test('TC-roles-only-02 a run of project roles only has no general-purpose table and counts none', () => {
   const run = buildRun({ events: [limits(10), limits(30)], agents: [worker('o1', 'ops'), worker('r1', 'reviewer')] });
 
-  const { metrics, md, html } = analyzeBuilt(run);
+  const { metrics, md } = analyzeBuilt(run);
 
   assert.deepEqual(metrics.generalAgents, []);
   assert.doesNotMatch(md, /## General-purpose agents/);
-  assert.doesNotMatch(html, new RegExp(`<summary>${ru('reportTableGeneral')}</summary>`));
   assert.match(md, /^- General-purpose agents: 0$/m);
-  assert.match(html, new RegExp(`<dt>${ru('reportFactGeneral')}</dt><dd>0</dd>`));
 });
 
 test('TC-roles-only-03 a kept general-purpose agent with no description is described by the first line of its prompt, cut to 100 characters', () => {
@@ -69,25 +64,22 @@ test('TC-optional-five-hour-window-03 a run with 5-hour figures whose latest sam
 });
 
 const FIVE_HOUR_HEADS = ['Share of 5h limit', 'Lead share of 5h limit per task handed'];
-const FIVE_HOUR_WORDS = [ru('reportColShare5h'), ru('reportColLeadShare5h')];
 
-test('TC-optional-five-hour-window-05 the reports of a run with only the week have no 5-hour fact or column', () => {
-  const { md, html } = analyzeRun('basic', { weekOnly: true });
+test('TC-optional-five-hour-window-05 the Markdown report of a run with only the week have no 5-hour fact or column', () => {
+  const { md } = analyzeRun('basic', { weekOnly: true });
 
   assert.doesNotMatch(md, /5-hour limit/);
   for (const head of FIVE_HOUR_HEADS) assert.equal(md.includes(head), false, head);
-  for (const word of FIVE_HOUR_WORDS) assert.equal(html.includes(word), false, word);
   assert.match(md, /Weekly limit used by the run: 3%/);
   assert.match(md, /\| Task \| Share of week limit \| Share of run \|/);
   assert.match(md, /\| 7401 \| 1\.1% \| 38% \|/);
 });
 
 for (const [name, options] of [['both windows', {}], ['no limits', { withoutLimits: true }]]) {
-  test(`TC-optional-five-hour-window-05 the reports of a run with ${name} keep the 5-hour fact and columns`, () => {
-    const { md, html } = analyzeRun('basic', options);
+  test(`TC-optional-five-hour-window-05 the Markdown report of a run with ${name} keep the 5-hour fact and columns`, () => {
+    const { md } = analyzeRun('basic', options);
 
     assert.match(md, /5-hour limit used by the run/);
     for (const head of FIVE_HOUR_HEADS) assert.equal(md.includes(head), true, head);
-    for (const word of FIVE_HOUR_WORDS) assert.equal(html.includes(word), true, word);
   });
 }

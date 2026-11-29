@@ -31,4 +31,4 @@ The files of `decisions/` are `common.md` and `lead.md`. Every agent reads `comm
 
 ## The events and the report
 
-The Lead writes its judgments with `node scripts/autopilot/skill.mjs log <event> '<json>'`, chained onto a command it runs anyway; the steps write the events they know themselves. When a run is over, `/analyze-autopilot` turns the journal, the events and the transcripts into a report per session, role, task and agent.
+The Lead writes its judgments with `node scripts/autopilot/skill.mjs log <event> '<json>'`, chained onto a command it runs anyway; the steps write the events they know themselves. When a run is over, `/analyze-autopilot` reads the sessions of the run or of a period from the service (`GET /api/sessions`) and judges them.

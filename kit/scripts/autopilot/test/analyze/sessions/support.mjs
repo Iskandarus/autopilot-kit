@@ -51,7 +51,7 @@ export function sessionRun({ sessions = [], events = [], journal = '', kept }) {
 export function analyzeSessions(spec) {
   const run = sessionRun(spec);
   const result = analyze(run.journal, { prices: PRICES, projects: run.projects });
-  return { ...result, html: readFileSync(result.files.html, 'utf8'), md: readFileSync(result.files.md, 'utf8') };
+  return { ...result, md: readFileSync(result.files.md, 'utf8') };
 }
 
 export const taskJournal = (tasks) => `## State\n\n${tasks.map(({ issue, agents }) => `### ${issue} Task\n${agents.map((agent) => `- agent: ${agent} | ops | sonnet | 2026-10-20T09:00:00Z | 1\n`).join('')}`).join('\n')}`;

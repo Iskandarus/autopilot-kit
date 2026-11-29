@@ -1,7 +1,6 @@
 import '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { text as ru } from '../../service/texts.mjs';
 import { analyzeBuilt, buildRun } from './attribution-support.mjs';
 
 const begin = (issue, worktree, branch) => ({ event: 'begin', issue, branch, worktree });
@@ -22,7 +21,7 @@ const rowOf = (report, task) => report.split('\n').find((line) => line.startsWit
 test('TC-lighter-small-tasks-01 every notification of an agent counts as a Lead wake-up of its task, beside the agents of the task', () => {
   const run = buildRun({ events, agents, lead: [{ type: 'user', message: { role: 'user', content: 'Run.' } }, reply, marked('a1'), listed('a1'), marked('a2'), listed('a3')] });
 
-  const { metrics, md, html } = analyzeBuilt(run);
+  const { metrics, md } = analyzeBuilt(run);
 
   assert.equal(metrics.tasks['7501'].agents, 2);
   assert.equal(metrics.tasks['7501'].wakeUps, 3);
@@ -33,7 +32,6 @@ test('TC-lighter-small-tasks-01 every notification of an agent counts as a Lead 
   assert.equal(head.at(-1), 'Lead wake-ups |');
   assert.deepEqual(rowOf(md, '7501').slice(-2), ['2', '3']);
   assert.deepEqual(rowOf(md, '7502').slice(-2), ['1', '1']);
-  assert.match(html, new RegExp(`<th>${ru('reportColAgents')}</th><th>${ru('reportColWakeUps')}</th></tr><tr><td>7501</td>(?:<td>[^<]*</td>)*<td>2</td><td>3</td></tr>`));
   assert.match(md, /- Lead wake-ups by agents, by other background tasks: 4, 0\n/);
 });
 

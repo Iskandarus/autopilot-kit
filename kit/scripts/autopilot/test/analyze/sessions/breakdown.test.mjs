@@ -1,7 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { text as ru } from '../../../service/texts.mjs';
 import { OPUS, SONNET, analyzeSessions, limits, ready, start } from './support.mjs';
 
 const A = 'aaaaaaaa-0000-4000-8000-00000000000a';
@@ -25,17 +24,13 @@ test('TC-relay-lead-model-04 the metrics hold one row per session in start order
   assert.equal(metrics.sessions[1].leadShare7d, null);
 });
 
-test('TC-relay-lead-model-04 the Markdown and the HTML report have a Per session table with both rows and a note that the shares are estimates', () => {
-  const { md, html, metrics } = analyzeSessions(TWO_SESSIONS);
+test('TC-relay-lead-model-04 the Markdown report has a Per session table with both rows and a note that the shares are estimates', () => {
+  const { md, metrics } = analyzeSessions(TWO_SESSIONS);
 
   assert.match(md, /## Per session\n\n\| Session \| Lead model \| Handed \| Lead share of 5h limit per task handed \| Lead share of week limit per task handed \| Lead requests spent only on the journal \| Rounds per task \| Rejected by the Lead \| Came back \|/);
   assert.match(md, new RegExp(`\| ${A} \| ${OPUS} \| 2 \| 4\.5% \| 0\.8% \| `));
   assert.match(md, new RegExp(`\| ${B} \| ${SONNET} \| 1 \| n/a \| n/a \| `));
-  assert.ok(html.includes(`<summary>${ru('reportTablePerSession')}</summary>`));
-  assert.ok(html.includes(`<td>${A}</td><td>${OPUS}</td><td>2</td><td>4.5%</td><td>0.8%</td>`));
-  assert.ok(html.includes(`<td>${B}</td><td>${SONNET}</td><td>1</td><td>n/a</td>`));
   assert.match(md, /per-session shares are estimates/);
-  assert.ok(html.includes(ru('reportNoteEstimate')));
   assert.match(md, /## Per task/);
   assert.equal(metrics.handed, 3);
   assert.equal(metrics.limit5h, 18);
