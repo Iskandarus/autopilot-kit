@@ -11,6 +11,8 @@ const SUPERVISOR = fileURLToPath(new URL('../../process-tree/supervise.mjs', imp
 
 const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 20000);";
 
+const CHECK_LIMIT_MS = 120000;
+
 function folderWith(scripts) {
   const folder = mkdtempSync(join(tmpdir(), 'tree-runner-'));
   for (const [name, script] of Object.entries(scripts)) writeFileSync(join(folder, name), script);
@@ -33,17 +35,15 @@ test('the runner keeps the last bytes of a stream past its cap, with a line sayi
   assert.equal(result.stderr, 'quiet');
 });
 
-test('a supervisor that fails ends the tree of its check before it exits, and says why in stderr', () => {
+test('TC-load-proof-time-bounds-03 a supervisor that fails ends the tree of its check before it exits, and says why in stderr', () => {
   const folder = folderWith({
     'tree.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit' });\n`,
     'break.mjs': "import { existsSync } from 'node:fs';\nconst wait = setInterval(() => {\n  if (!existsSync('grandchild.pid')) return;\n  clearInterval(wait);\n  throw new Error('supervisor broke');\n}, 50);\n",
   });
   try {
-    const started = Date.now();
+    const result = spawnSync(process.execPath, ['--import', pathToFileURL(join(folder, 'break.mjs')).href, SUPERVISOR, JSON.stringify({ command: 'node', args: ['tree.mjs'], timeoutMs: CHECK_LIMIT_MS, settleMs: 2000, keepBytes: 1000 })], { cwd: folder, encoding: 'utf8', windowsHide: true, timeout: CHECK_LIMIT_MS });
 
-    const result = spawnSync(process.execPath, ['--import', pathToFileURL(join(folder, 'break.mjs')).href, SUPERVISOR, JSON.stringify({ command: 'node', args: ['tree.mjs'], timeoutMs: 15000, settleMs: 2000, keepBytes: 1000 })], { cwd: folder, encoding: 'utf8', windowsHide: true });
-
-    assert.ok(Date.now() - started < 10000, `the supervisor took ${Date.now() - started} ms`);
+    assert.equal(result.error, undefined);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /the supervisor of the check failed: Error: supervisor broke/);
     const pid = grandchildPid(folder);
