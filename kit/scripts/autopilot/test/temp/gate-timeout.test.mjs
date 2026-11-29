@@ -48,7 +48,7 @@ function gateOf(...names) {
   return { folder, checks: scriptChecks(folder), log: join(folder, 'checks.log') };
 }
 
-test('TC-check-timeout-tree-01 TC-load-proof-time-bounds-01 a check past its limit is ended with its child and grandchild and answered as timed out', () => {
+test('TC-load-proof-time-bounds-02 TC-load-proof-time-bounds-01 TC-check-timeout-tree-01 a check past its limit is ended with its child and grandchild and answered as timed out', () => {
   const { folder, checks, log } = gateOf('tree');
   try {
     const started = Date.now();
@@ -93,7 +93,7 @@ test('TC-check-timeout-tree-03 a check under its limit is untouched, and a faili
   assert.deepEqual(timedOut, []);
 });
 
-test('TC-check-timeout-tree-07 TC-load-proof-time-bounds-01 a check that exits while a process it started holds its output passes once the output is let go, and no tree is ended', () => {
+test('TC-load-proof-time-bounds-01 TC-check-timeout-tree-07 a check that exits while a process it started holds its output passes once the output is let go, and no tree is ended', () => {
   const { folder, checks, log } = gateOf('hold');
   try {
     const { failures, timedOut } = runGate(checks, log);
@@ -133,7 +133,7 @@ function exitsAfterRelease(releaseFile) {
   return `const fs = require('node:fs'); const watch = setInterval(() => { if (fs.existsSync(${JSON.stringify(releaseFile)})) { clearInterval(watch); setTimeout(() => process.exit(), ${EXIT_DELAY_MS}); } }, 10); setTimeout(() => process.exit(), 20000);`;
 }
 
-test('TC-gate-timeout-leftover-01 TC-load-proof-time-bounds-06 the end of a test waits until the killed grandchild is gone', () => {
+test('TC-load-proof-time-bounds-06 TC-gate-timeout-leftover-01 the end of a test waits until the killed grandchild is gone', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
   const release = join(folder, 'release');
   const pid = startGrandchild(folder, exitsAfterRelease(release));
@@ -146,7 +146,7 @@ test('TC-gate-timeout-leftover-01 TC-load-proof-time-bounds-06 the end of a test
   assert.ok(clock.sleeps.length > 0, 'the end waited for the grandchild');
 });
 
-test('TC-gate-timeout-leftover-02 TC-load-proof-time-bounds-06 a grandchild still alive at the bound fails the test with its pid', () => {
+test('TC-load-proof-time-bounds-06 TC-gate-timeout-leftover-02 a grandchild still alive at the bound fails the test with its pid', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
   const pid = startGrandchild(folder, LIVES_20_S);
   try {
@@ -160,7 +160,7 @@ test('TC-gate-timeout-leftover-02 TC-load-proof-time-bounds-06 a grandchild stil
   }
 });
 
-test('TC-gate-timeout-leftover-03 TC-load-proof-time-bounds-06 with no grandchild, or one already gone, the end waits for nothing and kills nothing', () => {
+test('TC-load-proof-time-bounds-06 TC-gate-timeout-leftover-03 with no grandchild, or one already gone, the end waits for nothing and kills nothing', () => {
   const folder = mkdtempSync(join(tmpdir(), 'gate-timeout-'));
   const killed = [];
   const fakeKill = (pid) => killed.push(pid);

@@ -159,7 +159,7 @@ function bareRepository(refs) {
   return { bare, base };
 }
 
-test('TC-newer-kit-notice-05 TC-load-proof-time-bounds-05 real git reads the tags of a bare repository, and a missing source changes nothing', async () => {
+test('TC-load-proof-time-bounds-05 TC-newer-kit-notice-05 real git reads the tags of a bare repository, and a missing source changes nothing', async () => {
   const { bare, base } = bareRepository([['tag', 'v6'], ['tag', 'v7'], ['annotated', 'v10'], ['branch', 'nightly']]);
   try {
     const found = await open({ lock: { source: bare, tag: 'v7' }, github: { realLsRemote: REAL_LOOKUP_CUT_MS } });
