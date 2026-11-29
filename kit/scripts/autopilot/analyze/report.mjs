@@ -1,6 +1,5 @@
-// Renders the metrics of a run as a self-contained Russian HTML page and a Markdown report.
+// Renders the metrics of a run as a Markdown report.
 
-import { buildPage } from './html/page.mjs';
 import { weekOnly } from './limits.mjs';
 
 const COMPARISON = 'API-equivalent cost (comparison only, not the subscription price)';
@@ -112,5 +111,3 @@ export function markdownReport(metrics) {
   });
   return `# Autopilot run ${metrics.run}\n\n${list}\n\n${remarks}${grids.join('\n')}`;
 }
-
-export const htmlReport = (metrics, { titles = {} } = {}) => buildPage(metrics, { titles, tables: tables(metrics) });

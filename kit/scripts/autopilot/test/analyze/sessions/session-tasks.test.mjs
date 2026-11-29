@@ -100,10 +100,8 @@ test('TC-session-caption-tasks-06 the files written for S2 still hold every task
   const { body, metrics, printed } = await sentOf(RUN_SPEC(), 'S2');
 
   const md = readFileSync(printed.md, 'utf8');
-  const html = readFileSync(printed.html, 'utf8');
   for (const key of ['5', '7', '8']) {
     assert.match(md, new RegExp(`\\| ${key} \\|`));
-    assert.ok(html.includes(`#${key}`) || html.includes(`>${key}<`), key);
     assert.equal(metrics.tasks[key].agents, 1);
   }
   assert.deepEqual(Object.keys(body.tasks).sort(), ['7', '8']);

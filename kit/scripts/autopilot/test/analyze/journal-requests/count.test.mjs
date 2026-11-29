@@ -1,8 +1,7 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { htmlReport, markdownReport } from '../../../analyze/report.mjs';
-import { text as ru } from '../../../service/texts.mjs';
+import { markdownReport } from '../../../analyze/report.mjs';
 import { OPUS, analyzeSessions, start } from '../sessions/support.mjs';
 
 const SESSION = 'cccccccc-0000-4000-8000-00000000000c';
@@ -32,17 +31,13 @@ test('TC-journal-no-own-call-03 the analyzer counts the Lead requests whose ever
   assert.deepEqual(metrics.sessions.map((row) => row.journalRequests), [{ only: 4, of: 7 }]);
 });
 
-test('TC-journal-no-own-call-05 the Markdown report and the HTML tiles show the count right after the Lead share and in the per-session table, n/a without it', () => {
+test('TC-journal-no-own-call-05 the Markdown report shows the count right after the Lead share and in the per-session table, n/a without it', () => {
   const { metrics } = analyzeSessions({ sessions: [{ id: SESSION, lead: [request()] }], events: [start(SESSION, 0)] });
   const counted = withCount(metrics, { only: 33, of: 277 });
   const unknown = withCount(metrics, undefined);
 
   assert.match(markdownReport(counted), /\n- Lead share: \d+%\n- Lead requests spent only on the journal: 33 of 277\n/);
   assert.match(markdownReport(counted), new RegExp(`\\| ${SESSION} \\| ${OPUS} \\| 0 \\| n/a \\| n/a \\| 33 of 277 \\|`));
-  const tile = (value) => `<div class="tile"><b>${value}</b><span>${ru('reportTileJournal')}</span></div>`;
-  assert.match(htmlReport(counted), new RegExp(`<span>${ru('reportTileLead')}</span></div>${tile(ru('reportJournalCount', { only: 33, of: 277 }))}`));
-  assert.ok(htmlReport(unknown).includes(tile('n/a')));
-  assert.ok(htmlReport(counted).includes(`<td>${SESSION}</td><td>${OPUS}</td><td>0</td><td>n/a</td><td>n/a</td><td>33 of 277</td>`));
   assert.match(markdownReport(unknown), /- Lead requests spent only on the journal: n\/a\n/);
   assert.match(markdownReport(unknown), new RegExp(`\\| ${SESSION} \\| ${OPUS} \\| 0 \\| n/a \\| n/a \\| n/a \\|`));
 });

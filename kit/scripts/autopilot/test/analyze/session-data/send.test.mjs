@@ -1,39 +1,25 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { afterEach, test } from 'node:test';
-import { loadConfig } from '../../../config/load.mjs';
-import { childEnvironment } from '../../support/cli-shim.mjs';
 import { SESSION_SCHEMA, fakeService } from '../../support/fake-service.mjs';
-import { ANALYZER, PRICES, copyRun } from '../support.mjs';
+import { copyRun } from '../support.mjs';
 import { OPUS, SONNET, at, at3, ready, sessionRun, start, taskJournal } from '../sessions/support.mjs';
-import { SCHEMA_GET, SESSION, SESSION_POST, reportRequests, sendRun, unnamedPaths } from './support.mjs';
+import { SCHEMA_GET, SESSION, SESSION_POST, reportRequests, sendByCommand, sendRun, unnamedPaths } from './support.mjs';
 
-const run = promisify(execFile);
 const TOKEN_KEYS = ['input', 'output', 'cache_write', 'cache_read', 'total'];
 
 let service;
 
 afterEach(() => service.close());
 
-async function sendByCommand() {
-  const basic = copyRun('basic');
-  const child = childEnvironment();
-  const { service: names, repository } = loadConfig(child.cwd);
-  const env = { ...child.env, [names.urlVariable]: service.url, [names.tokenVariable]: service.token };
-  const { stdout } = await run(process.execPath, [ANALYZER, basic.journal, '--send', '--session', SESSION, '--prices', PRICES, '--projects', basic.projects], { env, cwd: child.cwd });
-  return { printed: JSON.parse(stdout), repository };
-}
-
 const sentBody = () => service.state.sessions.at(-1).body;
 
-test('TC-session-data-send-01 the basic run is sent as one JSON body in the schema, with no file and no caption, and the three files stay', async () => {
+test('TC-session-data-send-01 the basic run is sent as one JSON body in the schema, with no file and no caption, and the metrics and the Markdown report stay', async () => {
   service = await fakeService();
 
-  const { printed, repository } = await sendByCommand();
+  const { printed, repository } = await sendByCommand(service);
 
   assert.deepEqual(reportRequests(service), [SCHEMA_GET, SESSION_POST]);
   assert.equal(service.state.requests.includes('POST /api/reports'), false);
@@ -51,10 +37,10 @@ test('TC-session-data-send-01 the basic run is sent as one JSON body in the sche
   assert.deepEqual([body.run.id, body.run.handed, body.run.merged, body.run.limit_5h, body.run.limit_7d, body.run.lead_share], ['2026-10-16', 2, 1, 18, 3, 0.625]);
   assert.equal(JSON.stringify(body).includes('"caption"'), false);
   assert.deepEqual(unnamedPaths(body, SESSION_SCHEMA), []);
-  assert.deepEqual(Object.keys(printed).sort(), ['html', 'md', 'metrics', 'ok', 'sent']);
+  assert.deepEqual(Object.keys(printed).sort(), ['md', 'metrics', 'ok', 'sent']);
   assert.equal(printed.ok, true);
   assert.equal(printed.sent, true);
-  for (const file of [printed.metrics, printed.html, printed.md]) assert.equal(existsSync(file), true, file);
+  for (const file of [printed.metrics, printed.md]) assert.equal(existsSync(file), true, file);
 });
 
 const week = (minute, used) => ({ ts: at(minute, 2), event: 'limits', used: { '7d': used }, resets: { '7d': 1761500000 } });

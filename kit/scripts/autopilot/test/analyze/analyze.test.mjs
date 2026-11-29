@@ -5,11 +5,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { projectFolder } from '../../analyze/analyze.mjs';
 import { projectName } from '../../analyze/read/folders.mjs';
-import { text as ru } from '../../service/texts.mjs';
 import { analyzeRun } from './support.mjs';
 
-test('TC-run-journal-03 the metrics of a run hold limit shares, tokens and the API-equivalent cost, and the HTML report is one self-contained file', () => {
-  const { metrics, html, md, files } = analyzeRun('basic');
+test('TC-run-journal-03 the metrics of a run hold limit shares, tokens and the API-equivalent cost', () => {
+  const { metrics, md, files } = analyzeRun('basic');
 
   assert.equal(metrics.totalCost, 0.112);
   assert.equal(metrics.leadCost, 0.07);
@@ -29,16 +28,12 @@ test('TC-run-journal-03 the metrics of a run hold limit shares, tokens and the A
   assert.equal(metrics.interruptions, 0);
   assert.equal(metrics.cacheHits.lead, 0.769);
   assert.equal(JSON.parse(readFileSync(files.metrics, 'utf8')).totalCost, 0.112);
-  assert.doesNotMatch(html, /<link|<script src|url\(http/);
-  assert.doesNotMatch(html, /(?:src|href)\s*=\s*["']?[^"'>\s]*http/);
-  assert.match(html, /<style>/);
-  assert.ok(html.includes(ru('reportColCost')));
   assert.match(md, /API-equivalent cost \(comparison only, not the subscription price\): \$0\.1120/);
   assert.match(md, /5-hour limit used by the run: 18%/);
 });
 
 test('TC-run-journal-04 a repeated message counts once, a cut line is skipped, an unpriced model has no cost, a suffix folds and a reset adds its whole value', () => {
-  const { metrics, html } = analyzeRun('edge');
+  const { metrics } = analyzeRun('edge');
 
   assert.equal(metrics.leadCost, 0.09);
   assert.equal(metrics.totalCost, 0.132);
@@ -54,7 +49,6 @@ test('TC-run-journal-04 a repeated message counts once, a cut line is skipped, a
   assert.equal(metrics.tasks['7401'].cost, 0.042);
   assert.equal(metrics.limit5h, 5);
   assert.equal(metrics.limit7d, 3);
-  assert.ok(html.includes(ru('reportNoteUnpriced', { models: 'claude-unknown-9' })));
 });
 
 test('TC-run-journal-04 with no limits events the limits are unknown and the shares are shares of the run', () => {

@@ -43,5 +43,5 @@ export function copyRun(name, { withoutLimits = false, weekOnly = false, latestW
 export function analyzeRun(name, options) {
   const run = copyRun(name, options);
   const result = analyze(run.journal, { prices: PRICES, projects: run.projects });
-  return { ...result, html: readFileSync(result.files.html, 'utf8'), md: readFileSync(result.files.md, 'utf8') };
+  return { ...result, md: readFileSync(result.files.md, 'utf8') };
 }

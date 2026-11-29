@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import { attribute } from '../../analyze/attribute/attribute.mjs';
 import { parseJournal } from '../../analyze/read/journal.mjs';
 import { parseSources } from '../../analyze/read/sources.mjs';
-import { text as ru } from '../../service/texts.mjs';
 import { SESSION, analyzeBuilt, buildRun, taskOfAgents } from './attribution-support.mjs';
 
 const begin = (issue, worktree, branch) => ({ event: 'begin', issue, branch, worktree });
@@ -95,11 +94,11 @@ test('TC-analyze-by-worktree-04 a hash number counts only when it is a known iss
   assert.deepEqual(result, { h1: '7401', h2: 'unassigned' });
 });
 
-test('TC-analyze-by-worktree-05 an agent that names nothing is listed with its description in the metrics and both reports', () => {
+test('TC-analyze-by-worktree-05 an agent that names nothing is listed with its description in the metrics and the Markdown report', () => {
   const prompt = `\n\n  Tidy <b>the</b> docs & ${'x'.repeat(200)}\nSecond line.`;
   const run = buildRun({ agents: [{ id: 'u1', role: 'docs', prompt, folders: { 'C:/work/main': 2 } }] });
 
-  const { metrics, md, html } = analyzeBuilt(run);
+  const { metrics, md } = analyzeBuilt(run);
 
   const description = prompt.trim().split('\n')[0].trim().slice(0, 100);
   assert.equal(description.length, 100);
@@ -107,17 +106,14 @@ test('TC-analyze-by-worktree-05 an agent that names nothing is listed with its d
   assert.deepEqual(metrics.unassignedAgents, [{ id: 'u1', role: 'docs', description }]);
   assert.match(md, /## Unassigned agents/);
   assert.ok(md.includes(`| u1 | docs | ${description} |`));
-  assert.match(html, /Tidy &lt;b&gt;the&lt;\/b&gt; docs &amp; x/);
-  assert.doesNotMatch(html, /Tidy <b>/);
 });
 
 test('TC-analyze-by-worktree-05 the list heading is absent when every agent has a task', () => {
   const run = buildRun({ events: [begin(7501, 'D:/wt/ops-a', 'ops/a')], agents: [{ id: 'a1', folders: { 'd:/wt/ops-a': 2 } }] });
 
-  const { md, html } = analyzeBuilt(run);
+  const { md } = analyzeBuilt(run);
 
   assert.doesNotMatch(md, /Unassigned agents/);
-  assert.doesNotMatch(html, new RegExp(ru('reportTableUnassigned')));
 });
 
 test('TC-analyze-by-worktree-06 the worktree with the most lines decides, a name matches a whole segment, the main folder is never a task, and a tie goes to the earlier begin', () => {

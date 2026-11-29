@@ -1,8 +1,12 @@
 // Sends a fixture run to the fake service through the analyzer and reads back what the service was sent and which of its keys the schema does not name.
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { main } from '../../../analyze/analyze.mjs';
+import { loadConfig } from '../../../config/load.mjs';
 import { connect } from '../../../service/api.mjs';
-import { PRICES } from '../support.mjs';
+import { childEnvironment } from '../../support/cli-shim.mjs';
+import { ANALYZER, PRICES, copyRun } from '../support.mjs';
 
 export const SESSION = '11111111-aaaa-bbbb-cccc-000000000001';
 export const SCHEMA_GET = 'GET /api/sessions/schema';
@@ -12,7 +16,17 @@ export const reportRequests = (service) => service.state.requests.filter((reques
 
 export function sendRun(service, run, more = ['--session', SESSION]) {
   const argv = [run.journal, '--send', '--prices', PRICES, '--projects', run.projects, ...more];
-  return main(argv, { service: connect({ url: service.url, token: service.token }), commonDir: undefined, lookupTitle: async () => '{}' });
+  return main(argv, { service: connect({ url: service.url, token: service.token }), commonDir: undefined });
+}
+
+/** Sends the basic fixture run as the relay does, through the analyzer as a child process; answers what it printed and the configured repository. */
+export async function sendByCommand(service) {
+  const basic = copyRun('basic');
+  const child = childEnvironment();
+  const { service: names, repository } = loadConfig(child.cwd);
+  const env = { ...child.env, [names.urlVariable]: service.url, [names.tokenVariable]: service.token };
+  const { stdout } = await promisify(execFile)(process.execPath, [ANALYZER, basic.journal, '--send', '--session', SESSION, '--prices', PRICES, '--projects', basic.projects], { env, cwd: child.cwd });
+  return { printed: JSON.parse(stdout), repository, journal: basic.journal };
 }
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);

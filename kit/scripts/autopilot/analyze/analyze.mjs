@@ -16,9 +16,8 @@ import { keep, readKept, withLive } from './read/kept.mjs';
 import { computeMetrics } from './metrics.mjs';
 import { DEFAULT_PRICES, loadPrices } from './prices.mjs';
 import { attribute } from './attribute/attribute.mjs';
-import { htmlReport, markdownReport } from './report.mjs';
+import { markdownReport } from './report.mjs';
 import { sendSession } from './session-data/send.mjs';
-import { fetchTitles, ghTitles } from './html/titles.mjs';
 import { readSubagents, readTranscript } from './read/transcripts.mjs';
 
 const USAGE = 'Usage: analyze.mjs [journal path] [--send] [--prices <file>] [--projects <folder>] [--session <id>] [--started-at <iso>]';
@@ -92,28 +91,24 @@ export function measure(journalPath, { prices = DEFAULT_PRICES, projects } = {})
   return { stem, events, folder, metrics: { ...computed, missingSessions: missing }, work: { leads, agents, prices: priced } };
 }
 
-export const issuesOf = (metrics) => Object.keys(metrics.tasks).filter((key) => /^[0-9]+$/.test(key));
-
-export function render({ stem, metrics }, { titles = {} } = {}) {
-  const files = { metrics: `${stem}.metrics.json`, html: `${stem}.report.html`, md: `${stem}.report.md` };
+export function render({ stem, metrics }) {
+  const files = { metrics: `${stem}.metrics.json`, md: `${stem}.report.md` };
   writeFileSync(files.metrics, `${JSON.stringify(metrics, null, 2)}\n`);
-  writeFileSync(files.html, htmlReport(metrics, { titles }));
   writeFileSync(files.md, markdownReport(metrics));
   return { metrics, files };
 }
 
-export function analyze(journalPath, { prices, projects, titles } = {}) {
-  return render(measure(journalPath, { prices, projects }), { titles });
+export function analyze(journalPath, { prices, projects } = {}) {
+  return render(measure(journalPath, { prices, projects }));
 }
 
-export async function main(argv, { service = connect(settingsFromEnvironment()), commonDir = gitCommonDir(), lookupTitle = ghTitles, titleTimeoutMs } = {}) {
+export async function main(argv, { service = connect(settingsFromEnvironment()), commonDir = gitCommonDir() } = {}) {
   const { send, prices, projects, session, startedAt, ...named } = options(argv);
   const journal = named.journal ?? (commonDir ? newestJournal(commonDir) : undefined);
   if (!journal || !existsSync(journal)) return { ok: false, error: USAGE };
   const measured = measure(journal, { prices, projects });
-  const titles = await fetchTitles(issuesOf(measured.metrics), lookupTitle, titleTimeoutMs);
-  const { files } = render(measured, { titles });
-  const result = { ok: true, metrics: files.metrics, html: files.html, md: files.md };
+  const { files } = render(measured);
+  const result = { ok: true, metrics: files.metrics, md: files.md };
   if (!send) return result;
   return { ...result, ...(await sendSession(service, measured, { session, startedAt, project: config().repository })) };
 }

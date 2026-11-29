@@ -41,7 +41,7 @@ export function buildRun({ journal = '', history = '', events = [], agents = [],
 
 export function analyzeBuilt(run) {
   const result = analyze(run.journal, { prices: PRICES, projects: run.projects });
-  return { ...result, html: readFileSync(result.files.html, 'utf8'), md: readFileSync(result.files.md, 'utf8') };
+  return { ...result, md: readFileSync(result.files.md, 'utf8') };
 }
 
 export const taskOfAgents = (metrics) => Object.fromEntries(Object.entries(metrics.tasks).map(([key, task]) => [key, task.agents]));

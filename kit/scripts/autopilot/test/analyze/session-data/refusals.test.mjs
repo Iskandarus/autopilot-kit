@@ -11,7 +11,7 @@ let service;
 afterEach(() => service.close());
 
 const filesStay = (printed) => {
-  for (const file of [printed.metrics, printed.html, printed.md]) assert.equal(existsSync(file), true, file);
+  for (const file of [printed.metrics, printed.md]) assert.equal(existsSync(file), true, file);
 };
 
 const UNREADABLE = [
