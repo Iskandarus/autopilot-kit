@@ -1,24 +1,14 @@
 // Runs one command as the root of its own process tree, ends the whole tree when its time runs out, and prints the outcome as JSON.
 // Started by run.mjs with the command as JSON in its first argument; the command runs in this process's folder and environment.
 
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { endTree, writeCheckFile } from './end.mjs';
+import { findExecutable } from './executable.mjs';
 
 const onWindows = process.platform === 'win32';
 
 let child = null;
 let exited = false;
-
-/** Ends `pid` and every process under it: on Windows its tree, elsewhere its process group. */
-function endTree(pid) {
-  if (!pid) return;
-  if (onWindows) {
-    spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-    return;
-  }
-  try {
-    process.kill(-pid, 'SIGKILL');
-  } catch {}
-}
 
 /** Ends the tree of the check while it has not exited. */
 function endRunningTree() {
@@ -37,7 +27,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
-const { command, args, timeoutMs, settleMs, keepBytes } = JSON.parse(process.argv[2]);
+const { command, args, timeoutMs, settleMs, keepBytes, pidFile } = JSON.parse(process.argv[2]);
 
 /** The last `keepBytes` of a stream, and how many bytes before them were cut. */
 function tail() {
@@ -73,7 +63,9 @@ let durationMs = null;
 let finished = false;
 let timer = null;
 
-child = spawn(command, args, { shell: onWindows, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+const program = onWindows ? findExecutable(command) : null;
+child = spawn(program ?? command, args, { shell: onWindows && !program, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
 const started = Date.now();
 if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
 
@@ -109,6 +101,7 @@ function heldOpen(status) {
 child.on('error', (error) => finish(null, error.message));
 child.on('exit', (code) => {
   exited = true;
+  if (pidFile) writeCheckFile(pidFile, { pid: child.pid, ended: true });
   if (timedOut) return;
   clearTimeout(timer);
   durationMs = Date.now() - started;
