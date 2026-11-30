@@ -1,9 +1,11 @@
 import '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../config/active.mjs';
+import { pathKey } from '../../parallel/worktrees/folder.mjs';
+import { clearGoneRecords } from '../../parallel/worktrees/gone.mjs';
 import { replaceRunner } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { gitIn } from '../clean/support.mjs';
@@ -163,4 +165,21 @@ test('TC-missing-worktree-folder-05 a record of the branch whose path holds only
   assert.deepEqual(ran(github, 'git worktree remove'), []);
   assert.deepEqual(recordsAt(root, path), before);
   rmSync(path, { force: true });
+});
+
+test('a record of the branch whose path cannot be read is refused with the path and the error, and no git command runs', () => {
+  const commands = [];
+  replaceRunner((command, args) => {
+    commands.push([command, ...args].join(' '));
+    return { ok: true, status: 0, stdout: '', stderr: '' };
+  });
+  const root = resolve('unread-project', 'main');
+  const path = resolve('unread-project', 'example-wt', 'ops-shared');
+  const unread = `${path}\0`;
+  const records = [{ path: unread, key: pathKey(unread), branch: `refs/heads/${SHARED}`, detached: false, locked: false }];
+
+  const reason = clearGoneRecords(root, records, path, SHARED);
+
+  for (const part of [unread, 'ERR_INVALID_ARG_VALUE']) assert.ok(reason?.includes(part), reason);
+  assert.deepEqual(commands, []);
 });

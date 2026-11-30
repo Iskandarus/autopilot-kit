@@ -5,21 +5,26 @@ import { lastLine, run } from '../../shell.mjs';
 import { pathKey } from './folder.mjs';
 import { BEGIN_LEFT, otherHeadRefusal } from './ownership.mjs';
 
-function present(path) {
+const ABSENT_CODES = new Set(['ENOENT', 'ENOTDIR']);
+
+/** `absent`, `present`, or the code of the error that kept `lstat` from telling. */
+function pathState(path) {
   try {
     lstatSync(path);
-    return true;
-  } catch {
-    return false;
+    return 'present';
+  } catch (error) {
+    return ABSENT_CODES.has(error.code) ? 'absent' : (error.code ?? error.message);
   }
 }
 
 function ownRefusal(record, branch) {
-  if (present(record.path)) return `${record.path} is not a folder, yet git of this project names the worktree of ${branch} there; ${BEGIN_LEFT}`;
+  const state = pathState(record.path);
+  if (state === 'present') return `${record.path} is not a folder, yet git of this project names the worktree of ${branch} there; ${BEGIN_LEFT}`;
+  if (state !== 'absent') return `${record.path} could not be read (${state}), yet git of this project names the worktree of ${branch} there; ${BEGIN_LEFT}`;
   return record.locked ? `${record.path} is the locked worktree of ${branch}, whose folder is gone; ${BEGIN_LEFT}` : null;
 }
 
-/** Removes the branch's own records whose folder is gone, so its worktree can be made at `path`; answers the reason and removes nothing when a record at `path` is not the branch's own, or one of its own is locked or names something that is not a folder. */
+/** Removes the branch's own records whose folder is gone, so its worktree can be made at `path`; answers the reason and removes nothing when a record at `path` is not the branch's own, or one of its own is locked, names something that is not a folder or a path that cannot be read. */
 export function clearGoneRecords(root, records, path, branch) {
   const atPath = records.find((record) => record.key === pathKey(path));
   const other = atPath ? otherHeadRefusal(atPath, path, branch) : null;
