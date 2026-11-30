@@ -24,7 +24,7 @@ export function tokensOf(messages) {
   return { ...tokens, total: tokens.input + tokens.output + tokens.cacheWrite + tokens.cacheRead };
 }
 
-function groupOf(messages, prices) {
+export function groupOf(messages, prices) {
   const costs = messages.map((message) => costOf(prices, message));
   return {
     tokens: tokensOf(messages),
@@ -33,7 +33,7 @@ function groupOf(messages, prices) {
   };
 }
 
-function groupsBy(entries, prices, keyOf) {
+export function groupsBy(entries, prices, keyOf) {
   const buckets = new Map();
   for (const entry of entries) {
     const key = keyOf(entry);
