@@ -1,620 +1,82 @@
 {
   "$defs": {
-    "CacheHits": {
-      "additionalProperties": false,
-      "properties": {
-        "lead": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Lead"
-        },
-        "all": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "All"
-        }
-      },
-      "title": "CacheHits",
-      "type": "object"
-    },
+    "CacheHits": { "additionalProperties": false, "properties": { "lead": { "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Lead" }, "all": { "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "All" } }, "title": "CacheHits", "type": "object" },
     "JsonValue": {},
     "LimitSample": {
       "additionalProperties": false,
-      "properties": {
-        "at": {
-          "format": "date-time",
-          "title": "At",
-          "type": "string"
-        },
-        "used_5h": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Used 5H"
-        },
-        "used_7d": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Used 7D"
-        }
-      },
-      "required": [
-        "at"
-      ],
+      "properties": { "at": { "format": "date-time", "title": "At", "type": "string" }, "used_5h": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Used 5H" }, "used_7d": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Used 7D" } },
+      "required": ["at"],
       "title": "LimitSample",
       "type": "object"
     },
     "RepeatedQuestion": {
       "additionalProperties": false,
-      "properties": {
-        "task": {
-          "maxLength": 200,
-          "minLength": 1,
-          "title": "Task",
-          "type": "string"
-        },
-        "question": {
-          "maxLength": 3000,
-          "title": "Question",
-          "type": "string"
-        },
-        "decisions": {
-          "items": {
-            "maxLength": 3000,
-            "type": "string"
-          },
-          "maxItems": 100,
-          "title": "Decisions",
-          "type": "array"
-        }
-      },
-      "required": [
-        "task",
-        "question"
-      ],
+      "properties": { "task": { "maxLength": 200, "minLength": 1, "title": "Task", "type": "string" }, "question": { "maxLength": 3000, "title": "Question", "type": "string" }, "decisions": { "items": { "maxLength": 3000, "type": "string" }, "maxItems": 100, "title": "Decisions", "type": "array" } },
+      "required": ["task", "question"],
       "title": "RepeatedQuestion",
       "type": "object"
     },
-    "Requests": {
-      "additionalProperties": false,
-      "properties": {
-        "only": {
-          "minimum": 0,
-          "title": "Only",
-          "type": "integer"
-        },
-        "of": {
-          "minimum": 0,
-          "title": "Of",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "only",
-        "of"
-      ],
-      "title": "Requests",
-      "type": "object"
-    },
+    "Requests": { "additionalProperties": false, "properties": { "only": { "minimum": 0, "title": "Only", "type": "integer" }, "of": { "minimum": 0, "title": "Of", "type": "integer" } }, "required": ["only", "of"], "title": "Requests", "type": "object" },
     "Run": {
       "additionalProperties": false,
       "description": "The run the session belongs to, as the analyzer measured it from the run's start to the session's end.",
       "properties": {
-        "id": {
-          "maxLength": 200,
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "handed": {
-          "minimum": 0,
-          "title": "Handed",
-          "type": "integer"
-        },
-        "merged": {
-          "minimum": 0,
-          "title": "Merged",
-          "type": "integer"
-        },
-        "limit_5h": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "the analyzer's 5-hour level; it counts only while the latest limit sample has a 5-hour figure",
-          "title": "Limit 5H"
-        },
-        "limit_7d": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Limit 7D"
-        },
-        "lead_share": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Lead Share"
-        },
-        "unpriced": {
-          "items": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 10000,
-          "title": "Unpriced",
-          "type": "array"
-        },
-        "tokens": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Tokens"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "total_cost": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Total Cost"
-        },
-        "lead_cost": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Lead Cost"
-        },
-        "questions": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Questions"
-        },
-        "journal_requests": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Requests"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "wake_ups": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/WakeUps"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "attribution": {
-          "additionalProperties": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "propertyNames": {
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "title": "Attribution",
-          "type": "object"
-        },
-        "interruptions": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Interruptions"
-        },
-        "cache_hits": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CacheHits"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "skipped_lines": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Skipped Lines"
-        },
-        "missing_sessions": {
-          "items": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          },
-          "maxItems": 10000,
-          "title": "Missing Sessions",
-          "type": "array"
-        },
-        "tasks": {
-          "additionalProperties": {
-            "$ref": "#/$defs/Task"
-          },
-          "maxProperties": 2000,
-          "propertyNames": {
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "title": "Tasks",
-          "type": "object"
-        },
-        "roles": {
-          "additionalProperties": {
-            "$ref": "#/$defs/Usage"
-          },
-          "maxProperties": 2000,
-          "propertyNames": {
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "title": "Roles",
-          "type": "object"
-        },
-        "models": {
-          "additionalProperties": {
-            "$ref": "#/$defs/Usage"
-          },
-          "maxProperties": 2000,
-          "propertyNames": {
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "title": "Models",
-          "type": "object"
-        },
-        "limit_samples": {
-          "items": {
-            "$ref": "#/$defs/LimitSample"
-          },
-          "maxItems": 10000,
-          "title": "Limit Samples",
-          "type": "array"
-        },
-        "sessions": {
-          "items": {
-            "additionalProperties": {
-              "$ref": "#/$defs/JsonValue"
-            },
-            "propertyNames": {
-              "maxLength": 200,
-              "minLength": 1
-            },
-            "type": "object"
-          },
-          "maxItems": 10000,
-          "title": "Sessions",
-          "type": "array"
-        },
-        "agent_contexts": {
-          "items": {
-            "additionalProperties": {
-              "$ref": "#/$defs/JsonValue"
-            },
-            "propertyNames": {
-              "maxLength": 200,
-              "minLength": 1
-            },
-            "type": "object"
-          },
-          "maxItems": 10000,
-          "title": "Agent Contexts",
-          "type": "array"
-        },
-        "general_agents": {
-          "items": {
-            "additionalProperties": {
-              "$ref": "#/$defs/JsonValue"
-            },
-            "propertyNames": {
-              "maxLength": 200,
-              "minLength": 1
-            },
-            "type": "object"
-          },
-          "maxItems": 10000,
-          "title": "General Agents",
-          "type": "array"
-        },
-        "unassigned_agents": {
-          "items": {
-            "additionalProperties": {
-              "$ref": "#/$defs/JsonValue"
-            },
-            "propertyNames": {
-              "maxLength": 200,
-              "minLength": 1
-            },
-            "type": "object"
-          },
-          "maxItems": 10000,
-          "title": "Unassigned Agents",
-          "type": "array"
-        },
-        "repeated_questions": {
-          "items": {
-            "$ref": "#/$defs/RepeatedQuestion"
-          },
-          "maxItems": 10000,
-          "title": "Repeated Questions",
-          "type": "array"
-        }
+        "id": { "maxLength": 200, "minLength": 1, "title": "Id", "type": "string" },
+        "handed": { "minimum": 0, "title": "Handed", "type": "integer" },
+        "merged": { "minimum": 0, "title": "Merged", "type": "integer" },
+        "limit_5h": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "description": "the analyzer's 5-hour level; it counts only while the latest limit sample has a 5-hour figure", "title": "Limit 5H" },
+        "limit_7d": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Limit 7D" },
+        "lead_share": { "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Lead Share" },
+        "unpriced": { "items": { "maxLength": 200, "minLength": 1, "type": "string" }, "maxItems": 10000, "title": "Unpriced", "type": "array" },
+        "tokens": { "anyOf": [{ "$ref": "#/$defs/Tokens" }, { "type": "null" }], "default": null },
+        "total_cost": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Total Cost" },
+        "lead_cost": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Lead Cost" },
+        "questions": { "anyOf": [{ "minimum": 0, "type": "integer" }, { "type": "null" }], "default": null, "title": "Questions" },
+        "journal_requests": { "anyOf": [{ "$ref": "#/$defs/Requests" }, { "type": "null" }], "default": null },
+        "wake_ups": { "anyOf": [{ "$ref": "#/$defs/WakeUps" }, { "type": "null" }], "default": null },
+        "attribution": { "additionalProperties": { "minimum": 0, "type": "integer" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Attribution", "type": "object" },
+        "interruptions": { "anyOf": [{ "minimum": 0, "type": "integer" }, { "type": "null" }], "default": null, "title": "Interruptions" },
+        "cache_hits": { "anyOf": [{ "$ref": "#/$defs/CacheHits" }, { "type": "null" }], "default": null },
+        "skipped_lines": { "anyOf": [{ "minimum": 0, "type": "integer" }, { "type": "null" }], "default": null, "title": "Skipped Lines" },
+        "missing_sessions": { "items": { "maxLength": 200, "minLength": 1, "type": "string" }, "maxItems": 10000, "title": "Missing Sessions", "type": "array" },
+        "tasks": { "additionalProperties": { "$ref": "#/$defs/Task" }, "maxProperties": 2000, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Tasks", "type": "object" },
+        "roles": { "additionalProperties": { "$ref": "#/$defs/Usage" }, "maxProperties": 2000, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Roles", "type": "object" },
+        "models": { "additionalProperties": { "$ref": "#/$defs/Usage" }, "maxProperties": 2000, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Models", "type": "object" },
+        "limit_samples": { "items": { "$ref": "#/$defs/LimitSample" }, "maxItems": 10000, "title": "Limit Samples", "type": "array" },
+        "sessions": { "items": { "additionalProperties": { "$ref": "#/$defs/JsonValue" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "type": "object" }, "maxItems": 10000, "title": "Sessions", "type": "array" },
+        "agent_contexts": { "items": { "additionalProperties": { "$ref": "#/$defs/JsonValue" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "type": "object" }, "maxItems": 10000, "title": "Agent Contexts", "type": "array" },
+        "general_agents": { "items": { "additionalProperties": { "$ref": "#/$defs/JsonValue" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "type": "object" }, "maxItems": 10000, "title": "General Agents", "type": "array" },
+        "unassigned_agents": { "items": { "additionalProperties": { "$ref": "#/$defs/JsonValue" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "type": "object" }, "maxItems": 10000, "title": "Unassigned Agents", "type": "array" },
+        "repeated_questions": { "items": { "$ref": "#/$defs/RepeatedQuestion" }, "maxItems": 10000, "title": "Repeated Questions", "type": "array" }
       },
-      "required": [
-        "id",
-        "handed",
-        "merged"
-      ],
+      "required": ["id", "handed", "merged"],
       "title": "Run",
       "type": "object"
     },
     "Task": {
       "additionalProperties": false,
       "properties": {
-        "tokens": {
-          "$ref": "#/$defs/Tokens"
-        },
-        "cost": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Cost"
-        },
-        "share_5h": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Share 5H"
-        },
-        "share_7d": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Share 7D"
-        },
-        "run_share": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Run Share"
-        },
-        "rounds": {
-          "minimum": 0,
-          "title": "Rounds",
-          "type": "integer"
-        },
-        "outcome": {
-          "anyOf": [
-            {
-              "enum": [
-                "merged",
-                "waiting",
-                "sent_back",
-                "in_progress"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Outcome"
-        },
-        "pr": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Pr"
-        },
-        "sent_back": {
-          "default": 0,
-          "minimum": 0,
-          "title": "Sent Back",
-          "type": "integer"
-        },
-        "questions": {
-          "default": 0,
-          "minimum": 0,
-          "title": "Questions",
-          "type": "integer"
-        },
-        "agents": {
-          "default": 0,
-          "minimum": 0,
-          "title": "Agents",
-          "type": "integer"
-        },
-        "wake_ups": {
-          "default": 0,
-          "minimum": 0,
-          "title": "Wake Ups",
-          "type": "integer"
-        }
+        "tokens": { "$ref": "#/$defs/Tokens" },
+        "cost": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Cost" },
+        "share_5h": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Share 5H" },
+        "share_7d": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Share 7D" },
+        "run_share": { "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Run Share" },
+        "rounds": { "minimum": 0, "title": "Rounds", "type": "integer" },
+        "outcome": { "anyOf": [{ "enum": ["merged", "waiting", "sent_back", "in_progress"], "type": "string" }, { "type": "null" }], "default": null, "title": "Outcome" },
+        "pr": { "anyOf": [{ "exclusiveMinimum": 0, "type": "integer" }, { "type": "null" }], "default": null, "title": "Pr" },
+        "sent_back": { "default": 0, "minimum": 0, "title": "Sent Back", "type": "integer" },
+        "questions": { "default": 0, "minimum": 0, "title": "Questions", "type": "integer" },
+        "agents": { "default": 0, "minimum": 0, "title": "Agents", "type": "integer" },
+        "wake_ups": { "default": 0, "minimum": 0, "title": "Wake Ups", "type": "integer" }
       },
-      "required": [
-        "tokens",
-        "rounds"
-      ],
+      "required": ["tokens", "rounds"],
       "title": "Task",
       "type": "object"
     },
     "Tokens": {
       "additionalProperties": false,
-      "properties": {
-        "input": {
-          "minimum": 0,
-          "title": "Input",
-          "type": "integer"
-        },
-        "output": {
-          "minimum": 0,
-          "title": "Output",
-          "type": "integer"
-        },
-        "cache_write": {
-          "minimum": 0,
-          "title": "Cache Write",
-          "type": "integer"
-        },
-        "cache_read": {
-          "minimum": 0,
-          "title": "Cache Read",
-          "type": "integer"
-        },
-        "total": {
-          "minimum": 0,
-          "title": "Total",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "input",
-        "output",
-        "cache_write",
-        "cache_read",
-        "total"
-      ],
+      "properties": { "input": { "minimum": 0, "title": "Input", "type": "integer" }, "output": { "minimum": 0, "title": "Output", "type": "integer" }, "cache_write": { "minimum": 0, "title": "Cache Write", "type": "integer" }, "cache_read": { "minimum": 0, "title": "Cache Read", "type": "integer" }, "total": { "minimum": 0, "title": "Total", "type": "integer" } },
+      "required": ["input", "output", "cache_write", "cache_read", "total"],
       "title": "Tokens",
       "type": "object"
     },
@@ -622,427 +84,54 @@
       "additionalProperties": false,
       "description": "The tokens and the API-equivalent dollars of a role, a model or a task, with its shares.",
       "properties": {
-        "tokens": {
-          "$ref": "#/$defs/Tokens"
-        },
-        "cost": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Cost"
-        },
-        "share_5h": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Share 5H"
-        },
-        "share_7d": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Share 7D"
-        },
-        "run_share": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Run Share"
-        }
+        "tokens": { "$ref": "#/$defs/Tokens" },
+        "cost": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Cost" },
+        "share_5h": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Share 5H" },
+        "share_7d": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Share 7D" },
+        "run_share": { "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Run Share" }
       },
-      "required": [
-        "tokens"
-      ],
+      "required": ["tokens"],
       "title": "Usage",
       "type": "object"
     },
-    "WakeUps": {
-      "additionalProperties": false,
-      "properties": {
-        "agents": {
-          "minimum": 0,
-          "title": "Agents",
-          "type": "integer"
-        },
-        "other": {
-          "minimum": 0,
-          "title": "Other",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "agents",
-        "other"
-      ],
-      "title": "WakeUps",
-      "type": "object"
-    }
+    "WakeUps": { "additionalProperties": false, "properties": { "agents": { "minimum": 0, "title": "Agents", "type": "integer" }, "other": { "minimum": 0, "title": "Other", "type": "integer" } }, "required": ["agents", "other"], "title": "WakeUps", "type": "object" }
   },
   "additionalProperties": false,
   "description": "The report of one autopilot session, in the format the service defines.",
   "properties": {
-    "schema_version": {
-      "const": 1,
-      "title": "Schema Version",
-      "type": "integer"
-    },
-    "session_id": {
-      "maxLength": 200,
-      "minLength": 1,
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-      "title": "Session Id",
-      "type": "string"
-    },
-    "project": {
-      "maxLength": 200,
-      "minLength": 1,
-      "title": "Project",
-      "type": "string"
-    },
-    "started_at": {
-      "format": "date-time",
-      "title": "Started At",
-      "type": "string"
-    },
-    "ended_at": {
-      "anyOf": [
-        {
-          "format": "date-time",
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Ended At"
-    },
-    "end_reason": {
-      "anyOf": [
-        {
-          "maxLength": 200,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "the reason of the handoff; null when none was written",
-      "title": "End Reason"
-    },
-    "handed": {
-      "minimum": 0,
-      "title": "Handed",
-      "type": "integer"
-    },
-    "merged": {
-      "minimum": 0,
-      "title": "Merged",
-      "type": "integer"
-    },
-    "begun": {
-      "minimum": 0,
-      "title": "Begun",
-      "type": "integer"
-    },
-    "rise_5h": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "the rise of the 5-hour window over the session",
-      "title": "Rise 5H"
-    },
-    "rise_7d": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "the rise of the weekly window over the session",
-      "title": "Rise 7D"
-    },
-    "tasks": {
-      "additionalProperties": {
-        "$ref": "#/$defs/Task"
-      },
-      "description": "the tasks of the session, largest first, with their shares of the session",
-      "maxProperties": 2000,
-      "propertyNames": {
-        "maxLength": 200,
-        "minLength": 1
-      },
-      "title": "Tasks",
-      "type": "object"
-    },
-    "roles": {
-      "additionalProperties": {
-        "$ref": "#/$defs/Usage"
-      },
-      "maxProperties": 2000,
-      "propertyNames": {
-        "maxLength": 200,
-        "minLength": 1
-      },
-      "title": "Roles",
-      "type": "object"
-    },
-    "models": {
-      "additionalProperties": {
-        "$ref": "#/$defs/Usage"
-      },
-      "maxProperties": 2000,
-      "propertyNames": {
-        "maxLength": 200,
-        "minLength": 1
-      },
-      "title": "Models",
-      "type": "object"
-    },
-    "tokens": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Tokens"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
-    "cost": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Cost"
-    },
-    "run_share": {
-      "anyOf": [
-        {
-          "maximum": 1,
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Run Share"
-    },
-    "lead_model": {
-      "anyOf": [
-        {
-          "maxLength": 200,
-          "minLength": 1,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Lead Model"
-    },
-    "lead_share": {
-      "anyOf": [
-        {
-          "maximum": 1,
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Lead Share"
-    },
-    "lead_share_5h": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Lead Share 5H"
-    },
-    "lead_share_7d": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Lead Share 7D"
-    },
-    "lead_context": {
-      "anyOf": [
-        {
-          "additionalProperties": {
-            "$ref": "#/$defs/JsonValue"
-          },
-          "propertyNames": {
-            "maxLength": 200,
-            "minLength": 1
-          },
-          "type": "object"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Lead Context"
-    },
-    "journal_requests": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Requests"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
-    "rounds": {
-      "anyOf": [
-        {
-          "minimum": 0,
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Rounds"
-    },
-    "rejected": {
-      "default": 0,
-      "minimum": 0,
-      "title": "Rejected",
-      "type": "integer"
-    },
-    "came_back": {
-      "default": 0,
-      "minimum": 0,
-      "title": "Came Back",
-      "type": "integer"
-    },
-    "questions": {
-      "default": 0,
-      "minimum": 0,
-      "title": "Questions",
-      "type": "integer"
-    },
-    "agents": {
-      "items": {
-        "additionalProperties": {
-          "$ref": "#/$defs/JsonValue"
-        },
-        "propertyNames": {
-          "maxLength": 200,
-          "minLength": 1
-        },
-        "type": "object"
-      },
-      "maxItems": 10000,
-      "title": "Agents",
-      "type": "array"
-    },
-    "limit_samples": {
-      "items": {
-        "$ref": "#/$defs/LimitSample"
-      },
-      "maxItems": 10000,
-      "title": "Limit Samples",
-      "type": "array"
-    },
-    "events": {
-      "additionalProperties": {
-        "minimum": 0,
-        "type": "integer"
-      },
-      "propertyNames": {
-        "maxLength": 200,
-        "minLength": 1
-      },
-      "title": "Events",
-      "type": "object"
-    },
-    "run": {
-      "$ref": "#/$defs/Run"
-    }
+    "schema_version": { "const": 1, "title": "Schema Version", "type": "integer" },
+    "session_id": { "maxLength": 200, "minLength": 1, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$", "title": "Session Id", "type": "string" },
+    "project": { "maxLength": 200, "minLength": 1, "title": "Project", "type": "string" },
+    "started_at": { "format": "date-time", "title": "Started At", "type": "string" },
+    "ended_at": { "anyOf": [{ "format": "date-time", "type": "string" }, { "type": "null" }], "default": null, "title": "Ended At" },
+    "end_reason": { "anyOf": [{ "maxLength": 200, "type": "string" }, { "type": "null" }], "default": null, "description": "the reason of the handoff; null when none was written", "title": "End Reason" },
+    "handed": { "minimum": 0, "title": "Handed", "type": "integer" },
+    "merged": { "minimum": 0, "title": "Merged", "type": "integer" },
+    "begun": { "minimum": 0, "title": "Begun", "type": "integer" },
+    "rise_5h": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "description": "the rise of the 5-hour window over the session", "title": "Rise 5H" },
+    "rise_7d": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "description": "the rise of the weekly window over the session", "title": "Rise 7D" },
+    "tasks": { "additionalProperties": { "$ref": "#/$defs/Task" }, "description": "the tasks of the session, largest first, with their shares of the session", "maxProperties": 2000, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Tasks", "type": "object" },
+    "roles": { "additionalProperties": { "$ref": "#/$defs/Usage" }, "maxProperties": 2000, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Roles", "type": "object" },
+    "models": { "additionalProperties": { "$ref": "#/$defs/Usage" }, "maxProperties": 2000, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Models", "type": "object" },
+    "tokens": { "anyOf": [{ "$ref": "#/$defs/Tokens" }, { "type": "null" }], "default": null },
+    "cost": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Cost" },
+    "run_share": { "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Run Share" },
+    "lead_model": { "anyOf": [{ "maxLength": 200, "minLength": 1, "type": "string" }, { "type": "null" }], "default": null, "title": "Lead Model" },
+    "lead_share": { "anyOf": [{ "maximum": 1, "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Lead Share" },
+    "lead_share_5h": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Lead Share 5H" },
+    "lead_share_7d": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Lead Share 7D" },
+    "lead_context": { "anyOf": [{ "additionalProperties": { "$ref": "#/$defs/JsonValue" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "type": "object" }, { "type": "null" }], "default": null, "title": "Lead Context" },
+    "journal_requests": { "anyOf": [{ "$ref": "#/$defs/Requests" }, { "type": "null" }], "default": null },
+    "rounds": { "anyOf": [{ "minimum": 0, "type": "number" }, { "type": "null" }], "default": null, "title": "Rounds" },
+    "rejected": { "default": 0, "minimum": 0, "title": "Rejected", "type": "integer" },
+    "came_back": { "default": 0, "minimum": 0, "title": "Came Back", "type": "integer" },
+    "questions": { "default": 0, "minimum": 0, "title": "Questions", "type": "integer" },
+    "agents": { "items": { "additionalProperties": { "$ref": "#/$defs/JsonValue" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "type": "object" }, "maxItems": 10000, "title": "Agents", "type": "array" },
+    "limit_samples": { "items": { "$ref": "#/$defs/LimitSample" }, "maxItems": 10000, "title": "Limit Samples", "type": "array" },
+    "events": { "additionalProperties": { "minimum": 0, "type": "integer" }, "propertyNames": { "maxLength": 200, "minLength": 1 }, "title": "Events", "type": "object" },
+    "run": { "$ref": "#/$defs/Run" }
   },
-  "required": [
-    "schema_version",
-    "session_id",
-    "project",
-    "started_at",
-    "handed",
-    "merged",
-    "begun",
-    "tasks",
-    "run"
-  ],
+  "required": ["schema_version", "session_id", "project", "started_at", "handed", "merged", "begun", "tasks", "run"],
   "title": "SessionReport",
   "type": "object"
 }

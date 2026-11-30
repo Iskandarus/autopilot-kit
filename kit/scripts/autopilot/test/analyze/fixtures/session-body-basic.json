@@ -7,49 +7,23 @@
   "handed": 2,
   "lead_share_5h": 5.6,
   "lead_share_7d": 0.9,
-  "journal_requests": {
-    "only": 0,
-    "of": 1
-  },
+  "journal_requests": { "only": 0, "of": 1 },
   "rounds": 0.5,
   "rejected": 0,
   "came_back": 0,
-  "lead_context": {
-    "start": 13000,
-    "peak": 13000,
-    "end": 13000,
-    "average": 13000
-  },
-  "tokens": {
-    "input": 3000,
-    "output": 1500,
-    "cache_write": 6000,
-    "cache_read": 30000,
-    "total": 40500
-  },
+  "lead_context": { "start": 13000, "peak": 13000, "end": 13000, "average": 13000 },
+  "tokens": { "input": 3000, "output": 1500, "cache_write": 6000, "cache_read": 30000, "total": 40500 },
   "cost": 0.112,
   "roles": {
     "lead": {
-      "tokens": {
-        "input": 1000,
-        "output": 500,
-        "cache_write": 2000,
-        "cache_read": 10000,
-        "total": 13500
-      },
+      "tokens": { "input": 1000, "output": 500, "cache_write": 2000, "cache_read": 10000, "total": 13500 },
       "cost": 0.07,
       "share_5h": 11.3,
       "share_7d": 1.9,
       "run_share": 0.625
     },
     "flutter": {
-      "tokens": {
-        "input": 2000,
-        "output": 1000,
-        "cache_write": 4000,
-        "cache_read": 20000,
-        "total": 27000
-      },
+      "tokens": { "input": 2000, "output": 1000, "cache_write": 4000, "cache_read": 20000, "total": 27000 },
       "cost": 0.042,
       "share_5h": 6.8,
       "share_7d": 1.1,
@@ -58,26 +32,14 @@
   },
   "models": {
     "claude-opus-5-5": {
-      "tokens": {
-        "input": 1000,
-        "output": 500,
-        "cache_write": 2000,
-        "cache_read": 10000,
-        "total": 13500
-      },
+      "tokens": { "input": 1000, "output": 500, "cache_write": 2000, "cache_read": 10000, "total": 13500 },
       "cost": 0.07,
       "share_5h": 11.3,
       "share_7d": 1.9,
       "run_share": 0.625
     },
     "claude-sonnet-5-5": {
-      "tokens": {
-        "input": 2000,
-        "output": 1000,
-        "cache_write": 4000,
-        "cache_read": 20000,
-        "total": 27000
-      },
+      "tokens": { "input": 2000, "output": 1000, "cache_write": 4000, "cache_read": 20000, "total": 27000 },
       "cost": 0.042,
       "share_5h": 6.8,
       "share_7d": 1.1,
@@ -92,25 +54,11 @@
   "begun": 0,
   "rise_5h": 18,
   "rise_7d": 3,
-  "events": {
-    "session_start": 1,
-    "round": 1,
-    "ready": 2,
-    "merged": 1,
-    "limits": 2
-  },
+  "events": { "session_start": 1, "round": 1, "ready": 2, "merged": 1, "limits": 2 },
   "questions": 0,
   "limit_samples": [
-    {
-      "at": "2026-10-16T14:05:01.000Z",
-      "used_5h": 20,
-      "used_7d": 50
-    },
-    {
-      "at": "2026-10-16T15:30:00.000Z",
-      "used_5h": 38,
-      "used_7d": 53
-    }
+    { "at": "2026-10-16T14:05:01.000Z", "used_5h": 20, "used_7d": 50 },
+    { "at": "2026-10-16T15:30:00.000Z", "used_5h": 38, "used_7d": 53 }
   ],
   "agents": [
     {
@@ -129,26 +77,14 @@
   ],
   "tasks": {
     "7401": {
-      "tokens": {
-        "input": 2000,
-        "output": 1000,
-        "cache_write": 4000,
-        "cache_read": 20000,
-        "total": 27000
-      },
+      "tokens": { "input": 2000, "output": 1000, "cache_write": 4000, "cache_read": 20000, "total": 27000 },
       "rounds": 1,
       "share_5h": 6.8,
       "share_7d": 1.1,
       "run_share": 0.375
     },
     "7402": {
-      "tokens": {
-        "input": 0,
-        "output": 0,
-        "cache_write": 0,
-        "cache_read": 0,
-        "total": 0
-      },
+      "tokens": { "input": 0, "output": 0, "cache_write": 0, "cache_read": 0, "total": 0 },
       "rounds": 0,
       "share_5h": 0,
       "share_7d": 0,
@@ -162,40 +98,17 @@
     "limit_5h": 18,
     "limit_7d": 3,
     "limit_samples": [
-      {
-        "at": "2026-10-16T14:05:01.000Z",
-        "used_5h": 20,
-        "used_7d": 50
-      },
-      {
-        "at": "2026-10-16T15:30:00.000Z",
-        "used_5h": 38,
-        "used_7d": 53
-      }
+      { "at": "2026-10-16T14:05:01.000Z", "used_5h": 20, "used_7d": 50 },
+      { "at": "2026-10-16T15:30:00.000Z", "used_5h": 38, "used_7d": 53 }
     ],
-    "tokens": {
-      "input": 3000,
-      "output": 1500,
-      "cache_write": 6000,
-      "cache_read": 30000,
-      "total": 40500
-    },
+    "tokens": { "input": 3000, "output": 1500, "cache_write": 6000, "cache_read": 30000, "total": 40500 },
     "total_cost": 0.112,
     "lead_cost": 0.07,
     "lead_share": 0.625,
-    "journal_requests": {
-      "only": 0,
-      "of": 1
-    },
+    "journal_requests": { "only": 0, "of": 1 },
     "tasks": {
       "7401": {
-        "tokens": {
-          "input": 2000,
-          "output": 1000,
-          "cache_write": 4000,
-          "cache_read": 20000,
-          "total": 27000
-        },
+        "tokens": { "input": 2000, "output": 1000, "cache_write": 4000, "cache_read": 20000, "total": 27000 },
         "cost": 0.042,
         "share_5h": 6.8,
         "share_7d": 1.1,
@@ -209,13 +122,7 @@
         "sent_back": 0
       },
       "7402": {
-        "tokens": {
-          "input": 0,
-          "output": 0,
-          "cache_write": 0,
-          "cache_read": 0,
-          "total": 0
-        },
+        "tokens": { "input": 0, "output": 0, "cache_write": 0, "cache_read": 0, "total": 0 },
         "cost": 0,
         "share_5h": 0,
         "share_7d": 0,
@@ -231,16 +138,8 @@
     },
     "questions": 0,
     "repeated_questions": [],
-    "wake_ups": {
-      "agents": 0,
-      "other": 0
-    },
-    "attribution": {
-      "worktree": 0,
-      "journal": 1,
-      "prompt": 0,
-      "unassigned": 0
-    },
+    "wake_ups": { "agents": 0, "other": 0 },
+    "attribution": { "worktree": 0, "journal": 1, "prompt": 0, "unassigned": 0 },
     "unassigned_agents": [],
     "general_agents": [],
     "sessions": [
@@ -254,25 +153,14 @@
         "runShare": 1,
         "leadModel": "claude-opus-5-5",
         "handed": 2,
-        "handedTasks": [
-          "7401",
-          "7402"
-        ],
+        "handedTasks": ["7401", "7402"],
         "leadShare5h": 5.6,
         "leadShare7d": 0.9,
-        "journalRequests": {
-          "only": 0,
-          "of": 1
-        },
+        "journalRequests": { "only": 0, "of": 1 },
         "rounds": 0.5,
         "rejected": 0,
         "cameBack": 0,
-        "leadContext": {
-          "start": 13000,
-          "peak": 13000,
-          "end": 13000,
-          "average": 13000
-        }
+        "leadContext": { "start": 13000, "peak": 13000, "end": 13000, "average": 13000 }
       }
     ],
     "agent_contexts": [
@@ -292,26 +180,14 @@
     ],
     "roles": {
       "lead": {
-        "tokens": {
-          "input": 1000,
-          "output": 500,
-          "cache_write": 2000,
-          "cache_read": 10000,
-          "total": 13500
-        },
+        "tokens": { "input": 1000, "output": 500, "cache_write": 2000, "cache_read": 10000, "total": 13500 },
         "cost": 0.07,
         "share_5h": 11.3,
         "share_7d": 1.9,
         "run_share": 0.625
       },
       "flutter": {
-        "tokens": {
-          "input": 2000,
-          "output": 1000,
-          "cache_write": 4000,
-          "cache_read": 20000,
-          "total": 27000
-        },
+        "tokens": { "input": 2000, "output": 1000, "cache_write": 4000, "cache_read": 20000, "total": 27000 },
         "cost": 0.042,
         "share_5h": 6.8,
         "share_7d": 1.1,
@@ -320,26 +196,14 @@
     },
     "models": {
       "claude-opus-5-5": {
-        "tokens": {
-          "input": 1000,
-          "output": 500,
-          "cache_write": 2000,
-          "cache_read": 10000,
-          "total": 13500
-        },
+        "tokens": { "input": 1000, "output": 500, "cache_write": 2000, "cache_read": 10000, "total": 13500 },
         "cost": 0.07,
         "share_5h": 11.3,
         "share_7d": 1.9,
         "run_share": 0.625
       },
       "claude-sonnet-5-5": {
-        "tokens": {
-          "input": 2000,
-          "output": 1000,
-          "cache_write": 4000,
-          "cache_read": 20000,
-          "total": 27000
-        },
+        "tokens": { "input": 2000, "output": 1000, "cache_write": 4000, "cache_read": 20000, "total": 27000 },
         "cost": 0.042,
         "share_5h": 6.8,
         "share_7d": 1.1,
@@ -347,10 +211,7 @@
       }
     },
     "interruptions": 0,
-    "cache_hits": {
-      "lead": 0.769,
-      "all": 0.769
-    },
+    "cache_hits": { "lead": 0.769, "all": 0.769 },
     "unpriced": [],
     "skipped_lines": 0,
     "missing_sessions": []
