@@ -47,10 +47,10 @@ export function endedAt(events, session, folder) {
   return isoOrNull(latest([...own, ...transcriptTimes(folder, session)]));
 }
 
-/** The session's figures under the analyzer's names, or undefined when it has no line at all and no start was passed. */
 const counted = (span) => span.reduce((counts, event) => ({ ...counts, [event.event]: (counts[event.event] ?? 0) + 1 }), {});
 const cut = (reason) => (typeof reason === 'string' ? [...reason].slice(0, END_REASON_LIMIT).join('') : reason);
 
+/** The session's figures under the analyzer's names, or undefined when it has no line at all and no start was passed. */
 export function sessionSource({ metrics, events, work, folder }, { session, project, passedStart }) {
   const started = startedAt(events, session, folder) ?? (passedStart === undefined ? null : new Date(passedStart).toISOString());
   if (started === null) return undefined;
