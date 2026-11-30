@@ -178,3 +178,24 @@ test('TC-begin-own-worktree-05 a record of the branch whose folder holds no .git
   assert.equal(readOrNull(excludeOf(root)), exclude);
   assert.deepEqual(additions(github), []);
 });
+
+test('TC-begin-own-worktree-06 a record of another branch that shares the folder name, whose folder holds no .git, is refused and left as it is', async () => {
+  const opened = await project();
+  const { root, folder, github } = opened;
+  const path = join(folder, 'ops-a-b');
+  gitIn(root, 'worktree', 'add', '-q', '-b', 'ops/a-b', path, 'origin/main');
+  rmSync(join(path, '.git'));
+  rmSync(join(path, 'README.md'));
+  writeFileSync(join(path, 'work.txt'), 'work of ops/a-b left without a repository\n');
+  assert.deepEqual(readdirSync(path), ['work.txt']);
+  assert.match(recordAt(root, path) ?? '', /^branch refs\/heads\/ops\/a-b$/m);
+  const before = snapshot(path);
+  const exclude = readOrNull(excludeOf(root));
+
+  const begun = await beginIn(opened, 'ops-a/b');
+
+  assertLeft(begun, path, before, 'ops/a-b');
+  assert.equal(readOrNull(excludeOf(root)), exclude);
+  assert.deepEqual(runInside(github, path), []);
+  assert.deepEqual(additions(github), []);
+});

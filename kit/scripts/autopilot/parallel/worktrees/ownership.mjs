@@ -37,31 +37,36 @@ function pointsBack(admin, path) {
 
 const shortBranch = (ref) => ref.replace(/^refs\/heads\//, '');
 
+function otherBranch(record, path, branch, left) {
+  if (record.branch === `refs/heads/${branch}`) return null;
+  const whose = record.branch ? `the worktree of ${shortBranch(record.branch)}` : 'a worktree with a detached HEAD';
+  return `${path} is ${whose}, not of ${branch}; ${left}`;
+}
+
 function recordRefusal(root, record, path, branch, left) {
-  if (record.branch !== `refs/heads/${branch}`) {
-    const whose = record.branch ? `the worktree of ${shortBranch(record.branch)}` : 'a worktree with a detached HEAD';
-    return `${path} is ${whose}, not of ${branch}; ${left}`;
-  }
+  const other = otherBranch(record, path, branch, left);
+  if (other) return other;
   const admin = adminFolder(path);
   const own = ofProject(admin, worktreesOfProject(root)) && pointsBack(admin, path) && onBranch(admin, branch);
   return own ? null : `${path} holds a .git that does not point to this project's worktree of ${branch}; ${left}`;
 }
 
-function refusal(root, records, path, branch, left) {
+function refusal(root, record, path, branch, left) {
   if (!existsSync(join(path, '.git'))) return null;
-  const record = records.find((entry) => entry.key === pathKey(path));
   if (record) return recordRefusal(root, record, path, branch, left);
   const admin = adminFolder(path);
   const own = ofProject(admin, worktreesOfProject(root)) && (!existsSync(admin) || onBranch(admin, branch));
   return own ? null : `${path} holds a .git, and git of this project names no worktree there; ${left}`;
 }
 
-/** The reason the close leaves the folder at `path` as it is, or null when it holds no .git, is the branch's own worktree, or links to an admin folder of this project that is gone or on the branch. */
-export const ownershipRefusal = (root, records, path, branch) => refusal(root, records, path, branch, CLOSE_LEFT);
+const recordAt = (records, path) => records.find((entry) => entry.key === pathKey(path));
 
-/** The reason begin does not reopen the folder at `path`, or null when it is the branch's own worktree, or holds no .git and no record names the branch there. */
+/** The reason the close leaves the folder at `path` as it is, or null when it holds no .git, is the branch's own worktree, or links to an admin folder of this project that is gone or on the branch. */
+export const ownershipRefusal = (root, records, path, branch) => refusal(root, recordAt(records, path), path, branch, CLOSE_LEFT);
+
+/** The reason begin does not reopen the folder at `path`, or null when it is the branch's own worktree, or holds no .git and no record names a branch there. */
 export function reopenRefusal(root, records, path, branch) {
-  const record = records.find((entry) => entry.key === pathKey(path));
-  if (record?.branch === `refs/heads/${branch}` && !existsSync(join(path, '.git'))) return `${path} holds no .git, so it is not this project's worktree of ${branch}; ${BEGIN_LEFT}`;
-  return refusal(root, records, path, branch, BEGIN_LEFT);
+  const record = recordAt(records, path);
+  if (!record?.branch || existsSync(join(path, '.git'))) return refusal(root, record, path, branch, BEGIN_LEFT);
+  return otherBranch(record, path, branch, BEGIN_LEFT) ?? `${path} holds no .git, so it is not this project's worktree of ${branch}; ${BEGIN_LEFT}`;
 }
