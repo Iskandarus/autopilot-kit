@@ -33,12 +33,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const held = join(tmpdir(), 'held');
 mkdirSync(held);
-const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 3000)'], { cwd: held, stdio: 'ignore', detached: true });
+const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore', detached: true });
 writeFileSync('holder.pid', String(child.pid));
 child.unref();
 `;
 
-test('TC-temp-gate-test-steady-01 TC-tests-clean-temp-03 a temp folder a process still holds fails the node test check with a line in its log', { skip: process.platform !== 'win32' && 'only Windows refuses to remove a folder a process works in' }, async () => {
+test('TC-machine-load-03 TC-temp-gate-test-steady-01 TC-tests-clean-temp-03 a temp folder a process still holds fails the node test check with a line in its log', { skip: process.platform !== 'win32' && 'only Windows refuses to remove a folder a process works in' }, async () => {
   const before = checkFolders();
   const { check, log } = nodeTestsRunning(HOLDS);
 
@@ -49,6 +49,7 @@ test('TC-temp-gate-test-steady-01 TC-tests-clean-temp-03 a temp folder a process
   try {
     assert.match(readFileSync(log, 'utf8'), /=> node --test passed, and left in its temp folder: held, \S+autopilot-check-\S+ itself, still held \(E[A-Z]+\)\n/);
   } finally {
+    if (alive(pid)) process.kill(pid);
     await releaseAndRemove(pid, checkFolders().filter((name) => !before.includes(name)));
   }
 });
