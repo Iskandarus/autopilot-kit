@@ -46,14 +46,14 @@ function alive(pid) {
   }
 }
 
-/** Ends the tree of the check named in the pid file when it is not marked ended, and waits for its pid to go; true when it ended one. */
+/** Ends the tree of the check named in the pid file when it is not marked ended and waits for its pid to go; null when it ended none, else whether the pid is still running at the bound. */
 export function endOrphan(file, { kill = endTree, now = Date.now, sleep = realSleep } = {}) {
   const pid = runningPid(file);
-  if (!pid) return false;
+  if (!pid) return null;
   kill(pid);
   const deadline = now() + GONE_BOUND_MS;
   do {
     sleep(POLL_MS);
   } while (alive(pid) && now() < deadline);
-  return true;
+  return { pid, stillRunning: alive(pid) };
 }

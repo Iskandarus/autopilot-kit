@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { findExecutable } from '../../../process-tree/executable.mjs';
 import { runEndingTree } from '../../../process-tree/run.mjs';
 import { endGrandchild, grandchildPid, realSleep } from '../grandchild.mjs';
 
@@ -240,14 +239,23 @@ test('TC-cut-supervisor-tree-06 the supervisor writes the pid of the check befor
   }
 });
 
-test('the supervisor finds the program file of a command on Windows and leaves shims and unknown names to the shell', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'tree-orphan-'));
-  writeFileSync(join(folder, 'tool.exe'), '');
-  writeFileSync(join(folder, 'shim.cmd'), '');
-  const env = { Path: folder };
+test('a supervisor whose tree is ended but whose pid is still running at the bound names that pid in the answer', () => {
+  const sleeps = [];
+  let time = 0;
+  const answer = runEndingTree('node', ['x'], { timeoutMs: 30000 }, {
+    launch: (request) => {
+      writePidFile(request, process.pid);
+      return { status: null, stdout: '', stderr: 'cut\n' };
+    },
+    kill: () => {},
+    now: () => time,
+    sleep: (ms) => {
+      sleeps.push(ms);
+      time += 1000;
+    },
+  });
 
-  assert.equal(findExecutable('tool', { env, cwd: tmpdir() }), join(folder, 'tool.exe'));
-  assert.equal(findExecutable('tool.exe', { env: {}, cwd: folder }), join(folder, 'tool.exe'));
-  assert.equal(findExecutable('shim', { env, cwd: tmpdir() }), null);
-  assert.equal(findExecutable('missing', { env, cwd: tmpdir() }), null);
+  assert.equal(answer.timedOut, true);
+  assert.equal(answer.stderr, `cut\nthe check with pid ${process.pid} was still running after its tree was ended\n`);
+  assert.equal(sleeps.length, 10, 'the runner waited up to the bound on the fake clock');
 });

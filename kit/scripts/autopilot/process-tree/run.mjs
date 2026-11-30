@@ -16,13 +16,14 @@ function launchSupervisor(request, options) {
   return spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], options);
 }
 
-function unanswered(result, endedTree) {
+function unanswered(result, ended) {
+  const survivor = ended?.stillRunning ? `the check with pid ${ended.pid} was still running after its tree was ended\n` : '';
   return {
     ok: false,
     status: result.status,
-    timedOut: endedTree,
+    timedOut: Boolean(ended),
     stdout: result.stdout ?? '',
-    stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}`,
+    stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}${survivor}`,
   };
 }
 
