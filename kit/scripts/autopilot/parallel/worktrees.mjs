@@ -4,7 +4,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSyn
 import { basename, dirname, join, resolve } from 'node:path';
 import { config } from '../config/active.mjs';
 import { parsePattern } from '../config/patterns.mjs';
-import { git, run } from '../shell.mjs';
+import { git, lastLine, run } from '../shell.mjs';
 import { pathKey, worktreesDir, worktreesFolder } from './worktrees/folder.mjs';
 import { clearGoneRecords } from './worktrees/gone.mjs';
 import { ownershipRefusal, reopenRefusal } from './worktrees/ownership.mjs';
@@ -106,8 +106,6 @@ export function openWorktree(root, branch) {
 }
 
 const REMOVE_OPTIONS = { recursive: true, force: true, maxRetries: 3 };
-
-const lastLine = (result) => (result.stderr || result.stdout).trim().split('\n').at(-1).slice(0, 300);
 
 function unlinkGitFile(path) {
   const link = join(path, '.git');

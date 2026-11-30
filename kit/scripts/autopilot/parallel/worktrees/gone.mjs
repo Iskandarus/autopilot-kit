@@ -1,11 +1,9 @@
 // The records whose folder is gone that stand in the way of a branch's new worktree: the branch's own are removed one by one with git, any other is left as it is with a reason.
 
 import { lstatSync } from 'node:fs';
-import { run } from '../../shell.mjs';
+import { lastLine, run } from '../../shell.mjs';
 import { pathKey } from './folder.mjs';
-import { otherHeadRefusal } from './ownership.mjs';
-
-const BEGIN_LEFT = 'begin left it as it is.';
+import { BEGIN_LEFT, otherHeadRefusal } from './ownership.mjs';
 
 function present(path) {
   try {
@@ -15,8 +13,6 @@ function present(path) {
     return false;
   }
 }
-
-const lastLine = (result) => (result.stderr || result.stdout).trim().split('\n').at(-1).slice(0, 300);
 
 function ownRefusal(record, branch) {
   if (present(record.path)) return `${record.path} is not a folder, yet git of this project names the worktree of ${branch} there; ${BEGIN_LEFT}`;
