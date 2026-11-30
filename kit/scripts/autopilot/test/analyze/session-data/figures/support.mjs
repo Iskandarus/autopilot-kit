@@ -31,3 +31,19 @@ export async function sent(service, run, session, more = []) {
 }
 
 export const period = (service, ...args) => read(args, { service: connect({ url: service.url, token: service.token }), commonDir: undefined });
+
+const HANDED = new Set(['7', '8']);
+export const R2_TASK_EVENTS = [
+  ...R2_EVENTS.filter((event) => !(event.event === 'ready' && HANDED.has(String(event.issue)))),
+  ready(7, 70, { pr: 57 }), ready(8, 71, { pr: 58 }), at3('sent_back', 85, { issue: 8 }), at3('merged', 95, { issue: 5, pr: 55 }),
+];
+
+/** The run R2 with a pull request on the tasks handed over in S2, a task sent back and one merged; `notices` lists the agents whose notification a session's Lead received. */
+export function r2Tasks({ a8Model = SONNET, leadOfS2 = true, notices = { S2: ['a7'] }, events = R2_TASK_EVENTS, sessions } = {}) {
+  const own = [
+    { id: 'S1', lead: [{ model: OPUS, output: 0 }], notices: notices.S1, agents: [agent('a5', 9000)] },
+    { id: 'S2', ...(leadOfS2 ? { lead: [{ model: OPUS, output: 1000 }], notices: notices.S2 } : {}), agents: [agent('a7', 3000), agent('a8', 1000, a8Model)] },
+  ];
+  const journal = taskJournal([{ issue: 5, agents: ['a5'] }, { issue: 7, agents: ['a7'] }, { issue: 8, agents: ['a8'] }]);
+  return sessionRun({ sessions: sessions ?? own, events: [...events].sort((a, b) => a.ts.localeCompare(b.ts)), journal });
+}

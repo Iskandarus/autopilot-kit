@@ -78,17 +78,31 @@
   "tasks": {
     "7401": {
       "tokens": { "input": 2000, "output": 1000, "cache_write": 4000, "cache_read": 20000, "total": 27000 },
+      "cost": 0.042,
       "rounds": 1,
       "share_5h": 6.8,
       "share_7d": 1.1,
-      "run_share": 0.375
+      "run_share": 0.375,
+      "questions": 0,
+      "agents": 1,
+      "wake_ups": 0,
+      "outcome": "merged",
+      "pr": 55,
+      "sent_back": 0
     },
     "7402": {
       "tokens": { "input": 0, "output": 0, "cache_write": 0, "cache_read": 0, "total": 0 },
+      "cost": null,
       "rounds": 0,
       "share_5h": 0,
       "share_7d": 0,
-      "run_share": 0
+      "run_share": 0,
+      "questions": 0,
+      "agents": 0,
+      "wake_ups": 0,
+      "outcome": "waiting",
+      "pr": 56,
+      "sent_back": 0
     }
   },
   "run": {
