@@ -9,6 +9,7 @@ import { request as httpsRequest } from 'node:https';
 import { basename } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { config } from '../config/active.mjs';
+import { realClock } from './clock.mjs';
 
 export const LONG_POLL_SECONDS = 50;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
@@ -111,7 +112,7 @@ async function addedOrThere(request) {
   }
 }
 
-export function connect({ url = '', token = '', urlVariable = config().service.urlVariable, tokenVariable = config().service.tokenVariable }) {
+export function connect({ url = '', token = '', urlVariable = config().service.urlVariable, tokenVariable = config().service.tokenVariable, clock = realClock }) {
   const base = url.trim().replace(/\/+$/, '');
   const configured = base !== '' && token !== '';
   const unset = [...(base ? [] : [urlVariable]), ...(token ? [] : [tokenVariable])];
@@ -120,20 +121,27 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     if (!base || !token) throw new ServiceError(`${unset.join(' or ')} is not set.`, 0);
     const headers = { authorization: `Bearer ${token}` };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    let response;
+    const timeout = new AbortController();
+    const timer = new AbortController();
+    clock.sleep(timeoutMs, timer.signal).then(() => timeout.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')), () => {});
     try {
-      response = await fetch(`${base}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      throw new ServiceError(`The service at ${base} does not answer: ${error.cause?.code ?? error.name}`, 0);
+      let response;
+      try {
+        response = await fetch(`${base}${path}`, {
+          method,
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
+        });
+      } catch (error) {
+        throw new ServiceError(`The service at ${base} does not answer: ${error.cause?.code ?? error.name}`, 0);
+      }
+      const data = parsed(await response.text());
+      if (!response.ok) throw new ServiceError(`${method} ${path.split('?')[0]} answered ${response.status}: ${describe(data)}`, response.status, Array.isArray(data?.detail) ? data.detail : undefined);
+      return data;
+    } finally {
+      timer.abort();
     }
-    const data = parsed(await response.text());
-    if (!response.ok) throw new ServiceError(`${method} ${path.split('?')[0]} answered ${response.status}: ${describe(data)}`, response.status, Array.isArray(data?.detail) ? data.detail : undefined);
-    return data;
   }
 
   async function events({ after = 0, wait = 0, limit = EVENT_PAGE, signal } = {}) {
@@ -189,6 +197,7 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     configured,
     unset,
     tokenVariable,
+    clock,
     health: ({ timeoutMs } = {}) => call('GET', '/health', { timeoutMs }),
     cards: async () => (await call('GET', '/api/cards')).cards,
     postCard: (card) => call('POST', '/api/cards', { body: card }),
