@@ -199,3 +199,25 @@ test('TC-begin-own-worktree-06 a record of another branch that shares the folder
   assert.deepEqual(runInside(github, path), []);
   assert.deepEqual(additions(github), []);
 });
+
+test('TC-begin-own-worktree-07 a detached record whose folder holds no .git is refused and left as it is', async () => {
+  const opened = await project();
+  const { root, folder, github } = opened;
+  const path = join(folder, 'qa-desktop');
+  gitIn(root, 'worktree', 'add', '-q', '--detach', path, 'origin/main');
+  rmSync(join(path, '.git'));
+  rmSync(join(path, 'README.md'));
+  writeFileSync(join(path, 'work.txt'), 'work of a QA folder left without a repository\n');
+  assert.deepEqual(readdirSync(path), ['work.txt']);
+  assert.match(recordAt(root, path) ?? '', /^detached$/m);
+  assert.equal(gitIn(root, 'branch', '--list', 'qa/desktop'), '');
+  const before = snapshot(path);
+  const exclude = readOrNull(excludeOf(root));
+
+  const begun = await beginIn(opened, 'qa/desktop');
+
+  assertLeft(begun, path, before, 'detached HEAD');
+  assert.equal(readOrNull(excludeOf(root)), exclude);
+  assert.deepEqual(runInside(github, path), []);
+  assert.deepEqual(additions(github), []);
+});
