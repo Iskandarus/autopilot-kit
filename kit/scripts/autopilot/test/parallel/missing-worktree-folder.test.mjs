@@ -9,7 +9,7 @@ import { steps } from '../../skill.mjs';
 import { gitIn } from '../clean/support.mjs';
 import { caseFolder, servedProject, withRoot } from './machine-root/support.mjs';
 
-const ISSUE = 7302;
+const ISSUE = 7301;
 const SHARED = 'ops/shared';
 const COPIED = 'local.properties';
 const SDK = 'sdk.dir=/sdk\n';
@@ -40,7 +40,8 @@ async function project() {
 const beginIn = ({ context, machine }, branch) => withRoot(machine, () => steps.begin(context, [String(ISSUE), branch]));
 
 const same = (path) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-const additions = (github) => github.commands.filter((line) => line.startsWith('git worktree add'));
+const ran = (github, command) => github.commands.filter((line) => line.startsWith(command));
+const additions = (github) => ran(github, 'git worktree add');
 const recordsAt = (root, path) => gitIn(root, 'worktree', 'list', '--porcelain').split(/\r?\n\r?\n/).filter((block) => same(block.split(/\r?\n/)[0].slice('worktree '.length)) === same(path));
 const excludeOf = (root) => join(root, '.git', 'info', 'exclude');
 
@@ -142,7 +143,7 @@ test('TC-missing-worktree-folder-04 a locked record of the branch whose folder i
   assert.deepEqual(recordsAt(root, path), before);
 });
 
-test('a record of the branch whose path holds only a dangling link is refused and the link left as it is', async () => {
+test('TC-missing-worktree-folder-05 a record of the branch whose path holds only a dangling link is refused and the link left as it is', async () => {
   const opened = await project();
   const { t, root, path, github } = opened;
   goneFolder(root, path, '-b', SHARED);
@@ -159,6 +160,7 @@ test('a record of the branch whose path holds only a dangling link is refused an
   assert.ok(begun.reason.includes(path), begun.reason);
   assert.equal(lstatSync(path).isSymbolicLink(), true);
   assert.deepEqual(additions(github), []);
+  assert.deepEqual(ran(github, 'git worktree remove'), []);
   assert.deepEqual(recordsAt(root, path), before);
   rmSync(path, { force: true });
 });
