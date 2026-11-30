@@ -2,70 +2,112 @@ import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
+import { beforeEach, test } from 'node:test';
+import { ServiceError, connect } from '../../service/api.mjs';
+import { openState } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
+import { fakeClock } from '../support/clock/fake-clock.mjs';
+import { heldEvents } from '../support/clock/held-events.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 
-const WINDOW_MS = 120;
-const EVENT_AFTER_MS = 20;
 const SLICE_MS = 30;
-const WINDOW_MINUTES = String(WINDOW_MS / 60000);
+const SLICED_WINDOW_MINUTES = String(120 / 60000);
+const WINDOW_MINUTES = '1';
+const NEVER_ANSWERED_WAITS = [50, 50, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5];
 
-let service;
-let context;
+let folder;
 
-beforeEach(async () => {
-  service = await fakeService();
+beforeEach(() => {
   fakeGitHub();
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
-  mkdirSync(context.stateDir, { recursive: true });
+  folder = mainFolder();
+  mkdirSync(folder.stateDir, { recursive: true });
 });
 
-afterEach(() => service.close());
-
-async function timedWait() {
-  const started = Date.now();
-  const result = await steps.wait(context, [WINDOW_MINUTES]);
-  return { result, took: Date.now() - started };
+function onFakeClock(answer) {
+  const clock = fakeClock();
+  const service = heldEvents(clock, answer);
+  return { clock, service, context: { ...folder, service, clock } };
 }
 
-test('TC-token-economy-05 under a graceful stop wait still returns when the owner acts', async () => {
-  writeFileSync(join(context.stateDir, 'STOP'), 'now');
-  setTimeout(() => service.addEvent('note', { data: { text: 'Hello.' } }), EVENT_AFTER_MS);
+const timeouts = () => process.getActiveResourcesInfo().filter((kind) => kind === 'Timeout').length;
 
-  const { result, took } = await timedWait();
+test('TC-fake-clock-owner-wait-01 TC-token-economy-05 under a graceful stop wait still returns when the owner acts', async () => {
+  writeFileSync(join(folder.stateDir, 'STOP'), 'now');
+  const state = openState(folder.stateDir);
+  state.data.lastSeen = 41;
+  state.save();
+  const { clock, service, context } = onFakeClock((poll) => (poll === 3 ? [{ id: 42, kind: 'note' }] : undefined));
+
+  const result = await steps.wait(context, [WINDOW_MINUTES]);
 
   assert.deepEqual(result, { ownerActed: true });
-  assert.ok(took >= EVENT_AFTER_MS - 5 && took < WINDOW_MS, `took ${took} ms`);
+  assert.equal(service.polls.length, 3);
+  assert.equal(clock.now(), 10000);
+  assert.deepEqual(service.polls.map(({ after, limit }) => ({ after, limit })), Array(3).fill({ after: 41, limit: 1 }));
+  assert.deepEqual(service.acks, []);
 });
 
-test('TC-token-economy-05 under a graceful stop wait with no event lasts the whole window', async () => {
-  writeFileSync(join(context.stateDir, 'STOP'), 'now');
+for (const [example, stop] of [['no stop file', null], ['a graceful stop', 'STOP']]) {
+  test(`TC-fake-clock-owner-wait-02 TC-token-economy-05 with ${example} wait with no event lasts the whole window`, async () => {
+    if (stop) writeFileSync(join(folder.stateDir, stop), 'now');
+    const { clock, service, context } = onFakeClock();
 
-  const { result, took } = await timedWait();
+    const result = await steps.wait(context, [WINDOW_MINUTES]);
+
+    assert.deepEqual(result, { ownerActed: false });
+    assert.deepEqual(service.polls.map(({ wait }) => wait), NEVER_ANSWERED_WAITS);
+    assert.equal(clock.now(), 60000);
+  });
+}
+
+test('TC-fake-clock-owner-wait-03 TC-token-economy-05 under stop now wait returns at once whatever the service holds', async () => {
+  writeFileSync(join(folder.stateDir, 'STOP_NOW'), 'now');
+  const { clock, service, context } = onFakeClock(() => [{ id: 1, kind: 'note' }]);
+
+  const result = await steps.wait(context, [WINDOW_MINUTES]);
 
   assert.deepEqual(result, { ownerActed: false });
-  assert.ok(took >= WINDOW_MS - 5, `took ${took} ms`);
+  assert.equal(service.polls.length, 0);
+  assert.equal(clock.now(), 0);
 });
 
-test('TC-token-economy-05 under stop now wait returns at once whatever the service holds', async () => {
-  writeFileSync(join(context.stateDir, 'STOP_NOW'), 'now');
-  service.addEvent('note', { data: { text: 'Hello.' } });
+test('TC-fake-clock-owner-wait-04 wait pauses on the clock before it polls again a service that does not answer', { timeout: 60000 }, async () => {
+  const { clock, service, context } = onFakeClock(() => {
+    throw new ServiceError('The service at http://stub does not answer: ECONNREFUSED', 0);
+  });
 
-  const { result, took } = await timedWait();
+  const result = await steps.wait(context, [WINDOW_MINUTES]);
 
   assert.deepEqual(result, { ownerActed: false });
-  assert.ok(took < WINDOW_MS / 2, `took ${took} ms`);
+  assert.equal(service.polls.length, 12);
+  assert.deepEqual(service.polls.map(({ at }) => at), Array.from({ length: 12 }, (_, index) => index * 5000));
+  assert.deepEqual(clock.sleeps, Array(12).fill(5000));
+  assert.equal(clock.now(), 60000);
+});
+
+test('TC-fake-clock-owner-wait-06 wait on the real clock leaves no cut or retry timer behind', async () => {
+  const service = heldEvents({ now: Date.now }, () => [{ id: 1, kind: 'note' }]);
+  const before = timeouts();
+
+  const result = await steps.wait({ ...folder, service }, [WINDOW_MINUTES]);
+
+  assert.deepEqual(result, { ownerActed: true });
+  assert.equal(service.polls.length, 1);
+  assert.ok(timeouts() <= before, `${timeouts()} timeouts after the wait, ${before} before`);
 });
 
 test('wait leaves no events request open when a slice ends', async () => {
-  context.stopCheckMs = SLICE_MS;
+  const service = await fakeService();
+  try {
+    const context = { ...folder, service: connect({ url: service.url, token: service.token }), stopCheckMs: SLICE_MS };
 
-  const { result } = await timedWait();
+    const result = await steps.wait(context, [SLICED_WINDOW_MINUTES]);
 
-  assert.deepEqual(result, { ownerActed: false });
-  assert.ok(service.state.eventsOpenMax >= 1);
-  assert.equal(service.state.eventsOpenMax, 1);
+    assert.deepEqual(result, { ownerActed: false });
+    assert.ok(service.state.eventsOpenMax >= 1);
+    assert.equal(service.state.eventsOpenMax, 1);
+  } finally {
+    await service.close();
+  }
 });

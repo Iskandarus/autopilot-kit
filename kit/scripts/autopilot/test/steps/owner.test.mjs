@@ -6,6 +6,8 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { connect } from '../../service/api.mjs';
 import { openState } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
+import { fakeClock } from '../support/clock/fake-clock.mjs';
+import { heldEvents } from '../support/clock/held-events.mjs';
 import { fakeGitHub, issueUrl } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 
@@ -119,14 +121,15 @@ test('a question the service does not answer is still on the issue, and ask says
 });
 
 test('wait returns as soon as the owner does something new', async () => {
-  setTimeout(() => service.addEvent('note', { data: { text: 'Hello.' } }), 200);
-  const started = Date.now();
+  const clock = fakeClock();
+  const held = heldEvents(clock, (poll) => (poll === 2 ? [{ id: 1, kind: 'note' }] : undefined));
 
-  const result = await steps.wait(context, ['0.5']);
+  const result = await steps.wait({ ...context, service: held, clock }, ['0.5']);
 
   assert.deepEqual(result, { ownerActed: true });
-  assert.ok(Date.now() - started < 5000);
-  assert.equal(service.state.events[0].acked, false);
+  assert.equal(held.polls.length, 2);
+  assert.equal(clock.now(), 5000);
+  assert.deepEqual(held.acks, []);
 });
 
 test('wait does not wake for an event the last read already saw', async () => {

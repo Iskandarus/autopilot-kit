@@ -71,3 +71,11 @@ function chatLockText(lock, now) {
 }
 
 export const lockText = (lock, now = Date.now()) => (lock.holder === RELAY ? `the relay holds the autopilot lock (pid ${lock.pid}, since ${lock.at})` : chatLockText(lock, now));
+
+/** Null while this run may act on the owner's events; a stop now when an editor chat run lost its lock to the relay. */
+export function relayTookOver({ relay, stateDir }) {
+  if (relay) return null;
+  const held = renewChatLock(stateDir);
+  if (held.ok) return null;
+  return { ok: false, stop: 'now', reason: `Stopped: ${lockText(held.lock)}, so this chat acts on nothing more. Let the relay run, or stop it before running the autopilot in the editor chat again.` };
+}
