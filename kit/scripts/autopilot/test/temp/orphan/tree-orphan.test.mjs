@@ -90,9 +90,14 @@ function runWith(folder, launch, clock) {
   return runEndingTree('node', ['check.mjs'], { cwd: folder, timeoutMs: 30000 }, { launch, ...clock.injected });
 }
 
+function assertGone(pid, name) {
+  for (let poll = 0; poll < WAIT_POLLS && alive(pid); poll += 1) realSleep(POLL_MS);
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, `${name} pid ${pid} is gone`);
+}
+
 function assertTreeGone(folder) {
-  assert.throws(() => process.kill(checkPid(folder), 0), { code: 'ESRCH' });
-  assert.throws(() => process.kill(grandchildPid(folder), 0), { code: 'ESRCH' });
+  assertGone(checkPid(folder), 'check');
+  assertGone(grandchildPid(folder), 'grandchild');
 }
 
 test('TC-cut-supervisor-tree-01 a supervisor cut before it answers has the tree of its check ended and the answer says timed out', () => {
