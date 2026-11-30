@@ -8,12 +8,27 @@ import { basename, join } from 'node:path';
 
 const testFile = basename(process.argv[1] ?? 'node').replace(/\.test\.mjs$|\.m?js$/, '').replace(/[^\w.-]/g, '-').slice(0, 24);
 
-export const TEMP = mkdtempSync(join(tmpdir(), `kit-test-${testFile}-`));
+const RETRIED = ['EPERM', 'EBUSY'];
+const ATTEMPTS = 5;
+const PAUSE_MS = 100;
+
+function retried(action) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return action();
+    } catch (error) {
+      if (attempt === ATTEMPTS || !RETRIED.includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, PAUSE_MS);
+    }
+  }
+}
+
+export const TEMP = retried(() => mkdtempSync(join(tmpdir(), `kit-test-${testFile}-`)));
 for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = TEMP;
 delete process.env.AUTOPILOT_WORKTREES_ROOT;
 
 process.on('exit', () => {
   try {
-    rmSync(TEMP, { recursive: true, force: true, maxRetries: 3 });
+    retried(() => rmSync(TEMP, { recursive: true, force: true, maxRetries: 3 }));
   } catch {}
 });

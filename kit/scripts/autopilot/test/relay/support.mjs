@@ -69,16 +69,20 @@ export async function relayHarness({ sessions, worktrees = {}, ids, journalText 
   watching(() => `${service.state.requests.length}|${folderProgress(HOME, dirname(github.commonDir), dirname(root))}`);
   const client = connect({ url: service.url, token: service.token });
   const counter = { polls: 0 };
+  const pollWaiters = [];
+  const polled = (count) => (counter.polls >= count ? Promise.resolve() : new Promise((resolve) => { pollWaiters.push({ count, resolve }); }));
   const watched = {
     ...client,
     events: (query = {}) => {
       if ((query.wait ?? 0) > 0) {
         counter.polls += 1;
+        pollWaiters.filter((waiter) => waiter.count <= counter.polls).forEach((waiter) => waiter.resolve());
         order.push('poll');
       }
       return client.events(query);
     },
   };
+  const pollOrEnd = (finished, count = 1) => Promise.race([polled(count), finished.then(() => { throw new Error('The relay ended before its owner poll.'); })]);
   const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : []);
   const queue = [...(ids ?? [])];
   const sessionClock = idleClock();
@@ -98,7 +102,7 @@ export async function relayHarness({ sessions, worktrees = {}, ids, journalText 
     ...interactive,
     ...options,
   }));
-  return { service, github, root, stateDir, runs, journal, projects, temp, order, counter, calls, plan, start, host, sessionClock };
+  return { service, github, root, stateDir, runs, journal, projects, temp, order, counter, polled, pollOrEnd, calls, plan, start, host, sessionClock };
 }
 
 const AGENT_USAGE = JSON.stringify({ type: 'assistant', message: { id: 'm-a', model: 'claude-sonnet-5-5', usage: { input_tokens: 100, output_tokens: 50 } } });
