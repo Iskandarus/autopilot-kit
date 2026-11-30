@@ -1,12 +1,12 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { fakeService } from '../../support/fake-service.mjs';
-import { SESSION_POST, reportRequests, sendByCommand } from './support.mjs';
+import { fakeService } from '../../../support/fake-service.mjs';
+import { SESSION_POST, reportRequests, sendByCommand } from '../support.mjs';
 
-const GOLDEN = JSON.parse(readFileSync(new URL('../fixtures/session-body-basic.json', import.meta.url), 'utf8'));
+const GOLDEN = JSON.parse(readFileSync(new URL('../../fixtures/session-body-basic.json', import.meta.url), 'utf8'));
 
 let service;
 

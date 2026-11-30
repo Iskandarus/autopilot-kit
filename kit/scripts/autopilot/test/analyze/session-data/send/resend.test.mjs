@@ -1,14 +1,14 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
-import { steps } from '../../../skill.mjs';
-import { fakeService } from '../../support/fake-service.mjs';
-import { relayHarness, sessionLayout, write } from '../../relay/support.mjs';
-import { copyRun } from '../support.mjs';
-import { SCHEMA_GET, SESSION_POST, reportRequests, sendRun } from './support.mjs';
+import { connect } from '../../../../service/api.mjs';
+import { steps } from '../../../../skill.mjs';
+import { fakeService } from '../../../support/fake-service.mjs';
+import { relayHarness, sessionLayout, write } from '../../../relay/support.mjs';
+import { copyRun } from '../../support.mjs';
+import { SCHEMA_GET, SESSION_POST, reportRequests, sendRun } from '../support.mjs';
 
 let service;
 
