@@ -5,7 +5,7 @@ import { afterEach, test } from 'node:test';
 import { analyze } from '../../analyze/analyze.mjs';
 import { tasksInFlight } from '../../relay/journal.mjs';
 import { copyRun, PRICES } from '../analyze/support.mjs';
-import { closing, relayHarness, until } from '../relay/support.mjs';
+import { closing, relayHarness } from '../relay/support.mjs';
 import { historyPathOf } from '../../run/rotate.mjs';
 
 let harness;
@@ -48,7 +48,7 @@ test('TC-journal-per-session-06 the relay prompts still name the journal path wi
   harness = await relayHarness({ ids: ['S1', 'S2', 'S3'], journalText: LAYOUT, worktrees: { 'D:/wt/flutter-a': { status: '', diff: '' } } });
   harness.plan([{ closing: closing('batch_done', 1) }, { exit: 137 }, { closing: closing('nothing_left', 0) }]);
   const finished = harness.start({ batch: 1 });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   await finished;
 
@@ -57,4 +57,36 @@ test('TC-journal-per-session-06 the relay prompts still name the journal path wi
   assert.match(recovered, new RegExp(`^/autopilot recover batch=1 from the journal ${harness.journal.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}`));
   assert.ok(recovered.includes('- 7501 Upload queue, worktree D:/wt/flutter-a'), recovered);
   assert.ok(!recovered.includes('9999'));
+});
+
+test('TC-machine-load-02 the first owner poll is awaited as an event, and the prompts still name the journal and the task in flight', async () => {
+  harness = await relayHarness({ ids: ['S1', 'S2', 'S3'], journalText: LAYOUT, worktrees: { 'D:/wt/flutter-a': { status: '', diff: '' } } });
+  harness.plan([{ closing: closing('batch_done', 1) }, { exit: 137 }, { closing: closing('nothing_left', 0) }]);
+  const finished = harness.start({ batch: 1 });
+  await harness.pollOrEnd(finished);
+  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
+  await finished;
+
+  const [, resumed, recovered] = harness.calls().map((call) => call.prompt);
+  assert.equal(resumed, `/autopilot batch=1 continue from the journal ${harness.journal}`);
+  assert.ok(recovered.startsWith(`/autopilot recover batch=1 from the journal ${harness.journal}`), recovered);
+  assert.ok(recovered.includes('- 7501 Upload queue, worktree D:/wt/flutter-a'), recovered);
+  assert.ok(!recovered.includes('9999'));
+});
+
+test('TC-machine-load-02 a relay that throws before its first owner poll fails the wait with its own error', async () => {
+  harness = await relayHarness({ ids: ['S1'], journalText: LAYOUT });
+  harness.plan([{ closing: closing('nothing_left', 0) }]);
+  const finished = harness.start({ newId: () => { throw new Error('the relay failed on its own'); } });
+
+  await assert.rejects(harness.pollOrEnd(finished), /the relay failed on its own/);
+});
+
+test('TC-machine-load-02 a relay that ends before its first owner poll fails the wait and says so', async () => {
+  harness = await relayHarness({ ids: ['S1'], journalText: LAYOUT });
+  harness.plan([{ closing: closing('nothing_left', 0) }]);
+  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
+  const finished = harness.start({ batch: 1 });
+
+  await assert.rejects(harness.pollOrEnd(finished), /The relay ended before its owner poll./);
 });
