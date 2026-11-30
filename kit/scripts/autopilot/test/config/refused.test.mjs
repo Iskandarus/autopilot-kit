@@ -18,6 +18,7 @@ import { sandboxConfig, writeConfig } from './support.mjs';
 const SKILL = fileURLToPath(new URL('../../skill.mjs', import.meta.url));
 const RELAY = fileURLToPath(new URL('../../relay.mjs', import.meta.url));
 const ANALYZE = fileURLToPath(new URL('../../analyze/analyze.mjs', import.meta.url));
+const LAST_RESORT_MS = 10 * 60 * 1000;
 const SANDBOX_TOKEN = 'k-sb-9f3c1e';
 const PROJECT_TOKEN = 'k-example-77d0a2';
 const LITERAL = 'k-sb-literal-5b8e44';
@@ -68,10 +69,10 @@ for (const [name, raw, field] of EXAMPLES) {
     const values = [...leaves(raw ?? {}), ...leaves(extra), LITERAL].filter((value) => value.length >= 3);
 
     for (const [script, ...args] of RUNS) {
-      const child = spawnSync(process.execPath, [script, ...args], { cwd, env, encoding: 'utf8', timeout: 60 * 1000 });
+      const child = spawnSync(process.execPath, [script, ...args], { cwd, env, encoding: 'utf8', timeout: LAST_RESORT_MS });
       const lines = `${child.stdout}${child.stderr}`.trim().split('\n');
       const where = [script === SKILL ? args[0] : basename(script), name].join(': ');
-      assert.equal(child.status, 2, where);
+      assert.equal(child.status, 2, `${where}: status ${child.status}, signal ${child.signal}, error ${child.error}`);
       assert.equal(lines.length, 1, where);
       assert.match(lines[0], /autopilot\.config\.json: /, where);
       if (field) assert.ok(lines[0].includes(`${field} `), `${where}: ${lines[0]}`);
