@@ -6,7 +6,7 @@ import { run } from '../../shell.mjs';
 import { pathKey } from './folder.mjs';
 
 const CLOSE_LEFT = 'the close left it as it is.';
-const BEGIN_LEFT = 'begin left it as it is.';
+export const BEGIN_LEFT = 'begin left it as it is.';
 
 function readText(file) {
   try {
@@ -73,3 +73,6 @@ export function reopenRefusal(root, records, path, branch) {
   if (!namesHead(record)) return null;
   return otherBranch(record, path, branch, BEGIN_LEFT) ?? `${path} holds no .git, so it is not this project's worktree of ${branch}; ${BEGIN_LEFT}`;
 }
+
+/** The reason begin leaves the record at `path` as it is when it names another branch or a detached HEAD, else null. */
+export const otherHeadRefusal = (record, path, branch) => otherBranch(record, path, branch, BEGIN_LEFT);
