@@ -63,7 +63,7 @@ let durationMs = null;
 let finished = false;
 let timer = null;
 
-const program = onWindows ? findExecutable(command) : null;
+const program = onWindows ? findExecutable(command, { args }) : null;
 child = spawn(program ?? command, args, { shell: onWindows && !program, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
 const started = Date.now();
