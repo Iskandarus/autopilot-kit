@@ -1,11 +1,11 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { fakeService } from '../../support/fake-service.mjs';
-import { copyRun } from '../support.mjs';
-import { SESSION, SESSION_POST, sendRun } from './support.mjs';
+import { fakeService } from '../../../support/fake-service.mjs';
+import { copyRun } from '../../support.mjs';
+import { SESSION, SESSION_POST, sendRun } from '../support.mjs';
 
 const RELAY_START = '2026-10-18T11:00:00.000Z';
 

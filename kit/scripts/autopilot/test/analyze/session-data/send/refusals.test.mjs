@@ -1,10 +1,10 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { SESSION_SCHEMA, fakeService } from '../../support/fake-service.mjs';
-import { copyRun } from '../support.mjs';
-import { SESSION_POST, sendRun } from './support.mjs';
+import { SESSION_SCHEMA, fakeService } from '../../../support/fake-service.mjs';
+import { copyRun } from '../../support.mjs';
+import { SESSION_POST, sendRun } from '../support.mjs';
 
 let service;
 

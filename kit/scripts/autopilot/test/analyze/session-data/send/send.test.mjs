@@ -1,12 +1,12 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { SESSION_SCHEMA, fakeService } from '../../support/fake-service.mjs';
-import { copyRun } from '../support.mjs';
-import { OPUS, SONNET, at, at3, ready, sessionRun, start, taskJournal } from '../sessions/support.mjs';
-import { SCHEMA_GET, SESSION, SESSION_POST, reportRequests, sendByCommand, sendRun, unnamedPaths } from './support.mjs';
+import { SESSION_SCHEMA, fakeService } from '../../../support/fake-service.mjs';
+import { copyRun } from '../../support.mjs';
+import { OPUS, SONNET, at, at3, ready, sessionRun, start, taskJournal } from '../../sessions/support.mjs';
+import { SCHEMA_GET, SESSION, SESSION_POST, reportRequests, sendByCommand, sendRun, unnamedPaths } from '../support.mjs';
 
 const TOKEN_KEYS = ['input', 'output', 'cache_write', 'cache_read', 'total'];
 

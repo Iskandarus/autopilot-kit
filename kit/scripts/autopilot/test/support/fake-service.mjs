@@ -2,7 +2,9 @@
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { schemaFaults } from '../analyze/session-data/schema/check.mjs';
 
+const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const CLOSE_GRACE_MS = 15;
 const KEEP_ALIVE_MS = 60 * 1000;
 export const TOKEN = 'test-token';
@@ -19,8 +21,8 @@ async function formOf(raw, contentType) {
   return { name: file?.name ?? null, content: file ? Buffer.from(await file.arrayBuffer()) : null, caption: form.get('caption'), fields: Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string')) };
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer = { sessions: [] } } = {}) {
-  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer } = {}) {
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
   const health = (token) => {
@@ -78,8 +80,19 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     journal.push(`report ${body?.session_id ?? ''}`.trim());
     const queued = state.sessionAnswers.shift();
     if (queued) return queued;
-    const posted = state.sessions.filter((sent) => sent.body?.session_id === body?.session_id).length > 1;
+    const refused = isObject(sessionSchema?.schema) ? schemaFaults(body, sessionSchema.schema) : [];
+    if (refused.length > 0) return [422, { detail: refused }];
+    const posted = state.stored.some((kept) => kept.session_id === body?.session_id);
+    if (!posted) state.stored.push(body);
     return posted ? [200, { session_id: body.session_id, duplicate: true }] : [201, { session_id: body?.session_id, duplicate: false, message_id: 700 + state.sessions.length }];
+  }
+
+  function periodAnswer(query) {
+    if (sessionsAnswer !== undefined) return Array.isArray(sessionsAnswer) ? sessionsAnswer : [200, sessionsAnswer];
+    const [from, to] = [query.get('from'), query.get('to')];
+    const day = (body) => (typeof body.ended_at === 'string' ? new Date(body.ended_at).toISOString().slice(0, 10) : null);
+    const inPeriod = (body) => (from === null && to === null) || (day(body) !== null && (from === null || day(body) >= from) && (to === null || day(body) <= to));
+    return [200, { sessions: state.stored.filter(inPeriod) }];
   }
 
   function row(issue, change) {
@@ -110,7 +123,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     if (method === 'POST' && path === '/api/files') return sendFile(body, headers);
     if (method === 'GET' && path === '/api/sessions/schema') return schemaAnswer();
     if (method === 'POST' && path === '/api/sessions') return postSession(body, headers);
-    if (method === 'GET' && path === '/api/sessions') return Array.isArray(state.sessionsAnswer) ? state.sessionsAnswer : [200, state.sessionsAnswer];
+    if (method === 'GET' && path === '/api/sessions') return periodAnswer(query);
     if (method === 'GET' && path === '/api/cards') return [200, { cards: [] }];
     if (method === 'GET' && path === '/api/events') return events(query);
     if (method === 'GET' && path === '/api/roadmap') return [200, { rows: [...state.rows].reverse() }];
