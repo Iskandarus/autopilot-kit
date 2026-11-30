@@ -6,6 +6,7 @@ import { config } from '../config/active.mjs';
 import { parsePattern } from '../config/patterns.mjs';
 import { git, run } from '../shell.mjs';
 import { pathKey, worktreesDir, worktreesFolder } from './worktrees/folder.mjs';
+import { clearGoneRecords } from './worktrees/gone.mjs';
 import { ownershipRefusal, reopenRefusal } from './worktrees/ownership.mjs';
 import { branchRecord, isRegistered, worktreeRecords } from './worktrees/records.mjs';
 
@@ -76,7 +77,7 @@ function readRecords(root) {
   }
 }
 
-/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused, holds a folder git does not register, or is not the branch's own worktree of this project. */
+/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused, holds a folder git does not register, or is not the branch's own worktree of this project; the branch's own records whose folder is gone are removed first, and a locked one or another's record at the path is refused. */
 export function openWorktree(root, branch) {
   const folder = worktreesFolder(root);
   if (folder.reason) return { reason: folder.reason };
@@ -89,6 +90,8 @@ export function openWorktree(root, branch) {
     if (!isRegistered(records, path)) return { reason: `${path} exists, and git of this project names no worktree there; begin left it as it is.` };
     return reopen(root, records, path, branch);
   }
+  const blocked = clearGoneRecords(root, records, path, branch);
+  if (blocked) return { reason: blocked };
   mkdirSync(folder.dir, { recursive: true });
   git(['fetch', 'origin'], root);
   if (refExists(root, `refs/heads/${branch}`)) git(['worktree', 'add', path, branch], root);
