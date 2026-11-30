@@ -30,12 +30,17 @@ export const ready = (issue, minute, extra = {}) => ({ ts: at(minute, 1), event:
 export const limits = (minute, five, week, reset = 1760630400) => ({ ts: at(minute, 2), event: 'limits', used: { '5h': five, '7d': week }, resets: { '5h': reset, '7d': 1761120000 } });
 export const at3 = (event, minute, extra = {}) => ({ ts: at(minute, 3), event, ...extra });
 
+const notification = (id) => line({ type: 'user', origin: { kind: 'task-notification' }, message: { role: 'user', content: `<task-notification>
+<task-id>${id}</task-id>
+<status>completed</status>
+</task-notification>` } });
+
 export function sessionRun({ sessions = [], events = [], journal = '', kept }) {
   const folder = mkdtempSync(join(tmpdir(), 'autopilot-sessions-'));
   const projects = join(folder, 'project');
   mkdirSync(projects, { recursive: true });
-  for (const { id, lead, agents = [] } of sessions) {
-    if (lead) writeFileSync(join(projects, `${id}.jsonl`), line({ type: 'user', message: { role: 'user', content: 'Run.' } }) + messages(`lead-${id}`, lead));
+  for (const { id, lead, notices = [], agents = [] } of sessions) {
+    if (lead) writeFileSync(join(projects, `${id}.jsonl`), line({ type: 'user', message: { role: 'user', content: 'Run.' } }) + notices.map(notification).join('') + messages(`lead-${id}`, lead));
     if (agents.length > 0) mkdirSync(join(projects, id, 'subagents'), { recursive: true });
     for (const agent of agents) {
       writeFileSync(join(projects, id, 'subagents', `agent-${agent.id}.jsonl`), line({ type: 'user', message: { role: 'user', content: 'Work.' } }) + messages(`agent-${agent.id}`, agent.messages));
