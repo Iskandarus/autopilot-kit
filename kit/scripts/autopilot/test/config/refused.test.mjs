@@ -62,7 +62,7 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const holds = (line, value) => new RegExp(`(?<![\\w-])${escaped(value)}(?![\\w-])`).test(line);
 
 for (const [name, raw, field] of EXAMPLES) {
-  test(`TC-autopilot-project-config-03 ${name}: every step exits 2 with one line naming the file${field ? ` and ${field}` : ''}, no value, and no request`, () => {
+  test(`TC-autopilot-project-config-03 TC-machine-load-01 ${name}: every step exits 2 with one line naming the file${field ? ` and ${field}` : ''}, no value, and no request`, () => {
     const ghLog = join(mkdtempSync(join(tmpdir(), 'config-gh-')), 'gh.log');
     const extra = { AUTOPILOT_SANDBOX_URL: service.url, AUTOPILOT_SANDBOX_TOKEN: SANDBOX_TOKEN, AUTOPILOT_API_URL: service.url, AUTOPILOT_API_TOKEN: PROJECT_TOKEN, FAKE_GH_LOG: ghLog, NODE_NO_WARNINGS: '1' };
     const { cwd, env } = childEnvironment(extra, { config: raw === null ? null : JSON.stringify(raw) });

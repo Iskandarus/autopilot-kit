@@ -44,7 +44,7 @@ test('TC-journal-per-session-06 tasksInFlight reads the tasks of the State secti
   ]);
 });
 
-test('TC-journal-per-session-06 the relay prompts still name the journal path with the new layout', async () => {
+test('TC-journal-per-session-06 TC-machine-load-02 the relay prompts still name the journal path with the new layout, the first owner poll awaited as an event', async () => {
   harness = await relayHarness({ ids: ['S1', 'S2', 'S3'], journalText: LAYOUT, worktrees: { 'D:/wt/flutter-a': { status: '', diff: '' } } });
   harness.plan([{ closing: closing('batch_done', 1) }, { exit: 137 }, { closing: closing('nothing_left', 0) }]);
   const finished = harness.start({ batch: 1 });
@@ -55,21 +55,6 @@ test('TC-journal-per-session-06 the relay prompts still name the journal path wi
   const [, resumed, recovered] = harness.calls().map((call) => call.prompt);
   assert.equal(resumed, `/autopilot batch=1 continue from the journal ${harness.journal}`);
   assert.match(recovered, new RegExp(`^/autopilot recover batch=1 from the journal ${harness.journal.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}`));
-  assert.ok(recovered.includes('- 7501 Upload queue, worktree D:/wt/flutter-a'), recovered);
-  assert.ok(!recovered.includes('9999'));
-});
-
-test('TC-machine-load-02 the first owner poll is awaited as an event, and the prompts still name the journal and the task in flight', async () => {
-  harness = await relayHarness({ ids: ['S1', 'S2', 'S3'], journalText: LAYOUT, worktrees: { 'D:/wt/flutter-a': { status: '', diff: '' } } });
-  harness.plan([{ closing: closing('batch_done', 1) }, { exit: 137 }, { closing: closing('nothing_left', 0) }]);
-  const finished = harness.start({ batch: 1 });
-  await harness.pollOrEnd(finished);
-  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
-  await finished;
-
-  const [, resumed, recovered] = harness.calls().map((call) => call.prompt);
-  assert.equal(resumed, `/autopilot batch=1 continue from the journal ${harness.journal}`);
-  assert.ok(recovered.startsWith(`/autopilot recover batch=1 from the journal ${harness.journal}`), recovered);
   assert.ok(recovered.includes('- 7501 Upload queue, worktree D:/wt/flutter-a'), recovered);
   assert.ok(!recovered.includes('9999'));
 });

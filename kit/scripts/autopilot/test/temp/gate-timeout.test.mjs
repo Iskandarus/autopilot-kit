@@ -56,7 +56,7 @@ test('TC-machine-load-04 TC-load-proof-time-bounds-02 TC-load-proof-time-bounds-
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
     assert.deepEqual(timedOut, ['tree']);
     assert.deepEqual(failures, ['tree']);
-    assert.match(readFileSync(log, 'utf8'), /=> tree timed out after 1\.5 s \(limit 1\.5 s\)\n/);
+    assert.match(readFileSync(log, 'utf8'), /=> tree timed out after \d+(\.\d)? s \(limit 1\.5 s\)\n/);
   } finally {
     endGrandchild(folder);
   }

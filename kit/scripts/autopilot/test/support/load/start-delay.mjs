@@ -1,6 +1,4 @@
-// A preload for NODE_OPTIONS=--import: a node process blocks for AUTOPILOT_START_DELAY_MS (4000 by default) before it runs, as on a machine under load.
-// AUTOPILOT_START_DELAY_SKIP is a pattern for the command lines that start at once. It sits outside the suite and is used by hand:
-// NODE_OPTIONS="--import <this file as a file URL>" node --test <file>
+// A preload that blocks a node process for AUTOPILOT_START_DELAY_MS before it runs, except command lines matching AUTOPILOT_START_DELAY_SKIP.
 
 const delayMs = Number(process.env.AUTOPILOT_START_DELAY_MS ?? 4000);
 const skip = process.env.AUTOPILOT_START_DELAY_SKIP ? new RegExp(process.env.AUTOPILOT_START_DELAY_SKIP) : null;

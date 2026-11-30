@@ -1,5 +1,4 @@
-// A preload for NODE_OPTIONS=--import: in a test file process, the first make of a folder, or the first removal of a kit-test temp folder, fails once, as a scanner or an indexer holding it makes it fail.
-// AUTOPILOT_FAIL_FIRST is "mkdtemp:EPERM" or "rm:EBUSY".
+// A preload that fails the first make or kit-test removal of a folder once, as AUTOPILOT_FAIL_FIRST names (mkdtemp:EPERM or rm:EBUSY).
 
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
