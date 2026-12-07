@@ -1,6 +1,7 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
 // With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system, under the cut of its caller or, when realLsRemote is a number, under that many ms.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
+// head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a
 export const issueUrl = (number) => `https://github.com/owner/repo/issues/${number}`;
 export const pullUrl = (number) => `https://github.com/owner/repo/pull/${number}`;
 
-export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false } = {}) {
+export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [] } = {}) {
   const model = {
     issues,
     board: new Map(Object.entries(board).map(([number, status]) => [Number(number), status])),
@@ -81,6 +82,11 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     realGit,
     lsRemote,
     lsRemoteCalls: [],
+    head,
+    trees,
+    changed,
+    branches,
+    leaving: new Set(leaving),
     commonDir: join(mkdtempSync(join(tmpdir(), 'autopilot-git-')), '.git'),
   };
   model.excludeFile = join(dirname(model.commonDir), 'common', 'info', 'exclude');
@@ -115,13 +121,19 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     return ok(paths.map((path) => `worktree ${path}\n`).join('\n'));
   }
 
+  const treeOf = (commit, line) => (model.trees[commit] ? ok(model.trees[commit]) : { ...refused(line), status: 128 });
+
   function git(args, cwd) {
     const line = args.join(' ');
     if (line === 'worktree list --porcelain') return worktreeList(cwd);
     if (line === 'status --short' && model.worktrees[cwd]) return ok(model.worktrees[cwd].status ?? '');
     if (line === 'diff --stat origin/main...HEAD' && model.worktrees[cwd]) return ok(model.worktrees[cwd].diff ?? '');
-    if (line === 'branch --show-current') return ok(model.branch);
-    if (line === 'status --porcelain') return ok(model.dirty ? ' M app/lib/main.dart' : '');
+    if (line === 'branch --show-current') return ok((cwd && model.branches[resolve(cwd)]) ?? model.branch);
+    if (line === 'status --porcelain') return ok(model.dirty === true ? ' M app/lib/main.dart' : model.dirty || '');
+    if (line === 'rev-parse HEAD' && model.head) return ok(model.head);
+    const tree = /^rev-parse (\S+)\^\{tree\}$/.exec(line);
+    if (tree) return treeOf(tree[1] === 'HEAD' ? model.head : tree[1], line);
+    if (line === 'diff --name-only origin/main...HEAD') return ok(model.changed.join('\n'));
     if (line === 'pull --ff-only') journal.push('git pull');
     if (args[0] === 'switch') {
       const created = args.indexOf('-c');
@@ -249,6 +261,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     model.folders.push({ line, cwd: options.cwd });
     if ([...model.failing].some((prefix) => line.startsWith(prefix))) return refused(line);
     if ([...model.timingOut].some((prefix) => line.startsWith(prefix))) return outOfTime();
+    if (options.env?.TEMP && [...model.leaving].some((prefix) => line.startsWith(prefix))) writeFileSync(join(options.env.TEMP, 'leak-abc'), '');
     if (line.startsWith('git ls-remote') && realLsRemote) return systemRun(command, args, realLsRemote === true ? options : { ...options, timeoutMs: realLsRemote });
     if (line.startsWith('git ls-remote') && model.lsRemote) return lsRemoteAnswer(options);
     if (command === 'git') return model.realGit ? systemRun(command, args, options) : git(args, options.cwd);

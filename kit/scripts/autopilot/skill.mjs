@@ -15,6 +15,7 @@
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
+//   node scripts/autopilot/skill.mjs checks <issue>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
@@ -38,6 +39,7 @@
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { baseline, baselineState } from './baseline.mjs';
+import { checksStep } from './checks/step.mjs';
 import { cleanTree } from './gates.mjs';
 import { askStep } from './owner/ask.mjs';
 import { readyStep } from './owner/ready.mjs';
@@ -94,7 +96,7 @@ import { beginHere, doneHere } from './solo/here.mjs';
 
 const ARCHIVED_REASON = 'The card of this issue is archived, so nothing was changed. Bring it back with gh project item-archive --undo, or tell the owner.';
 const FAILS_WITH_EXIT = new Set(['rate-limit']);
-export const STEPS_WITH_CHECKS = new Set(['baseline', 'ready']);
+export const STEPS_WITH_CHECKS = new Set(['baseline', 'checks', 'ready']);
 const STEP_STATUS = ['backlog', 'todo', 'progress', 'review', 'readytest', 'test', 'blocked', 'cancelled'];
 
 export function withStop({ stateDir }, value) {
@@ -259,6 +261,7 @@ export const steps = {
   reopen: async (context, args) => reopenStep(context, args),
   round: async (context, args) => roundStep(context, args),
   push: async (context, args) => pushStep(context, args),
+  checks: async (context, args) => checksStep(context, args),
   ready: async (context, args) => readyStep(context, args),
   ask: async (context, args) => askStep(context, args),
   log: async (context, args) => logStep(context, args),

@@ -121,12 +121,15 @@ function outcomeOf(result, timeoutMs, ranMs) {
   return `failed with ${result.status}`;
 }
 
-/** Runs the checks one after another into `log`, each to its own limit, and names those that failed and, of them, those that timed out. */
-export function runGate(checks, log) {
-  writeFileSync(log, '');
+export const commandLine = ({ command, args }) => [command, ...args].join(' ');
+
+/** Runs the checks not named in `skip` one after another into `log` under `header`, each to its own limit; names those that failed and, of them, those that timed out, with each run's exit code and duration. */
+export function runChecks(checks, log, { skip = new Set(), header = '' } = {}) {
+  writeFileSync(log, header);
   const failures = [];
   const timedOut = [];
-  for (const { name, command, args, cwd, ownTemp, timeoutMs } of checks) {
+  const results = [];
+  for (const { name, command, args, cwd, ownTemp, timeoutMs } of checks.filter((check) => !skip.has(check.name))) {
     const started = Date.now();
     const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, { cwd, timeoutMs }) : { result: runCheck(command, args, { cwd, timeoutMs }), leftovers: [] };
     const ranMs = result.durationMs ?? Date.now() - started;
@@ -134,12 +137,19 @@ export function runGate(checks, log) {
     appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
     if (!result.ok || leftovers.length > 0) failures.push(name);
     if (!result.ok && result.timedOut) timedOut.push(name);
+    results.push({ name, command: commandLine({ command, args }), exitCode: result.status ?? null, durationMs: Math.max(0, Math.round(ranMs)), ...(result.timedOut ? { timedOut: true } : {}), ...(leftovers.length > 0 ? { leftovers } : {}) });
   }
+  return { failures, timedOut, results };
+}
+
+/** Runs the checks as runChecks does and names only those that failed and those that timed out. */
+export function runGate(checks, log, options) {
+  const { failures, timedOut } = runChecks(checks, log, options);
   return { failures, timedOut };
 }
 
-export function checksPass(folder, pr, issue) {
+export function checksPass(folder, pr, issue, skip = new Set()) {
   const checks = readyChecks(folder, pr.paths);
   const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);
-  return { ...runGate(checks, log), log };
+  return { ...runGate(checks, log, { skip }), log };
 }
