@@ -33,13 +33,18 @@ export function setHandedOverFrom(stateDir, issue, step) {
   state.save();
 }
 
-export function wasPosted(stateDir, key) {
-  return openState(stateDir).data.posted[key] === true;
+/** What was kept with a post whose move to the owner is still to do: `{}` when nothing was, null when there is no such post. */
+export function postedEntry(stateDir, key) {
+  const value = openState(stateDir).data.posted[key];
+  if (value === true) return {};
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
 
-export function markPosted(stateDir, key) {
+export const wasPosted = (stateDir, key) => postedEntry(stateDir, key) !== null;
+
+export function markPosted(stateDir, key, entry = {}) {
   const state = openState(stateDir);
-  state.data.posted[key] = true;
+  state.data.posted[key] = Object.keys(entry).length > 0 ? entry : true;
   state.save();
 }
 

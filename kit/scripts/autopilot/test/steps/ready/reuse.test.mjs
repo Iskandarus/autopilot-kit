@@ -43,6 +43,25 @@ test('TC-reuse-green-checks-01 ready reuses every check of a green record of the
   assert.equal(world.service.state.cards.length, 1);
 });
 
+test('TC-reuse-green-checks-01 a ready repeated after a refused move answers and logs the reused checks of the posted card', async () => {
+  world = await arrange();
+  const checked = await world.checks();
+  world.forget();
+  world.github.writesRefused = true;
+
+  const refused = await world.ready();
+
+  assert.equal(refused.retry, true, refused.reason);
+  world.github.writesRefused = false;
+  const result = await world.ready();
+
+  const reused = reusedOf(SIX, checked.checks[0].log);
+  assert.deepEqual(result, { ok: true, reused });
+  assert.deepEqual(world.ran(), []);
+  assert.deepEqual(world.events('ready').map((ready) => ready.reused), [reused]);
+  assert.equal(world.service.state.cards.length, 1);
+});
+
 test('TC-reuse-green-checks-01 ready --solo reuses the record too and answers reused beside url and row', async () => {
   world = await arrange();
   const checked = await world.checks();

@@ -7,7 +7,7 @@ import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/i
 import { handOverOrRetry, moveTask } from '../parallel/tasks.mjs';
 import { openWorktree } from '../parallel/worktrees.mjs';
 import { logEvent } from '../run/events.mjs';
-import { markPosted, wasPosted } from '../service/state.mjs';
+import { markPosted, postedEntry, wasPosted } from '../service/state.mjs';
 import { currentBranch } from '../solo/guard.mjs';
 import { sessionData } from './ask.mjs';
 import { splitFlags } from './flags.mjs';
@@ -55,7 +55,7 @@ async function botHandOver(context, number, pr, posted, { words, flags }, reused
     } catch (error) {
       return { ok: false, retry: true, reason: `The checks passed, but the service did not take the card: ${error.message}. Call ready again once it answers.` };
     }
-    markPosted(context.stateDir, posted);
+    markPosted(context.stateDir, posted, withReused(reused));
   }
   removeLabel(root, number, REOPENED_LABEL);
   const refusal = await handOverOrRetry(context, number, 'ready', posted);
@@ -71,7 +71,8 @@ export async function readyStep(context, [number, pr, ...rest]) {
   if (flagged) return { ok: false, reason: flagged };
   if (!split.flags.solo) {
     const posted = `card ${number} ${pr} ${pullRequest(pr, context.root).head}`;
-    if (wasPosted(context.stateDir, posted)) return botHandOver(context, number, pr, posted, split);
+    const kept = postedEntry(context.stateDir, posted);
+    if (kept) return botHandOver(context, number, pr, posted, split, Array.isArray(kept.reused) ? kept.reused : []);
     const gated = passGates(context.root, number, pr);
     if (gated.refusal) return refused(gated);
     return botHandOver(context, number, pr, posted, split, gated.reused);
