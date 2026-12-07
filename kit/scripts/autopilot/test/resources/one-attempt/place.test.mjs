@@ -79,3 +79,14 @@ test('TC-one-attempt-05 a retry that ends done leaves failed then done in the hi
   assert.deepEqual(eventsOf(dir, second.key).map((line) => line.outcome ?? line.event), ['joined', 'admitted', 'done']);
   assert.equal(eventsOf(dir, second.key)[0].retryOf, first.key);
 });
+
+test('TC-one-attempt-01 a run on emulator-5554 without --what names its place by the command line', async () => {
+  const { dir, queue } = setup();
+  const fake = fakeLaunch();
+  const place = { ...request('A', { resource: 'emulator-5554' }), what: undefined };
+  const run = settled(runQueued({ place, command: 'command', args: ['args'] }, { queue, launch: fake.launch, heartbeatMs: 60000 }));
+  await untilTrue(() => fake.launched.length === 1, 'the command on emulator-5554 started');
+  assert.deepEqual(readState(dir).map((entry) => entry.what), ['command args']);
+  fake.exit(0);
+  assert.equal(await run.promise, 0);
+});
