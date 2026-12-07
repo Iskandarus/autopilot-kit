@@ -26,7 +26,7 @@ const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a
 export const issueUrl = (number) => `https://github.com/owner/repo/issues/${number}`;
 export const pullUrl = (number) => `https://github.com/owner/repo/pull/${number}`;
 
-export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [] } = {}) {
+export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
   const model = {
     issues,
     board: new Map(Object.entries(board).map(([number, status]) => [Number(number), status])),
@@ -87,6 +87,9 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     changed,
     branches,
     leaving: new Set(leaving),
+    itemOrder,
+    drafts,
+    cardRepositories,
     commonDir: join(mkdtempSync(join(tmpdir(), 'autopilot-git-')), '.git'),
   };
   model.excludeFile = join(dirname(model.commonDir), 'common', 'info', 'exclude');

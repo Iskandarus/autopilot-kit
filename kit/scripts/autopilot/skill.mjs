@@ -2,6 +2,8 @@
 // The steps the /autopilot skill runs from the main chat, which manages several tasks at once, each in its own worktree.
 //   node scripts/autopilot/skill.mjs start
 //   node scripts/autopilot/skill.mjs next
+//   node scripts/autopilot/skill.mjs unplaced
+//   node scripts/autopilot/skill.mjs place <issue> <position> "<reason>"
 //   node scripts/autopilot/skill.mjs baseline
 //   node scripts/autopilot/skill.mjs begin <issue> <branch> [--here]
 //   node scripts/autopilot/skill.mjs qa-folder <desktop|mobile> <commit>
@@ -58,7 +60,9 @@ import { NO_AGENT, agentOptions } from './parallel/agent.mjs';
 import { ensureBoard, finishWaiting } from './parallel/fields/board.mjs';
 import { assignTestOn, testOnFlag, testOnStep } from './parallel/fields/test-on.mjs';
 import { STATUS } from './parallel/project.mjs';
+import { placeStep } from './parallel/rows/place.mjs';
 import { queue } from './parallel/rows/queue.mjs';
+import { unplacedStep } from './parallel/rows/unplaced.mjs';
 import { assignAgent, assignBranchRole, moveTask, syncRows } from './parallel/tasks.mjs';
 import { roundStep } from './shift/rounds.mjs';
 import { settledStep } from './shift/settled.mjs';
@@ -248,6 +252,8 @@ async function limit(context, args) {
 export const steps = {
   start,
   next,
+  unplaced: async (context) => unplacedStep(context),
+  place: async (context, args) => placeStep(context, args),
   baseline,
   begin,
   'qa-folder': async (context, args) => qaFolderStep(context, args),

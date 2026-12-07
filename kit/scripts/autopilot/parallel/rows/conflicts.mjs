@@ -32,7 +32,7 @@ function overlapsOf(files, flight) {
   return result;
 }
 
-function openBlockers(root, number) {
+export function openBlockers(root, number) {
   const found = run('gh', ['api', `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`], { cwd: root });
   if (!found.ok) return null;
   try {

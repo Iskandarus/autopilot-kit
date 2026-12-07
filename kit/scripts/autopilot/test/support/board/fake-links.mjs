@@ -12,6 +12,12 @@ export function fakeLinks(model, journal) {
     return answer({ repository: { issue: { id: issueNodeId(number), parent: parent ? { number: parent } : null } } });
   }
 
+  function readRelatives({ number }) {
+    const parent = model.parents[number];
+    const children = Object.entries(model.parents).filter(([, of]) => of === number).map(([child]) => ({ number: Number(child), state: model.issues[child]?.state ?? 'OPEN' }));
+    return answer({ repository: { issue: { parent: parent ? { number: parent } : null, subIssues: { nodes: children } } } });
+  }
+
   function readNode({ id }) {
     const node = model.commentNodes[id];
     if (!node) return answer({ node: null });
@@ -45,6 +51,7 @@ export function fakeLinks(model, journal) {
     if (query.includes('removeSubIssue(')) return remove(variables);
     if (query.includes('minimizeComment(')) return minimize(variables);
     if (query.includes('issue(number:$number){id parent')) return readIssue(variables);
+    if (query.includes('issue(number:$number){parent{number} subIssues')) return readRelatives(variables);
     if (query.includes('node(id:$id){__typename')) return readNode(variables);
     return null;
   };

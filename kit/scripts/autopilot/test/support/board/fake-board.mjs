@@ -83,6 +83,14 @@ export function fakeBoard(model, journal) {
     return ok('');
   }
 
+  const listedCards = () => {
+    const first = model.itemOrder.filter((number) => cards().includes(number));
+    return [...first, ...cards().filter((number) => !first.includes(number))];
+  };
+
+  const issueItem = (number) => ({ id: `ITEM-${number}`, status: model.board.get(number) || undefined, agent: model.agents.get(number), content: { type: 'Issue', number, repository: model.cardRepositories[number] ?? config().repository } });
+  const draftItem = (title) => ({ id: `DRAFT-${title}`, content: { type: 'DraftIssue', title } });
+
   function project([verb, ...rest]) {
     if (model.limitOut) return refused(LIMIT_OUT);
     if (verb === 'view') return json({ id: 'PROJECT' });
@@ -97,7 +105,7 @@ export function fakeBoard(model, journal) {
     if (verb === 'item-list') {
       if (model.itemListRefusal) return refused(model.itemListRefusal);
       model.itemLists += 1;
-      return json({ items: cards().map((number) => ({ id: `ITEM-${number}`, status: model.board.get(number) || undefined, agent: model.agents.get(number), content: { type: 'Issue', number } })) });
+      return json({ items: [...listedCards().map(issueItem), ...model.drafts.map(draftItem)] });
     }
     if (verb === 'item-add') return json({ id: `ITEM-${rest.at(-1).split('/').pop()}` });
     if (verb === 'item-edit') return itemEdit(rest);
