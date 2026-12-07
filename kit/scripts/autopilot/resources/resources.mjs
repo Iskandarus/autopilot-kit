@@ -1,0 +1,135 @@
+// The command every session and agent on the machine uses to take its turn on a shared resource; the reference of the autopilot skill, references/resources.md, says how.
+//   join <resource> [--shared] [place options]           waits for the turn and prints the place as JSON
+//   run <resource> [place options] [--below-normal] [--cwd <folder>] -- <command> [args...]
+//   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
+//   list [--json] [--resource <resource>]
+// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared.
+
+import { pathToFileURL } from 'node:url';
+import { openQueue } from './queue.mjs';
+import { OUTCOMES } from './rules.mjs';
+import { STOPPED_CODE, runQueued } from './run.mjs';
+import { resourcesDir } from './store.mjs';
+
+const VALUED = ['holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd'];
+const FLAGS = ['exclusive', 'shared', 'json', 'below-normal'];
+const USAGE = 2;
+
+class UsageError extends Error {}
+
+function parse(argv) {
+  const dash = argv.indexOf('--');
+  const own = dash === -1 ? argv : argv.slice(0, dash);
+  const options = { positional: [], tail: dash === -1 ? null : argv.slice(dash + 1) };
+  for (let index = 0; index < own.length; index += 1) {
+    const word = own[index];
+    if (!word.startsWith('--')) options.positional.push(word);
+    else if (FLAGS.includes(word.slice(2))) options[word.slice(2)] = true;
+    else if (VALUED.includes(word.slice(2)) && index + 1 < own.length) options[word.slice(2)] = own[(index += 1)];
+    else throw new UsageError(`unknown option or missing value: ${word}`);
+  }
+  return options;
+}
+
+function number(value, name) {
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) throw new UsageError(`--${name} takes a positive number, not ${value}`);
+  return parsed;
+}
+
+function placeOf(options, resource, env) {
+  if (!resource) throw new UsageError('name the resource, for example cpu, emulator-5554, port:8080 or mouse-keyboard');
+  if (options.exclusive && options.shared) throw new UsageError('a place is --exclusive or --shared, not both');
+  const place = {
+    resource,
+    exclusive: !options.shared,
+    holder: options.holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed',
+    agent: options.agent,
+    project: options.project,
+    what: options.what,
+    minutes: number(options.minutes, 'minutes'),
+    pid: number(options.pid, 'pid'),
+  };
+  return Object.fromEntries(Object.entries(place).filter(([, value]) => value !== undefined));
+}
+
+function keysOf(queue, options) {
+  if (options.key) return [options.key];
+  if (!options.holder || !options.resource) throw new UsageError('name the place with --key, or with --holder and --resource');
+  return queue.list().filter((row) => row.key && row.holder === options.holder && row.resource === options.resource).map((row) => row.key);
+}
+
+const pad = (value) => String(value).padStart(2, '0');
+const clock = (iso) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '?' : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+function listLines(rows) {
+  if (rows.length === 0) return ['No resource is held or waited for.'];
+  return rows.map((row) => {
+    const who = `${row.holder}${row.agent ? ` / ${row.agent}` : ''}${row.project ? ` (${row.project})` : ''}`;
+    const wait = row.waitMs === null ? '' : `  wait ~${Math.ceil(row.waitMs / 60000)} min`;
+    return `${row.resource}  ${row.position}  ${row.state}  ${row.exclusive ? 'exclusive' : 'shared'}  ${who}  since ${clock(row.since)}  until ${clock(row.until)}${wait}  ${row.what ?? ''}${row.key ? `  key ${row.key}` : ''}`;
+  });
+}
+
+function queueOptions(deps, env) {
+  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch };
+  return Object.fromEntries(Object.entries(picked).filter(([name, value]) => value !== undefined || (name === 'watch' && 'watch' in deps)));
+}
+
+async function dispatch(command, options, queue, { env, out, signal, launch }) {
+  const [resource] = options.positional;
+  if (command === 'join') {
+    try {
+      out(JSON.stringify(await queue.join(placeOf(options, resource, env), { signal })));
+      return 0;
+    } catch (error) {
+      if (signal?.aborted) return STOPPED_CODE;
+      throw error;
+    }
+  }
+  if (command === 'run') {
+    if (!options.tail?.length) throw new UsageError('run takes the command after --');
+    const [program, ...args] = options.tail;
+    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd }, { queue, signal, ...(launch ? { launch } : {}) });
+  }
+  if (command === 'list') {
+    const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);
+    out(options.json ? JSON.stringify(rows) : listLines(rows).join('\n'));
+    return 0;
+  }
+  if (command === 'leave' || command === 'release' || command === 'heartbeat') {
+    const outcome = options.outcome ?? 'done';
+    if (command === 'release' && !OUTCOMES.includes(outcome)) throw new UsageError(`--outcome is one of ${OUTCOMES.join(', ')}`);
+    const keys = keysOf(queue, options);
+    const minutes = number(options.minutes, 'minutes');
+    const done = keys.filter((key) => (command === 'leave' ? queue.leave(key) : command === 'release' ? queue.release(key, outcome) : queue.heartbeat(key, { minutes })));
+    out(JSON.stringify({ [command === 'heartbeat' ? 'kept' : 'ended']: done }));
+    return done.length > 0 ? 0 : 1;
+  }
+  throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat or list`);
+}
+
+/** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests. */
+export async function main(argv, deps = {}) {
+  const env = deps.env ?? process.env;
+  const out = deps.out ?? ((text) => process.stdout.write(`${text}\n`));
+  const err = deps.err ?? ((text) => process.stderr.write(`${text}\n`));
+  const [command, ...rest] = argv;
+  try {
+    const queue = openQueue(queueOptions(deps, env));
+    return await dispatch(command, parse(rest), queue, { env, out, signal: deps.signal, launch: deps.launch });
+  } catch (error) {
+    err(`resources ${command ?? ''}: ${error.message}`);
+    return error instanceof UsageError ? USAGE : 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const stopping = new AbortController();
+  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(name, () => stopping.abort());
+  process.exitCode = await main(process.argv.slice(2), { signal: stopping.signal });
+}
