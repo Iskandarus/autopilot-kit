@@ -15,10 +15,10 @@ function gitAnswer(args, cwd) {
   return answer.ok ? answer.stdout.trim() : null;
 }
 
-const treeOf = (folder, ref) => (ref === 'HEAD' || OBJECT_ID.test(ref ?? '') ? gitAnswer(['rev-parse', `${ref}^{tree}`], folder) : null);
+const treeOf = (folder, ref) => gitAnswer(['rev-parse', `${ref}^{tree}`], folder);
 
 function sameTree(folder, record, pull) {
-  if (gitAnswer(['status', '--porcelain'], folder) !== '') return false;
+  if (!OBJECT_ID.test(pull.head ?? '') || gitAnswer(['status', '--porcelain'], folder) !== '') return false;
   const tree = treeOf(folder, 'HEAD');
   return tree !== null && tree === record.tree && treeOf(folder, pull.head) === tree;
 }
