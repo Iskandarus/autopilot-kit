@@ -1,12 +1,13 @@
 // The ready step: the gates a pull request passes before the owner sees it, then the card in the bot, or with --solo only the board, for a chat alone.
 
+import { reusableChecks } from '../checks/reuse.mjs';
 import { checksPass, containsMain, pullRequest, untickedItems } from '../gates.mjs';
 import { casesRefusal } from '../parallel/cases.mjs';
 import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/issues.mjs';
 import { handOverOrRetry, moveTask } from '../parallel/tasks.mjs';
 import { openWorktree } from '../parallel/worktrees.mjs';
 import { logEvent } from '../run/events.mjs';
-import { markPosted, wasPosted } from '../service/state.mjs';
+import { markPosted, postedEntry, wasPosted } from '../service/state.mjs';
 import { currentBranch } from '../solo/guard.mjs';
 import { sessionData } from './ask.mjs';
 import { splitFlags } from './flags.mjs';
@@ -18,6 +19,8 @@ function flagsRefusal({ words, flags }) {
 }
 
 const refused = ({ refusal, timedOut }) => ({ ok: false, reason: refusal, ...(timedOut ? { timedOut } : {}) });
+
+const withReused = (reused = []) => (reused.length > 0 ? { reused } : {});
 
 function passGates(root, number, pr) {
   const pull = pullRequest(pr, root);
@@ -31,18 +34,19 @@ function passGates(root, number, pr) {
   if (unticked.length > 0) return { refusal: `The pull request description has unticked items: ${unticked.join('; ')}. Do them or tick them, then call ready again.` };
   const refusal = casesRefusal(path, issueBody(root, number), number);
   if (refusal) return { refusal };
-  const { failures, timedOut, log } = checksPass(path, pull, number);
+  const reused = reusableChecks(path, number, pull);
+  const { failures, timedOut, log } = checksPass(path, pull, number, new Set(reused.map(({ name }) => name)));
   if (failures.length > 0) return { refusal: `Failed on the branch head: ${failures.map((name) => (timedOut.includes(name) ? `${name} (timed out)` : name)).join(', ')}. The output is in ${log}. Fix on the branch and call ready again.`, timedOut };
-  return { pull };
+  return { pull, reused };
 }
 
-async function soloHandOver(context, number, pull) {
+async function soloHandOver(context, number, { pull, reused }) {
   const moved = await moveTask(context, number, 'owner');
   if (!moved.board) return { ok: false, retry: true, reason: 'The checks passed, but the card did not move to Waiting for owner. Call ready --solo again.' };
-  return { ok: true, url: pull.url, row: moved.row };
+  return { ok: true, url: pull.url, row: moved.row, ...withReused(reused) };
 }
 
-async function botHandOver(context, number, pr, posted, { words, flags }) {
+async function botHandOver(context, number, pr, posted, { words, flags }, reused = []) {
   const { root, service } = context;
   if (!wasPosted(context.stateDir, posted)) {
     const { url, title } = issueView(root, number);
@@ -51,13 +55,13 @@ async function botHandOver(context, number, pr, posted, { words, flags }) {
     } catch (error) {
       return { ok: false, retry: true, reason: `The checks passed, but the service did not take the card: ${error.message}. Call ready again once it answers.` };
     }
-    markPosted(context.stateDir, posted);
+    markPosted(context.stateDir, posted, withReused(reused));
   }
   removeLabel(root, number, REOPENED_LABEL);
   const refusal = await handOverOrRetry(context, number, 'ready', posted);
   if (refusal) return refusal;
-  logEvent(root, 'ready', { issue: Number(number), pr: Number(pr), ...sessionData() });
-  return { ok: true };
+  logEvent(root, 'ready', { issue: Number(number), pr: Number(pr), ...withReused(reused), ...sessionData() });
+  return { ok: true, ...withReused(reused) };
 }
 
 export async function readyStep(context, [number, pr, ...rest]) {
@@ -67,12 +71,13 @@ export async function readyStep(context, [number, pr, ...rest]) {
   if (flagged) return { ok: false, reason: flagged };
   if (!split.flags.solo) {
     const posted = `card ${number} ${pr} ${pullRequest(pr, context.root).head}`;
-    if (wasPosted(context.stateDir, posted)) return botHandOver(context, number, pr, posted, split);
+    const kept = postedEntry(context.stateDir, posted);
+    if (kept) return botHandOver(context, number, pr, posted, split, Array.isArray(kept.reused) ? kept.reused : []);
     const gated = passGates(context.root, number, pr);
     if (gated.refusal) return refused(gated);
-    return botHandOver(context, number, pr, posted, split);
+    return botHandOver(context, number, pr, posted, split, gated.reused);
   }
   const gated = passGates(context.root, number, pr);
   if (gated.refusal) return refused(gated);
-  return soloHandOver(context, number, gated.pull);
+  return soloHandOver(context, number, gated);
 }

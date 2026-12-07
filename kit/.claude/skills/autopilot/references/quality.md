@@ -68,6 +68,8 @@ After the third round the step refuses with `capped: true`. Then commit what is 
 - The branch merges cleanly.
 - The pull request description carries the cases table and the "Done" list with every item ticked by you.
 
+`checks N` on the task's clean worktree, after the last commit and the push, records a run of the same checks that `ready` reuses: `ready` skips a check whose record is green for the same issue and worktree, the same tree (`git rev-parse HEAD^{tree}`), which must also be the tree of the pull request head, and the same command under an unchanged checks configuration (`checks.priority` aside), and names it in `reused`. It runs a check again after a new commit or a rebase (another tree), when the pull request head differs from the worktree, the worktree has uncommitted changes (ignored files do not count), the record is red for it, belongs to another task, does not parse or disagrees with its log, or the checks configuration changed. A message-only amend keeps the tree and so the record. Records do not expire; `cleanup` and `run_finished` drop those of the tasks no longer in State.
+
 `ready` refuses, in this order, after "not open" and "conflicts": a head without the current `origin/main`, an unticked `- [ ]` item in the description, a unit or integration case with no test named by its ID, and failing checks. The refusal for failing checks marks a check that ran out of its time limit with `(timed out)` and carries `timedOut`, the names of those checks (`[]` when every failed check ended by itself); the limits are those of the baseline above.
 
 ## After a rebase
