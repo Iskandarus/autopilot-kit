@@ -64,9 +64,10 @@ let finished = false;
 let timer = null;
 
 const program = onWindows ? findExecutable(command, { args }) : null;
+const launched = Date.now();
 child = spawn(program ?? command, args, { shell: onWindows && !program, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
 const started = Date.now();
+if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
 if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
 
 for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
@@ -99,7 +100,7 @@ function heldOpen(status) {
   let holders = [];
   let unlisted = '';
   try {
-    holders = findHolders({ pid: child.pid, started });
+    holders = findHolders({ pid: child.pid, launched, started });
   } catch (error) {
     unlisted = `; the processes holding it could not be listed: ${String(error.message).split('\n')[0]}`;
   }

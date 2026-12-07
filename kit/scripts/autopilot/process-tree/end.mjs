@@ -8,7 +8,6 @@ import { brief, endProcesses, snapshot, treeOf } from '../relay/window/processes
 const onWindows = process.platform === 'win32';
 const POLL_MS = 25;
 export const GONE_BOUND_MS = 10000;
-const CLOCK_SLACK_MS = 1000;
 
 const realSleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -85,42 +84,49 @@ export function endOrphan(file, { kill = endTree, now = Date.now, sleep = realSl
   return { pid, stillRunning: alive(pid) };
 }
 
-/** The live processes born under the exited root `{ pid, started }`, with their trees, told apart from a later owner of its pid by creation time. */
+/** The live processes born under the exited root `{ pid, launched, started }`, created between those two times, with their trees; a later owner of its pid is one created after `started`. */
 export function holdersOf(list, root) {
-  const reuser = list.find((p) => p.pid === root.pid && Date.parse(p.created) > root.started + CLOCK_SLACK_MS);
-  const bornUnderRoot = (p) => p.ppid === root.pid && Date.parse(p.created) >= root.started - CLOCK_SLACK_MS && (!reuser || p.created < reuser.created);
+  const reuser = list.find((p) => p.pid === root.pid && Date.parse(p.created) > root.started);
+  const bornUnderRoot = (p) => p.ppid === root.pid && Date.parse(p.created) >= root.launched && (!reuser || p.created < reuser.created);
   const held = new Map();
   for (const child of list.filter(bornUnderRoot)) for (const p of treeOf(list, child)) held.set(`${p.pid}@${p.created}`, p);
   return brief([...held.values()]);
 }
 
 /** The processes that may hold the output of the exited root: on Windows those born under it, elsewhere its process group while it has a member. */
-export function findHolders(root, { take = snapshot, groupAlive = (pid) => alive(-pid) } = {}) {
-  if (!onWindows) return groupAlive(root.pid) ? [{ pid: root.pid, group: true }] : [];
+export function findHolders(root, { platform = process.platform, take = snapshot, groupAlive = (pid) => alive(-pid) } = {}) {
+  if (platform !== 'win32') return groupAlive(root.pid) ? [{ pid: root.pid, group: true }] : [];
   return holdersOf(take(), root);
 }
 
-/** Ends the holders: on Windows each found again by pid and creation time with its tree, elsewhere their process group. */
-export function endHolders(holders) {
-  if (!onWindows) {
-    for (const { pid } of holders) {
+const firstLine = (error) => String(error?.message ?? error).split('\n')[0];
+
+/** Ends the holders: on Windows each found again by pid and creation time with its tree, elsewhere their process group; the holders it could not end, each with the reason. */
+export function endHolders(holders, { platform = process.platform, end = endProcesses, signal = process.kill } = {}) {
+  if (platform !== 'win32') {
+    const unended = [];
+    for (const holder of holders) {
       try {
-        process.kill(-pid, 'SIGKILL');
-      } catch {}
+        signal(-holder.pid, 'SIGKILL');
+      } catch (error) {
+        if (error.code !== 'ESRCH') unended.push({ ...holder, reason: firstLine(error) });
+      }
     }
-    return;
+    return unended;
   }
   try {
-    endProcesses(holders);
-  } catch {
-    spawnSync('taskkill', ['/F', ...holders.flatMap(({ pid }) => ['/pid', String(pid)])], { stdio: 'ignore', windowsHide: true });
+    end(holders);
+    return [];
+  } catch (error) {
+    return holders.map((holder) => ({ ...holder, reason: `the processes could not be listed: ${firstLine(error)}` }));
   }
 }
 
-export const holderAlive = (holder) => alive(holder.group ? -holder.pid : holder.pid);
+export const holderAlive = (holder, isAlive = alive) => isAlive(holder.group ? -holder.pid : holder.pid);
 
-/** Ends the holders and waits for them to go; the holders still running at the bound. */
+/** Ends the holders and waits for those it ended to go; `unended`, those it could not end, and `left`, those still running at the bound. */
 export function endAndAwaitHolders(holders, { kill = endHolders, now = Date.now, sleep = realSleep, probe = holderAlive } = {}) {
-  kill(holders);
-  return pollUntilGone(() => holders.filter((holder) => probe(holder)), { now, sleep });
+  const unended = kill(holders);
+  const ended = holders.filter((holder) => !unended.some((u) => u.pid === holder.pid && u.created === holder.created));
+  return { unended, left: pollUntilGone(() => ended.filter((holder) => probe(holder)), { now, sleep }) };
 }

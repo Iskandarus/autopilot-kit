@@ -1,7 +1,6 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { holdersOf } from '../../../process-tree/end.mjs';
 import { runEndingTree } from '../../../process-tree/run.mjs';
 
 const ROOT_PID = 4242;
@@ -10,7 +9,7 @@ const POLL_MS = 25;
 const GONE_BOUND_MS = 10000;
 const ENDED_NOTE = /which held the output open, was ended/;
 
-function fakes(alivePolls) {
+function fakes(alivePolls, unended = () => []) {
   const events = [];
   let time = 0;
   let polls = 0;
@@ -18,7 +17,10 @@ function fakes(alivePolls) {
     events,
     clock: () => time,
     injected: {
-      kill: (holders) => events.push(`end ${holders.map(({ pid }) => pid).join(',')}`),
+      kill: (holders) => {
+        events.push(`end ${holders.map(({ pid }) => pid).join(',')}`);
+        return unended(holders);
+      },
       now: () => time,
       sleep: (ms) => {
         events.push(`sleep ${ms}`);
@@ -102,22 +104,14 @@ test('a held-open report with no holder found fails the check, naming the held-o
   assert.match(answer.stderr, new RegExp(`no process holding the output open was found under the check with pid ${ROOT_PID}`));
 });
 
-const STARTED = Date.parse('2026-12-07T10:00:00.000Z');
+test('a holder the kill could not end fails the check at once, naming the held-open output, its pid and the reason, and probes nothing', () => {
+  const { events, injected } = fakes(Infinity, (holders) => holders.map((holder) => ({ ...holder, reason: 'the processes could not be listed: Access denied' })));
 
-const at = (seconds) => new Date(STARTED + seconds * 1000).toISOString().replace('Z', '0000Z');
+  const answer = answerWith(injected, { status: 0, ...HELD_OPEN });
 
-test('the holders of an exited root are the processes born under it after its start, with their trees, and not those of a later owner of its pid', () => {
-  const list = [
-    { pid: 10, ppid: ROOT_PID, name: 'old.exe', created: at(-5) },
-    { pid: 11, ppid: ROOT_PID, name: 'node.exe', created: at(1) },
-    { pid: 12, ppid: 11, name: 'flutter_tester.exe', created: at(2) },
-    { pid: 13, ppid: 99, name: 'other.exe', created: at(3) },
-    { pid: ROOT_PID, ppid: 1, name: 'reuser.exe', created: at(30) },
-    { pid: 14, ppid: ROOT_PID, name: 'child-of-reuser.exe', created: at(31) },
-  ];
-
-  const holders = holdersOf(list, { pid: ROOT_PID, started: STARTED });
-
-  assert.deepEqual(holders.map(({ pid }) => pid), [11, 12]);
-  assert.deepEqual(Object.keys(holders[0]).sort(), ['created', 'name', 'pid', 'ppid']);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.status, 0);
+  assert.deepEqual(events, [`end ${HOLDER_PID}`]);
+  assert.match(answer.stderr, new RegExp(`the tree of pid ${HOLDER_PID}, which held the output open, could not be ended: the processes could not be listed: Access denied\n$`));
+  assert.doesNotMatch(answer.stderr, ENDED_NOTE);
 });

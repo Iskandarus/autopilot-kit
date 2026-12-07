@@ -36,7 +36,8 @@ const named = (holders) => holders.map(({ pid, group }) => (group ? `process gro
 function endHeldOpen({ heldOpen, ...outcome }, waits) {
   const stderr = outcome.stderr ?? '';
   if (heldOpen.holders.length === 0) return { ...outcome, ok: false, stderr: `${stderr}no process holding the output open was found under the check with pid ${heldOpen.root}, so none was ended\n` };
-  const left = endAndAwaitHolders(heldOpen.holders, waits);
+  const { unended, left } = endAndAwaitHolders(heldOpen.holders, waits);
+  if (unended.length > 0) return { ...outcome, ok: false, stderr: `${stderr}${unended.map((holder) => `the tree of ${named([holder])}, which held the output open, could not be ended: ${holder.reason}\n`).join('')}` };
   if (left.length > 0) return { ...outcome, ok: false, stderr: `${stderr}the output was still held open by ${named(left)} ${GONE_BOUND_MS / 1000} s after its tree was ended\n` };
   return { ...outcome, ok: outcome.status === 0, stderr: `${stderr}the tree of ${named(heldOpen.holders)}, which held the output open, was ended\n` };
 }
