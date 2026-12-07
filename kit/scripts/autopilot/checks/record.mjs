@@ -1,7 +1,7 @@
 // The record of a run of the checks the kit made itself: one file per issue in <git-common-dir>/autopilot/checks/, tied to its log by the log's SHA-256.
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config/active.mjs';
 import { runFolder } from '../run/journal.mjs';
@@ -26,8 +26,13 @@ export function writeRecord(root, record) {
   const path = recordPath(root, record.issue);
   mkdirSync(recordsFolder(root), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`);
-  renameSync(temporary, path);
+  try {
+    writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`);
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
   return path;
 }
 
