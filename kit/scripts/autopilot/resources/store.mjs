@@ -10,8 +10,10 @@ export const STATE_FILE = 'resources-in-use.json';
 export const HISTORY_FILE = 'resources-history.jsonl';
 const LOCK_SUFFIX = '.lock';
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
-const LOCK_WAIT_MS = 15000;
+const LOCK_WAIT_MS = 75000;
 const LOCK_STALE_MS = 10000;
+const LIVE_LOCK_STALE_MS = 60000;
+const NONCE = /^[0-9a-f]{16}$/;
 const RETRY_MS = 3000;
 const UNREADABLE_ATTEMPTS = 5;
 const UNREADABLE_PAUSE_MS = 50;
@@ -43,37 +45,82 @@ export function onWrite(dir, listener) {
   return () => listeners.get(dir)?.delete(listener);
 }
 
-function lockOwnerGone(lock) {
+/** The identity and the state of a lock or a claim: gone when its owner's pid is gone or it outlived its age, null when there is none. */
+function inspectLock(file, now) {
+  let text;
+  let stats;
   try {
-    const { pid } = JSON.parse(readFileSync(lock, 'utf8'));
-    if (Number.isInteger(pid) && !pidAlive(pid)) return true;
-  } catch {}
-  try {
-    return Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS;
+    text = readFileSync(file, 'utf8');
+    stats = statSync(file);
   } catch {
-    return false;
+    return null;
+  }
+  let owner = {};
+  try {
+    owner = JSON.parse(text) ?? {};
+  } catch {}
+  const age = now() - stats.mtimeMs;
+  const gone = Number.isInteger(owner.pid) ? !pidAlive(owner.pid) || age > LIVE_LOCK_STALE_MS : age > LOCK_STALE_MS;
+  const identity = NONCE.test(owner.nonce) ? owner.nonce : `${stats.ino}-${Math.round(stats.mtimeMs)}-${stats.size}`;
+  return { identity, gone };
+}
+
+function createOwned(file, owner) {
+  const fd = openSync(file, 'wx');
+  try {
+    writeSync(fd, JSON.stringify(owner));
+  } finally {
+    closeSync(fd);
   }
 }
 
-function takeLock(lock) {
-  const deadline = Date.now() + LOCK_WAIT_MS;
+/** Removes the gone lock of `identity` when this taker wins its claim and the lock still has that identity; true when it was removed. */
+function removeGoneLock(lock, identity, now) {
+  const claims = [];
+  for (;;) {
+    const claim = `${lock}.${identity}.${claims.length}.claim`;
+    try {
+      createOwned(claim, { pid: process.pid });
+      claims.push(claim);
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST' || !inspectLock(claim, now)?.gone) return false;
+      claims.push(claim);
+    }
+  }
+  let removed = false;
+  try {
+    if (inspectLock(lock, now)?.identity === identity) {
+      unlinkSync(lock);
+      removed = true;
+    }
+  } catch {}
+  for (const claim of removed ? claims : claims.slice(-1)) {
+    try {
+      unlinkSync(claim);
+    } catch {}
+  }
+  return removed;
+}
+
+/** Takes the lock, waiting while another holds it; a gone owner's lock is removed by one taker only. */
+export function takeLock(lock, { now = Date.now, wait = pause, onGone = () => {} } = {}) {
+  const deadline = now() + LOCK_WAIT_MS;
+  const nonce = randomBytes(8).toString('hex');
   for (;;) {
     try {
-      const fd = openSync(lock, 'wx');
-      writeSync(fd, JSON.stringify({ pid: process.pid }));
-      closeSync(fd);
+      createOwned(lock, { pid: process.pid, nonce });
       return;
     } catch (error) {
       if (error.code !== 'EEXIST' && !BUSY.includes(error.code)) throw error;
     }
-    if (lockOwnerGone(lock)) {
-      try {
-        unlinkSync(lock);
-      } catch {}
-      continue;
+    const seen = inspectLock(lock, now);
+    if (seen?.gone) {
+      onGone();
+      if (removeGoneLock(lock, seen.identity, now)) continue;
     }
-    if (Date.now() > deadline) throw new Error(`the lock ${lock} was still held after ${LOCK_WAIT_MS / 1000} s`);
-    pause(jitter());
+    if (now() > deadline) throw new Error(`the lock ${lock} was still held after ${LOCK_WAIT_MS / 1000} s`);
+    wait(jitter());
   }
 }
 

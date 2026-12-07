@@ -40,7 +40,7 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 
 ## The state file
 
-`resources-in-use.json` is one JSON array, one entry per place, changed only by the command: under the lock `resources-in-use.json.lock`, written whole to a temp file beside it and renamed over it, retried while Windows answers `EPERM`. A file that is not a JSON array is never taken for an empty one.
+`resources-in-use.json` is one JSON array, one entry per place, changed only by the command: under the lock `resources-in-use.json.lock`, written whole to a temp file beside it and renamed over it, retried while Windows answers `EPERM`. A file that is not a JSON array is never taken for an empty one. The lock names its owner's pid and a nonce; it is taken over when that pid is gone or the lock is over a minute old (ten seconds when it names no owner), and only by the one taker that creates the claim file `resources-in-use.json.lock.<nonce>.<n>.claim` and still finds the same lock, so two takers of one gone lock never both get in. A claim left by a taker that died is passed by the next number.
 
 | Key | Meaning |
 | --- | --- |
