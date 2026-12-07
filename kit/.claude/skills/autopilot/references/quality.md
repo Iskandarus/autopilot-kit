@@ -97,7 +97,7 @@ An empty result from a source the agent could not read is a failure and is never
 
 An `ask` must make sense to someone who has not followed the run:
 
-- Ask nothing that the decisions files already answer: read the Lead files first, and when `ask` refuses with entries in `decisions`, act on the one that answers the question; add `--decisions-read` only when none does.
+- Ask nothing that the decisions files already answer (the archives in `decisions/archive/<role>.md` are not read at start, only searched by `ask` and grepped when in doubt): read the Lead files first, and when `ask` refuses with entries in `decisions` (an active file or an archive), act on the one that answers the question; add `--decisions-read` only when none does.
 - Open with one or two sentences on the situation, and explain any term.
 - Give each option's consequence in the question text.
 - The recommended option goes first and ends with `(recommended)`; the step refuses the question otherwise and posts nothing.
