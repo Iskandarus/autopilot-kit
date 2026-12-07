@@ -1,5 +1,7 @@
 import { MINUTE, eventsOf, readState, request, setup } from '../support.mjs';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../../../resources/resources.mjs';
 
@@ -59,3 +61,15 @@ for (const [name, extra] of [['a shared cpu place', { exclusive: false }], ['an 
     assert.equal(eventsOf(dir, held.key).at(-1).outcome, 'stale');
   });
 }
+
+test('TC-one-attempt-04 a keyless exclusive cpu entry written by hand with a live pid is held 1 min past its until and dropped 16 min past it', async () => {
+  const { dir, clock, queue } = setup();
+  const until = new Date(clock.now() + 30 * MINUTE).toISOString();
+  writeFileSync(join(dir, 'resources-in-use.json'), JSON.stringify([{ resource: 'cpu', exclusive: true, holder: 'hand', agent: 'core', project: 'kit', what: 'hand run', minutes: 30, pid: process.pid, until }]));
+  await clock.sleep(31 * MINUTE);
+  queue.evaluate();
+  assert.deepEqual(readState(dir).map((place) => place.holder), ['hand']);
+  await clock.sleep(15 * MINUTE);
+  queue.evaluate();
+  assert.deepEqual(readState(dir).map((place) => place.holder), []);
+});
