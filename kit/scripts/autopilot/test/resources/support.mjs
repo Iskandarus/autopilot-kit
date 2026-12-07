@@ -11,10 +11,10 @@ export const MINUTE = 60 * 1000;
 export const queueFolder = () => mkdtempSync(join(TEMP, 'resources-'));
 
 /** A queue on a fresh temp folder, on the fake clock, with no file watch; a pid is alive unless it is in `dead`. */
-export function setup({ clock = fakeClock(), sleep = clock.sleep } = {}) {
+export function setup({ clock = fakeClock(), sleep = clock.sleep, oneAttempt } = {}) {
   const dir = queueFolder();
   const dead = new Set();
-  const queue = openQueue({ dir, now: clock.now, sleep, alive: (pid) => !dead.has(pid), watch: null });
+  const queue = openQueue({ dir, now: clock.now, sleep, alive: (pid) => !dead.has(pid), watch: null, ...(oneAttempt ? { oneAttempt } : {}) });
   return { dir, clock, dead, queue };
 }
 

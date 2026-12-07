@@ -2,12 +2,17 @@
 
 export const SHAREABLE = ['cpu'];
 export const STALE_MS = 15 * 60 * 1000;
+export const ONE_ATTEMPT = ['cpu'];
+export const RETRY_WINDOW_MS = 60 * 60 * 1000;
 export const OUTCOMES = ['done', 'failed', 'stopped', 'stale'];
 
 /** Whether a place on `resource` is exclusive whatever it asked: every resource but the processor is. */
 export const exclusiveOn = (resource, asked) => !SHAREABLE.includes(resource) || asked !== false;
 
 const exclusive = (entry) => exclusiveOn(entry.resource, entry.exclusive === true);
+
+/** Whether `entry` is an exclusive place on a resource of `oneAttempt`: it covers one run of one command. */
+export const oneAttemptPlace = (entry, oneAttempt = ONE_ATTEMPT) => oneAttempt.includes(entry.resource) && exclusive(entry);
 
 /** An entry with no `state`, written by hand, counts as holding. */
 export const holding = (entry) => entry.state !== 'waiting';
@@ -21,14 +26,24 @@ const time = (iso) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** A place is stale when a pid it names is gone, or its expected end passed more than 15 min ago and its last heartbeat is older than that. */
-export function isStale(entry, now, alive) {
+/** A place is stale when a pid it names is gone, or its expected end passed more than 15 min ago and its last heartbeat is older than that; a holding one-attempt place made by the command has no such grace. */
+export function isStale(entry, now, alive, oneAttempt = ONE_ATTEMPT) {
   const pids = holding(entry) ? [entry.pid] : [entry.pid, entry.waiterPid];
   if (pids.some((pid) => livePid(pid) && !alive(pid))) return true;
   const until = time(entry.until);
-  if (until === null || now - until <= STALE_MS) return false;
+  if (until === null) return false;
+  if (holding(entry) && entry.key && oneAttemptPlace(entry, oneAttempt)) return now > until;
+  if (now - until <= STALE_MS) return false;
   const beat = time(entry.heartbeatAt);
   return beat === null || now - beat > STALE_MS;
+}
+
+/** The key of the failed place that a join of `holder` on `resource` for `what` at `now` retries, from the history `lines`, or null. */
+export function retryOf(lines, { resource, holder, what }, now) {
+  const last = lines.findLast((line) => line.event === 'ended' && line.resource === resource && line.holder === holder && line.what === what);
+  if (!last || last.outcome !== 'failed') return null;
+  const at = time(last.at);
+  return at !== null && now - at < RETRY_WINDOW_MS ? last.key : null;
 }
 
 /** The waiting places to let in, in order: a shared one while no exclusive one holds or waits before it, an exclusive one when nothing holds or waits before it. */

@@ -29,7 +29,7 @@ const PAST_END = [
 
 for (const { name, pastMs, heartbeatAgoMs, kept } of PAST_END) {
   test(`TC-resource-queue-04 a holder with a live pid whose expected end ${name}`, async () => {
-    const { dir, clock, queue } = setup();
+    const { dir, clock, queue } = setup({ oneAttempt: [] });
     const a = await queue.join(request('A', { pid: 2003, minutes: 1 }));
     const endsAt = Date.parse(a.until);
     if (heartbeatAgoMs === null) await clock.sleep(endsAt + pastMs - clock.now());

@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { watch as watchFolder } from 'node:fs';
 import { alive as pidAlive } from '../process-tree/end.mjs';
-import { OUTCOMES, admissible, exclusiveOn, holding, isStale, keyOf, standings } from './rules.mjs';
+import { ONE_ATTEMPT, OUTCOMES, admissible, exclusiveOn, holding, isStale, keyOf, oneAttemptPlace, retryOf, standings } from './rules.mjs';
 import { STATE_FILE, onWrite, openStore, resourcesDir } from './store.mjs';
 
 export const POLL_MS = 30 * 1000;
@@ -41,7 +41,7 @@ const abortError = (signal) => signal.reason ?? new DOMException('This operation
 const minutesOf = (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_MINUTES);
 
 /** The queue on the state and history files of `dir`, on the given clock and pid probe; `watch(dir, onChange)` returns a closable watch, or is null for none. */
-export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS } = {}) {
+export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, oneAttempt = ONE_ATTEMPT } = {}) {
   const store = openStore(dir);
   const iso = (ms) => new Date(ms).toISOString();
 
@@ -58,7 +58,7 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
   function settle(entries, lines) {
     const at = now();
     const kept = entries.filter((entry) => {
-      if (!isStale(entry, at, alive)) return true;
+      if (!isStale(entry, at, alive, oneAttempt)) return true;
       lines.push(line('ended', entry, { outcome: 'stale' }));
       return false;
     });
@@ -105,7 +105,8 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
       key: [request.resource, request.holder, joinedAt, request.pid ?? '', nonce].join('|'),
     };
     const after = transact((entries, lines) => {
-      lines.push(line('joined', place));
+      const retried = retryOf(store.history(), place, at);
+      lines.push(line('joined', place, retried ? { retryOf: retried } : {}));
       return [...entries, place];
     });
     return find(after, place.key) ?? place;
@@ -179,6 +180,7 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
   return {
     dir,
     now,
+    oneAttempt: (request) => oneAttemptPlace({ resource: request.resource, exclusive: exclusiveOn(request.resource, request.exclusive) === true }, oneAttempt),
     sleep,
     enqueue,
     wait,
