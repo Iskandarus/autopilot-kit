@@ -63,7 +63,7 @@ test('TC-resource-queue-06 run stopped while its command has a grandchild ends t
   writeFileSync(join(folder, 'tree.js'), TREE);
   const stop = new AbortController();
   const place = { resource: 'cpu', exclusive: true, holder: 'stopper', what: 'a tree', minutes: 10 };
-  const running = runQueued({ place, command: 'node', args: ['tree.js'], cwd: folder, stdio: 'ignore' }, { queue, now: clock.now, sleep: clock.sleep, signal: stop.signal, heartbeatMs: MINUTE });
+  const running = runQueued({ place, command: 'node', args: ['tree.js'], cwd: folder, stdio: 'ignore' }, { queue, signal: stop.signal, heartbeatMs: MINUTE });
   const pidFile = join(folder, 'grandchild.pid');
   await realUntil(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0, 'the grandchild start');
   const grandchild = Number(readFileSync(pidFile, 'utf8'));
