@@ -14,6 +14,7 @@ import { resourcesDir } from './store.mjs';
 const VALUED = ['holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd'];
 const FLAGS = ['exclusive', 'shared', 'json', 'below-normal'];
 const USAGE = 2;
+const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
 
 class UsageError extends Error {}
 
@@ -103,7 +104,7 @@ async function dispatch(command, options, queue, { env, out, signal, launch }) {
   }
   if (command === 'leave' || command === 'release' || command === 'heartbeat') {
     const outcome = options.outcome ?? 'done';
-    if (command === 'release' && !OUTCOMES.includes(outcome)) throw new UsageError(`--outcome is one of ${OUTCOMES.join(', ')}`);
+    if (command === 'release' && !RELEASED.includes(outcome)) throw new UsageError(`--outcome is one of ${RELEASED.join(', ')}`);
     const keys = keysOf(queue, options);
     const minutes = number(options.minutes, 'minutes');
     const done = keys.filter((key) => (command === 'leave' ? queue.leave(key) : command === 'release' ? queue.release(key, outcome) : queue.heartbeat(key, { minutes })));
