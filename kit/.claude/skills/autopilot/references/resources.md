@@ -1,0 +1,70 @@
+# The shared resources of the machine
+
+Every session and agent on one machine takes its turn on a shared resource through one command of the kit, in a live queue: it joins at the end of the resource's queue and is let in when its turn comes. Nobody edits the state file by hand or polls it.
+
+The command is `scripts/autopilot/resources/resources.mjs` of any project that has the kit installed; from another folder, give its absolute path. Both files live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set.
+
+## Resources
+
+- `cpu` - the processor, for a heavy run: a full test suite, an analyze of a whole project, a build, an emulator boot. It is the one resource a place can share.
+- A device by its serial (`emulator-5554`, a phone), a port (`port:8080`), `mouse-keyboard` for a drive that clicks and types into desktop windows, and anything else two sessions must not use at once, named plainly. These are always exclusive: a place that asks to share one is stored exclusive.
+
+## The command
+
+```
+node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--below-normal] [--cwd <folder>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs join <resource> [--shared] --holder <session> --agent "<role task>" --project <name> --what "<what>" --minutes <expected> [--pid <pid>]
+node scripts/autopilot/resources/resources.mjs heartbeat --key <key> [--minutes <n>]
+node scripts/autopilot/resources/resources.mjs release --key <key> [--outcome done|failed|stopped]
+node scripts/autopilot/resources/resources.mjs leave --key <key>
+node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resource>]
+```
+
+- `run` is the usual way. It joins, runs the command when let in, moves the expected end of its place forward every minute while the command runs, and releases the place whatever the end: outcome `done` on exit code 0, `failed` on any other, `stopped` when it is stopped. It exits with the command's code, 130 when stopped. The command starts with its arguments unchanged: a program directly with no shell, a batch file on Windows through cmd with every argument quoted for it.
+- `--below-normal` starts the command at below-normal priority, so a long run gives way while the owner works; without it the priority is left as it is.
+- Stopping `run` (Ctrl+C, SIGINT, SIGTERM, SIGHUP, SIGBREAK) ends the command's whole process tree and releases the place as `stopped`. A process killed outright on Windows cannot release: its place is dropped as stale once its pid is gone, and the tree of its command is not ended.
+- `join` waits for the turn and prints the place as JSON, with its `key`; it exits 130 when stopped while waiting, and then gives the place up. A session that holds through `join` names the place by `--key` in `heartbeat`, `release` and `leave`, or by `--holder` and `--resource` together, and either passes `--pid` of a process that lives as long as the use or sends `heartbeat --minutes <n>` at least every 15 minutes.
+- Run a `join` that may wait long in the background: a shell call that times out kills the waiting process, and a waiter whose process is gone loses its place.
+- `leave` gives a place up before its turn, outcome `stopped`; `release` ends a use; both let in the places behind it.
+- `list` shows every place in order per resource: the holders first, then each waiter with its position and an estimate of its wait from the expected ends before it.
+- The holder is the session name others message; without `--holder` it is `AUTOPILOT_RESOURCES_HOLDER` or `unnamed`. Without `--minutes` the expected use is 30 minutes. Without `--shared` a place is exclusive.
+
+## The queue rules
+
+- First come, first served per resource: the order of the queue is the order of the places in the state file, and nobody overtakes.
+- A shared place is let in with the shared places around it while no exclusive place holds or waits before it.
+- An exclusive place is let in when nothing holds the resource and nothing waits before it.
+- An entry with no `state`, written by hand by a session that has not moved to the command yet, counts as holding.
+- A place is stale, and dropped with outcome `stale`, when a pid it names is gone (for a waiting place also the pid of the process that waits), or when its expected end passed more than 15 minutes ago and its last heartbeat is older than 15 minutes. The same rule drops a stale hand-written entry.
+- Whoever changes the state drops the stale places and lets in every place whose turn came; a waiting process learns it from a watch of the state file and at most once per 30 s otherwise. A waiting process keeps its place alive itself.
+
+## The state file
+
+`resources-in-use.json` is one JSON array, one entry per place, changed only by the command: under the lock `resources-in-use.json.lock`, written whole to a temp file beside it and renamed over it, retried while Windows answers `EPERM`. A file that is not a JSON array is never taken for an empty one. The lock names its owner's pid and a nonce; it is taken over when that pid is gone or the lock is over a minute old (ten seconds when it names no owner), and only by the one taker that creates the claim file `resources-in-use.json.lock.<nonce>.<n>.claim` and still finds the same lock, so two takers of one gone lock never both get in. A claim left by a taker that died is passed by the next number.
+
+| Key | Meaning |
+| --- | --- |
+| `resource` | `cpu`, a device serial, `port:<n>`, `mouse-keyboard` or another name |
+| `exclusive` | whether the place holds the resource alone |
+| `holder`, `agent`, `project`, `what` | who holds or waits and for what |
+| `pid` | the process that lives as long as the use, when given; `run` gives its own |
+| `since` | when the place joined while it waits, when it was let in once it holds |
+| `until` | the expected end, ISO time |
+| `state` | `waiting` or `holding`; absent in a hand-written entry, which counts as holding |
+| `joinedAt` | when the place joined |
+| `heartbeatAt` | the last sign of life |
+| `minutes` | the expected minutes of the use |
+| `waiterPid` | the process that waits, while the place waits |
+| `key` | the place's own key, `<resource>\|<holder>\|<joinedAt>\|<pid>\|<nonce>` |
+
+A place may carry more keys; a reader keeps the ones it does not know.
+
+## The history file
+
+`resources-history.jsonl` gets one JSON line per event, appended under the same lock:
+
+- `joined` when a place joins the queue,
+- `admitted` when it is let in,
+- `ended` when it ends, with `outcome`: `done`, `failed`, `stopped` or `stale`.
+
+Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.
