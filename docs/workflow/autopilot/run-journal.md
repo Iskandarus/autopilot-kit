@@ -32,6 +32,10 @@ An edit of the journal never takes a request of its own: it is chained onto the 
 
 The files of `decisions/` are `common.md` and `lead.md`. Every agent reads `common.md` and its own files as its first step; the Lead reads `common.md` and `lead.md` after `start` and before every question. `node scripts/autopilot/skill.mjs decide '<text>' --for <files>` adds an entry; each file holds at most 40 entries and 4096 bytes.
 
+When a new entry does not fit, `decide` makes room by itself: it moves the fewest oldest entries, the ones at the top of the file, to `decisions/archive/<role>.md` and then adds the new one. The archive is append only; each move appends a `## Moved YYYY-MM-DD` line and the moved entries as they were. Nothing is deleted, and the owner is not told when entries move; the Lead notes the move in the journal's This session.
+
+Archives are not read at start, so the active files stay short. `ask` searches the archives like the active files. An agent in doubt about an earlier decision greps the archive of its role, `decisions/archive/<role>.md`, as well as its active files.
+
 ## The events and the report
 
 The Lead writes its judgments with `node scripts/autopilot/skill.mjs log <event> '<json>'`, chained onto a command it runs anyway; the steps write the events they know themselves. When a run is over, `/analyze-autopilot` reads the sessions of the run or of a period from the service (`GET /api/sessions`) and judges them.

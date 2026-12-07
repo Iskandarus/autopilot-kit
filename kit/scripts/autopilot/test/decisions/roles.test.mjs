@@ -34,53 +34,44 @@ test('TC-decisions-per-role-01 decide writes the entry into each named file and 
   assert.equal(read('common'), '- x\n');
 });
 
-test('TC-decisions-per-role-02 a decide over several files is all or nothing, names the full file and its oldest entries, and refuses an unknown role', async () => {
+test('TC-decisions-per-role-02 a decide over several files is all or nothing, makes room in a full file by archiving, and refuses an unknown role', async () => {
   run = await startedRun();
   writeFileSync(fileOf('qa'), entries(40));
   writeFileSync(fileOf('app'), '- only\n');
   const files = () => ROLES.map(read);
   const before = files();
 
-  const full = await steps.decide(run.context, ['new', '--for', 'qa,app']);
-
-  assert.equal(full.ok, false);
-  assert.deepEqual(full.oldest, ['entry 1']);
-  assert.equal(full.entry, 'new');
-  assert.match(full.reason, /qa\.md/);
-  assert.deepEqual(files(), before);
-
-  const refusedWithoutDesign = await steps.decide(run.context, ['new', '--for', 'design,qa']);
-
-  assert.equal(refusedWithoutDesign.ok, false);
-  assert.equal(existsSync(fileOf('design')), false);
-
-  writeFileSync(fileOf('qa'), `- ${'a'.repeat(2000)}\n- ${'b'.repeat(1000)}\n- ${'c'.repeat(1000)}\n`);
-  const bySize = await steps.decide(run.context, ['n'.repeat(197), '--for', 'app,qa']);
-  assert.equal(bySize.ok, false);
-  assert.deepEqual(bySize.oldest, ['a'.repeat(100)]);
-
-  const huge = await steps.decide(run.context, ['z'.repeat(5 * 1024), '--for', 'qa,app']);
-  assert.equal(huge.ok, false);
-  assert.equal(read('app'), '- only\n');
-
-  const unknown = await steps.decide(run.context, ['text', '--for', 'nobody']);
+  const unknown = await steps.decide(run.context, ['text', '--for', 'qa,nobody']);
   assert.equal(unknown.ok, false);
   for (const role of ROLES) assert.match(unknown.reason, new RegExp(role));
-  assert.equal(read('app'), '- only\n');
-  assert.equal(read('common'), before[0]);
+  assert.deepEqual(files(), before);
+
+  const huge = await steps.decide(run.context, ['z'.repeat(5 * 1024), '--for', 'design,qa,app']);
+  assert.equal(huge.ok, false);
+  assert.equal(existsSync(fileOf('design')), false);
+  assert.deepEqual(files(), before);
+
+  const full = await steps.decide(run.context, ['new', '--for', 'qa,app']);
+  assert.equal(full.ok, true);
+  assert.deepEqual(full.archived.map(({ role, entries: moved }) => ({ role, moved })), [{ role: 'qa', moved: ['entry 1'] }]);
+  assert.equal(read('app'), '- only\n- new\n');
 });
 
-test('TC-decisions-per-role-02 each file takes the 40th entry and the 4096th byte, and refuses one more', async () => {
+test('TC-decisions-per-role-02 each file takes the 40th entry and the 4096th byte, and archives the oldest for one more', async () => {
   run = await startedRun();
   writeFileSync(fileOf('qa'), entries(39));
   assert.equal((await steps.decide(run.context, ['40th', '--for', 'qa'])).ok, true);
-  assert.equal((await steps.decide(run.context, ['41st', '--for', 'qa'])).ok, false);
+  const forty1 = await steps.decide(run.context, ['41st', '--for', 'qa']);
+  assert.equal(forty1.ok, true);
+  assert.deepEqual(forty1.archived[0].entries, ['entry 1']);
 
   const room = 4096 - Buffer.byteLength('- first\n') - Buffer.byteLength('- \n');
   writeFileSync(fileOf('design'), '- first\n');
-  assert.equal((await steps.decide(run.context, ['y'.repeat(room + 1), '--for', 'design'])).ok, false);
   assert.equal((await steps.decide(run.context, ['y'.repeat(room), '--for', 'design'])).ok, true);
   assert.equal(Buffer.byteLength(read('design')), 4096);
+  writeFileSync(fileOf('design'), '- first\n');
+  const over = await steps.decide(run.context, ['y'.repeat(room + 1), '--for', 'design']);
+  assert.deepEqual(over.archived[0].entries, ['first']);
 });
 
 test('TC-decisions-per-role-03 start lists the files the Lead reads, both exist, and a second start leaves them byte for byte', async () => {
