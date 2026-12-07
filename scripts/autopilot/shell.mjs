@@ -42,6 +42,9 @@ export function run(command, args, options = {}) {
   return runner(command, args, command === 'gh' ? { ...options, env: ghEnvironment(options.env) } : options);
 }
 
+/** The last line of a command's output, at most 300 characters, for a reason. */
+export const lastLine = (result) => (result.stderr || result.stdout).trim().split('\n').at(-1).slice(0, 300);
+
 export function must(command, args, options = {}) {
   const result = run(command, args, options);
   if (!result.ok) {

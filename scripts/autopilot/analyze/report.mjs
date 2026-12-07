@@ -1,11 +1,7 @@
-// Renders the metrics of a run as a self-contained Russian HTML page, a Markdown report and the caption the owner reads in the bot.
+// Renders the metrics of a run as a Markdown report.
 
-import { text } from '../service/texts.mjs';
-import { UNASSIGNED } from './attribute/attribute.mjs';
-import { buildPage } from './html/page.mjs';
-import { reportsFiveHour, weekOnly } from './limits.mjs';
+import { weekOnly } from './limits.mjs';
 
-export const CAPTION_LIMIT = 1024;
 const COMPARISON = 'API-equivalent cost (comparison only, not the subscription price)';
 
 const dollars = (cost) => (cost === null ? 'unpriced' : `$${cost.toFixed(4)}`);
@@ -114,39 +110,4 @@ export function markdownReport(metrics) {
     return `## ${title}\n\n${line(head)}\n${line(head.map(() => '---'))}\n${rows.map(line).join('\n')}\n`;
   });
   return `# Autopilot run ${metrics.run}\n\n${list}\n\n${remarks}${grids.join('\n')}`;
-}
-
-export const htmlReport = (metrics, { titles = {} } = {}) => buildPage(metrics, { titles, tables: tables(metrics) });
-
-function limitsText(metrics) {
-  if (!limitsKnown(metrics)) return text('captionLimitsUnknown');
-  const figure = (value) => (value === null ? text('captionUnknownValue') : `${value}%`);
-  if (!reportsFiveHour(metrics) && metrics.limit7d !== null) return text('captionLimitsWeek', { week: figure(metrics.limit7d) });
-  return text('captionLimits', { five: figure(metrics.limit5h), week: figure(metrics.limit7d) });
-}
-
-function taskLine(key, task, metrics) {
-  if (reportsFiveHour(metrics) && task.share5h !== null) return text('captionTask5h', { key, share: task.share5h });
-  if (metrics.limit7d !== null && (task.share7d ?? null) !== null) return text('captionTask7d', { key, share: task.share7d });
-  return text('captionTaskRun', { key, share: Math.round((task.runShare ?? 0) * 100) });
-}
-
-export function caption(metrics, opening = [], sessionTasks = undefined) {
-  const unpriced = metrics.unpriced.length > 0 ? text('captionUnpriced') : '';
-  const runHead = text(opening.length > 0 ? 'captionRunHead' : 'captionHead', { run: metrics.run, handed: metrics.handed, merged: metrics.merged, limits: limitsText(metrics), lead: percent(metrics.leadShare), unpriced });
-  const head = [...opening, runHead].join('\n');
-  const lines = (sessionTasks ?? Object.entries(metrics.tasks).sort(bySize))
-    .filter(([key]) => key !== UNASSIGNED)
-    .map(([key, task]) => taskLine(key, task, metrics));
-  const kept = [];
-  let length = head.length;
-  for (const line of lines) {
-    const more = lines.length - kept.length - 1;
-    const reserve = more > 0 ? `\n${text('captionMore', { count: more })}`.length : 0;
-    if (length + 1 + line.length + reserve > CAPTION_LIMIT) break;
-    kept.push(line);
-    length += 1 + line.length;
-  }
-  const left = lines.length - kept.length;
-  return [head, ...kept, ...(left > 0 ? [text('captionMore', { count: left })] : [])].join('\n');
 }
