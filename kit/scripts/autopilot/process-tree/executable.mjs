@@ -30,6 +30,9 @@ function firstHit(command, { env, cwd }) {
   return null;
 }
 
+/** The full path of the file cmd would run for `command`: a program, a batch file or a script; null when none is found. */
+export const findCommand = (command, { env = process.env, cwd = process.cwd() } = {}) => firstHit(command, { env, cwd });
+
 /** The full path of the `.exe` that cmd would run for `command`, or null when the shell has to run it: a shim, a built-in, nothing found, or an argument cmd would read differently. */
 export function findExecutable(command, { args = [], env = process.env, cwd = process.cwd() } = {}) {
   if (args.some((arg) => NEEDS_SHELL.test(arg) || arg === '')) return null;
