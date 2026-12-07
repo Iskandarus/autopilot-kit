@@ -4,8 +4,10 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSyn
 import { basename, dirname, join, resolve } from 'node:path';
 import { config } from '../config/active.mjs';
 import { parsePattern } from '../config/patterns.mjs';
-import { git, run } from '../shell.mjs';
+import { git, lastLine, run } from '../shell.mjs';
 import { pathKey, worktreesDir, worktreesFolder } from './worktrees/folder.mjs';
+import { clearGoneRecords } from './worktrees/gone.mjs';
+import { ownershipRefusal, reopenRefusal } from './worktrees/ownership.mjs';
 import { branchRecord, isRegistered, worktreeRecords } from './worktrees/records.mjs';
 
 const SCRATCH_LINE = '.scratch/';
@@ -59,7 +61,9 @@ function excludeScratch(path) {
   appendFileSync(file, `${gap}${SCRATCH_LINE}\n`);
 }
 
-function reopen(root, path) {
+function reopen(root, records, path, branch) {
+  const refused = reopenRefusal(root, records, path, branch);
+  if (refused) return { reason: refused };
   copyUntracked(root, path);
   excludeScratch(path);
   return { path, created: false };
@@ -73,19 +77,21 @@ function readRecords(root) {
   }
 }
 
-/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused or holds a folder git does not register. */
+/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused, holds a folder git does not register, or is not the branch's own worktree of this project; the branch's own records whose folder is gone are removed first, and a locked one or another's record at the path is refused. */
 export function openWorktree(root, branch) {
   const folder = worktreesFolder(root);
   if (folder.reason) return { reason: folder.reason };
   const { records, reason } = readRecords(root);
   if (reason) return { reason };
   const registered = branchRecord(records, root, branch);
-  if (registered) return reopen(root, registered.path);
+  if (registered) return reopen(root, records, registered.path, branch);
   const path = join(folder.dir, folderName(branch));
   if (existsSync(path)) {
     if (!isRegistered(records, path)) return { reason: `${path} exists, and git of this project names no worktree there; begin left it as it is.` };
-    return reopen(root, path);
+    return reopen(root, records, path, branch);
   }
+  const blocked = clearGoneRecords(root, records, path, branch);
+  if (blocked) return { reason: blocked };
   mkdirSync(folder.dir, { recursive: true });
   git(['fetch', 'origin'], root);
   if (refExists(root, `refs/heads/${branch}`)) git(['worktree', 'add', path, branch], root);
@@ -100,8 +106,6 @@ export function openWorktree(root, branch) {
 }
 
 const REMOVE_OPTIONS = { recursive: true, force: true, maxRetries: 3 };
-
-const lastLine = (result) => (result.stderr || result.stdout).trim().split('\n').at(-1).slice(0, 300);
 
 function unlinkGitFile(path) {
   const link = join(path, '.git');
@@ -121,8 +125,6 @@ function removeLeftovers(path, remove) {
   }
 }
 
-const foreign = (records, path) => existsSync(join(path, '.git')) && !isRegistered(records, path);
-
 function removeFolder(root, records, path, dir, remove) {
   if (!existsSync(path)) return null;
   const ours = inFolder(path, dir);
@@ -132,7 +134,7 @@ function removeFolder(root, records, path, dir, remove) {
   return existsSync(path) ? { path, reason: reason ?? 'the folder is still there' } : null;
 }
 
-/** Removes the task's notes, then its worktree, whatever git leaves of a folder in the worktree folder, and its branch; names the folder and the reason when it still exists; a locked worktree is left alone with the reason `locked`, a folder with a `.git` that git of this project does not register is left as it is, and a refused worktree folder removes nothing. */
+/** Removes the task's notes, then its worktree, whatever git leaves of a folder in the worktree folder, and its branch; names the folder and the reason when it still exists; a locked worktree is left alone with the reason `locked`, a folder that holds a `.git` and is not the branch's own worktree of this project is left as it is with the reason, and a refused worktree folder removes nothing. */
 export function closeWorktree(root, branch, remove = rmSync) {
   const folder = worktreesFolder(root);
   const { records, reason: unread } = readRecords(root);
@@ -140,7 +142,8 @@ export function closeWorktree(root, branch, remove = rmSync) {
   if (unread) return { path: join(folder.dir, folderName(branch)), reason: 'git worktree list failed' };
   const path = branchRecord(records, root, branch)?.path ?? join(folder.dir, folderName(branch));
   if (records.some((record) => record.key === pathKey(path) && record.locked)) return { path, reason: 'locked' };
-  const stuck = foreign(records, path) ? { path, reason: `${path} holds a .git, and git of this project names no worktree there; the close left it as it is.` } : removeFolder(root, records, path, folder.dir, remove);
+  const refused = ownershipRefusal(root, records, path, branch);
+  const stuck = refused ? { path, reason: refused } : removeFolder(root, records, path, folder.dir, remove);
   run('git', ['worktree', 'prune'], { cwd: root });
   run('git', ['branch', '-D', branch], { cwd: root });
   return stuck;

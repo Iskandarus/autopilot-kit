@@ -8,13 +8,6 @@ const absent = (value) => value === null || value === undefined;
 
 export const weekOnly = (fiveHour, week) => absent(fiveHour) && !absent(week);
 
-/** A run can span a change of plan, so a 5-hour figure counts only while the latest sample still carries one. */
-export function reportsFiveHour({ limit5h, limitSamples = [] }) {
-  if (absent(limit5h)) return false;
-  const latest = limitSamples.at(-1);
-  return latest === undefined || !absent(latest.used5h);
-}
-
 function riseOf(samples) {
   if (samples.length < MIN_SAMPLES) return null;
   let total = 0;

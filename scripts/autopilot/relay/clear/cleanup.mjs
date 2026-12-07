@@ -26,9 +26,9 @@ function lastJson(text) {
   return null;
 }
 
-export function runAnalyzer([command, ...args], journal, cwd, session) {
+export function runAnalyzer([command, ...args], journal, cwd, session, startedAt) {
   return new Promise((resolve) => {
-    const child = spawn(command, [...args, journal, '--send', ...(session ? ['--session', session] : [])], { cwd, windowsHide: true });
+    const child = spawn(command, [...args, journal, '--send', ...(session ? ['--session', session] : []), ...(startedAt ? ['--started-at', startedAt] : [])], { cwd, windowsHide: true });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
@@ -47,8 +47,8 @@ export function runAnalyzer([command, ...args], journal, cwd, session) {
   });
 }
 
-export async function reportAndClear({ root, analyzer }, journal, session) {
-  const report = await runAnalyzer(analyzer, journal, root, session);
+export async function reportAndClear({ root, analyzer }, journal, session, startedAt) {
+  const report = await runAnalyzer(analyzer, journal, root, session, startedAt);
   if (!report.ok) return { ok: false, cleared: false, kind: REPORT_FAILED, reason: report.reason };
   const cleared = clearSession(mainFolderOf(root), session);
   if (!cleared.ok) return { ok: false, cleared: false, kind: CLEANUP_REFUSED, reason: cleared.reason };

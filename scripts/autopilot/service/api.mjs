@@ -9,16 +9,19 @@ import { request as httpsRequest } from 'node:https';
 import { basename } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { config } from '../config/active.mjs';
+import { realClock } from './clock.mjs';
 
 export const LONG_POLL_SECONDS = 50;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
 const EVENT_PAGE = 100;
 const FILE_TIMEOUT_MS = 60 * 60 * 1000;
+const SESSION_TIMEOUT_MS = 60 * 1000;
 
 export class ServiceError extends Error {
-  constructor(message, status) {
+  constructor(message, status, detail = undefined) {
     super(message);
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -109,7 +112,7 @@ async function addedOrThere(request) {
   }
 }
 
-export function connect({ url = '', token = '', urlVariable = config().service.urlVariable, tokenVariable = config().service.tokenVariable }) {
+export function connect({ url = '', token = '', urlVariable = config().service.urlVariable, tokenVariable = config().service.tokenVariable, clock = realClock }) {
   const base = url.trim().replace(/\/+$/, '');
   const configured = base !== '' && token !== '';
   const unset = [...(base ? [] : [urlVariable]), ...(token ? [] : [tokenVariable])];
@@ -118,20 +121,27 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     if (!base || !token) throw new ServiceError(`${unset.join(' or ')} is not set.`, 0);
     const headers = { authorization: `Bearer ${token}` };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    let response;
+    const timeout = new AbortController();
+    const timer = new AbortController();
+    clock.sleep(timeoutMs, timer.signal).then(() => timeout.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')), () => {});
     try {
-      response = await fetch(`${base}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      throw new ServiceError(`The service at ${base} does not answer: ${error.cause?.code ?? error.name}`, 0);
+      let response;
+      try {
+        response = await fetch(`${base}${path}`, {
+          method,
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
+        });
+      } catch (error) {
+        throw new ServiceError(`The service at ${base} does not answer: ${error.cause?.code ?? error.name}`, 0);
+      }
+      const data = parsed(await response.text());
+      if (!response.ok) throw new ServiceError(`${method} ${path.split('?')[0]} answered ${response.status}: ${describe(data)}`, response.status, Array.isArray(data?.detail) ? data.detail : undefined);
+      return data;
+    } finally {
+      timer.abort();
     }
-    const data = parsed(await response.text());
-    if (!response.ok) throw new ServiceError(`${method} ${path.split('?')[0]} answered ${response.status}: ${describe(data)}`, response.status);
-    return data;
   }
 
   async function events({ after = 0, wait = 0, limit = EVENT_PAGE, signal } = {}) {
@@ -182,33 +192,24 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     return 'sent';
   }
 
-  async function sendReport(path, fields) {
-    const { size } = await stat(path);
-    const name = basename(path);
-    const form = formFrame(name, fields);
-    const headers = { authorization: `Bearer ${token}`, 'content-type': form.type, 'content-length': form.head.length + size + form.tail.length };
-    let answer;
-    try {
-      answer = await postStream(`${base}/api/reports`, headers, formBody(form, path));
-    } catch (error) {
-      throw new ServiceError(`The service at ${base} did not take ${name}: ${error.code ?? error.name}`, 0);
-    }
-    if (answer.status !== 201) throw new ServiceError(`POST /api/reports answered ${answer.status}: ${describe(parsed(answer.text))}`, answer.status);
-    return parsed(answer.text);
-  }
-
   return {
     url: base,
     configured,
     unset,
     tokenVariable,
+    clock,
     health: ({ timeoutMs } = {}) => call('GET', '/health', { timeoutMs }),
     cards: async () => (await call('GET', '/api/cards')).cards,
     postCard: (card) => call('POST', '/api/cards', { body: card }),
     postQuestion: (question) => call('POST', '/api/questions', { body: question }),
     notify,
     sendFile,
-    sendReport,
+    sessionSchema: () => call('GET', '/api/sessions/schema'),
+    postSession: (body) => call('POST', '/api/sessions', { body, timeoutMs: SESSION_TIMEOUT_MS }),
+    sessions: ({ from, to } = {}) => {
+      const query = new URLSearchParams(Object.entries({ from, to }).filter(([, value]) => value !== undefined)).toString();
+      return call('GET', `/api/sessions${query ? `?${query}` : ''}`, { timeoutMs: SESSION_TIMEOUT_MS });
+    },
     events,
     pendingEvents,
     ack: (id) => call('POST', `/api/events/${id}/ack`),

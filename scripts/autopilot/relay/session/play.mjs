@@ -51,6 +51,6 @@ export async function playSession(context, { number, previous, feed, maskSecrets
   const handedOver = handedOverBy(journal, session.id, session.closing);
   context.log({ event: 'session', session: session.id, code: session.code, closing: session.closing, handedOver, cut: typeof session.why === 'string' ? maskSecrets(session.why) : session.why, limitHit: session.limitHit, window: session.window, minutes });
   if (!session.cut) noteMissingHandoff(journal, session.id, session.closing);
-  const cleared = await reportAndClear(context, journal, session.id);
+  const cleared = await reportAndClear(context, journal, session.id, new Date(started).toISOString());
   return { journal, session, seen, handedOver, cleared };
 }

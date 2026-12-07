@@ -41,6 +41,7 @@ import { baseline, baselineState } from './baseline.mjs';
 import { cleanTree } from './gates.mjs';
 import { askStep } from './owner/ask.mjs';
 import { readyStep } from './owner/ready.mjs';
+import { waitStep } from './owner/wait.mjs';
 import { lowerPriority } from './process-tree/priority.mjs';
 import { pushStep } from './push/step.mjs';
 import { markRows } from './parallel/rows/conflicts.mjs';
@@ -77,21 +78,20 @@ import { logEvent, logLimits, logStep } from './run/events.mjs';
 import { decideStep } from './run/decisions/decide.mjs';
 import { prepareDecisions } from './run/decisions/files.mjs';
 import { currentJournal, eventsPathOf, startJournal, writeTaskLines } from './run/journal.mjs';
+import { kitUpdate, kitUpdateText } from './newer-kit/notice.mjs';
 import { config, openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { projectBlock } from './config/rules.mjs';
-import { LONG_POLL_SECONDS, connect, settingsFromEnvironment } from './service/api.mjs';
+import { connect, settingsFromEnvironment } from './service/api.mjs';
 import { dropOldStops, handleEvents } from './service/events.mjs';
 import { checkService } from './service/health.mjs';
-import { CHAT, lockText, renewChatLock, takeLock } from './service/lock.mjs';
-import { clearStops, openState, stopFile } from './service/state.mjs';
+import { CHAT, lockText, relayTookOver, takeLock } from './service/lock.mjs';
+import { clearStops, stopFile } from './service/state.mjs';
 import { text } from './service/texts.mjs';
 import { git, run } from './shell.mjs';
 import { mainFolderRefusal } from './solo/guard.mjs';
 import { beginHere, doneHere } from './solo/here.mjs';
 
-const DEFAULT_WAIT_MINUTES = 8;
-const STOP_CHECK_MS = 5000;
 const ARCHIVED_REASON = 'The card of this issue is archived, so nothing was changed. Bring it back with gh project item-archive --undo, or tell the owner.';
 const FAILS_WITH_EXIT = new Set(['rate-limit']);
 export const STEPS_WITH_CHECKS = new Set(['baseline', 'ready']);
@@ -106,13 +106,6 @@ async function reportLimits(service) {
   const { left, resets, low, thresholds, reason } = readLimits();
   const why = low.length > 0 ? low.join('; ') : reason ?? null;
   await service.reportLimits({ left, resets: resetTexts(resets, Date.now()), thresholds, reason: why ? why.slice(0, 500) : null }).catch(() => null);
-}
-
-function relayTookOver({ relay, stateDir }) {
-  if (relay) return null;
-  const held = renewChatLock(stateDir);
-  if (held.ok) return null;
-  return { ok: false, stop: 'now', reason: `Stopped: ${lockText(held.lock)}, so this chat acts on nothing more. Let the relay run, or stop it before running the autopilot in the editor chat again.` };
 }
 
 async function start(context) {
@@ -136,10 +129,11 @@ async function start(context) {
   warnings.push(...board.warnings);
   const checked = await checkService(service);
   warnings.push(...checked.warnings);
+  const update = kitUpdate(context);
   if (checked.usable) {
     if (!relay) await dropOldStops(context).catch((error) => warnings.push(`Old stop requests are not cleared: ${error.message}`));
     await reportLimits(service);
-    const notice = await service.notify(text(relay ? 'startRelay' : 'startEditor'));
+    const notice = await service.notify([text(relay ? 'startRelay' : 'startEditor'), ...(update ? [kitUpdateText(update)] : [])].join('\n'));
     if (notice === 'missing') warnings.push('The service has no /api/notices yet, so notices do not reach the owner: redeploy it.');
   }
   const decisions = prepareDecisions(root);
@@ -152,7 +146,7 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 function queueOrReason(root, rows) {
@@ -233,29 +227,6 @@ async function status(context, [number, name, ...flags]) {
   return { ok: moved.board, row: moved.row, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value) } : {}) };
 }
 
-async function wait(context, [minutes]) {
-  const taken = relayTookOver(context);
-  if (taken) return { ownerActed: false, ...taken };
-  const until = Date.now() + Number(minutes ?? DEFAULT_WAIT_MINUTES) * 60 * 1000;
-  const after = openState(context.stateDir).data.lastSeen;
-  while (Date.now() < until && stopFile(context.stateDir) !== 'now') {
-    const left = until - Date.now();
-    const seconds = Math.max(1, Math.min(LONG_POLL_SECONDS, Math.ceil(left / 1000)));
-    const slice = Math.min(left, context.stopCheckMs ?? STOP_CHECK_MS);
-    const poll = new AbortController();
-    const cut = setTimeout(() => { poll.abort(); }, slice);
-    try {
-      const events = await context.service.events({ after, wait: seconds, limit: 1, signal: poll.signal });
-      if (events.length > 0) return { ownerActed: true };
-    } catch {
-      if (!poll.signal.aborted) await new Promise((resolve) => { setTimeout(resolve, slice); });
-    } finally {
-      clearTimeout(cut);
-    }
-  }
-  return { ownerActed: false };
-}
-
 async function depend(context, [issue, blocker]) {
   const number = (text) => /^[1-9]\d*$/.test(text ?? '');
   if (!number(issue) || !number(blocker) || issue === blocker) return { ok: false, reason: 'Name two different issues: depend <issue> <blocking issue>.' };
@@ -292,7 +263,7 @@ export const steps = {
   ask: async (context, args) => askStep(context, args),
   log: async (context, args) => logStep(context, args),
   decide: async (context, args) => decideStep(context, args),
-  wait,
+  wait: async (context, args) => waitStep(context, args),
   limit,
   'rate-limit': async (context) => rateLimitStep(context),
   stalled: async (context, args) => stalledStep(context, args),
