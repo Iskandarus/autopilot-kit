@@ -111,3 +111,17 @@ test('TC-logs-cleanup-05 a logs folder that is a junction is refused after the r
   assert.ok(result.reason.includes(logs), result.reason);
   assert.deepEqual(snapshot(outside), before);
 });
+
+test('the checks logs and the checks records of a task not in State are removed, and those of a task in State kept', () => {
+  const records = join(runs, 'checks');
+  write({ [join(logs, 'checks-101-a.log')]: 'kept', [join(logs, 'checks-102-c.log')]: 'gone', [join(records, '101.json')]: '{}', [join(records, '102.json')]: '{}', [join(records, 'notes.txt')]: 'not a record' });
+
+  const result = clearLogs(root, journal);
+
+  assert.equal(result.ok, true);
+  assert.ok(result.removed.includes('checks-102-c.log'));
+  assert.ok(result.removed.includes('checks/102.json'));
+  assert.ok(logNames().includes('checks-101-a.log'));
+  assert.equal(logNames().includes('checks-102-c.log'), false);
+  assert.deepEqual(readdirSync(records).sort(), ['101.json', 'notes.txt']);
+});
