@@ -23,7 +23,7 @@ test('TC-journal-per-session-04 the decisions step adds the 40th entry, archives
   assert.equal(fortyFirst.ok, true);
   assert.deepEqual(fortyFirst.archived[0].entries, ['entry 1']);
   assert.ok(readFileSync(run.decisions, 'utf8').endsWith('- the 40th, kept as a decision\n- one too many\n'));
-  assert.ok(readFileSync(fortyFirst.archived[0].path, 'utf8').includes('- entry 1\n'));
+  assert.match(readFileSync(fortyFirst.archived[0].path, 'utf8'), /^## Moved \d{4}-\d{2}-\d{2}\n- entry 1\n$/);
 
   writeFileSync(run.decisions, entries(3));
   const before = readFileSync(run.decisions, 'utf8');
@@ -52,8 +52,7 @@ test('TC-journal-per-session-04 an entry that takes the file to exactly 4096 byt
   assert.equal(readFileSync(run.decisions, 'utf8'), '- a first line\n  its second line\n- next\n');
 });
 
-const sized = (letter, bytes) => `- ${letter.repeat(bytes - 3)}
-`;
+const sized = (letter, bytes) => `- ${letter.repeat(bytes - 3)}\n`;
 
 test('TC-decide-after-answers-04 a full decisions/common.md moves the fewest oldest entries to the archive and keeps the rest', async () => {
   run = await startedRun();
@@ -70,8 +69,7 @@ test('TC-decide-after-answers-04 a full decisions/common.md moves the fewest old
 
   assert.equal(bySize.ok, true);
   assert.deepEqual(bySize.archived[0].entries, ['a'.repeat(100)]);
-  assert.equal(readFileSync(run.decisions, 'utf8'), sized('b', 1000) + sized('c', 1000) + `- ${'n'.repeat(197)}
-`);
+  assert.equal(readFileSync(run.decisions, 'utf8'), sized('b', 1000) + sized('c', 1000) + `- ${'n'.repeat(197)}\n`);
 
   const before = readFileSync(run.decisions, 'utf8');
   const alone = await steps.decide(run.context, ['z'.repeat(4096)]);

@@ -46,6 +46,19 @@ test('TC-decisions-archive-04 ask refuses a question that repeats a decision mov
   assert.equal(run.service.state.questions.length, 1);
 });
 
+test('TC-decisions-archive-04 an archive that exists but cannot be read stops ask before the comment and the question', async () => {
+  run = await startedRun('2026-12-07T10:00:00.000Z');
+  mkdirSync(archiveOf('qa'), { recursive: true });
+  assert.throws(() => relatedDecisions(run.context.root, QUESTION));
+
+  const ask = steps.ask(run.context, ['7012', QUESTION]);
+  const rejected = await assert.rejects(ask).then(() => true, () => false);
+  if (!rejected) assert.equal((await ask).ok, false);
+
+  assert.deepEqual(run.github.comments, []);
+  assert.deepEqual(run.service.state.questions, []);
+});
+
 test('TC-decisions-archive-04 the threshold of the archive is the active one, and a Moved line is no part of an entry', async () => {
   run = await startedRun('2026-12-07T10:00:00.000Z');
   archive('lead', `## Moved 2026-12-01\n- earlier\n- ${NINE}\n## Moved 2026-12-02\n- later\n`);
