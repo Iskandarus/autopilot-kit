@@ -28,16 +28,35 @@ export function writeCheckFile(file, content) {
   renameSync(part, file);
 }
 
-function runningPid(file) {
+function checkPid(file) {
   try {
     const { pid, ended } = JSON.parse(readFileSync(file, 'utf8'));
-    return !ended && Number.isInteger(pid) && pid > 0 ? pid : null;
+    return { pid: Number.isInteger(pid) && pid > 0 ? pid : null, ended: Boolean(ended) };
   } catch {
-    return null;
+    return { pid: null, ended: false };
   }
 }
 
-function alive(pid) {
+function runningPid(file) {
+  const { pid, ended } = checkPid(file);
+  return ended ? null : pid;
+}
+
+/** Ends the tree of the root named in the pid file, ended or not, and waits for its pid to go; null when the file names none, else whether the pid is still running at the bound. */
+export function endAndAwaitGone(file, { kill = endTree, now = Date.now, sleep = realSleep, probe = alive } = {}) {
+  const { pid } = checkPid(file);
+  if (!pid) return null;
+  kill(pid);
+  const deadline = now() + GONE_BOUND_MS;
+  let stillRunning = probe(pid);
+  while (stillRunning && now() < deadline) {
+    sleep(POLL_MS);
+    stillRunning = probe(pid);
+  }
+  return { pid, stillRunning };
+}
+
+export function alive(pid) {
   try {
     process.kill(pid, 0);
     return true;

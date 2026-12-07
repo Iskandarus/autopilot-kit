@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { endOrphan } from './end.mjs';
+import { endAndAwaitGone, endOrphan } from './end.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('./supervise.mjs', import.meta.url));
 const SUPERVISOR_MARGIN_MS = 60 * 1000;
@@ -46,7 +46,13 @@ export function runEndingTree(command, args, { cwd, env, timeoutMs } = {}, { lau
     } catch {
       return unanswered(result, endOrphan(pidFile, waits));
     }
-    return { ok: !outcome.timedOut && outcome.status === 0, ...outcome };
+    if (outcome.timedOut) {
+      const ended = endAndAwaitGone(pidFile, waits);
+      const survivor = ended?.stillRunning ? `the check with pid ${ended.pid} was still running after its tree was ended
+` : '';
+      return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${survivor}` };
+    }
+    return { ok: outcome.status === 0, ...outcome };
   } finally {
     rmSync(pidFolder, { recursive: true, force: true });
   }
