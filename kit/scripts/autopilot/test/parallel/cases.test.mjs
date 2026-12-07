@@ -168,3 +168,42 @@ test('TC-case-gate-tool-folder-03 a case declared only in a non-test file under 
 
   assert.deepEqual(missingCases('folder', cases), ['TC-case-gate-tool-folder-03']);
 });
+
+test('TC-case-id-run-01 IDs later in the leading run of case IDs count as their tests', () => {
+  fakeGitHub({ testFiles: { 'scripts/demo/run.test.mjs': "test('TC-a-01 TC-b-02 TC-c-03 prose names the run', () => {});" } });
+  const { cases } = readCases(issueBody(row('TC-a-01', 'happy', 'unit'), row('TC-b-02', 'happy', 'unit'), row('TC-c-03', 'happy', 'unit')));
+
+  assert.deepEqual(missingCases('folder', cases), []);
+});
+
+test('TC-case-id-run-02 an ID only in the prose, a comment or a non-test string of a test name is missing', () => {
+  fakeGitHub({
+    testFiles: {
+      'scripts/demo/run.test.mjs': "test('TC-a-01 covers what TC-b-02 left', () => {});\n// TC-c-03 is covered elsewhere\nconst label = 'TC-d-04 is named';\n",
+    },
+  });
+  const { cases } = readCases(issueBody(row('TC-b-02', 'edge', 'unit'), row('TC-c-03', 'edge', 'unit'), row('TC-d-04', 'edge', 'unit')));
+
+  assert.deepEqual(missingCases('folder', cases), ['TC-b-02', 'TC-c-03', 'TC-d-04']);
+});
+
+test('TC-case-id-run-03 the Python def test_<id> form still counts its case', () => {
+  fakeGitHub({ testFiles: { 'app/test/case_run_test.py': 'def test_tc_a_01_x():\n    pass\n\ndef test_tc_b_02_y():\n    pass\n' } });
+  const { cases } = readCases(issueBody(row('TC-a-01', 'happy', 'unit'), row('TC-b-02', 'happy', 'unit')));
+
+  assert.deepEqual(missingCases('folder', cases), []);
+});
+
+test('TC-case-id-run-04 a word in the name ends the leading run, so an ID after it is prose and is missing', () => {
+  fakeGitHub({ testFiles: { 'scripts/demo/run.test.mjs': "test('TC-a-01 and TC-b-02 pass together', () => {});" } });
+  const { cases } = readCases(issueBody(row('TC-b-02', 'error', 'unit')));
+
+  assert.deepEqual(missingCases('folder', cases), ['TC-b-02']);
+});
+
+test('TC-case-id-run-05 a longer ID that starts with a case ID in the run does not count for the shorter one', () => {
+  fakeGitHub({ testFiles: { 'scripts/demo/run.test.mjs': "test('TC-a-01 TC-b-021 prose', () => {});" } });
+  const { cases } = readCases(issueBody(row('TC-b-02', 'edge', 'unit')));
+
+  assert.deepEqual(missingCases('folder', cases), ['TC-b-02']);
+});
