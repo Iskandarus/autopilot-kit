@@ -59,7 +59,7 @@ test('TC-batch-sessions-02 the relay sends the report of S1 first and then clear
   const before = { ...everything(), ...s1 };
   const atReport = metricsAtReport();
   const finished = harness.start();
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 
@@ -78,7 +78,7 @@ test('TC-batch-sessions-02 the relay sends the report of S1 first and then clear
 
 test('TC-batch-sessions-02 the next report still counts the subagents of S1 after S1 was cleared', async () => {
   const finished = harness.start();
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   await finished;
   const reported = JSON.parse(readFileSync(join(harness.runs, 'run-2026-10-18-1100.metrics.json'), 'utf8'));

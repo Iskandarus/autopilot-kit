@@ -1,7 +1,7 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 let harness;
 
@@ -14,7 +14,7 @@ async function runWithLaterResult(laterResults) {
   });
   const entries = [];
   const finished = harness.start({ batch: 2, log: (entry) => { entries.push(entry); } });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
   return { session: entries.find((entry) => entry.event === 'session'), next: harness.calls()[1] };

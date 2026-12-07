@@ -1,7 +1,7 @@
 // The relay run with its output captured: the feed and the JSON event lines land in one list of lines, the terminal is whatever the test says.
 
 import '../../support/sandbox.mjs';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 export { closing };
 
@@ -24,7 +24,7 @@ export async function runFeed({ sessions, ids, options = {}, terminal = {}, env 
     ...options,
   });
   if (endWith) {
-    await until(() => harness.counter.polls === 1, 'the relay to wait for the owner');
+    await harness.pollOrEnd(finishedRun);
     harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   }
   const code = await finishedRun;

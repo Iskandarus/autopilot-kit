@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { missingHandoffNote, noteMissingHandoff } from '../../../relay/handoff.mjs';
 import { eventsPathOf } from '../../../run/journal.mjs';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 const NOTE = '- relay: session S1 ended with the closing line but without log handoff; the next session rotates its notes first';
 const CLOSING = closing('batch_done', 2);
@@ -66,7 +66,7 @@ async function relayOf(...extra) {
   harness.plan([{ closing: CLOSING, files: { [eventsPathOf(harness.journal)]: events } }, { closing: closing('nothing_left', 0) }]);
   const marker = join(harness.stateDir, 'journal-at-report-');
   const finished = harness.start({ batch: 2, analyzer: ANALYZER(marker) });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
   return `${marker}S1`;
@@ -91,7 +91,7 @@ async function relayOfCut(first) {
   const events = `${event('session_start', { session: 'S1' })}\n`;
   harness.plan([{ ...first, files: { [eventsPathOf(harness.journal)]: events } }, { closing: closing('nothing_left', 0) }]);
   const finished = harness.start({ batch: 2, analyzer: ANALYZER(join(harness.stateDir, 'journal-at-report-')) });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 }

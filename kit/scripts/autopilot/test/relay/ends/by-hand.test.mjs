@@ -4,7 +4,6 @@ import { afterEach, test } from 'node:test';
 import { NOTHING_HANDED } from '../../../relay/owner.mjs';
 import { connect } from '../../../service/api.mjs';
 import { STOPPED_BY_OWNER, stopped } from '../../support/notices.mjs';
-import { until } from '../support.mjs';
 import { drive } from '../interactive/fake-window.mjs';
 import { IDS, bridgeSession, closedByHand, costState, endsRelay, exitsWith, fileHistory, lastPrompt, notices, promptOf, sessionLine, stoppedAtOpen } from './support.mjs';
 import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
@@ -29,7 +28,7 @@ for (const [end, code, tail] of ENDS) {
     const why = `it was ended by hand in its window (exit ${code})`;
 
     const running = drive(harness.sessionClock, current.start());
-    await until(() => harness.counter.polls === 1, 'the wait for the owner');
+    await harness.pollOrEnd(running);
 
     const line = sessionLine(logged, FIRST);
     assert.equal(line.cut, why);
@@ -61,6 +60,8 @@ test('TC-relay-session-ends-01 a service that does not answer when the window is
   const client = connect({ url: harness.service.url, token: harness.service.token });
   let failures = 0;
   const polls = [];
+  let firstPoll;
+  const polled = new Promise((resolve) => { firstPoll = resolve; });
   const service = {
     ...client,
     pendingEvents: async () => {
@@ -69,14 +70,14 @@ test('TC-relay-session-ends-01 a service that does not answer when the window is
       throw new Error('the service did not answer');
     },
     events: (query = {}) => {
-      if ((query.wait ?? 0) > 0) polls.push(query.after);
+      if ((query.wait ?? 0) > 0) { polls.push(query.after); firstPoll(); }
       return client.events(query);
     },
   };
   const log = (entry) => { if (entry.event === 'cleared' && entry.session === FIRST) failures = 2; };
 
   const running = drive(harness.sessionClock, current.start({ service, log }));
-  await until(() => polls.length === 1, 'the wait for the owner');
+  await Promise.race([polled, running.then(() => { throw new Error('The relay ended before its owner poll.'); })]);
   assert.equal(failures, 0);
   assert.deepEqual(polls, [older.id]);
   assert.equal(harness.host.opened.length, 1);
@@ -91,7 +92,7 @@ test('TC-relay-session-ends-01 a session ended by hand leaves the count of sessi
   const { harness, logged } = current;
 
   const running = drive(harness.sessionClock, current.start());
-  await until(() => harness.counter.polls === 1, 'the wait for the owner');
+  await harness.pollOrEnd(running);
   assert.equal(harness.host.opened.length, 3);
   harness.service.addEvent('note', { data: { text: 'go on' } });
 

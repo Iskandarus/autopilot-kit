@@ -82,13 +82,14 @@ export async function relayHarness({ sessions, worktrees = {}, ids, journalText 
       return client.events(query);
     },
   };
-  const pollOrEnd = (finished, count = 1) => Promise.race([polled(count), finished.then(() => { throw new Error('The relay ended before its owner poll.'); })]);
+  let latest = new Promise(() => {});
+  const pollOrEnd = (finished = latest, count = 1) => Promise.race([polled(count), finished.then(() => { throw new Error('The relay ended before its owner poll.'); })]);
   const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : []);
   const queue = [...(ids ?? [])];
   const sessionClock = idleClock();
   const host = fakeWindowHost({ clock: sessionClock, projects, plans: windows ?? [], order });
   const interactive = windows ? { interactive: true, window: host, sessionClock } : {};
-  const start = (options = {}) => runRelay(withoutUndefined({
+  const start = (options = {}) => (latest = runRelay(withoutUndefined({
     root,
     stateDir,
     service: watched,
@@ -101,7 +102,7 @@ export async function relayHarness({ sessions, worktrees = {}, ids, journalText 
     ...(ids ? { newId: () => queue.shift() } : {}),
     ...interactive,
     ...options,
-  }));
+  })));
   return { service, github, root, stateDir, runs, journal, projects, temp, order, counter, polled, pollOrEnd, calls, plan, start, host, sessionClock };
 }
 

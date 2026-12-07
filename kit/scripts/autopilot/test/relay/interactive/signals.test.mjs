@@ -76,7 +76,7 @@ for (const [signal, holds] of [['SIGINT', true], ['SIGHUP', false]]) {
     const { host, order, stateDir, sessionClock } = harness;
 
     const finished = drive(sessionClock, harness.start({ signals }));
-    await until(() => harness.counter.polls === 1, 'the wait for the owner');
+    await harness.pollOrEnd(finished);
     signals.emit(signal);
 
     assert.equal(await finished, 0);

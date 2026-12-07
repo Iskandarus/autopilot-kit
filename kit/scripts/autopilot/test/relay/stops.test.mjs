@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { MARKER_FILE } from '../../relay/stop/marker.mjs';
 import { RESUMING, STOPPED_BY_OWNER, heldByLimits, heldPattern, maskResets, stopped, stoppedUntil } from '../support/notices.mjs';
 import { steppedClock } from './limit-resume/support.mjs';
-import { closing, relayHarness, until } from './support.mjs';
+import { closing, relayHarness } from './support.mjs';
 
 const LIMITS = join(HOME, '.claude', 'autopilot-limits.json');
 const THRESHOLDS = join(HOME, '.claude', 'autopilot-thresholds.json');
@@ -31,7 +31,7 @@ function lowLimits(at = Date.now()) {
 }
 
 async function wakeWhileWaiting(polls, act) {
-  await until(() => harness.counter.polls === polls, `long poll ${polls}`);
+  await harness.pollOrEnd(undefined, polls);
   act();
 }
 
@@ -164,7 +164,7 @@ test('TC-batch-sessions-06 a relay started after a stop without --resume tells t
   assert.equal(notices().length, 2);
   assert.match(notices()[1], heldPattern('stop requested'));
   const resumed = harness.start({ resume: true });
-  await until(() => harness.counter.polls === 1, 'the resumed relay waiting');
+  await harness.pollOrEnd(resumed);
   assert.equal(existsSync(join(harness.stateDir, MARKER_FILE)), false);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await resumed, 0);
@@ -197,7 +197,7 @@ test('TC-batch-sessions-06 a relay resumed after a session cut on a plan limit s
   rmSync(LIMITS, { force: true });
 
   const resumed = harness.start({ resume: true });
-  await until(() => harness.counter.polls === 1, 'the resumed relay waiting');
+  await harness.pollOrEnd(resumed);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await resumed, 0);
 

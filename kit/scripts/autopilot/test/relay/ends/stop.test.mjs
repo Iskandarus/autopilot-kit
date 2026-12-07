@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { STOPPED_BY_OWNER } from '../../support/notices.mjs';
 import { readMark } from '../limit-resume/support.mjs';
-import { until } from '../support.mjs';
 import { drive } from '../interactive/fake-window.mjs';
 import { IDS, closedByHand, costState, endsRelay, exitsWith, lastPrompt, notices, promptOf, stoppedAtOpen } from './support.mjs';
 import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
@@ -20,7 +19,7 @@ afterEach(() => current?.harness.service.close());
 async function waitingAfterHand() {
   current = await endsRelay([exitsWith(129, [costState(), lastPrompt(), costState()]), stoppedAtOpen]);
   const running = drive(current.harness.sessionClock, current.start());
-  await until(() => current.harness.counter.polls === 1, 'the wait for the owner');
+  await current.harness.pollOrEnd(running);
   return { running };
 }
 

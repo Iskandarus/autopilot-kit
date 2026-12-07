@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { runSession } from '../../../relay/session/run.mjs';
 import { idleClock } from '../idle/clock.mjs';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 const DRIVER = join(import.meta.dirname, '..', '..', '..', 'relay-drivers', 'drive-claude.mjs');
 const MINUTE = 60 * 1000;
@@ -42,7 +42,7 @@ test('TC-relay-idle-cut-05 the three ways to end without a closing line are cut 
   });
   const entries = [];
   const finished = harness.start({ batch: 2, log: logged(entries) });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 
@@ -61,7 +61,7 @@ test('TC-relay-idle-cut-05 the recover prompt after a session ended by claude -p
     sessions: [{ closing: null, terminalReason: 'completed', stderr: `${STOPPING}another line\n` }, { closing: closing('nothing_left', 0) }],
   });
   const finished = harness.start({ batch: 2 });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 
@@ -73,7 +73,7 @@ test('TC-relay-idle-cut-05 without the stderr line the text still names claude -
   harness = await relayHarness({ ids: ['S1', 'S2'], sessions: [{ closing: null, terminalReason: 'completed' }, { closing: closing('nothing_left', 0) }] });
   const entries = [];
   const finished = harness.start({ batch: 2, log: logged(entries) });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   await finished;
 
@@ -89,7 +89,7 @@ test('TC-relay-idle-cut-05 a session whose result is an error keeps the plain te
   harness = await relayHarness({ ids: ['S1', 'S2'], sessions: [{ apiErrorStatus: 500, terminalReason: 'completed' }, { closing: closing('nothing_left', 0) }] });
   const entries = [];
   const finished = harness.start({ batch: 2, log: logged(entries) });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   await finished;
 

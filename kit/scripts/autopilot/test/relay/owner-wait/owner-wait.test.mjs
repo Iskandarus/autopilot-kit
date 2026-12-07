@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 let harness;
 const entries = [];
@@ -17,10 +17,10 @@ const options = () => ({
 });
 
 async function wakeThenStop() {
-  await until(() => harness.counter.polls === 1, 'long poll 1');
+  await harness.pollOrEnd(undefined, 1);
   assert.equal(harness.calls().length, 1);
   harness.service.addEvent('note');
-  await until(() => harness.counter.polls === 2, 'long poll 2');
+  await harness.pollOrEnd(undefined, 2);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
 }
 
