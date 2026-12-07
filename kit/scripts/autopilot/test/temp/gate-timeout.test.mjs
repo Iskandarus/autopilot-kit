@@ -93,7 +93,7 @@ test('TC-check-timeout-tree-03 a check under its limit is untouched, and a faili
   assert.deepEqual(timedOut, []);
 });
 
-test('TC-load-proof-time-bounds-01 TC-check-timeout-tree-07 a check that exits while a process it started holds its output passes once the output is let go, and no tree is ended', () => {
+test('TC-load-proof-time-bounds-01 TC-check-timeout-tree-07 a check that exits while a process it started holds its output still passes, and the held-open tree is ended', () => {
   const { folder, checks, log } = gateOf('hold');
   try {
     const { failures, timedOut } = runGate(checks, log);
@@ -103,9 +103,10 @@ test('TC-load-proof-time-bounds-01 TC-check-timeout-tree-07 a check that exits w
     const written = readFileSync(log, 'utf8');
     assert.match(written, /=> hold passed\n/);
     assert.match(written, /the output was still held open after the check exited/);
+    assert.match(written, /which held the output open, was ended\n/);
     const pid = grandchildPid(folder);
     assert.ok(pid, 'the process holding the output wrote its pid');
-    assert.doesNotThrow(() => process.kill(pid, 0), 'the process holding the output was not ended');
+    assert.throws(() => process.kill(pid, 0), 'the process holding the output was ended');
   } finally {
     endGrandchild(folder);
   }

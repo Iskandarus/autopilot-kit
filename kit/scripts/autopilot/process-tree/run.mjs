@@ -1,11 +1,11 @@
-// Runs a command to its end or its time limit, and on the limit ends its whole process tree before it answers.
+// Runs a command to its end or its time limit, and on the limit, or when a process it started holds its output after it exits, ends that tree before it answers.
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { endAndAwaitGone, endOrphan } from './end.mjs';
+import { endAndAwaitGone, endAndAwaitHolders, endOrphan, GONE_BOUND_MS } from './end.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('./supervise.mjs', import.meta.url));
 const SUPERVISOR_MARGIN_MS = 60 * 1000;
@@ -28,6 +28,17 @@ function unanswered(result, ended) {
     stdout: result.stdout ?? '',
     stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}${survivorLine(ended)}`,
   };
+}
+
+const named = (holders) => holders.map(({ pid, group }) => (group ? `process group ${pid}` : `pid ${pid}`)).join(', ');
+
+/** Ends the processes still holding the output after the check exited; the exit code decides unless one is left running. */
+function endHeldOpen({ heldOpen, ...outcome }, waits) {
+  const stderr = outcome.stderr ?? '';
+  if (heldOpen.holders.length === 0) return { ...outcome, ok: false, stderr: `${stderr}no process holding the output open was found under the check with pid ${heldOpen.root}, so none was ended\n` };
+  const left = endAndAwaitHolders(heldOpen.holders, waits);
+  if (left.length > 0) return { ...outcome, ok: false, stderr: `${stderr}the output was still held open by ${named(left)} ${GONE_BOUND_MS / 1000} s after its tree was ended\n` };
+  return { ...outcome, ok: outcome.status === 0, stderr: `${stderr}the tree of ${named(heldOpen.holders)}, which held the output open, was ended\n` };
 }
 
 /** The answer of shell.mjs's `run`, with `durationMs`; no process of the command is left when it answers a timeout. */
@@ -53,6 +64,7 @@ export function runEndingTree(command, args, { cwd, env, timeoutMs } = {}, { lau
       const ended = endAndAwaitGone(pidFile, waits);
       return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${survivorLine(ended)}` };
     }
+    if (outcome.heldOpen) return endHeldOpen(outcome, waits);
     return { ok: outcome.status === 0, ...outcome };
   } finally {
     rmSync(pidFolder, { recursive: true, force: true });

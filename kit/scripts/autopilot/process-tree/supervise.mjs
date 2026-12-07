@@ -2,7 +2,7 @@
 // Started by run.mjs with the command as JSON in its first argument; the command runs in this process's folder and environment.
 
 import { spawn } from 'node:child_process';
-import { endTree, writeCheckFile } from './end.mjs';
+import { endTree, findHolders, writeCheckFile } from './end.mjs';
 import { findExecutable } from './executable.mjs';
 
 const onWindows = process.platform === 'win32';
@@ -71,19 +71,19 @@ if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
 
 for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
 
-function finish(status, note) {
+function finish(status, note, heldOpen) {
   if (finished) return;
   finished = true;
   clearTimeout(timer);
   const stderr = `${textOf(output.stderr, 'stderr')}${note ? `${note}\n` : ''}`;
-  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: textOf(output.stdout, 'stdout'), stderr };
+  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: textOf(output.stdout, 'stdout'), stderr, ...(heldOpen ? { heldOpen } : {}) };
   process.stdout.write(JSON.stringify(outcome), () => process.exit(0));
 }
 
-function stopReading(status, note) {
+function stopReading(status, note, heldOpen) {
   child.stdout.destroy();
   child.stderr.destroy();
-  finish(status, note);
+  finish(status, note, heldOpen);
 }
 
 function stop() {
@@ -95,7 +95,15 @@ function stop() {
 }
 
 function heldOpen(status) {
-  stopReading(status, `the output was still held open after the check exited, by a process it started; reading stopped ${settleMs} ms after the exit`);
+  if (finished) return;
+  let holders = [];
+  let unlisted = '';
+  try {
+    holders = findHolders({ pid: child.pid, started });
+  } catch (error) {
+    unlisted = `; the processes holding it could not be listed: ${String(error.message).split('\n')[0]}`;
+  }
+  stopReading(status, `the output was still held open after the check exited, by a process it started; reading stopped ${settleMs} ms after the exit${unlisted}`, { root: child.pid, holders });
 }
 
 child.on('error', (error) => finish(null, error.message));
