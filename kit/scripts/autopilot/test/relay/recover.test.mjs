@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { closingLine } from '../../relay/session/run.mjs';
 import { steps } from '../../skill.mjs';
-import { closing, relayHarness, sessionLayout, until } from './support.mjs';
+import { closing, relayHarness, sessionLayout } from './support.mjs';
 
 const JOURNAL = [
   'Status: running',
@@ -44,7 +44,7 @@ test('TC-batch-sessions-04 after a session cut with code 137 the next prompt sta
   harness.plan([{ exit: 137, files: sessionLayout(harness, 'S1') }, { closing: closing('nothing_left', 0) }]);
   const context = { root: harness.root, stateDir: harness.stateDir };
   const finished = harness.start({ batch: 2 });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 

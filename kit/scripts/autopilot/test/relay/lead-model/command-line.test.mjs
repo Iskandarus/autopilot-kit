@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { SETTINGS, sessionArgs } from '../../../relay/session/run.mjs';
 import { claudeArgs, startLine } from '../../../relay/window/launch.mjs';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../interactive/fake-window.mjs';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
@@ -20,7 +20,7 @@ const countOf = (args, name) => args.filter((arg) => arg === name).length;
 async function headlessRun(options) {
   harness = await relayHarness({ ids: [FIRST, SECOND], sessions: [{ exit: 137 }, { closing: closing('nothing_left', 0) }] });
   const finished = harness.start({ batch: 2, ...options });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
   return harness.calls().map((call) => call.args);

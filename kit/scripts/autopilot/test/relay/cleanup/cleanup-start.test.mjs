@@ -1,7 +1,7 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { closing, fakeClock, relayHarness, until } from '../support.mjs';
+import { closing, fakeClock, relayHarness } from '../support.mjs';
 
 const RELAY_START = '2026-10-18T11:00:00.000Z';
 
@@ -13,7 +13,7 @@ test('TC-session-data-send-07 a relay session cut before it wrote anything is se
   harness = await relayHarness({ ids: ['S3', 'S4'], sessions: [{ exit: 137 }, { closing: closing('nothing_left', 0) }] });
 
   const finished = harness.start({ batch: 2, ...fakeClock(RELAY_START) });
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 

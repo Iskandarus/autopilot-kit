@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { MARKER_FILE } from '../../../relay/stop/marker.mjs';
 import { heldByLimits, resetAt } from '../../support/notices.mjs';
-import { until } from '../support.mjs';
 
 export const LIMITS = join(HOME, '.claude', 'autopilot-limits.json');
 export const THRESHOLDS = join(HOME, '.claude', 'autopilot-thresholds.json');
@@ -69,7 +68,7 @@ export function writeMark(stateDir, mark) {
 }
 
 export async function stopWhileWaiting(harness, polls = 1) {
-  await until(() => harness.counter.polls === polls, `long poll ${polls}`);
+  await harness.pollOrEnd(undefined, polls);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
 }
 

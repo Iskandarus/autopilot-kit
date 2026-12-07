@@ -66,7 +66,7 @@ test('TC-report-once-03 cleanup S1 in the editor chat sends one report and clear
 
 test('TC-report-once-04 the relay sends one report after the session, before it clears S1', async () => {
   const finished = harness.start();
-  await until(() => harness.counter.polls === 1, 'the relay waiting');
+  await harness.pollOrEnd(finished);
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
 

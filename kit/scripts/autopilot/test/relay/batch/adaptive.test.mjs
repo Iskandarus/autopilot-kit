@@ -8,7 +8,7 @@ import { optionsOf } from '../../../relay.mjs';
 import { continuePrompt, startPrompt } from '../../../relay/session/run.mjs';
 import { runFeed } from '../feed/support.mjs';
 import { cleanLimitFiles, limitFiles, once, steppedClock, stopWhileWaiting, writeLimits, writeMark } from '../limit-resume/support.mjs';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 const RELAY = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'relay.mjs');
 
@@ -24,7 +24,7 @@ test('TC-adaptive-batch-05 without --batch the relay starts the next session aft
   const { service, counter, calls, journal } = harness;
   const finished = harness.start({ batch: null });
 
-  await until(() => counter.polls === 1, 'the long poll after the second session');
+  await harness.pollOrEnd(finished);
   service.addEvent('stop', { data: { mode: 'graceful' } });
   await finished;
 

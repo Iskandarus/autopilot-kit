@@ -1,7 +1,7 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { closing, relayHarness, until } from '../support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 const CEILING = 'CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS';
 
@@ -29,7 +29,7 @@ for (const { name, value } of examples) {
       sessions: [{ closing: closing('batch_done', 1) }, { exit: 137 }, { closing: closing('nothing_left', 0) }],
     });
     const finished = harness.start({ batch: 2 });
-    await until(() => harness.counter.polls === 1, 'the relay waiting');
+    await harness.pollOrEnd(finished);
     harness.service.addEvent('stop', { data: { mode: 'graceful' } });
     assert.equal(await finished, 0);
 

@@ -44,11 +44,11 @@ test('TC-batch-sessions-01 the relay runs the sessions one after another, waits 
   const { service, counter, calls, order, journal } = harness;
   const finished = harness.start({ batch: 2 });
 
-  await until(() => counter.polls === 1, 'the first long poll');
+  await harness.pollOrEnd(finished);
   assert.equal(calls().length, 3);
   service.addEvent('merge', { issue: 7401, pr: 55, data: { ok: true } });
   await until(() => calls().length === 4, 'the fourth session');
-  await until(() => counter.polls === 2, 'the second long poll');
+  await harness.pollOrEnd(finished, 2);
   service.addEvent('stop', { data: { mode: 'graceful' } });
   const code = await finished;
 
@@ -147,7 +147,7 @@ function lockWith(lock) {
 async function runUntilStopped() {
   const polls = harness.counter.polls + 1;
   const finished = harness.start();
-  await until(() => harness.counter.polls === polls, 'the relay waiting');
+  await harness.pollOrEnd(finished, polls);
   const held = JSON.parse(readFileSync(join(harness.stateDir, 'lock.json'), 'utf8'));
   harness.service.addEvent('stop', { data: { mode: 'graceful' } });
   assert.equal(await finished, 0);
