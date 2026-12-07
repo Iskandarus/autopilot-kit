@@ -1,12 +1,13 @@
 import { queueFolder } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { takeLock } from '../../../resources/store.mjs';
+import { dropLock, takeLock } from '../../../resources/store.mjs';
 
 const MINUTE = 60 * 1000;
+const LIVE_OWNER_LIMIT_MS = MINUTE;
 const goneOwner = () => spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid;
 
 class Waited extends Error {}
@@ -83,4 +84,22 @@ test('a lock whose owner is alive is taken once it is over a minute old, so a re
   takeLock(lock, clock);
   assert.equal(clock.now(), clock.start);
   assert.notEqual(JSON.parse(readFileSync(lock, 'utf8')).nonce, 'bbbbbbbbbbbbbbbb');
+});
+
+test('the old owner\'s release leaves the lock of the taker that took it over', () => {
+  const dir = queueFolder();
+  const lock = join(dir, 'resources-in-use.json.lock');
+  const clock = lockClock();
+  takeLock(lock, clock);
+  const oldNonce = JSON.parse(readFileSync(lock, 'utf8')).nonce;
+  const aged = (Date.now() - LIVE_OWNER_LIMIT_MS - 1000) / 1000;
+  utimesSync(lock, aged, aged);
+  takeLock(lock, clock);
+  const takeover = readFileSync(lock, 'utf8');
+  const newNonce = JSON.parse(takeover).nonce;
+  assert.notEqual(newNonce, oldNonce);
+  dropLock(lock, oldNonce);
+  assert.equal(readFileSync(lock, 'utf8'), takeover);
+  dropLock(lock, newNonce);
+  assert.equal(existsSync(lock), false);
 });

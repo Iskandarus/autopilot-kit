@@ -45,7 +45,7 @@ export function onWrite(dir, listener) {
   return () => listeners.get(dir)?.delete(listener);
 }
 
-/** The identity and the state of a lock or a claim: gone when its owner's pid is gone or it outlived its age, null when there is none. */
+/** Reads a lock or claim file: its identity and whether it is gone, or null when it does not exist. */
 function inspectLock(file, now) {
   let text;
   let stats;
@@ -110,7 +110,7 @@ export function takeLock(lock, { now = Date.now, wait = pause, onGone = () => {}
   for (;;) {
     try {
       createOwned(lock, { pid: process.pid, nonce });
-      return;
+      return nonce;
     } catch (error) {
       if (error.code !== 'EEXIST' && !BUSY.includes(error.code)) throw error;
     }
@@ -124,8 +124,24 @@ export function takeLock(lock, { now = Date.now, wait = pause, onGone = () => {}
   }
 }
 
-function dropLock(lock) {
+function lockNonce(lock) {
+  let text;
+  try {
+    text = readFileSync(lock, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+  try {
+    return JSON.parse(text)?.nonce;
+  } catch {
+    return undefined;
+  }
+}
+
+export function dropLock(lock, nonce) {
   retried(() => {
+    if (lockNonce(lock) !== nonce) return;
     try {
       unlinkSync(lock);
     } catch (error) {
@@ -190,14 +206,14 @@ export function openStore(dir) {
     /** Calls `change(entries)` under the lock; when it returns `{ entries, lines }`, writes the entries whole and appends the history lines. */
     update(change) {
       mkdirSync(dir, { recursive: true });
-      takeLock(lock);
+      const nonce = takeLock(lock);
       let result;
       try {
         result = change(readEntries(stateFile));
         if (result?.entries) writeEntries(stateFile, result.entries);
         if (result?.lines?.length) retried(() => appendFileSync(historyFile, result.lines.map((line) => `${JSON.stringify(line)}\n`).join('')));
       } finally {
-        dropLock(lock);
+        dropLock(lock, nonce);
       }
       if (result?.entries) for (const listener of [...(listeners.get(dir) ?? [])]) listener();
       return result;
