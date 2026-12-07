@@ -13,16 +13,18 @@ import { endGrandchild, grandchildPid, realSleep } from './grandchild.mjs';
 
 const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 120000);";
 
+const IDLE_GRANDCHILD = 'setInterval(() => {}, 1000); setTimeout(() => process.exit(), 120000);';
+
 const SCRIPTS = {
-  'tree.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit' });\n`,
-  'alive.mjs': "import { readFileSync } from 'node:fs';\nconst pid = Number(readFileSync('grandchild.pid', 'utf8'));\ntry {\n  process.kill(pid, 0);\n  process.exit(1);\n} catch {\n  process.exit(0);\n}\n",
+  'tree.mjs': `import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst child = spawn(process.execPath, ['-e', ${JSON.stringify(IDLE_GRANDCHILD)}], { stdio: 'inherit' });\nwriteFileSync('grandchild.pid', String(child.pid));\n`,
+  'alive.mjs': "import { readFileSync } from 'node:fs';\ntry {\n  const pid = Number(readFileSync('grandchild.pid', 'utf8'));\n  try {\n    process.kill(pid, 0);\n  } catch {\n    process.exit(0);\n  }\n  process.exit(1);\n} catch {\n  process.exit(2);\n}\n",
   'done.mjs': "setTimeout(() => console.log('done'), 200);\n",
   'three.mjs': 'process.exitCode = 3;\n',
   'hold.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nprocess.exit(0);\n`,
 };
 
 const CHECKS = {
-  tree: { name: 'tree', run: ['node', 'tree.mjs'], timeoutMinutes: 0.025 },
+  tree: { name: 'tree', run: ['node', 'tree.mjs'], timeoutMinutes: 0.1 },
   alive: { name: 'alive', run: ['node', 'alive.mjs'] },
   done: { name: 'done', run: ['node', 'done.mjs'], timeoutMinutes: 0.5 },
   three: { name: 'three', run: ['node', 'three.mjs'] },
@@ -56,7 +58,7 @@ test('TC-machine-load-04 TC-load-proof-time-bounds-02 TC-load-proof-time-bounds-
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
     assert.deepEqual(timedOut, ['tree']);
     assert.deepEqual(failures, ['tree']);
-    assert.match(readFileSync(log, 'utf8'), /=> tree timed out after \d+(\.\d)? s \(limit 1\.5 s\)\n/);
+    assert.match(readFileSync(log, 'utf8'), /=> tree timed out after \d+(\.\d)? s \(limit 6 s\)\n/);
   } finally {
     endGrandchild(folder);
   }
@@ -69,7 +71,10 @@ test('TC-check-timeout-tree-02 the check after a timed-out one starts only when 
 
     assert.deepEqual(failures, ['tree']);
     assert.deepEqual(timedOut, ['tree']);
-    assert.match(readFileSync(log, 'utf8'), /=> alive passed\n/);
+    const written = readFileSync(log, 'utf8');
+    assert.match(written, /=> alive passed\n/);
+    assert.ok(grandchildPid(folder), 'the pid file exists');
+    assert.doesNotMatch(written, /ENOENT/);
   } finally {
     endGrandchild(folder);
   }
