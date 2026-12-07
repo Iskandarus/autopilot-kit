@@ -16,14 +16,17 @@ function launchSupervisor(request, options) {
   return spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], options);
 }
 
+function survivorLine(ended) {
+  return ended?.stillRunning ? `the check with pid ${ended.pid} was still running after its tree was ended\n` : '';
+}
+
 function unanswered(result, ended) {
-  const survivor = ended?.stillRunning ? `the check with pid ${ended.pid} was still running after its tree was ended\n` : '';
   return {
     ok: false,
     status: result.status,
     timedOut: Boolean(ended),
     stdout: result.stdout ?? '',
-    stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}${survivor}`,
+    stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}${survivorLine(ended)}`,
   };
 }
 
@@ -48,9 +51,7 @@ export function runEndingTree(command, args, { cwd, env, timeoutMs } = {}, { lau
     }
     if (outcome.timedOut) {
       const ended = endAndAwaitGone(pidFile, waits);
-      const survivor = ended?.stillRunning ? `the check with pid ${ended.pid} was still running after its tree was ended
-` : '';
-      return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${survivor}` };
+      return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${survivorLine(ended)}` };
     }
     return { ok: outcome.status === 0, ...outcome };
   } finally {
