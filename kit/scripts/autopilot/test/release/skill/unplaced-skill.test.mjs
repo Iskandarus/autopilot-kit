@@ -1,11 +1,11 @@
-import { TEMP } from './support.mjs';
+import { TEMP } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const KIT_FOLDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+const KIT_FOLDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
 const read = (path) => readFileSync(join(KIT_FOLDER, path), 'utf8');
 const SKILL = read('.claude/skills/autopilot/SKILL.md');
 const REFERENCE = read('.claude/skills/autopilot/references/unplaced.md');
