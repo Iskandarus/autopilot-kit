@@ -106,7 +106,7 @@ async function dispatch(command, options, queue, { env, out, signal, launch }) {
   if (command === 'run') {
     if (!options.tail?.length) throw new UsageError('run takes the command after --');
     const [program, ...args] = options.tail;
-    return runQueued({ place: placeOf(options, resource, env), command: program, args, then: options.then ?? [], belowNormal: Boolean(options['below-normal']), cwd: options.cwd }, { queue, signal, ...(launch ? { launch } : {}) });
+    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd }, { queue, signal, ...(launch ? { launch } : {}) });
   }
   if (command === 'list') {
     const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);
