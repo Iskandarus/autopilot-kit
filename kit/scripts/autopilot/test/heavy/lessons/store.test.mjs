@@ -90,3 +90,38 @@ test('TC-method-lessons-06 an unreadable lessons file stops no run and is report
   assert.equal(wrong.code, 2);
   assert.match(wrong.err[0], /^usage: /);
 });
+
+test('a passing run whose output names EBUSY and a missing command records nothing', () => {
+  const file = fileOf('seven');
+  const stdout = 'TC-machine-load-05 the first rmSync fails with EBUSY\nx: command not found';
+  const { runner } = fakeRunner([{ ok: true, status: 0, stdout }]);
+  runChecks([check('node --test')], logOf('seven'), { runner, lessons: openLessons(file), now: fixedNow() });
+  assert.equal(existsSync(file), false);
+});
+
+test('a check that leaves a file in its temp folder records a leftover lesson, a stopped run records none', () => {
+  const file = fileOf('eight');
+  const leaving = (command, args, { env }) => {
+    writeFileSync(join(env.TEMP, 'left.tmp'), 'x');
+    return { ok: true, status: 0, stdout: '', stderr: '' };
+  };
+  runChecks([{ ...check('own temp'), ownTemp: true }], logOf('eight'), { runner: leaving, lessons: openLessons(file), now: fixedNow() });
+  assert.deepEqual(readJson(file).map((lesson) => [lesson.kind, lesson.check]), [['leftover', 'own temp']]);
+  const stopped = fileOf('eight-stopped');
+  const { runner } = fakeRunner([{ ok: false, status: null, stopped: true }]);
+  runChecks([check('stopped')], logOf('eight-stopped'), { runner, lessons: openLessons(stopped), now: fixedNow() });
+  assert.equal(existsSync(stopped), false);
+});
+
+test('a check name or a leftover with line breaks and other characters stays one plain line', () => {
+  const file = fileOf('nine');
+  const lessons = openLessons(file);
+  const name = `unit\ntests ${String.fromCharCode(0xe9, 0x2014)}`;
+  const what = `left x\r\ny.tmp, ${String.fromCharCode(0x436)}`;
+  lessons.record(check(name), { result: { ok: false, status: 127 }, what, at: 1 });
+  const text = readFileSync(join(folder, 'nine', 'lessons.md'), 'utf8');
+  assert.equal(text.split('\n').filter((line) => line.startsWith('- ')).length, 1);
+  assert.equal(text.trimEnd().split('\n').length, 3);
+  assert.match(text, /^- missing-tool on unit tests \?\? \(x1\): left x y\.tmp, \?\. /m);
+  assert.equal([...text].every((character) => character === '\n' || (character.codePointAt(0) >= 32 && character.codePointAt(0) <= 126)), true);
+});

@@ -23,10 +23,11 @@ export const adviceOf = (kind) => ADVICE[kind];
 export function classify({ ok = false, status = null, timedOut = false, stopped = false, stdout = '', stderr = '', error = null, leftovers = [] } = {}) {
   if (stopped || status === STOPPED_CODE) return null;
   if (timedOut) return 'timeout';
+  if (ok) return leftovers.length > 0 ? 'leftover' : null;
   const text = `${stdout}\n${stderr}`;
   if (error?.code === 'ENOENT' || status === 127 || status === 9009 || MISSING_TOOL.test(text)) return 'missing-tool';
   if (LEFTOVER.test(text) || leftovers.length > 0) return 'leftover';
   if ((status === 2 || status === 64) && BROKEN_ARGUMENT.test(text)) return 'broken-argument';
-  if (!ok && (status === null || status === 137 || status === 143)) return 'killed';
+  if (status === null || status === 137 || status === 143) return 'killed';
   return null;
 }

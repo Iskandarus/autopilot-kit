@@ -35,3 +35,10 @@ test('TC-method-lessons-03 a test failure or a pass has no kind', () => {
   assert.equal(classify(failed(2, 'something broke')), null);
   assert.equal(classify({ ok: true, status: 0, stdout: 'ok', stderr: '' }), null);
 });
+
+test('a passing run is judged by its leftovers only, whatever its output says', () => {
+  const output = 'TC-machine-load-05 the first rmSync fails with EBUSY\nsh: x: command not found\nunknown option';
+  assert.equal(classify({ ok: true, status: 0, stdout: output, stderr: output }), null);
+  assert.equal(classify({ ok: true, status: 2, stdout: output, stderr: '' }), null);
+  assert.equal(classify({ ok: true, status: 0, stdout: output, leftovers: ['x.tmp'] }), 'leftover');
+});
