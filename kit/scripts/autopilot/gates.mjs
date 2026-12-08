@@ -74,7 +74,7 @@ export function shortHead(folder) {
   return git(['rev-parse', '--short', 'HEAD'], folder);
 }
 
-const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes }) => ({
+export const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes }) => ({
   name: `${name}${suffix}`,
   command,
   args,
@@ -87,7 +87,7 @@ export const formCheck = (folder) => checkIn(folder)(config().checks.form);
 
 export const scriptChecks = (folder) => config().checks.always.map(checkIn(folder));
 
-const areaChecks = (folder, area) => area.checks.map(checkIn(join(folder, area.folder), area.label ? ` (${area.label})` : ''));
+export const areaChecks = (folder, area) => area.checks.map(checkIn(join(folder, area.folder), area.label ? ` (${area.label})` : ''));
 
 /** The checks of `ready` for a pull request that changes `paths`: the form check, those of every area it touches, then the ones that always run. */
 export function readyChecks(folder, paths) {
