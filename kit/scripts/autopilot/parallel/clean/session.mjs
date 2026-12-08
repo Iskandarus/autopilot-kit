@@ -1,4 +1,4 @@
-// How the session before this one ended, read from the run's events, and what start does about the worktree folder after it.
+// How the session before this one ended, read from the run's events, and what start does about the worktree folder and the leftovers ledger after it.
 
 import { handoffMissing } from '../../relay/handoff.mjs';
 import { readableEvents } from '../../relay/handed.mjs';
@@ -37,11 +37,12 @@ export function cleanAfterSession(context, before) {
   if (previous === 'none') return {};
   let answer;
   try {
-    answer = cleanStep(context, previous === 'handed' ? ['--yes'] : []);
+    answer = cleanStep(context, previous === 'handed' ? ['--yes'] : [], { removeLedger: false });
   } catch (error) {
     return failure(error);
   }
   if (!answer.ok) return { cleanFailed: answer.reason };
-  if (previous === 'cut') return answer.listed.length > 0 ? { cleanPending: { listed: answer.listed, bytes: answer.bytes } } : {};
-  return answer.removed.length > 0 ? { cleaned: { removed: answer.removed, freedBytes: answer.freedBytes } } : {};
+  const ledger = answer.ledger?.listed.length > 0 ? { ledgerPending: { listed: answer.ledger.listed.map(({ path }) => path), bytes: answer.ledger.bytes } } : {};
+  if (previous === 'cut') return { ...(answer.listed.length > 0 ? { cleanPending: { listed: answer.listed, bytes: answer.bytes } } : {}), ...ledger };
+  return { ...(answer.removed.length > 0 ? { cleaned: { removed: answer.removed, freedBytes: answer.freedBytes } } : {}), ...ledger };
 }
