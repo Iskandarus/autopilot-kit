@@ -11,11 +11,11 @@ import { formRefusal, ledgerGuard } from './guard.mjs';
 import { settleNesting } from './nest.mjs';
 
 const EVENTS_FILE = /\.events\.jsonl$/;
-export const KEPT_FOR_OWNER = 'kept for the owner';
-export const NO_SESSION = 'no session';
+const KEPT_FOR_OWNER = 'kept for the owner';
+const NO_SESSION = 'no session';
 
 /** The sessions the run events of the main folder `root` saw start, all but `current`. */
-export function earlierSessions(root, current) {
+function earlierSessions(root, current) {
   const folder = runFolder(root);
   const names = existsSync(folder) ? readdirSync(folder).filter((name) => EVENTS_FILE.test(name)).sort() : [];
   const started = names.flatMap((name) => readEvents(join(folder, name)).events)
