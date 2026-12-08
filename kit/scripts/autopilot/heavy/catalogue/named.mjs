@@ -15,7 +15,7 @@ const wrongFolder = (name, mainRoot) => `the check "${name}" is a heavy run for 
  * Throws NamedRunError for an unknown name and for the main folder without `main`, which it also records as a wrong-folder lesson.
  */
 export function namedRun({ name, folder, main = false }, { config, mainRoot, processFolder, history = null, lessons = null }) {
-  const entries = catalogue(config, { history, lessons });
+  const entries = catalogue(config, { history, lessons }).filter((candidate) => !candidate.seen);
   const entry = entries.find((candidate) => candidate.name === name);
   if (!entry) throw new NamedRunError(`unknown run "${name}"; the known runs are ${entries.map((candidate) => candidate.name).join(', ')}`);
   if (!main && isMainFolder(folder, mainRoot, processFolder)) {

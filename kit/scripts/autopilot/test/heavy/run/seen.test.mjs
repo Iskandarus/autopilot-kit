@@ -59,3 +59,15 @@ test('TC-queued-run-limit-06 a run stopped by a signal answers 130, is released 
   assert.deepEqual(historyOnDisk(run), {});
   assert.deepEqual(run.lessons.list(), []);
 });
+
+test('--run refuses the name of a seen run as an unknown run and lists only the configured ones', async () => {
+  const seen = cli(['run', 'cpu', '--holder', 'seen', '--', 'flutter', 'test']);
+  const first = seen.run();
+  await until(() => seen.clock.now() >= MINUTE, 'one heartbeat');
+  seen.child.emit('exit', 0);
+  await first;
+  const named = cli(['run', 'cpu', '--holder', 'named', '--run', 'run: flutter test'], { deps: { history: seen.history, lessons: seen.lessons } });
+  assert.equal(await named.run(), 2);
+  assert.deepEqual(named.ended, []);
+  assert.match(named.err.join('\n'), /unknown run "run: flutter test"; the known runs are check-repo-form, node --test, flutter test \(app\)$/);
+});
