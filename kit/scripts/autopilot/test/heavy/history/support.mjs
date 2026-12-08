@@ -1,0 +1,26 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fakeClock } from '../../support/clock/fake-clock.mjs';
+
+export const MINUTE = 60 * 1000;
+
+export const entry = (outcome, minutes, at = '2026-12-08T00:00:00.000Z') => ({ outcome, ms: minutes * MINUTE, at });
+
+export const check = (name, minutes = 30, command = 'node', args = ['--test']) => ({ name, command, args, cwd: '.', timeoutMs: minutes * MINUTE });
+
+export const tempFolder = () => mkdtempSync(join(tmpdir(), 'run-history-'));
+
+export function fakeRunner(answers) {
+  const calls = [];
+  const runner = (command, args, options) => {
+    calls.push({ command, args, ...options });
+    return { stdout: '', stderr: '', ...answers[calls.length - 1] };
+  };
+  return { runner, calls };
+}
+
+export const fixedNow = () => {
+  const clock = fakeClock();
+  return () => 1796688000000 + clock.now();
+};
