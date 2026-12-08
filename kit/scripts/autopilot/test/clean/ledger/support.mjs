@@ -32,11 +32,11 @@ export function leftover(project, name, bytes = 10) {
   return path;
 }
 
-/** The example project with `sessions` started in its run events, in order; `restore` puts the configuration, the session id and the temp folder back. */
-export function exampleProject(sessions = [OLD, NOW]) {
+/** The example project with `sessions` started in its run events, in order, in a repository made by makeRepo with `place`; `restore` puts the configuration, the session id and the temp folder back. */
+export function exampleProject(sessions = [OLD, NOW], place = {}) {
   process.env.CLAUDE_CODE_SESSION_ID = NOW;
   const previous = useConfig({ ...config(), repository: 'example-owner/example' });
-  const repos = makeRepo();
+  const repos = makeRepo(place);
   const journal = startJournal(repos.root);
   for (const session of sessions) logEvent(repos.root, 'session_start', { session }, journal);
   const project = { repos, journal, made: [] };

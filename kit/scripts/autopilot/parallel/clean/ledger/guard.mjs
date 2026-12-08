@@ -1,8 +1,8 @@
-// The checks a path of the leftovers ledger passes before clean lists or removes it: never the main folder, a worktree, a project beside it, a link, a drive root, the home, temp or resources folder.
+// The checks a path of the leftovers ledger passes before clean lists or removes it: never the main folder, a worktree, a project beside it or a path inside a repository beside it, a link, a drive root, the home, temp or resources folder.
 
-import { lstatSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { resourcesDir } from '../../../resources/store.mjs';
 import { insideKey, pathKey } from '../worktree/layout.mjs';
 
@@ -34,6 +34,9 @@ const inside = (keys, places) => pairs(keys, places).some(([key, place]) => insi
 const childOf = (keys, places) => pairs(keys, places).some(([key, place]) => dirname(key) === place && key !== place);
 const touches = (keys, places) => is(keys, places) || holds(keys, places) || inside(keys, places);
 
+const childHolding = (key, place) => join(place, key.slice(place.length).split(sep).find(Boolean));
+const inRepositoryOf = (keys, places) => pairs(keys, places).some(([key, place]) => insideKey(key, place) && existsSync(join(childHolding(key, place), '.git')));
+
 /** Why a ledger path must not be removed, or null; a refusal of the path's form comes before any look at the disk. */
 export function formRefusal(path) {
   if (typeof path !== 'string' || !absolute(path)) return 'the path is relative';
@@ -64,6 +67,7 @@ export function ledgerGuard(layout, env = process.env) {
     if (touches(keys, places.worktrees)) return 'it is, holds or lies inside a registered worktree';
     if (touches(keys, places.folder)) return 'it is, holds or lies inside the worktree folder';
     if (childOf(keys, places.parent)) return 'it is a project beside the main folder';
+    if (inRepositoryOf(keys, places.parent)) return 'inside another repository';
     if (is(keys, places.home) || holds(keys, places.home) || childOf(keys, places.home)) return 'it is, holds or lies right inside the home folder';
     if (is(keys, places.resources) || holds(keys, places.resources) || childOf(keys, places.resources)) return 'it is, holds or lies right inside the resources folder';
     if (is(keys, places.temp) || holds(keys, places.temp)) return 'it is or holds the temp folder';
