@@ -1,4 +1,4 @@
-// The project "Iskandarus/example" for clean: a real repository whose run events saw sess-old and then sess-now start, and a leftovers ledger in the test's resources folder.
+// The project "example-owner/example" for clean: a real repository whose run events saw sess-old and then sess-now start, and a leftovers ledger in the test's resources folder.
 
 import { TEMP } from '../../support/temp.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ export function leftover(project, name, bytes = 10) {
 /** The example project with `sessions` started in its run events, in order; `restore` puts the configuration, the session id and the temp folder back. */
 export function exampleProject(sessions = [OLD, NOW]) {
   process.env.CLAUDE_CODE_SESSION_ID = NOW;
-  const previous = useConfig({ ...config(), repository: 'Iskandarus/example' });
+  const previous = useConfig({ ...config(), repository: 'example-owner/example' });
   const repos = makeRepo();
   const journal = startJournal(repos.root);
   for (const session of sessions) logEvent(repos.root, 'session_start', { session }, journal);
