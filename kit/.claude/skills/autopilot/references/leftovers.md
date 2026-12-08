@@ -29,3 +29,7 @@ node scripts/autopilot/leftovers/leftovers.mjs list [--project <name>] [--holder
 `path` (absolute), `kind` (`folder` or `file`), `holder`, `agent`, `project`, `why`, `keep` (null when not given), `since` (ISO time), `state` (`in use` or `refused`, with `refusedAt` once refused) and `session` (the `CLAUDE_CODE_SESSION_ID` of the writer, when it is set). Keys this command does not know are kept as they are.
 
 Every write takes a lock beside the ledger and replaces the file whole through a temp file, so two writers at once never lose an entry.
+
+## What clean does with it
+
+`clean` of a project lists the entries of that project that earlier sessions left on disk, and only an explicit `clean --yes` removes them and drops their entries; the automatic clean of `start` names them in `ledgerPending` and removes none. An entry with `keep` or with no `session` is never removed, and every path passes a guard of its own first: never the main folder, a worktree, a project beside it, a link, the home, temp or resources folder. The `clean` row of the skill names every refusal.
