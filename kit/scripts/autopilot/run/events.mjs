@@ -5,6 +5,7 @@ import { clearLogs } from '../relay/clear/logs.mjs';
 import { releaseChatLock } from '../service/lock.mjs';
 import { currentJournal, eventsPathOf, markFinished } from './journal.mjs';
 import { limitsData } from './limits.mjs';
+import { noteLeftovers } from './handoff/leftovers.mjs';
 import { rotateJournal } from './rotate.mjs';
 
 export const JUDGMENT_EVENTS = [
@@ -26,7 +27,10 @@ export function logLimits(root, journal = currentJournal(root)) {
 export function logEvent(root, event, data = {}, journal = currentJournal(root)) {
   if (!journal) return false;
   append(journal, event, data);
-  if (event === 'handoff') rotateJournal(journal);
+  if (event === 'handoff') {
+    noteLeftovers(journal);
+    rotateJournal(journal);
+  }
   if (SAMPLE_LIMITS_AFTER.includes(event)) logLimits(root, journal);
   if (event === 'run_finished') markFinished(journal);
   return true;
