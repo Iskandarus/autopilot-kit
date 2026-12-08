@@ -7,6 +7,10 @@ import { launch as launchCommand } from './launch.mjs';
 export const HEARTBEAT_MS = 60 * 1000;
 export const STOPPED_CODE = 130;
 
+export class OneAttemptError extends Error {}
+
+export const oneAttemptMessage = (resource, reason) => `a place on ${resource} gives one attempt: ${reason}; take a new place with join or run, which goes to the end of the queue`;
+
 function exitOf(child) {
   return new Promise((resolve) => {
     child.on('error', (error) => resolve({ code: null, error }));
@@ -32,10 +36,12 @@ async function keepAlive(queue, place, heartbeatMs, signal) {
  * The exit code of `command` run in its turn: STOPPED_CODE when `signal` stopped it, its tree then ended; the options are data, so a caller can add to them.
  * Throws when the command could not be started, after the place is released as failed.
  */
-export async function runQueued({ place, command, args = [], belowNormal = false, cwd, env, stdio }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree } = {}) {
+export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree } = {}) {
+  if (then.length > 0) throw new OneAttemptError(queue.oneAttempt(place) ? oneAttemptMessage(place.resource, 'run takes one command') : 'run takes one command');
+  const named = { ...place, what: place.what ?? [command, ...args].join(' ') };
   let held;
   try {
-    held = await queue.join({ ...place, pid: place.pid ?? process.pid }, { signal });
+    held = await queue.join({ ...named, pid: place.pid ?? process.pid }, { signal });
   } catch (error) {
     if (signal?.aborted) return STOPPED_CODE;
     throw error;

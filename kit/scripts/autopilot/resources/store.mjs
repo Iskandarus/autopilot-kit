@@ -203,6 +203,17 @@ export function openStore(dir) {
     dir,
     stateFile,
     read: () => readEntries(stateFile),
+    /** The lines of the history that parse, oldest first. */
+    history() {
+      const text = readText(historyFile) ?? '';
+      return text.split(/\r?\n/).flatMap((row) => {
+        try {
+          return row.trim() ? [JSON.parse(row)] : [];
+        } catch {
+          return [];
+        }
+      });
+    },
     /** Calls `change(entries)` under the lock; when it returns `{ entries, lines }`, writes the entries whole and appends the history lines. */
     update(change) {
       mkdirSync(dir, { recursive: true });

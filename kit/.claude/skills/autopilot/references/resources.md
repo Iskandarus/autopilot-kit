@@ -21,6 +21,7 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 ```
 
 - `run` is the usual way. It joins, runs the command when let in, moves the expected end of its place forward every minute while the command runs, and releases the place whatever the end: outcome `done` on exit code 0, `failed` on any other, `stopped` when it is stopped. It exits with the command's code, 130 when stopped. The command starts with its arguments unchanged: a program directly with no shell, a batch file on Windows through cmd with every argument quoted for it.
+- `run` on a one-attempt resource (see below) takes exactly one command and refuses `--retry <n>` and `--then <command...>` with exit 2.
 - `--below-normal` starts the command at below-normal priority, so a long run gives way while the owner works; without it the priority is left as it is.
 - Stopping `run` (Ctrl+C, SIGINT, SIGTERM, SIGHUP, SIGBREAK) ends the command's whole process tree and releases the place as `stopped`. A process killed outright on Windows cannot release: its place is dropped as stale once its pid is gone, and the tree of its command is not ended.
 - `join` waits for the turn and prints the place as JSON, with its `key`; it exits 130 when stopped while waiting, and then gives the place up. A session that holds through `join` names the place by `--key` in `heartbeat`, `release` and `leave`, or by `--holder` and `--resource` together, and either passes `--pid` of a process that lives as long as the use or sends `heartbeat --minutes <n>` at least every 15 minutes.
@@ -37,6 +38,14 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 - An entry with no `state`, written by hand by a session that has not moved to the command yet, counts as holding.
 - A place is stale, and dropped with outcome `stale`, when a pid it names is gone (for a waiting place also the pid of the process that waits), or when its expected end passed more than 15 minutes ago and its last heartbeat is older than 15 minutes. The same rule drops a stale hand-written entry.
 - Whoever changes the state drops the stale places and lets in every place whose turn came; a waiting process learns it from a watch of the state file and at most once per 30 s otherwise. A waiting process keeps its place alive itself.
+
+## One attempt per place
+
+The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` give one attempt per place; today that is `['cpu']`, and only an exclusive place counts (a shared `cpu` place keeps the plain rules). The list lives in the kit and not in `autopilot.config.json` because the queue is one for the whole machine, so a per-project list could disagree about the same place. The reason: a failed heavy run that retried under its own place would make everyone behind it wait twice.
+
+- A place covers one run of one command. `run` releases it the moment the command ends, passed or failed; a second command or a retry is a new `join` or `run`, which goes to the end of the queue. `run` refuses `--retry` and `--then` there, exit 2 with a message naming "one attempt" and the resource; on any other place they are the plain unknown-option error.
+- A holding one-attempt place made by the command is stale as soon as `now` passes its `until`, with no 15-minute grace. `run` moves `until` forward by its heartbeat; a holder of a plain `join` sends `heartbeat --minutes <n>` before the end or loses the place.
+- A `joined` history line carries `retryOf: <key of the failed place>` when the same holder, resource and `what` (for `run` without `--what`, the command line) joined within 60 minutes of the failed end of the last place of that kind, so a check that fails and then passes shows in the history.
 
 ## The state file
 
@@ -67,4 +76,4 @@ A place may carry more keys; a reader keeps the ones it does not know.
 - `admitted` when it is let in,
 - `ended` when it ends, with `outcome`: `done`, `failed`, `stopped` or `stale`.
 
-Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.
+A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.

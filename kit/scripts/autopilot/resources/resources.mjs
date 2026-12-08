@@ -8,10 +8,10 @@
 import { pathToFileURL } from 'node:url';
 import { openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
-import { STOPPED_CODE, runQueued } from './run.mjs';
+import { STOPPED_CODE, oneAttemptMessage, runQueued } from './run.mjs';
 import { resourcesDir } from './store.mjs';
 
-const VALUED = ['holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd'];
+const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd'];
 const FLAGS = ['exclusive', 'shared', 'json', 'below-normal'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
@@ -25,7 +25,10 @@ function parse(argv) {
   for (let index = 0; index < own.length; index += 1) {
     const word = own[index];
     if (!word.startsWith('--')) options.positional.push(word);
-    else if (FLAGS.includes(word.slice(2))) options[word.slice(2)] = true;
+    else if (word === '--then') {
+      options.then = own.slice(index + 1);
+      break;
+    } else if (FLAGS.includes(word.slice(2))) options[word.slice(2)] = true;
     else if (VALUED.includes(word.slice(2)) && index + 1 < own.length) options[word.slice(2)] = own[(index += 1)];
     else throw new UsageError(`unknown option or missing value: ${word}`);
   }
@@ -77,12 +80,20 @@ function listLines(rows) {
 }
 
 function queueOptions(deps, env) {
-  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch };
+  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, oneAttempt: deps.oneAttempt };
   return Object.fromEntries(Object.entries(picked).filter(([name, value]) => value !== undefined || (name === 'watch' && 'watch' in deps)));
+}
+
+function refuseRetry(command, options, queue, resource, env) {
+  const asked = ['retry', 'then'].filter((name) => options[name] !== undefined);
+  if (asked.length === 0) return;
+  if (command !== 'run' || !resource || !queue.oneAttempt(placeOf(options, resource, env))) throw new UsageError(`unknown option or missing value: --${asked[0]}`);
+  throw new UsageError(oneAttemptMessage(resource, `--${asked[0]} is refused`));
 }
 
 async function dispatch(command, options, queue, { env, out, signal, launch }) {
   const [resource] = options.positional;
+  refuseRetry(command, options, queue, resource, env);
   if (command === 'join') {
     try {
       out(JSON.stringify(await queue.join(placeOf(options, resource, env), { signal })));
