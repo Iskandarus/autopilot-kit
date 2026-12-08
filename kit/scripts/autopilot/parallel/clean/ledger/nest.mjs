@@ -1,7 +1,7 @@
 // Settles the listed ledger paths against each other and against the entries that stay: a path that is, holds or lies inside a path that stays is kept, and only the outermost listed path goes, taking the listed entries inside it along.
 
 import { insideKey } from '../worktree/layout.mjs';
-import { absolute, keysOf } from './guard.mjs';
+import { comparable, keysOf } from './guard.mjs';
 
 export const HOLDS_STAYING = 'holds a path that stays';
 export const INSIDE_STAYING = 'inside a path that stays';
@@ -29,9 +29,15 @@ const outerOf = (going, item, at) => going.find((other, index) => index !== at &
 
 /** `{listed, kept}` of the sorted ledger `rows` (`{entry, listed}` or `{entry}`): each listed item carries `inner`, the listed paths it holds. */
 export function settleNesting(rows) {
-  const keyed = rows.filter(({ entry }) => typeof entry?.path === 'string' && absolute(entry.path)).map((row) => ({ ...row, keys: keysOf(row.entry.path) }));
-  const going = keyed.filter(({ listed }) => listed);
-  const staying = keyed.filter(({ listed }) => !listed);
+  const withPath = rows.filter(({ entry }) => typeof entry?.path === 'string');
+  const going = withPath.filter(({ listed }) => listed).map((row) => ({ ...row, keys: keysOf(row.entry.path) }));
+  const stayingRows = withPath.filter(({ listed }) => !listed);
+  const odd = stayingRows.find(({ entry }) => !comparable(entry.path));
+  if (odd) {
+    const reason = `a path that stays cannot be compared: ${odd.entry.path}`;
+    return { listed: [], kept: going.map(({ listed: { path } }) => ({ path, reason })) };
+  }
+  const staying = stayingRows.map((row) => ({ ...row, keys: keysOf(row.entry.path) }));
   const kept = keepNearStaying(going, staying);
   const outer = going.filter((item, at) => !outerOf(going, item, at));
   const listed = outer.map((item) => ({ ...item.listed, inner: going.filter((other) => other !== item && covers(item.keys, other.keys)).map(({ listed: { path } }) => path) }));

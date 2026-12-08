@@ -1,4 +1,4 @@
-// The checks a path of the leftovers ledger passes before clean lists or removes it: never the main folder, a worktree, a project beside it or a path inside a repository beside it, a link, a drive root, the home, temp or resources folder.
+// The checks a path of the leftovers ledger passes before clean lists or removes it: never the main folder, a worktree, a project beside it or a path inside a repository beside it, a share, a link, a drive root, the home, temp or resources folder.
 
 import { existsSync, lstatSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -8,14 +8,25 @@ import { insideKey, pathKey } from '../worktree/layout.mjs';
 
 const WINDOWS = process.platform === 'win32';
 
-export const absolute = (value) => (WINDOWS ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(value) : value.startsWith('/'));
+const absolute = (value) => (WINDOWS ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(value) : value.startsWith('/'));
 
 const plain = (value) => !value.split(/[\\/]/).some((segment) => segment === '.' || segment === '..');
 
-const literalKey = (path) => (WINDOWS ? resolve(path).toLowerCase() : resolve(path));
+const LONG_PREFIX = /^[\\/]{2}\?[\\/](?=[A-Za-z]:[\\/])/;
+
+const local = (path) => (WINDOWS ? path.replace(LONG_PREFIX, '') : path);
+
+const onDrive = (path) => /^[A-Za-z]:[\\/]/.test(local(path));
+
+const ON_SHARE = 'on a share';
+
+/** True when a path can be compared with the paths of this machine: absolute, and on Windows a drive-letter path. */
+export const comparable = (path) => typeof path === 'string' && absolute(path) && (!WINDOWS || onDrive(path));
+
+const writtenKey = (path) => (WINDOWS ? resolve(local(path)).toLowerCase() : resolve(path));
 
 /** The written and the real form of a path, so a check holds whichever way the path is reached. */
-export const keysOf = (path) => [...new Set([literalKey(path), pathKey(path)])];
+export const keysOf = (path) => [...new Set([writtenKey(path), pathKey(local(path))])];
 
 const isRoot = (key) => dirname(key) === key;
 
@@ -40,6 +51,7 @@ const inRepositoryOf = (keys, places) => pairs(keys, places).some(([key, place])
 /** Why a ledger path must not be removed, or null; a refusal of the path's form comes before any look at the disk. */
 export function formRefusal(path) {
   if (typeof path !== 'string' || !absolute(path)) return 'the path is relative';
+  if (WINDOWS && !onDrive(path)) return ON_SHARE;
   return plain(path) ? null : 'the path is not plain';
 }
 
@@ -61,6 +73,7 @@ export function ledgerGuard(layout, env = process.env) {
     if (link === null) return 'it is gone';
     if (link) return 'it is a junction or symlink';
     const keys = keysOf(path);
+    if (WINDOWS && !keys.every(onDrive)) return ON_SHARE;
     if (keys.some(isRoot)) return 'it is the root of a drive';
     if (keys.some((key) => isRoot(dirname(key)))) return 'it lies right under the root of a drive';
     if (touches(keys, places.main)) return 'it is, holds or lies inside the main folder';

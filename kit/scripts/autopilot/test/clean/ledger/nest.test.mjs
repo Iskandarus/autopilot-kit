@@ -118,3 +118,33 @@ test('TC-clean-leftovers-ledger-05 a path that stays written through a junction 
   assert.deepEqual(removed.removed, []);
   assert.equal(existsSync(join(ev, 'data.bin')), true);
 });
+
+const incomparable = [
+  ['the share path of a staying entry of another project', (old) => [entry(`\\\\localhost\\${old[0].toLowerCase()}$${old.slice(2)}\\ev`, { project: 'other' })], process.platform !== 'win32'],
+  ['the relative path of a staying entry of the current session', () => [entry('qa-old/ev', { session: NOW })], false],
+];
+
+for (const [name, staying, skip] of incomparable) {
+  test(`TC-clean-leftovers-ledger-08 ${name} keeps every path that would be listed and nothing is removed`, { skip }, async () => {
+    const old = leftover(project, 'qa-old', 1200);
+    inner(old, 'ev');
+    const fresh = leftover(project, 'qa-new', 800);
+    const stays = staying(old);
+    writeLedger([entry(old), ...stays, entry(fresh)]);
+    const ledger = ledgerText();
+    const reason = `a path that stays cannot be compared: ${stays[0].path}`;
+    const calls = [];
+    const context = { root: project.repos.root, now: Date.now(), remove: (path) => calls.push(path) };
+
+    const listed = await steps.clean(context, []);
+    const removed = await steps.clean(context, ['--yes']);
+
+    for (const answer of [listed, removed]) {
+      assert.equal(answer.ok, true);
+      assert.deepEqual(answer.ledger.listed, []);
+      assert.deepEqual(answer.ledger.kept.filter((item) => item.reason === reason), [{ path: old, reason }, { path: fresh, reason }]);
+    }
+    assert.deepEqual([calls, removed.removed], [[], []]);
+    assert.equal(ledgerText(), ledger);
+  });
+}

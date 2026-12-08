@@ -54,14 +54,24 @@ const examples = [
   ['a path that is not plain', () => `${leftover(project, 'qa-plain', 10)}/../qa-plain`, /not plain/],
 ];
 
+const WINDOWS = process.platform === 'win32';
+
+/** The main folder spelled through the share `prefix` of its own drive, as in `\\localhost\c$\...`. */
+const onShare = (prefix) => () => `${prefix}${repos.root[0].toLowerCase()}$${repos.root.slice(2)}`;
+
+for (const prefix of ['\\\\localhost\\', '\\\\127.0.0.1\\', '\\\\?\\UNC\\localhost\\']) {
+  examples.push([`on Windows the share path ${prefix}c$ naming the main folder`, onShare(prefix), /^on a share$/, { skip: !WINDOWS }]);
+}
+examples.push(['the main folder written with the long-path prefix', () => `\\\\?\\${repos.root}`, /main folder/, { skip: !WINDOWS }]);
+
 const recorder = () => {
   const calls = [];
   const remove = (path) => calls.push(path);
   return { calls, remove };
 };
 
-for (const [name, pathOf, reason] of examples) {
-  test(`TC-clean-leftovers-ledger-03 a gone session's entry of ${name} is kept with a reason by clean and clean --yes and nothing is removed`, async () => {
+for (const [name, pathOf, reason, options = {}] of examples) {
+  test(`TC-clean-leftovers-ledger-03 a gone session's entry of ${name} is kept with a reason by clean and clean --yes and nothing is removed`, options, async () => {
     const path = pathOf();
     writeLedger([entry(path)]);
     const ledger = ledgerText();
