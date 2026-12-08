@@ -1,18 +1,25 @@
 // The command every session and agent on the machine uses to take its turn on a shared resource; the reference of the autopilot skill, references/resources.md, says how.
 //   join <resource> [--shared] [place options]           waits for the turn and prints the place as JSON
 //   run <resource> [place options] [--below-normal] [--cwd <folder>] -- <command> [args...]
+//   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main]   the command, args and priority come from the catalogue of runs
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
 //   list [--json] [--resource <resource>]
 // Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared.
 
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { config as activeConfig } from '../config/active.mjs';
+import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
+import { historyOf } from '../heavy/history/store.mjs';
+import { lessonsOf } from '../heavy/lessons/store.mjs';
+import { git } from '../shell.mjs';
 import { openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
 import { STOPPED_CODE, oneAttemptMessage, runQueued } from './run.mjs';
 import { resourcesDir } from './store.mjs';
 
-const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd'];
-const FLAGS = ['exclusive', 'shared', 'json', 'below-normal'];
+const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run'];
+const FLAGS = ['exclusive', 'shared', 'json', 'below-normal', 'main'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
 
@@ -91,7 +98,21 @@ function refuseRetry(command, options, queue, resource, env) {
   throw new UsageError(oneAttemptMessage(resource, `--${asked[0]} is refused`));
 }
 
-async function dispatch(command, options, queue, { env, out, signal, launch }) {
+function namedFrom(options, deps) {
+  if (options.tail?.length) throw new UsageError('--run and a command after -- cannot be given together');
+  const processFolder = deps.cwd ?? process.cwd();
+  const mainRoot = deps.mainRoot ?? dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], processFolder));
+  try {
+    return namedRun(
+      { name: options.run, folder: options.cwd, main: Boolean(options.main) },
+      { config: deps.config ?? activeConfig(), mainRoot, processFolder, history: deps.history ?? historyOf(mainRoot), lessons: deps.lessons ?? lessonsOf(mainRoot) },
+    );
+  } catch (error) {
+    throw error instanceof NamedRunError ? new UsageError(error.message) : error;
+  }
+}
+
+async function dispatch(command, options, queue, { env, out, signal, launch, lower, deps }) {
   const [resource] = options.positional;
   refuseRetry(command, options, queue, resource, env);
   if (command === 'join') {
@@ -104,9 +125,15 @@ async function dispatch(command, options, queue, { env, out, signal, launch }) {
     }
   }
   if (command === 'run') {
+    const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}) };
+    if (options.run !== undefined) {
+      const named = namedFrom(options, deps);
+      const place = { ...placeOf(options, resource, env), what: options.what ?? named.name };
+      return runQueued({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd }, extra);
+    }
     if (!options.tail?.length) throw new UsageError('run takes the command after --');
     const [program, ...args] = options.tail;
-    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd }, { queue, signal, ...(launch ? { launch } : {}) });
+    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd }, extra);
   }
   if (command === 'list') {
     const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);
@@ -133,7 +160,7 @@ export async function main(argv, deps = {}) {
   const [command, ...rest] = argv;
   try {
     const queue = openQueue(queueOptions(deps, env));
-    return await dispatch(command, parse(rest), queue, { env, out, signal: deps.signal, launch: deps.launch });
+    return await dispatch(command, parse(rest), queue, { env, out, signal: deps.signal, launch: deps.launch, lower: deps.lower, deps });
   } catch (error) {
     err(`resources ${command ?? ''}: ${error.message}`);
     return error instanceof UsageError ? USAGE : 1;

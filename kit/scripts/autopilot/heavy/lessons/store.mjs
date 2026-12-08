@@ -44,9 +44,9 @@ export function openLessons(file) {
         return 0;
       }
     },
-    record(check, { result, leftovers = [], stopped = false, what, at = Date.now(), limitMs = check.timeoutMs }) {
+    record(check, { result, leftovers = [], stopped = false, kind: named = null, what, at = Date.now(), limitMs = check.timeoutMs }) {
       try {
-        const kind = classify({ ...result, leftovers, stopped });
+        const kind = named ?? classify({ ...result, leftovers, stopped });
         if (!kind) return null;
         const lessons = readLessons(file);
         let lesson = lessons.find((candidate) => candidate.kind === kind && candidate.check === check.name);

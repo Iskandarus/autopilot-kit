@@ -1,0 +1,26 @@
+// Turns `resources run --run <name> --cwd <folder>` into the command to start, or refuses it.
+
+import { join } from 'node:path';
+import { catalogue } from './entries.mjs';
+import { isMainFolder } from './folder.mjs';
+
+export class NamedRunError extends Error {}
+
+const wrongFolder = (name, mainRoot) => `the check "${name}" is a heavy run for a task worktree, not the main folder ${mainRoot}: pass --cwd <worktree> or name the main folder with --main`;
+
+/**
+ * The run of the catalogue entry `name` in `folder`: its command, args, cwd and priority.
+ * Throws NamedRunError for an unknown name and for the main folder without `main`, which it also records as a wrong-folder lesson.
+ */
+export function namedRun({ name, folder, main = false }, { config, mainRoot, processFolder, history = null, lessons = null }) {
+  const entries = catalogue(config, { history, lessons });
+  const entry = entries.find((candidate) => candidate.name === name);
+  if (!entry) throw new NamedRunError(`unknown run "${name}"; the known runs are ${entries.map((candidate) => candidate.name).join(', ')}`);
+  if (!main && isMainFolder(folder, mainRoot, processFolder)) {
+    const message = wrongFolder(name, mainRoot);
+    lessons?.record({ name: entry.name, timeoutMs: entry.configuredMinutes * 60000 }, { kind: 'wrong-folder', what: message });
+    throw new NamedRunError(message);
+  }
+  const base = folder ?? processFolder;
+  return { command: entry.command, args: entry.args, cwd: entry.subfolder ? join(base, entry.subfolder) : base, belowNormal: entry.priority === 'belowNormal', name: entry.name };
+}
