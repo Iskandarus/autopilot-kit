@@ -17,7 +17,7 @@ test('TC-journal-per-session-02 a handoff moves This session to Previous session
 
   assert.deepEqual(result, { ok: true });
   assert.equal(run.read(run.historyPath), '## Session 1\n\nP line one\nP line two\n');
-  assert.equal(run.read(run.journal), 'Status: running\n# Autopilot run 2026-10-20 09:00\n\n## Open items\n\n- [ ] keep me\n\n## State\n\nstate text\n\n## Previous session\n\nT line\n\n## This session\n');
+  assert.equal(run.read(run.journal), 'Status: running\n# Autopilot run 2026-10-20 09:00\n\n## Open items\n\n- [ ] keep me\n\n## State\n\nstate text\n\n## Previous session\n\nT line\n- leftovers: none in the ledger\n\n## This session\n');
   assert.ok(run.read(run.events).includes('"event":"handoff"'));
   const before = [run.read(run.journal), run.read(run.historyPath)];
   await run.handoff();
@@ -26,8 +26,8 @@ test('TC-journal-per-session-02 a handoff moves This session to Previous session
 
   await run.handoff();
 
-  assert.equal(run.read(run.historyPath), '## Session 1\n\nP line one\nP line two\n\n## Session 2\n\nT line\n');
-  assert.match(run.read(run.journal), /## Previous session\n\nT2 line\n\n## This session\n$/);
+  assert.equal(run.read(run.historyPath), '## Session 1\n\nP line one\nP line two\n\n## Session 2\n\nT line\n- leftovers: none in the ledger\n');
+  assert.match(run.read(run.journal), /## Previous session\n\nT2 line\n- leftovers: none in the ledger\n\n## This session\n$/);
 });
 
 test('TC-journal-per-session-03 a handoff drops done open items and merged tasks from the journal and keeps them in the history file', async () => {
@@ -63,7 +63,7 @@ function everyLineKept(before, journal, history) {
   const expected = countOf(lines(before).map((line) => (line.startsWith('## Session') ? `Legacy heading: ${line.slice(3)}` : line)));
   const kept = countOf([...lines(journal), ...lines(history)].filter((line) => !/^## Session \d+$/.test(line)));
   for (const [line, count] of expected) assert.equal(kept.get(line) ?? 0, count, `line count differs: ${line}`);
-  const addedHeadings = ['## Previous session', '## This session', '### Dropped open items'];
+  const addedHeadings = ['## Previous session', '## This session', '### Dropped open items', '- leftovers: none in the ledger'];
   for (const [line, count] of kept) if (!addedHeadings.includes(line)) assert.equal(expected.get(line) ?? 0, count, `line added: ${line}`);
 }
 

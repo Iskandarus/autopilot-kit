@@ -27,7 +27,7 @@ test('TC-journal-per-session-02 a crash after the history append and before the 
   await run.handoff();
 
   assert.equal(run.read(run.historyPath), '## Session 1\n\nP line\n');
-  assert.match(run.read(run.journal), /## Previous session\n\nT line\n\n## This session\n$/);
+  assert.match(run.read(run.journal), /## Previous session\n\nT line\n- leftovers: none in the ledger\n\n## This session\n$/);
   assert.ok(!existsSync(`${run.journal}.tmp`));
 });
 
@@ -48,7 +48,7 @@ test('TC-journal-per-session-02 the first handoff of a fresh journal writes no e
   await run.handoff();
 
   assert.ok(!existsSync(run.historyPath));
-  assert.match(run.read(run.journal), /## Previous session\n\nfirst work\n\n## This session\n$/);
+  assert.match(run.read(run.journal), /## Previous session\n\nfirst work\n- leftovers: none in the ledger\n\n## This session\n$/);
 });
 
 test('TC-journal-per-session-03 a task reopened after its merge keeps its State block, and a task merged again later loses it', async () => {
