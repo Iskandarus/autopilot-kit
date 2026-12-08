@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
 import { historyOf } from './heavy/history/store.mjs';
+import { lessonsOf } from './heavy/lessons/store.mjs';
 import { gh, git, run } from './shell.mjs';
 
 const MINUTE_MS = 60 * 1000;
@@ -126,8 +127,8 @@ export const commandLine = ({ command, args }) => [command, ...args].join(' ');
 
 const outcomeName = (result) => (result.ok ? 'passed' : result.timedOut ? 'timedOut' : 'failed');
 
-/** Runs the checks not named in `skip` one after another into `log` under `header`, each to the limit its `history` allows; records every run in it and names those that failed and, of them, those that timed out, with each run's exit code and duration. */
-export function runChecks(checks, log, { skip = new Set(), header = '', runner = run, now = Date.now, history = null } = {}) {
+/** Runs the checks not named in `skip` one after another into `log` under `header`, each to the limit its `history` allows; records every run in it, records a lesson from a run that failed by its method, and names those that failed and, of them, those that timed out, with each run's exit code and duration. */
+export function runChecks(checks, log, { skip = new Set(), header = '', runner = run, now = Date.now, history = null, lessons = null } = {}) {
   writeFileSync(log, header);
   const failures = [];
   const timedOut = [];
@@ -141,6 +142,7 @@ export function runChecks(checks, log, { skip = new Set(), header = '', runner =
     history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });
     const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
     appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
+    lessons?.record(check, { result, leftovers, stopped: result.stopped === true, what: `${outcomeOf(result, timeoutMs, ranMs)}${left}`, at: now() });
     if (!result.ok || leftovers.length > 0) failures.push(name);
     if (!result.ok && result.timedOut) timedOut.push(name);
     results.push({ name, command: commandLine({ command, args }), exitCode: result.status ?? null, durationMs: Math.max(0, Math.round(ranMs)), ...(result.timedOut ? { timedOut: true } : {}), ...(leftovers.length > 0 ? { leftovers } : {}) });
@@ -157,5 +159,5 @@ export function runGate(checks, log, options) {
 export function checksPass(folder, pr, issue, skip = new Set()) {
   const checks = readyChecks(folder, pr.paths);
   const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);
-  return { ...runGate(checks, log, { skip, history: historyOf(folder) }), log };
+  return { ...runGate(checks, log, { skip, history: historyOf(folder), lessons: lessonsOf(folder) }), log };
 }
