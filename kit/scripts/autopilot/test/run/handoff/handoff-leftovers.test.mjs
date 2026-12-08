@@ -48,7 +48,7 @@ test('TC-leftovers-handoff-01 the handoff writes the leftovers of the current se
 
   assert.deepEqual(run(), { ok: true });
 
-  assert.equal(previous().at(-1), `- leftovers: 2 in the ledger (1 refused: ${resolve(old)})`);
+  assert.equal(previous().at(-1), `- leftovers: 2 in the ledger (1 in use, 0 left, 1 refused: ${resolve(old)} (no reason recorded))`);
   assert.deepEqual(JSON.parse(readFileSync(ledger, 'utf8')).map((entry) => entry.path), [resolve(qa), resolve(old), resolve(other)]);
 });
 
@@ -63,4 +63,14 @@ test('TC-leftovers-handoff-02 none for the session, and an unreadable ledger nev
   const last = previous().at(-1);
   assert.match(last, /^- leftovers: the ledger is not readable: .*is not JSON/);
   assert.equal(readFileSync(ledger, 'utf8'), 'not json');
+});
+
+test('TC-leftovers-states-04 the handoff counts the session entries by state and names each refused path with its reason', () => {
+  const [inUse, left, refused, other] = ['use', 'left', 'refused', 'other'].map(folder);
+  const reason = { reason: 'access denied', at: '2026-12-08T10:05:00.000Z', by: 'sess-A' };
+  writeFileSync(ledger, JSON.stringify([entryOf(inUse, 'sess-A'), entryOf(left, 'sess-A', 'left'), { ...entryOf(refused, 'sess-A', 'refused'), refusal: reason }, entryOf(other, 'sess-B')]));
+
+  assert.deepEqual(run(), { ok: true });
+
+  assert.equal(previous().at(-1), `- leftovers: 3 in the ledger (1 in use, 1 left, 1 refused: ${resolve(refused)} (access denied))`);
 });
