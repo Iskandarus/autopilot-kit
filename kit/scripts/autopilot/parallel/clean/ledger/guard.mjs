@@ -1,0 +1,72 @@
+// The checks a path of the leftovers ledger passes before clean lists or removes it: never the main folder, a worktree, a project beside it, a link, a drive root, the home, temp or resources folder.
+
+import { lstatSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { resourcesDir } from '../../../resources/store.mjs';
+import { insideKey, pathKey } from '../worktree/layout.mjs';
+
+const WINDOWS = process.platform === 'win32';
+
+const absolute = (value) => (WINDOWS ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(value) : value.startsWith('/'));
+
+const plain = (value) => !value.split(/[\\/]/).some((segment) => segment === '.' || segment === '..');
+
+const literalKey = (path) => (WINDOWS ? resolve(path).toLowerCase() : resolve(path));
+
+/** The written and the real form of a path, so a check holds whichever way the path is reached. */
+const keysOf = (path) => [...new Set([literalKey(path), pathKey(path)])];
+
+const isRoot = (key) => dirname(key) === key;
+
+const linked = (path) => {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return null;
+  }
+};
+
+const pairs = (keys, places) => keys.flatMap((key) => places.flat().map((place) => [key, place]));
+const is = (keys, places) => pairs(keys, places).some(([key, place]) => key === place);
+const holds = (keys, places) => pairs(keys, places).some(([key, place]) => insideKey(place, key));
+const inside = (keys, places) => pairs(keys, places).some(([key, place]) => insideKey(key, place));
+const childOf = (keys, places) => pairs(keys, places).some(([key, place]) => dirname(key) === place && key !== place);
+const touches = (keys, places) => is(keys, places) || holds(keys, places) || inside(keys, places);
+
+/** Why a ledger path must not be removed, or null; a refusal of the path's form comes before any look at the disk. */
+export function formRefusal(path) {
+  if (typeof path !== 'string' || !absolute(path)) return 'the path is relative';
+  return plain(path) ? null : 'the path is not plain';
+}
+
+/** A check of ledger paths against the places of the main folder `layout` and of this machine. */
+export function ledgerGuard(layout, env = process.env) {
+  const places = {
+    main: [keysOf(layout.root)],
+    parent: [keysOf(dirname(layout.root))],
+    worktrees: layout.registered.map((record) => keysOf(record.path)),
+    folder: [keysOf(layout.dir)],
+    home: [keysOf(homedir())],
+    temp: [keysOf(tmpdir())],
+    resources: [keysOf(resourcesDir(env))],
+  };
+  return (path) => {
+    const form = formRefusal(path);
+    if (form) return form;
+    const link = linked(path);
+    if (link === null) return 'it is gone';
+    if (link) return 'it is a junction or symlink';
+    const keys = keysOf(path);
+    if (keys.some(isRoot)) return 'it is the root of a drive';
+    if (keys.some((key) => isRoot(dirname(key)))) return 'it lies right under the root of a drive';
+    if (touches(keys, places.main)) return 'it is, holds or lies inside the main folder';
+    if (touches(keys, places.worktrees)) return 'it is, holds or lies inside a registered worktree';
+    if (touches(keys, places.folder)) return 'it is, holds or lies inside the worktree folder';
+    if (childOf(keys, places.parent)) return 'it is a project beside the main folder';
+    if (is(keys, places.home) || holds(keys, places.home) || childOf(keys, places.home)) return 'it is, holds or lies right inside the home folder';
+    if (is(keys, places.resources) || holds(keys, places.resources) || childOf(keys, places.resources)) return 'it is, holds or lies right inside the resources folder';
+    if (is(keys, places.temp) || holds(keys, places.temp)) return 'it is or holds the temp folder';
+    return null;
+  };
+}
