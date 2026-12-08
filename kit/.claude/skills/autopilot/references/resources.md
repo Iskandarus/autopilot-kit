@@ -2,7 +2,7 @@
 
 Every session and agent on one machine takes its turn on a shared resource through one command of the kit, in a live queue: it joins at the end of the resource's queue and is let in when its turn comes. Nobody edits the state file by hand or polls it.
 
-The command is `scripts/autopilot/resources/resources.mjs` of any project that has the kit installed; from another folder, give its absolute path. Both files live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set.
+The command is `scripts/autopilot/resources/resources.mjs` of any project that has the kit installed; from another folder, give its absolute path. Both files live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The history and the lessons of runs (`history.json`, `lessons.json`) live in `autopilot/` of the repository's git common dir, or in the folder named by `AUTOPILOT_HEAVY_DIR` when it is set.
 
 ## Resources
 
