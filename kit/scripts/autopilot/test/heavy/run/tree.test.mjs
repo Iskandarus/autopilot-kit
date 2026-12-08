@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { alive } from '../../../process-tree/end.mjs';
+import { alive, endTree } from '../../../process-tree/end.mjs';
+import { launch as launchCommand } from '../../../resources/launch.mjs';
 import { runQueued } from '../../../resources/run.mjs';
 
 const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 60000);";
@@ -27,12 +28,19 @@ test('TC-queued-run-limit-03 a real run past its limit has its whole tree ended,
   writeFileSync(join(folder, 'tree.js'), TREE);
   const pidFile = join(folder, 'grandchild.pid');
   let grandchild = null;
+  let child = null;
   t.after(() => {
+    if (child && alive(child)) endTree(child);
     if (grandchild && alive(grandchild)) process.kill(grandchild);
   });
+  const launch = (...given) => {
+    const started = launchCommand(...given);
+    child = started.pid;
+    return started;
+  };
   const queue = { ...parts.queue, sleep };
   const place = { resource: 'cpu', exclusive: true, holder: 'tree', what: 'a tree', minutes: 10, pid: process.pid };
-  const running = runQueued({ place, command: 'node', args: ['tree.js'], cwd: folder, stdio: 'ignore', limitMs: 2 * MINUTE }, { queue, err: () => {} });
+  const running = runQueued({ place, command: 'node', args: ['tree.js'], cwd: folder, stdio: 'ignore', limitMs: 2 * MINUTE }, { queue, launch, err: () => {} });
   await realUntil(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0, 'the grandchild start');
   grandchild = Number(readFileSync(pidFile, 'utf8'));
   const code = await running;
