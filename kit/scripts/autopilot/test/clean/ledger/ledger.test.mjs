@@ -1,12 +1,12 @@
 import { TEMP } from '../../support/temp.mjs';
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { ledgerPath } from '../../../leftovers/ledger.mjs';
 import { steps } from '../../../skill.mjs';
 import { HOUR_MS, put, rmQuiet, touch } from '../support.mjs';
-import { NOW, entry, exampleProject, ledgerEntries, ledgerText, leftover, writeLedger } from './support.mjs';
+import { NOW, entry, exampleProject, ledgerEntries, ledgerText, leftover, realPathFails, writeLedger } from './support.mjs';
 
 let project;
 let paths;
@@ -137,16 +137,6 @@ test('TC-clean-leftovers-ledger-07 with no current session id clean lists and re
   for (const path of Object.values(paths)) assert.equal(existsSync(join(path, 'data.bin')), true, path);
   assert.equal(ledgerText(), before);
 });
-
-/** Makes the real-path read throw EPERM for `path` alone. */
-function realPathFails(path) {
-  const read = realpathSync.native;
-  const same = (value) => resolve(String(value)).toLowerCase() === resolve(path).toLowerCase();
-  mock.method(realpathSync, 'native', (value, ...rest) => {
-    if (same(value)) throw Object.assign(new Error(`EPERM: operation not permitted, realpath '${value}'`), { code: 'EPERM' });
-    return read(value, ...rest);
-  });
-}
 
 test('TC-clean-leftovers-ledger-09 an entry of another project whose real path cannot be read leaves the listing as in TC-01 and sets no ledgerReason', async () => {
   realPathFails(paths.other);

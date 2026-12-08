@@ -1,8 +1,9 @@
 // The project "example-owner/example" for clean: a real repository whose run events saw sess-old and then sess-now start, and a leftovers ledger in the test's resources folder.
 
 import { TEMP } from '../../support/temp.mjs';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { mock } from 'node:test';
 import { config, useConfig } from '../../../config/active.mjs';
 import { ledgerPath } from '../../../leftovers/ledger.mjs';
 import { logEvent } from '../../../run/events.mjs';
@@ -23,6 +24,22 @@ export function writeLedger(entries) {
 
 export const ledgerText = () => readFileSync(ledgerPath(), 'utf8');
 export const ledgerEntries = () => JSON.parse(ledgerText());
+
+/** Answers the real-path read of `path` alone with `answer(value)`; `mock.restoreAll` puts the read back. */
+function replaceRealPath(path, answer) {
+  const read = realpathSync.native;
+  const same = (value) => resolve(String(value)).toLowerCase() === resolve(path).toLowerCase();
+  mock.method(realpathSync, 'native', (value, ...rest) => (same(value) ? answer(value) : read(value, ...rest)));
+}
+
+export const realPathFails = (path) => replaceRealPath(path, (value) => {
+  throw Object.assign(new Error(`EPERM: operation not permitted, realpath '${value}'`), { code: 'EPERM' });
+});
+
+export const realPathIs = (path, real) => replaceRealPath(path, () => real);
+
+/** `path` on this machine spelled through the local share of its drive, as in `\\localhost\c$\...`. */
+export const localShare = (path) => `\\\\localhost\\${path[0].toLowerCase()}$${path.slice(2)}`;
 
 /** A folder `<TEMP>/<name>` holding one file of `bytes`, removed by the project's `restore`. */
 export function leftover(project, name, bytes = 10) {

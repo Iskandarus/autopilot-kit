@@ -3,13 +3,13 @@ import { HOME } from '../../support/sandbox.mjs';
 import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { dirname, join, parse } from 'node:path';
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { applyPlan } from '../../../parallel/clean/apply.mjs';
 import { scanLedger } from '../../../parallel/clean/ledger/scan.mjs';
 import { scan } from '../../../parallel/clean/worktree/scan.mjs';
 import { steps } from '../../../skill.mjs';
 import { HOUR_MS, addWorktree, put, rmQuiet, snapshot, touch } from '../support.mjs';
-import { entry, exampleProject, ledgerText, leftover, writeLedger } from './support.mjs';
+import { entry, exampleProject, ledgerText, leftover, localShare, realPathIs, writeLedger } from './support.mjs';
 
 let project;
 let repos;
@@ -19,7 +19,10 @@ beforeEach(() => {
   repos = project.repos;
 });
 
-afterEach(() => project.restore());
+afterEach(() => {
+  mock.restoreAll();
+  project.restore();
+});
 
 const LINK_TYPE = process.platform === 'win32' ? 'junction' : 'dir';
 
@@ -63,6 +66,14 @@ for (const prefix of ['\\\\localhost\\', '\\\\127.0.0.1\\', '\\\\?\\UNC\\localho
   examples.push([`on Windows the share path ${prefix}c$ naming the main folder`, onShare(prefix), /^on a share$/, { skip: !WINDOWS }]);
 }
 examples.push(['the main folder written with the long-path prefix', () => `\\\\?\\${repos.root}`, /main folder/, { skip: !WINDOWS }]);
+
+function mappedToMain() {
+  const path = leftover(project, 'qa-mapped');
+  realPathIs(path, localShare(repos.root));
+  return path;
+}
+
+examples.push(['on Windows a drive-letter path whose real path is the main folder on a share', mappedToMain, /^on a share$/, { skip: !WINDOWS }]);
 
 const recorder = () => {
   const calls = [];
