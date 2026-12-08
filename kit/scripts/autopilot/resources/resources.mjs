@@ -125,6 +125,7 @@ async function dispatch(command, options, queue, { env, out, signal, launch, low
     }
   }
   if (command === 'run') {
+    if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
     const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}) };
     if (options.run !== undefined) {
       const named = namedFrom(options, deps);

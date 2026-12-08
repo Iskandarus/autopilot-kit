@@ -1,4 +1,4 @@
-import { MAIN_ROOT, filesOf, runCli, tempFolder } from './support.mjs';
+import { MAIN_ROOT, runCli, seededQueue, snapshotOf, tempFolder } from './support.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -15,12 +15,13 @@ const EXAMPLES = [
 
 for (const [options, expected, processFolder] of EXAMPLES) {
   test(`TC-run-catalogue-04 a run with ${options.join(' ') || 'no --cwd'}${processFolder ? ` in the process folder ${processFolder}` : ''} exits ${expected}`, async () => {
-    const dir = tempFolder();
+    const dir = await seededQueue();
+    const before = snapshotOf(dir);
     const lessons = openLessons(join(tempFolder(), 'lessons.json'));
     const result = await runCli(['run', 'cpu', '--holder', 'kit-1', '--run', 'node --test', ...options], { dir, lessons, ...(processFolder ? { processFolder } : {}) });
     assert.equal(result.code, expected, result.err);
     assert.equal(result.calls.length, expected === 0 ? 1 : 0);
     assert.equal(lessons.list().length, expected === 0 ? 0 : 1);
-    if (expected !== 0) assert.deepEqual(filesOf(dir), []);
+    if (expected !== 0) assert.deepEqual(snapshotOf(dir), before);
   });
 }

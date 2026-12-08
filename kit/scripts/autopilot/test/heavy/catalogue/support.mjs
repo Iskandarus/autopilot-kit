@@ -1,9 +1,10 @@
 import '../../support/temp.mjs';
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validConfig } from '../../../config/load.mjs';
+import { openQueue } from '../../../resources/queue.mjs';
 import { main } from '../../../resources/resources.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
@@ -65,4 +66,13 @@ export async function runCli(argv, { dir, lessons, history = null, processFolder
   return { code, out: out.join('\n'), err: err.join('\n'), calls: fake.calls, lowered };
 }
 
-export const filesOf = (dir) => readdirSync(dir).sort();
+export const snapshotOf = (dir) => Object.fromEntries(readdirSync(dir).sort().map((name) => [name, readFileSync(join(dir, name), 'utf8')]));
+
+/** A queue folder in which another holder already holds the processor. */
+export async function seededQueue() {
+  const dir = tempFolder();
+  const clock = fakeClock();
+  const queue = openQueue({ dir, now: clock.now, sleep: clock.sleep, alive: () => true, watch: null });
+  await queue.join({ resource: 'cpu', exclusive: true, holder: 'other-holder', what: 'another run', minutes: 30, pid: process.pid });
+  return dir;
+}
