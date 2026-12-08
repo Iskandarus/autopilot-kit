@@ -1,4 +1,4 @@
-// Removes what a scan listed, after every item has passed its guard; a record goes with git worktree prune, everything else with fs.rmSync, and a removed ledger path loses its entry.
+// Removes what a scan listed, after every item has passed its guard; a record goes with git worktree prune, everything else with fs.rmSync, and a removed ledger path loses its entry and those of the listed paths inside it.
 
 import { rmSync } from 'node:fs';
 import { run } from '../../shell.mjs';
@@ -42,7 +42,7 @@ export function applyPlan(items, layout, remove = rmSync, ledger = null) {
     if (pruned.ok) removed.push(...records.map(({ path }) => path));
     else failed.push(...records.map(({ path }) => ({ path, reason: 'git worktree prune failed' })));
   }
-  const fromLedger = ledgerItems.filter(({ path }) => removed.includes(path)).map(({ path }) => path);
+  const fromLedger = ledgerItems.filter(({ path }) => removed.includes(path)).flatMap(({ path, inner = [] }) => [path, ...inner]);
   const ledgerReason = fromLedger.length > 0 ? dropRemoved(ledger.file, fromLedger) : null;
   return { ok: failed.length === 0, refused: [], removed, failed, freedBytes, ...(ledgerReason ? { ledgerReason } : {}) };
 }

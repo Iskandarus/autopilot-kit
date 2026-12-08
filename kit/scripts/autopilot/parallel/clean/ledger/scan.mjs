@@ -8,6 +8,7 @@ import { LedgerError, ledgerPath, readLedger } from '../../../leftovers/ledger.m
 import { runFolder } from '../../../run/journal.mjs';
 import { treeBytes } from '../tree.mjs';
 import { formRefusal, ledgerGuard } from './guard.mjs';
+import { settleNesting } from './nest.mjs';
 
 const EVENTS_FILE = /\.events\.jsonl$/;
 export const KEPT_FOR_OWNER = 'kept for the owner';
@@ -56,8 +57,9 @@ export function scanLedger(context, layout, env = process.env) {
     const entries = readLedger(file);
     const guard = ledgerGuard(layout, env);
     const sorting = { earlier: earlierSessions(context.root, current), current, guard, stat: context.stat ?? lstatSync };
-    const sorted = entries.map((entry) => sortEntry(entry, sorting)).filter(Boolean);
-    return { file, guard, listed: sorted.flatMap(({ listed }) => (listed ? [listed] : [])), kept: sorted.flatMap(({ kept }) => (kept ? [kept] : [])) };
+    const rows = entries.map((entry) => ({ entry, ...sortEntry(entry, sorting) }));
+    const settled = settleNesting(rows);
+    return { file, guard, listed: settled.listed, kept: [...rows.flatMap(({ kept }) => (kept ? [kept] : [])), ...settled.kept] };
   } catch (error) {
     return { file, reason: error instanceof LedgerError ? error.message : `${file} is not readable: ${error.message.slice(0, 300)}` };
   }

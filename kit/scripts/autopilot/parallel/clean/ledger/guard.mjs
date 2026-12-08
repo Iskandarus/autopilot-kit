@@ -8,14 +8,14 @@ import { insideKey, pathKey } from '../worktree/layout.mjs';
 
 const WINDOWS = process.platform === 'win32';
 
-const absolute = (value) => (WINDOWS ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(value) : value.startsWith('/'));
+export const absolute = (value) => (WINDOWS ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(value) : value.startsWith('/'));
 
 const plain = (value) => !value.split(/[\\/]/).some((segment) => segment === '.' || segment === '..');
 
 const literalKey = (path) => (WINDOWS ? resolve(path).toLowerCase() : resolve(path));
 
 /** The written and the real form of a path, so a check holds whichever way the path is reached. */
-const keysOf = (path) => [...new Set([literalKey(path), pathKey(path)])];
+export const keysOf = (path) => [...new Set([literalKey(path), pathKey(path)])];
 
 const isRoot = (key) => dirname(key) === key;
 
