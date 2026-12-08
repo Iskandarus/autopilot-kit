@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { ledgerPath } from '../../../leftovers/ledger.mjs';
 import { steps } from '../../../skill.mjs';
-import { put, rmQuiet } from '../support.mjs';
+import { HOUR_MS, put, rmQuiet, touch } from '../support.mjs';
 import { NOW, entry, exampleProject, ledgerEntries, ledgerText, leftover, writeLedger } from './support.mjs';
 
 let project;
@@ -113,3 +113,24 @@ for (const [name, spoil] of unreadable) {
     for (const path of Object.values(paths)) assert.equal(existsSync(path), true, path);
   });
 }
+
+test('TC-clean-leftovers-ledger-07 with no current session id clean lists and removes nothing of the ledger, says why, and its worktree part answers as before', async () => {
+  delete process.env.CLAUDE_CODE_SESSION_ID;
+  const task = join(project.repos.wt, 'ops-old');
+  put(join(task, 'a.bin'), 30);
+  touch(task, HOUR_MS);
+  const before = ledgerText();
+
+  const listed = await clean();
+  const removed = await clean('--yes');
+
+  for (const answer of [listed, removed]) {
+    assert.equal(answer.ok, true);
+    assert.equal(answer.ledger, undefined);
+    assert.match(answer.ledgerReason, /current session is not known/);
+  }
+  assert.deepEqual(listed.listed, [{ path: task, kind: 'folder', bytes: 30 }]);
+  assert.deepEqual([removed.removed, removed.freedBytes], [[task], 30]);
+  for (const path of Object.values(paths)) assert.equal(existsSync(join(path, 'data.bin')), true, path);
+  assert.equal(ledgerText(), before);
+});

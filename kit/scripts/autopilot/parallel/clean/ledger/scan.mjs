@@ -33,7 +33,7 @@ const statOf = (path, stat) => {
 
 function sortEntry(entry, { earlier, current, guard, stat }) {
   if (entry?.project !== projectName() || typeof entry.path !== 'string') return null;
-  if (current && entry.session === current) return null;
+  if (entry.session === current) return null;
   const { path } = entry;
   const form = formRefusal(path);
   if (form) return { kept: { path, reason: form } };
@@ -47,12 +47,13 @@ function sortEntry(entry, { earlier, current, guard, stat }) {
   return { listed: { path, kind: own.isDirectory() ? 'folder' : 'file', bytes: treeBytes(path, stat) } };
 }
 
-/** `{file, listed, kept, guard}` of the ledger, or `{file, reason}` when the ledger or the run events cannot be read. */
+/** `{file, listed, kept, guard}` of the ledger, or `{file, reason}` when the current session is not known or the ledger or the run events cannot be read. */
 export function scanLedger(context, layout, env = process.env) {
   const file = ledgerPath(env);
   try {
+    const current = env.CLAUDE_CODE_SESSION_ID;
+    if (!current) return { file, reason: `the current session is not known: CLAUDE_CODE_SESSION_ID is not set, so nothing of ${file} is listed` };
     const entries = readLedger(file);
-    const current = env.CLAUDE_CODE_SESSION_ID || undefined;
     const guard = ledgerGuard(layout, env);
     const sorting = { earlier: earlierSessions(context.root, current), current, guard, stat: context.stat ?? lstatSync };
     const sorted = entries.map((entry) => sortEntry(entry, sorting)).filter(Boolean);
