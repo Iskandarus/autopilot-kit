@@ -33,8 +33,9 @@ function leftoversLine(env) {
 export function noteLeftovers(journal, env = process.env) {
   const sections = parseSections(readFileSync(journal, 'utf8'));
   const current = findSection(sections, ['This session']);
-  if (!current) return false;
-  setBody(current, [bodyOf(current), leftoversLine(env)].filter((part) => part !== '').join('\n'));
+  if (!current || bodyOf(current) === '') return false;
+  setBody(current, `${bodyOf(current)}
+${leftoversLine(env)}`);
   writeWhole(journal, renderSections(sections));
   return true;
 }
