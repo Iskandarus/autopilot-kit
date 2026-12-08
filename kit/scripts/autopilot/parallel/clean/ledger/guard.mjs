@@ -20,6 +20,9 @@ const onDrive = (path) => /^[A-Za-z]:[\\/]/.test(local(path));
 
 const ON_SHARE = 'on a share';
 
+/** True when every key of a path is on a drive, as it must be on Windows to compare with the paths of this machine. */
+export const keysOnDrive = (keys) => !WINDOWS || keys.every(onDrive);
+
 /** True when a path can be compared with the paths of this machine: absolute, and on Windows a drive-letter path. */
 export const comparable = (path) => typeof path === 'string' && absolute(path) && (!WINDOWS || onDrive(path));
 
@@ -80,7 +83,7 @@ export function ledgerGuard(layout, env = process.env) {
     } catch (error) {
       return realPathUnreadable(error);
     }
-    if (WINDOWS && !keys.every(onDrive)) return ON_SHARE;
+    if (!keysOnDrive(keys)) return ON_SHARE;
     if (keys.some(isRoot)) return 'it is the root of a drive';
     if (keys.some((key) => isRoot(dirname(key)))) return 'it lies right under the root of a drive';
     if (touches(keys, places.main)) return 'it is, holds or lies inside the main folder';

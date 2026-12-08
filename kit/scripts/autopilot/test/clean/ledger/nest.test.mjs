@@ -2,10 +2,10 @@ import { TEMP } from '../../support/temp.mjs';
 import { existsSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
 import { put } from '../support.mjs';
-import { NOW, entry, exampleProject, ledgerEntries, ledgerText, leftover, writeLedger } from './support.mjs';
+import { NOW, entry, exampleProject, ledgerEntries, ledgerText, leftover, localShare, realPathIs, writeLedger } from './support.mjs';
 
 let project;
 
@@ -13,7 +13,10 @@ beforeEach(() => {
   project = exampleProject();
 });
 
-afterEach(() => project.restore());
+afterEach(() => {
+  mock.restoreAll();
+  project.restore();
+});
 
 const clean = (...args) => steps.clean({ root: project.repos.root, now: Date.now() }, args);
 
@@ -122,6 +125,11 @@ test('TC-clean-leftovers-ledger-05 a path that stays written through a junction 
 const incomparable = [
   ['the share path of a staying entry of another project', (old) => [entry(`\\\\localhost\\${old[0].toLowerCase()}$${old.slice(2)}\\ev`, { project: 'other' })], process.platform !== 'win32'],
   ['the relative path of a staying entry of the current session', () => [entry('qa-old/ev', { session: NOW })], false],
+  ['the drive-letter path of a staying entry whose real path is a share', (old) => {
+    const ev = join(old, 'ev');
+    realPathIs(ev, localShare(ev));
+    return [entry(ev, { project: 'other' })];
+  }, process.platform !== 'win32'],
 ];
 
 for (const [name, staying, skip] of incomparable) {
