@@ -1,6 +1,6 @@
 import { eventsOf, queueFolder, readHistory, readState, request, setup, settled, turns } from '../support.mjs';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { openQueue } from '../../../resources/queue.mjs';
@@ -96,4 +96,34 @@ test('TC-queue-place-survives-04 a place whose waiter is alive is dropped as sta
   assert.deepEqual(names(dir, b.key), ['joined', 'ended', 'rejoined']);
   assert.equal(readState(dir).find((place) => place.key === b.key).joinedAt, b.joinedAt);
   queue.leave(b.key);
+});
+
+test('TC-queue-place-survives-05 a place ended on purpose after the waiter polled and before its transaction is not joined again', async () => {
+  const dir = queueFolder();
+  const clock = fakeClock();
+  const real = openStore(dir);
+  let ended = null;
+  const store = {
+    ...real,
+    update(change) {
+      if (ended) {
+        const place = ended;
+        ended = null;
+        appendFileSync(join(dir, 'resources-history.jsonl'), `${JSON.stringify({ event: 'ended', key: place.key, outcome: 'stopped' })}\n`);
+      }
+      return real.update(change);
+    },
+  };
+  const queue = openQueue({ dir, store, now: clock.now, sleep: clock.sleep, alive: () => true, watch: null });
+  const a = await queue.join(request('A', { pid: 3001, minutes: 600 }));
+  const b = queue.enqueue(request('B', { pid: 3002 }));
+  const bWait = settled(queue.wait(b.key));
+  await turns(3);
+  withoutKey(dir, b.key);
+  ended = b;
+  await clock.sleep(POLL_MS);
+  await assert.rejects(bWait.promise, { code: 'PLACE_GONE' });
+  assert.deepEqual(readState(dir).map((place) => place.holder), ['A']);
+  assert.deepEqual(names(dir, b.key), ['joined', 'ended']);
+  queue.release(a.key);
 });

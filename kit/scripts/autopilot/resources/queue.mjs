@@ -143,11 +143,11 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
 
   /** The place of `key` as it stands, put back at its old standing when it vanished and nothing ended it on purpose; throws PlaceGone when something did. */
   function rejoin(key, template) {
-    const ended = store.history().findLast((row) => row.event === 'ended' && row.key === key);
-    if (ended && ended.outcome !== 'stale') throw new PlaceGone(goneMessage(key));
     const back = { ...template, heartbeatAt: iso(now()) };
     const after = transact((entries, lines) => {
       if (find(entries, key)) return null;
+      const ended = store.history().findLast((row) => row.event === 'ended' && row.key === key);
+      if (ended && ended.outcome !== 'stale') throw new PlaceGone(goneMessage(key));
       lines.push(line('rejoined', back));
       const next = entries.findIndex((entry) => entry.resource === back.resource && !holding(entry) && entry.joinedAt > back.joinedAt);
       return next < 0 ? [...entries, back] : [...entries.slice(0, next), back, ...entries.slice(next)];
