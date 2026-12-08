@@ -3,8 +3,8 @@
 import { insideKey } from '../worktree/layout.mjs';
 import { comparable, keysOf, realPathUnreadable, writtenKey } from './guard.mjs';
 
-export const HOLDS_STAYING = 'holds a path that stays';
-export const INSIDE_STAYING = 'inside a path that stays';
+const HOLDS_STAYING = 'holds a path that stays';
+const INSIDE_STAYING = 'inside a path that stays';
 
 /** True when a path with the keys `outer` is or holds a path with the keys `inner`, written or real. */
 const covers = (outer, inner) => outer.some((key) => inner.some((other) => key === other || insideKey(other, key)));
