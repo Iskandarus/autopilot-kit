@@ -37,12 +37,12 @@ function watchState(dir, onChange) {
   }
 }
 
+const goneMessage = (key) => `the place ${key} is no longer in the queue`;
 const abortError = (signal) => signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
 const minutesOf = (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_MINUTES);
 
-/** The queue on the state and history files of `dir`, on the given clock and pid probe; `watch(dir, onChange)` returns a closable watch, or is null for none. */
-export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, oneAttempt = ONE_ATTEMPT } = {}) {
-  const store = openStore(dir);
+/** The queue on the state and history files of `dir`, on the given clock and pid probe, on `store` when given; `watch(dir, onChange)` returns a closable watch, or is null for none. */
+export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, oneAttempt = ONE_ATTEMPT, store = openStore(dir) } = {}) {
   const iso = (ms) => new Date(ms).toISOString();
 
   const line = (event, entry, extra = {}) => {
@@ -141,7 +141,22 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     return unchanged.changed ? transact() : unchanged.entries;
   }
 
+  /** The place of `key` as it stands, put back at its old standing when it vanished and nothing ended it on purpose; throws PlaceGone when something did. */
+  function rejoin(key, template) {
+    const back = { ...template, heartbeatAt: iso(now()) };
+    const after = transact((entries, lines) => {
+      if (find(entries, key)) return null;
+      const ended = store.history().findLast((row) => row.event === 'ended' && row.key === key);
+      if (ended && ended.outcome !== 'stale') throw new PlaceGone(goneMessage(key));
+      lines.push(line('rejoined', back));
+      const next = entries.findIndex((entry) => entry.resource === back.resource && !holding(entry) && entry.joinedAt > back.joinedAt);
+      return next < 0 ? [...entries, back] : [...entries.slice(0, next), back, ...entries.slice(next)];
+    });
+    return find(after, key);
+  }
+
   async function wait(key, { signal } = {}) {
+    let seen = null;
     let wakeUp = null;
     const wake = () => wakeUp?.();
     const watcher = watch ? watch(dir, wake) : null;
@@ -165,8 +180,9 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
           end(key, 'stopped');
           throw abortError(signal);
         }
-        const place = find(evaluate(), key);
-        if (!place) throw new PlaceGone(`the place ${key} is no longer in the queue`);
+        const place = find(evaluate(), key) ?? (seen ? rejoin(key, seen) : null);
+        if (!place) throw new PlaceGone(goneMessage(key));
+        seen = place;
         if (holding(place)) return place;
         if (now() - Date.parse(place.heartbeatAt) >= WAITER_BEAT_MS) heartbeat(key, { minutes: place.minutes });
         await nap();
