@@ -11,9 +11,9 @@ export const HOUR_MS = 60 * 60 * 1000;
 
 export const gitIn = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-export function makeRepo() {
-  const base = mkdtempSync(join(TEMP, 'clean-'));
-  const root = join(base, 'main');
+/** A repository `<base>/<name>` with its worktree folder beside it; `base` is a fresh temp folder unless given. */
+export function makeRepo({ base = mkdtempSync(join(TEMP, 'clean-')), name = 'main' } = {}) {
+  const root = join(base, name);
   mkdirSync(join(root, 'app'), { recursive: true });
   gitIn(root, 'init', '-q');
   gitIn(root, 'symbolic-ref', 'HEAD', 'refs/heads/main');

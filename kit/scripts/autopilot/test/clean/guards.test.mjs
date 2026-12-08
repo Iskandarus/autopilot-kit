@@ -3,7 +3,7 @@ import { join, sep } from 'node:path';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { applyPlan } from '../../parallel/clean/apply.mjs';
-import { cleanLayout } from '../../parallel/clean/layout.mjs';
+import { cleanLayout } from '../../parallel/clean/worktree/layout.mjs';
 import { addWorktree, makeRepo, put, snapshot, touch, withCaches } from './support.mjs';
 
 let repos;
