@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
+import { historyOf } from './heavy/history/store.mjs';
 import { gh, git, run } from './shell.mjs';
 
 const MINUTE_MS = 60 * 1000;
@@ -98,12 +99,12 @@ export function baselineChecks(root) {
   return [...present.flatMap((area) => areaChecks(root, area)), ...scriptChecks(root), formCheck(root)];
 }
 
-const runCheck = (command, args, options) => run(command, args, { ...options, endTree: true });
+const runCheck = (command, args, options, runner = run) => runner(command, args, { ...options, endTree: true });
 
-function runInOwnTemp(command, args, options) {
+function runInOwnTemp(command, args, options, runner) {
   const temp = mkdtempSync(join(tmpdir(), 'autopilot-check-'));
   const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
-  const result = runCheck(command, args, { ...options, env });
+  const result = runCheck(command, args, { ...options, env }, runner);
   const leftovers = readdirSync(temp);
   try {
     rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
@@ -123,16 +124,21 @@ function outcomeOf(result, timeoutMs, ranMs) {
 
 export const commandLine = ({ command, args }) => [command, ...args].join(' ');
 
-/** Runs the checks not named in `skip` one after another into `log` under `header`, each to its own limit; names those that failed and, of them, those that timed out, with each run's exit code and duration. */
-export function runChecks(checks, log, { skip = new Set(), header = '' } = {}) {
+const outcomeName = (result) => (result.ok ? 'passed' : result.timedOut ? 'timedOut' : 'failed');
+
+/** Runs the checks not named in `skip` one after another into `log` under `header`, each to the limit its `history` allows; records every run in it and names those that failed and, of them, those that timed out, with each run's exit code and duration. */
+export function runChecks(checks, log, { skip = new Set(), header = '', runner = run, now = Date.now, history = null } = {}) {
   writeFileSync(log, header);
   const failures = [];
   const timedOut = [];
   const results = [];
-  for (const { name, command, args, cwd, ownTemp, timeoutMs } of checks.filter((check) => !skip.has(check.name))) {
-    const started = Date.now();
-    const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, { cwd, timeoutMs }) : { result: runCheck(command, args, { cwd, timeoutMs }), leftovers: [] };
-    const ranMs = result.durationMs ?? Date.now() - started;
+  for (const check of checks.filter((candidate) => !skip.has(candidate.name))) {
+    const { name, command, args, cwd, ownTemp } = check;
+    const timeoutMs = history ? history.limit(check, check.timeoutMs) : check.timeoutMs;
+    const started = now();
+    const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, { cwd, timeoutMs }, runner) : { result: runCheck(command, args, { cwd, timeoutMs }, runner), leftovers: [] };
+    const ranMs = result.durationMs ?? now() - started;
+    history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });
     const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
     appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
     if (!result.ok || leftovers.length > 0) failures.push(name);
@@ -151,5 +157,5 @@ export function runGate(checks, log, options) {
 export function checksPass(folder, pr, issue, skip = new Set()) {
   const checks = readyChecks(folder, pr.paths);
   const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);
-  return { ...runGate(checks, log, { skip }), log };
+  return { ...runGate(checks, log, { skip, history: historyOf(folder) }), log };
 }

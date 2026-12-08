@@ -2,6 +2,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { cleanTree, logPath, readyChecks, runChecks, shortHead } from '../gates.mjs';
+import { historyOf } from '../heavy/history/store.mjs';
 import { sessionData } from '../owner/ask.mjs';
 import { begunTask } from '../push/task.mjs';
 import { logEvent } from '../run/events.mjs';
@@ -48,7 +49,7 @@ export async function checksStep(context, [number, ...rest]) {
   const { branch, worktree } = task;
   const head = headOf(worktree);
   const log = logPath(worktree, `checks-${issue}-${shortHead(worktree)}.log`);
-  const { failures, timedOut, results } = runChecks(readyChecks(worktree, changedPaths(worktree)), log, { header: logHeader({ issue, worktree, ...head }) });
+  const { failures, timedOut, results } = runChecks(readyChecks(worktree, changedPaths(worktree)), log, { header: logHeader({ issue, worktree, ...head }), history: historyOf(worktree) });
   if (!unchanged(worktree, head)) return { ok: false, reason: `The worktree ${worktree} changed while the checks ran, so no record was written. The output is in ${log}. Commit or drop the change and run checks again.` };
   const checks = results.map((result) => ({ ...result, log }));
   writeRecord(context.root, { issue, worktree, branch, ...head, configHash: checksConfigHash(), log, logSha256: sha256(readFileSync(log, 'utf8')), checks, writtenAt: new Date().toISOString() });

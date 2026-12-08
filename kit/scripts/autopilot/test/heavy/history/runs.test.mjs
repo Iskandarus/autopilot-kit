@@ -1,0 +1,63 @@
+import '../../support/temp.mjs';
+import assert from 'node:assert/strict';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { runChecks } from '../../../gates.mjs';
+import { checksConfigHash } from '../../../checks/record.mjs';
+import { openHistory } from '../../../heavy/history/store.mjs';
+import { MINUTE, check, entry, fakeRunner, fixedNow, tempFolder } from './support.mjs';
+
+const folder = tempFolder();
+after(() => rmSync(folder, { recursive: true, force: true }));
+
+const fileOf = (name) => join(folder, `${name}.json`);
+const logOf = (name) => join(folder, `${name}.log`);
+
+test('TC-run-history-01 a run gets the limit that follows its passing history', () => {
+  const history = openHistory(fileOf('one'));
+  const node = check('node --test');
+  for (const minutes of [20, 25, 28, 22, 26]) history.record(node, entry('passed', minutes));
+  const { runner, calls } = fakeRunner([{ ok: true, status: 0, durationMs: 1000 }]);
+  runChecks([node], logOf('one'), { runner, history, now: fixedNow() });
+  assert.equal(calls[0].timeoutMs, 2100000);
+});
+
+test('TC-run-history-04 each real run is recorded, a skipped check is not, and the config hash stays', () => {
+  const before = checksConfigHash();
+  const history = openHistory(fileOf('four'));
+  const checks = [check('a', 30), check('b', 30), check('c', 10), check('d', 30)];
+  const { runner } = fakeRunner([
+    { ok: true, status: 0, durationMs: 1260000 },
+    { ok: false, status: 1, durationMs: 90000 },
+    { ok: false, status: null, timedOut: true, durationMs: 600000 },
+  ]);
+  const now = fixedNow();
+  runChecks(checks, logOf('four'), { runner, history, now, skip: new Set(['d']) });
+  const at = new Date(now()).toISOString();
+  const all = JSON.parse(readFileSync(fileOf('four'), 'utf8'));
+  assert.deepEqual(Object.values(all).flat(), [{ outcome: 'passed', ms: 1260000, at }, { outcome: 'failed', ms: 90000, at }, { outcome: 'timedOut', ms: 600000, at }]);
+  assert.equal(Object.keys(all).length, 3);
+  assert.match(readFileSync(logOf('four'), 'utf8'), /=> c timed out after 10 min \(limit 10 min\)/);
+  assert.equal(checksConfigHash(), before);
+});
+
+for (const [label, content] of [['not json', '{not json'], ['an array', '[1, 2]'], ['ms a string', JSON.stringify({ 'x :: node --test': [{ outcome: 'passed', ms: 'long', at: 'now' }] })]]) {
+  test(`TC-run-history-05 a history that is ${label} never stops a run`, () => {
+    const file = fileOf(`five-${label.replace(/\W/g, '')}`);
+    writeFileSync(file, content);
+    const node = check('x');
+    const { runner, calls } = fakeRunner([{ ok: true, status: 0, durationMs: 5000 }]);
+    runChecks([node], logOf('five'), { runner, history: openHistory(file), now: fixedNow() });
+    assert.equal(calls[0].timeoutMs, 30 * MINUTE);
+    const after = JSON.parse(readFileSync(file, 'utf8'));
+    assert.deepEqual(Object.values(after).flat().map((each) => each.ms), [5000]);
+  });
+}
+
+test('a missing history file never stops a run', () => {
+  const { runner, calls } = fakeRunner([{ ok: true, status: 0, durationMs: 5000 }]);
+  runChecks([check('m')], logOf('missing'), { runner, history: openHistory(join(folder, 'no', 'such', 'history.json')), now: fixedNow() });
+  assert.equal(calls[0].timeoutMs, 30 * MINUTE);
+});
+
