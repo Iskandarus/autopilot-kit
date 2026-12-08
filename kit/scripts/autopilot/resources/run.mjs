@@ -1,5 +1,6 @@
 // Runs one command in its turn on a shared resource: joins the queue, starts the command when let in, keeps its expected end moving and releases the place whatever the end.
 
+import { StringDecoder } from 'node:string_decoder';
 import { endTree as endProcessTree } from '../process-tree/end.mjs';
 import { lowerPriority } from '../process-tree/priority.mjs';
 import { launch as launchCommand } from './launch.mjs';
@@ -25,8 +26,9 @@ function exitOf(child) {
 
 function teeOutput(child, output) {
   for (const name of ['stdout', 'stderr']) {
+    const decoder = new StringDecoder('utf8');
     child[name]?.on('data', (chunk) => {
-      output[name] = (output[name] + chunk).slice(-OUTPUT_KEPT);
+      output[name] = (output[name] + decoder.write(chunk)).slice(-OUTPUT_KEPT);
       process[name].write(chunk);
     });
   }
@@ -77,23 +79,32 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   }
   if (capture) teeOutput(child, output);
   const beating = new AbortController();
+  let abandon;
+  const abandoned = new Promise((resolve) => { abandon = resolve; });
   const stop = () => {
     try {
       endTree(child.pid);
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   };
   let timedOut = false;
   const startedAt = queue.now();
   const exceeded = () => {
     timedOut = true;
     err(`resources run: ended after ${Math.round((queue.now() - startedAt) / MINUTE_MS)} min (limit ${Math.round(limitMs / MINUTE_MS)} min)`);
-    stop();
+    if (stop()) return;
+    queue.sleep(heartbeatMs, beating.signal).then(() => {
+      err(`resources run: the tree of ${child.pid} could not be ended`);
+      abandon({ code: null });
+    }, () => {});
   };
   const limit = limitMs > 0 ? { startedAt, ms: limitMs, exceeded } : null;
   if (signal?.aborted) stop();
   else signal?.addEventListener('abort', stop, { once: true });
   const beat = keepAlive(queue, held, { heartbeatMs, signal: beating.signal, limit });
-  const { code, error } = await exitOf(child);
+  const { code, error } = await Promise.race([exitOf(child), abandoned]);
   beating.abort();
   signal?.removeEventListener('abort', stop);
   await beat;

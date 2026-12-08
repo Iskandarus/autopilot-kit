@@ -73,3 +73,27 @@ test('an endTree that throws at the limit still releases the place failed', asyn
   assert.equal(await code, 124);
   assert.deepEqual(releasedAs(run.dir), ['failed']);
 });
+
+test('an endTree that throws at the limit with a child that stays alive releases failed after one more tick and says so', async () => {
+  const run = setup({ pid: 555 });
+  const code = await runQueued(run.options, { ...run.deps, endTree: () => { throw new Error('taskkill missing'); } });
+  assert.equal(code, 124);
+  assert.deepEqual(releasedAs(run.dir), ['failed']);
+  assert.deepEqual(run.queue.list(), []);
+  assert.equal(run.clock.now(), 36 * MINUTE);
+  assert.ok(run.err.some((text) => text.includes('the tree of 555 could not be ended')), run.err.join('\n'));
+});
+
+test('a multibyte character split across two output chunks reaches the recorder whole', async () => {
+  const run = setup();
+  const seen = [];
+  const running = runQueued({ ...run.options, onEnd: ({ output }) => seen.push(output.stdout) }, run.deps);
+  const bytes = Buffer.from('caf\u00e9');
+  await until(() => run.child.stdout.listenerCount('data') > 0, 'the output being read');
+  run.child.stdout.emit('data', bytes.subarray(0, 4));
+  run.child.stdout.emit('data', bytes.subarray(4));
+  await until(() => run.clock.now() >= MINUTE, 'one heartbeat');
+  run.child.emit('exit', 0);
+  await running;
+  assert.deepEqual(seen, ['caf\u00e9']);
+});
