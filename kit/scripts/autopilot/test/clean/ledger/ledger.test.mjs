@@ -1,8 +1,8 @@
 import { TEMP } from '../../support/temp.mjs';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { ledgerPath } from '../../../leftovers/ledger.mjs';
 import { steps } from '../../../skill.mjs';
 import { HOUR_MS, put, rmQuiet, touch } from '../support.mjs';
@@ -31,7 +31,10 @@ beforeEach(() => {
   writeLedger(entries);
 });
 
-afterEach(() => project.restore());
+afterEach(() => {
+  mock.restoreAll();
+  project.restore();
+});
 
 const clean = (...args) => steps.clean({ root: project.repos.root, now: Date.now() }, args);
 
@@ -131,6 +134,45 @@ test('TC-clean-leftovers-ledger-07 with no current session id clean lists and re
   }
   assert.deepEqual(listed.listed, [{ path: task, kind: 'folder', bytes: 30 }]);
   assert.deepEqual([removed.removed, removed.freedBytes], [[task], 30]);
+  for (const path of Object.values(paths)) assert.equal(existsSync(join(path, 'data.bin')), true, path);
+  assert.equal(ledgerText(), before);
+});
+
+/** Makes the real-path read throw EPERM for `path` alone. */
+function realPathFails(path) {
+  const read = realpathSync.native;
+  const same = (value) => resolve(String(value)).toLowerCase() === resolve(path).toLowerCase();
+  mock.method(realpathSync, 'native', (value, ...rest) => {
+    if (same(value)) throw Object.assign(new Error(`EPERM: operation not permitted, realpath '${value}'`), { code: 'EPERM' });
+    return read(value, ...rest);
+  });
+}
+
+test('TC-clean-leftovers-ledger-09 an entry of another project whose real path cannot be read leaves the listing as in TC-01 and sets no ledgerReason', async () => {
+  realPathFails(paths.other);
+
+  const answer = await clean();
+
+  assert.equal(answer.ok, true);
+  assert.equal(answer.ledgerReason, undefined);
+  assert.deepEqual(answer.ledger.listed, [{ path: paths.old, kind: 'folder', bytes: 1200 }]);
+  assert.deepEqual(answer.ledger.kept, [{ path: paths.evidence, reason: 'kept for the owner' }, { path: paths.loose, reason: 'no session' }]);
+});
+
+test('TC-clean-leftovers-ledger-09 the listed entry whose real path cannot be read is kept with the reason and clean --yes removes nothing of the ledger', async () => {
+  realPathFails(paths.old);
+  const before = ledgerText();
+
+  const listed = await clean();
+  const removed = await clean('--yes');
+
+  for (const answer of [listed, removed]) {
+    assert.equal(answer.ok, true);
+    assert.equal(answer.ledgerReason, undefined);
+    assert.deepEqual(answer.ledger.listed, []);
+    assert.deepEqual(answer.ledger.kept.find(({ path }) => path === paths.old), { path: paths.old, reason: 'its real path cannot be read: EPERM' });
+  }
+  assert.deepEqual(removed.removed, []);
   for (const path of Object.values(paths)) assert.equal(existsSync(join(path, 'data.bin')), true, path);
   assert.equal(ledgerText(), before);
 });

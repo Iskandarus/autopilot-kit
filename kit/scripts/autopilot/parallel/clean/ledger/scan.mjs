@@ -48,19 +48,28 @@ function sortEntry(entry, { earlier, current, guard, stat }) {
   return { listed: { path, kind: own.isDirectory() ? 'folder' : 'file', bytes: treeBytes(path, stat) } };
 }
 
-/** `{file, listed, kept, guard}` of the ledger, or `{file, reason}` when the current session is not known or the ledger or the run events cannot be read. */
+function readEntries(file) {
+  try {
+    return { entries: readLedger(file) };
+  } catch (error) {
+    return { reason: error instanceof LedgerError ? error.message : `${file} is not readable: ${error.message.slice(0, 300)}` };
+  }
+}
+
+/** `{file, listed, kept, guard}` of the ledger, or `{file, reason}` when the current session is not known, the ledger cannot be read or the scan fails. */
 export function scanLedger(context, layout, env = process.env) {
   const file = ledgerPath(env);
+  const current = env.CLAUDE_CODE_SESSION_ID;
+  if (!current) return { file, reason: `the current session is not known: CLAUDE_CODE_SESSION_ID is not set, so nothing of ${file} is listed` };
+  const read = readEntries(file);
+  if (read.reason) return { file, reason: read.reason };
   try {
-    const current = env.CLAUDE_CODE_SESSION_ID;
-    if (!current) return { file, reason: `the current session is not known: CLAUDE_CODE_SESSION_ID is not set, so nothing of ${file} is listed` };
-    const entries = readLedger(file);
     const guard = ledgerGuard(layout, env);
     const sorting = { earlier: earlierSessions(context.root, current), current, guard, stat: context.stat ?? lstatSync };
-    const rows = entries.map((entry) => ({ entry, ...sortEntry(entry, sorting) }));
+    const rows = read.entries.map((entry) => ({ entry, ...sortEntry(entry, sorting) }));
     const settled = settleNesting(rows);
     return { file, guard, listed: settled.listed, kept: [...rows.flatMap(({ kept }) => (kept ? [kept] : [])), ...settled.kept] };
   } catch (error) {
-    return { file, reason: error instanceof LedgerError ? error.message : `${file} is not readable: ${error.message.slice(0, 300)}` };
+    return { file, reason: `the ledger is not scanned: ${error.message.slice(0, 300)}` };
   }
 }

@@ -23,10 +23,12 @@ const ON_SHARE = 'on a share';
 /** True when a path can be compared with the paths of this machine: absolute, and on Windows a drive-letter path. */
 export const comparable = (path) => typeof path === 'string' && absolute(path) && (!WINDOWS || onDrive(path));
 
-const writtenKey = (path) => (WINDOWS ? resolve(local(path)).toLowerCase() : resolve(path));
+export const writtenKey = (path) => (WINDOWS ? resolve(local(path)).toLowerCase() : resolve(path));
 
 /** The written and the real form of a path, so a check holds whichever way the path is reached. */
 export const keysOf = (path) => [...new Set([writtenKey(path), pathKey(local(path))])];
+
+export const realPathUnreadable = (error) => `its real path cannot be read: ${error.code ?? error.message.slice(0, 100)}`;
 
 const isRoot = (key) => dirname(key) === key;
 
@@ -72,7 +74,12 @@ export function ledgerGuard(layout, env = process.env) {
     const link = linked(path);
     if (link === null) return 'it is gone';
     if (link) return 'it is a junction or symlink';
-    const keys = keysOf(path);
+    let keys;
+    try {
+      keys = keysOf(path);
+    } catch (error) {
+      return realPathUnreadable(error);
+    }
     if (WINDOWS && !keys.every(onDrive)) return ON_SHARE;
     if (keys.some(isRoot)) return 'it is the root of a drive';
     if (keys.some((key) => isRoot(dirname(key)))) return 'it lies right under the root of a drive';
