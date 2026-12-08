@@ -64,9 +64,9 @@ test('TC-leftovers-command-04 list drops the gone paths and filters by project a
   const byProject = JSON.parse(run(m.dir, ['list', '--project', 'autopilot-kit']).out);
   assert.equal(byProject.count, 1);
   assert.equal(byProject.gone, 1);
-  assert.deepEqual(byProject.entries, [entries[0]]);
+  assert.deepEqual(byProject.entries.map(({ inUse, inUseWhy, ...entry }) => entry), [entries[0]]);
   assert.deepEqual(m.read(), [entries[0], entries[2]]);
-  assert.deepEqual(JSON.parse(run(m.dir, ['list', '--holder', 'h2']).out).entries, [entries[2]]);
+  assert.deepEqual(JSON.parse(run(m.dir, ['list', '--holder', 'h2']).out).entries.map(({ inUse, inUseWhy, ...entry }) => entry), [entries[2]]);
 });
 
 test('TC-leftovers-command-06 an unreadable ledger is refused and left byte for byte, and add without a path prints the usage', () => {

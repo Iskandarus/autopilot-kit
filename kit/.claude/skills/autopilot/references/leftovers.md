@@ -6,27 +6,32 @@ The command is `scripts/autopilot/leftovers/leftovers.mjs` of any project that h
 
 ## The rule
 
-- Record a path with `add` as soon as it is made.
-- After removing it, run `done`: the entry goes when the path is gone, and is marked `refused` when it is still there.
+- Record a path with `add` as soon as it is made; give `--pid <n>` when a process holds it (a running app, a build, an emulator) and `--task <n>` when the work is for an issue.
+- When the work stops using a path it does not remove, run `leave <path> [--why "..."]`: the entry becomes `left`.
+- After removing a path, run `done`; when the removal failed, give `--reason "<why>"` (a process holds it, access denied, the removal was denied by the permission mode).
 - A path that stays on purpose is added with `--keep "<why the owner is meant to look at it>"`.
-- A refused entry is named in the hand-back.
+- A refused entry is named in the hand-back, with its reason.
+
+The state of an entry is `in use` (its holder still works with it), `left` (the work that made it is over and the path stayed on disk) or `refused` (a removal was tried and the path is still there). `keep` is a field of its own.
 
 ## The command
 
 ```
-node scripts/autopilot/leftovers/leftovers.mjs add <path> --holder <session> --agent "<role task>" --project <name> [--why "..."] [--keep "..."]
-node scripts/autopilot/leftovers/leftovers.mjs done <path>
-node scripts/autopilot/leftovers/leftovers.mjs list [--project <name>] [--holder <session>]
+node scripts/autopilot/leftovers/leftovers.mjs add <path> --holder <session> --agent "<role task>" --project <name> [--why "..."] [--keep "..."] [--pid <n>] [--task <n>]
+node scripts/autopilot/leftovers/leftovers.mjs leave <path> [--why "..."]
+node scripts/autopilot/leftovers/leftovers.mjs done <path> [--reason "<why the removal failed>"]
+node scripts/autopilot/leftovers/leftovers.mjs list [--project <name>] [--holder <session>] [--state <in use|left|refused>]
 ```
 
 - `add` prints `{"ok":true,"added":"<path>"}`; adding a path that is already there replaces its entry.
-- `done` prints `{"ok":true,"removed":"<path>"}`, `{"ok":false,"left":"<path>","reason":"..."}` for a path still on disk, or `{"ok":true,"unknown":true}` when there is no entry.
-- `list` prints `count`, `gone` and `entries`, and drops the entries whose path is gone.
+- `leave` prints `{"ok":true,"left":"<path>","state":"left"}`, or `{"ok":true,"unknown":true}` when there is no entry and writes nothing; a `refused` entry stays `refused`.
+- `done` prints `{"ok":true,"removed":"<path>"}`, `{"ok":false,"left":"<path>","reason":"..."}` for a path still on disk (the entry becomes `refused` with `refusal` `{reason, at, by}`, `refusedAt` and `attempts` counted up), or `{"ok":true,"unknown":true}` when there is no entry. With no `--reason` the reason is `held by process <pid>` when the recorded `pid` is alive, otherwise `still on disk: the removal was refused or not done`.
+- `list` prints `count`, `gone` and `entries`, and drops the entries whose path is gone. Every entry carries `inUse` and `inUseWhy`: an `in use` entry with a `pid` is in use only while that process is alive (`process <pid> is running` or `process <pid> is gone`), one with no `pid` stays in use (`in use, no process recorded`), and `left` and `refused` entries are not in use.
 - A ledger that is not a JSON array is refused with a reason naming the file, exit code 1, and is never written over. A call without a path prints the usage and exits 2.
 
 ## The entry
 
-`path` (absolute), `kind` (`folder` or `file`), `holder`, `agent`, `project`, `why`, `keep` (null when not given), `since` (ISO time), `state` (`in use` or `refused`, with `refusedAt` once refused) and `session` (the `CLAUDE_CODE_SESSION_ID` of the writer, when it is set). Keys this command does not know are kept as they are.
+`path` (absolute), `kind` (`folder` or `file`), `holder`, `agent`, `project`, `why`, `keep` (null when not given), `since` (ISO time), `pid` and `task` (when given), `state` (`in use`, `left` or `refused`), `leftAt` once left, `refusal`, `refusedAt` and `attempts` once refused and `session` (the `CLAUDE_CODE_SESSION_ID` of the writer, when it is set). Keys this command does not know are kept as they are.
 
 Every write takes a lock beside the ledger and replaces the file whole through a temp file, so two writers at once never lose an entry.
 

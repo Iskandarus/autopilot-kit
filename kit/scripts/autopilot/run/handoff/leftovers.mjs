@@ -22,9 +22,11 @@ function leftoversLine(env) {
       return { entries: gone.length > 0 ? entries.filter((entry) => !gone.includes(entry)) : undefined, result: left };
     });
     if (!session || mine.length === 0) return '- leftovers: none in the ledger';
-    const refused = mine.filter((entry) => entry.state === 'refused');
-    const detail = refused.length > 0 ? ` (${refused.length} refused: ${refused.map((entry) => entry.path).join(', ')})` : '';
-    return `- leftovers: ${mine.length} in the ledger${detail}`;
+    const count = (state) => mine.filter((entry) => entry.state === state);
+    const refused = count('refused');
+    const named = refused.map((entry) => `${entry.path} (${entry.refusal?.reason ?? 'no reason recorded'})`).join(', ');
+    const detail = `${count('in use').length} in use, ${count('left').length} left, ${refused.length} refused${refused.length > 0 ? `: ${named}` : ''}`;
+    return `- leftovers: ${mine.length} in the ledger (${detail})`;
   } catch (error) {
     return `- leftovers: the ledger is not readable: ${error.message}`;
   }
