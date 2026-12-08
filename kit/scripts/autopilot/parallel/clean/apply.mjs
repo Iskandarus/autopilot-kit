@@ -2,7 +2,7 @@
 
 import { rmSync } from 'node:fs';
 import { run } from '../../shell.mjs';
-import { refusal } from './guard.mjs';
+import { refusal } from './worktree/guard.mjs';
 
 const REMOVE_OPTIONS = { recursive: true, force: true, maxRetries: 3 };
 

@@ -2,7 +2,7 @@
 
 import { applyPlan } from './apply.mjs';
 import { worktreesFolder } from '../worktrees/folder.mjs';
-import { scan } from './scan.mjs';
+import { scan } from './worktree/scan.mjs';
 
 const sizes = (items) => items.map(({ path, kind, bytes, reason }) => ({ path, ...(kind ? { kind } : {}), ...(reason ? { reason } : {}), ...(bytes === undefined ? {} : { bytes }) }));
 const total = (items) => items.reduce((sum, { bytes }) => sum + bytes, 0);

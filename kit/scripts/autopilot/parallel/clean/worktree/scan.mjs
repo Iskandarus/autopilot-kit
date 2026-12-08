@@ -2,10 +2,10 @@
 
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { STATUS, statusByIssue } from '../project.mjs';
+import { STATUS, statusByIssue } from '../../project.mjs';
 import { RECENT_MS, taskFolderName } from './guard.mjs';
 import { cleanLayout, insideKey, pathKey } from './layout.mjs';
-import { changedSince, treeBytes } from './tree.mjs';
+import { changedSince, treeBytes } from '../tree.mjs';
 
 const hasGit = (path) => existsSync(join(path, '.git'));
 
