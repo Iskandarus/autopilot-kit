@@ -10,8 +10,8 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config as activeConfig } from '../config/active.mjs';
 import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
-import { historyOf } from '../heavy/history/store.mjs';
-import { lessonsOf } from '../heavy/lessons/store.mjs';
+import { recorderOf, seenCheck } from '../heavy/run/record.mjs';
+import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
 import { openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
@@ -98,21 +98,21 @@ function refuseRetry(command, options, queue, resource, env) {
   throw new UsageError(oneAttemptMessage(resource, `--${asked[0]} is refused`));
 }
 
-function namedFrom(options, deps) {
+function namedFrom(options, deps, env) {
   if (options.tail?.length) throw new UsageError('--run and a command after -- cannot be given together');
   const processFolder = deps.cwd ?? process.cwd();
   const mainRoot = deps.mainRoot ?? dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], processFolder));
   try {
     return namedRun(
       { name: options.run, folder: options.cwd, main: Boolean(options.main) },
-      { config: deps.config ?? activeConfig(), mainRoot, processFolder, history: deps.history ?? historyOf(mainRoot), lessons: deps.lessons ?? lessonsOf(mainRoot) },
+      { config: deps.config ?? activeConfig(), mainRoot, processFolder, ...storesOf(deps, mainRoot, env) },
     );
   } catch (error) {
     throw error instanceof NamedRunError ? new UsageError(error.message) : error;
   }
 }
 
-async function dispatch(command, options, queue, { env, out, signal, launch, lower, deps }) {
+async function dispatch(command, options, queue, { env, out, err, signal, launch, lower, deps }) {
   const [resource] = options.positional;
   refuseRetry(command, options, queue, resource, env);
   if (command === 'join') {
@@ -126,15 +126,18 @@ async function dispatch(command, options, queue, { env, out, signal, launch, low
   }
   if (command === 'run') {
     if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
-    const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}) };
+    const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}), ...(deps.endTree ? { endTree: deps.endTree } : {}), err };
     if (options.run !== undefined) {
-      const named = namedFrom(options, deps);
+      const named = namedFrom(options, deps, env);
       const place = { ...placeOf(options, resource, env), what: options.what ?? named.name };
-      return runQueued({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd }, extra);
+      const { history, lessons } = storesOf(deps, named.cwd, env);
+      return runQueued({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, onEnd: recorderOf({ check: named.check, history, lessons, limitMs: named.limitMs }) }, extra);
     }
     if (!options.tail?.length) throw new UsageError('run takes the command after --');
     const [program, ...args] = options.tail;
-    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd }, extra);
+    const check = seenCheck(program, args);
+    const { history, lessons } = storesOf(deps, options.cwd ?? deps.cwd ?? process.cwd(), env);
+    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, onEnd: recorderOf({ check, history, lessons }) }, extra);
   }
   if (command === 'list') {
     const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);
@@ -161,7 +164,7 @@ export async function main(argv, deps = {}) {
   const [command, ...rest] = argv;
   try {
     const queue = openQueue(queueOptions(deps, env));
-    return await dispatch(command, parse(rest), queue, { env, out, signal: deps.signal, launch: deps.launch, lower: deps.lower, deps });
+    return await dispatch(command, parse(rest), queue, { env, out, err, signal: deps.signal, launch: deps.launch, lower: deps.lower, deps });
   } catch (error) {
     err(`resources ${command ?? ''}: ${error.message}`);
     return error instanceof UsageError ? USAGE : 1;

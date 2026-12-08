@@ -6,6 +6,11 @@ import { launch as launchCommand } from './launch.mjs';
 
 export const HEARTBEAT_MS = 60 * 1000;
 export const STOPPED_CODE = 130;
+export const TIMEOUT_CODE = 124;
+const OUTPUT_KEPT = 64 * 1024;
+const MINUTE_MS = 60 * 1000;
+
+const writeError = (text) => process.stderr.write(`${text}\n`);
 
 export class OneAttemptError extends Error {}
 
@@ -18,7 +23,16 @@ function exitOf(child) {
   });
 }
 
-async function keepAlive(queue, place, heartbeatMs, signal) {
+function teeOutput(child, output) {
+  for (const name of ['stdout', 'stderr']) {
+    child[name]?.on('data', (chunk) => {
+      output[name] = (output[name] + chunk).slice(-OUTPUT_KEPT);
+      process[name].write(chunk);
+    });
+  }
+}
+
+async function keepAlive(queue, place, { heartbeatMs, signal, limit }) {
   while (!signal.aborted) {
     try {
       await queue.sleep(heartbeatMs, signal);
@@ -26,6 +40,10 @@ async function keepAlive(queue, place, heartbeatMs, signal) {
       return;
     }
     if (signal.aborted) return;
+    if (limit && queue.now() - limit.startedAt >= limit.ms) {
+      limit.exceeded();
+      return;
+    }
     try {
       queue.heartbeat(place.key, { minutes: place.minutes });
     } catch {}
@@ -33,10 +51,11 @@ async function keepAlive(queue, place, heartbeatMs, signal) {
 }
 
 /**
- * The exit code of `command` run in its turn: STOPPED_CODE when `signal` stopped it, its tree then ended; the options are data, so a caller can add to them.
+ * The exit code of `command` run in its turn: STOPPED_CODE when `signal` stopped it, TIMEOUT_CODE when it outlived `limitMs`, its tree then ended in both cases.
+ * `onEnd` takes `{ code, error, timedOut, stopped, ms, output }` after the place is released; what it throws is ignored. The options are data, so a caller can add to them.
  * Throws when the command could not be started, after the place is released as failed.
  */
-export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree } = {}) {
+export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
   if (then.length > 0) throw new OneAttemptError(queue.oneAttempt(place) ? oneAttemptMessage(place.resource, 'run takes one command') : 'run takes one command');
   const named = { ...place, what: place.what ?? [command, ...args].join(' ') };
   let held;
@@ -47,24 +66,45 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
     throw error;
   }
   if (belowNormal) lower('belowNormal');
+  const output = { stdout: '', stderr: '' };
+  const capture = Boolean(onEnd) && stdio === undefined;
   let child;
   try {
-    child = launch(command, args, { cwd, env, stdio });
+    child = launch(command, args, { cwd, env, stdio: capture ? ['inherit', 'pipe', 'pipe'] : stdio });
   } catch (error) {
     queue.release(held.key, 'failed');
     throw error;
   }
+  if (capture) teeOutput(child, output);
   const beating = new AbortController();
-  const stop = () => endTree(child.pid);
+  const stop = () => {
+    try {
+      endTree(child.pid);
+    } catch {}
+  };
+  let timedOut = false;
+  const startedAt = queue.now();
+  const exceeded = () => {
+    timedOut = true;
+    err(`resources run: ended after ${Math.round((queue.now() - startedAt) / MINUTE_MS)} min (limit ${Math.round(limitMs / MINUTE_MS)} min)`);
+    stop();
+  };
+  const limit = limitMs > 0 ? { startedAt, ms: limitMs, exceeded } : null;
   if (signal?.aborted) stop();
   else signal?.addEventListener('abort', stop, { once: true });
-  const beat = keepAlive(queue, held, heartbeatMs, beating.signal);
+  const beat = keepAlive(queue, held, { heartbeatMs, signal: beating.signal, limit });
   const { code, error } = await exitOf(child);
   beating.abort();
   signal?.removeEventListener('abort', stop);
   await beat;
   const stopped = Boolean(signal?.aborted);
-  queue.release(held.key, stopped ? 'stopped' : code === 0 && !error ? 'done' : 'failed');
-  if (error && !stopped) throw error;
-  return stopped ? STOPPED_CODE : code ?? 1;
+  const ms = queue.now() - startedAt;
+  queue.release(held.key, stopped ? 'stopped' : !timedOut && code === 0 && !error ? 'done' : 'failed');
+  try {
+    onEnd?.({ code, error, timedOut: timedOut && !stopped, stopped, ms, output });
+  } catch {}
+  if (stopped) return STOPPED_CODE;
+  if (timedOut) return TIMEOUT_CODE;
+  if (error) throw error;
+  return code ?? 1;
 }
