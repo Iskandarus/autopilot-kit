@@ -60,4 +60,3 @@ test('a missing history file never stops a run', () => {
   runChecks([check('m')], logOf('missing'), { runner, history: openHistory(join(folder, 'no', 'such', 'history.json')), now: fixedNow() });
   assert.equal(calls[0].timeoutMs, 30 * MINUTE);
 });
-

@@ -1,6 +1,6 @@
 // The record of every real run of a check, per repository, in the git common dir so every worktree shares it.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { git } from '../../shell.mjs';
 import { checkLimit } from './limit.mjs';
@@ -25,14 +25,20 @@ function readAll(file) {
 function writeAll(file, data) {
   const temp = `${file}.${process.pid}.tmp`;
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`);
-  renameSync(temp, file);
+  try {
+    writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`);
+    renameSync(temp, file);
+  } catch (error) {
+    try {
+      rmSync(temp, { force: true });
+    } catch {}
+    throw error;
+  }
 }
 
 /** The history kept in `file`; it never throws, so a history that cannot be read or written never stops a run. */
 export function openHistory(file) {
   return {
-    entries: (check) => readAll(file)[historyKey(check)] ?? [],
     limit: (check, configuredMs) => checkLimit(configuredMs, readAll(file)[historyKey(check)] ?? []),
     record(check, entry) {
       try {
