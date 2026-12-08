@@ -74,6 +74,7 @@ A place may carry more keys; a reader keeps the ones it does not know.
 
 - `joined` when a place joins the queue,
 - `admitted` when it is let in,
+- `rejoined` when a waiter whose place vanished with no `ended` line of its key, or with a `stale` one, joins again at its old standing,
 - `ended` when it ends, with `outcome`: `done`, `failed`, `stopped` or `stale`.
 
 A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.
