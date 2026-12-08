@@ -39,7 +39,7 @@ function writeAll(file, data) {
 /** The history kept in `file`; it never throws, so a history that cannot be read or written never stops a run. */
 export function openHistory(file) {
   return {
-    limit: (check, configuredMs) => checkLimit(configuredMs, readAll(file)[historyKey(check)] ?? []),
+    limit: (check, configuredMs, floorMs = 0) => checkLimit(configuredMs, readAll(file)[historyKey(check)] ?? [], floorMs),
     record(check, entry) {
       try {
         const data = readAll(file);

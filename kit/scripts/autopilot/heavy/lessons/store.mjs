@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { git } from '../../shell.mjs';
+import { applyTimeout } from './apply.mjs';
 import { adviceOf, classify } from './classify.mjs';
 import { renderMarkdown } from './render.mjs';
 
@@ -36,14 +37,25 @@ export function openLessons(file) {
   return {
     file,
     list: () => readLessons(file),
-    record(check, { result, leftovers = [], stopped = false, what, at = Date.now() }) {
+    floor(check) {
+      try {
+        return Math.max(0, ...readLessons(file).filter((lesson) => lesson.kind === 'timeout' && lesson.check === check.name).map((lesson) => lesson.floorMs ?? 0));
+      } catch {
+        return 0;
+      }
+    },
+    record(check, { result, leftovers = [], stopped = false, what, at = Date.now(), limitMs = check.timeoutMs }) {
       try {
         const kind = classify({ ...result, leftovers, stopped });
         if (!kind) return null;
         const lessons = readLessons(file);
-        const same = lessons.find((lesson) => lesson.kind === kind && lesson.check === check.name);
-        if (same) Object.assign(same, { count: same.count + 1, lastSeen: at, what });
-        else lessons.push({ kind, check: check.name, count: 1, firstSeen: at, lastSeen: at, what, ...adviceOf(kind) });
+        let lesson = lessons.find((candidate) => candidate.kind === kind && candidate.check === check.name);
+        if (lesson) Object.assign(lesson, { count: lesson.count + 1, lastSeen: at, what });
+        else lessons.push((lesson = { kind, check: check.name, count: 1, firstSeen: at, lastSeen: at, what, ...adviceOf(kind) }));
+        const change = kind === 'timeout' ? applyTimeout(limitMs, check.timeoutMs) : { applied: null, floorMs: null, right: null };
+        lesson.applied = change.applied;
+        lesson.right = change.right ?? adviceOf(kind).right;
+        if (change.floorMs !== null) lesson.floorMs = Math.max(lesson.floorMs ?? 0, change.floorMs);
         mkdirSync(dirname(file), { recursive: true });
         write(file, `${JSON.stringify(lessons, null, 2)}\n`);
         write(join(dirname(file), 'lessons.md'), renderMarkdown(lessons));

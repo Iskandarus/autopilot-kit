@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
 import { historyOf } from './heavy/history/store.mjs';
+import { limitOf } from './heavy/lessons/apply.mjs';
 import { lessonsOf } from './heavy/lessons/store.mjs';
 import { gh, git, run } from './shell.mjs';
 
@@ -135,14 +136,14 @@ export function runChecks(checks, log, { skip = new Set(), header = '', runner =
   const results = [];
   for (const check of checks.filter((candidate) => !skip.has(candidate.name))) {
     const { name, command, args, cwd, ownTemp } = check;
-    const timeoutMs = history ? history.limit(check, check.timeoutMs) : check.timeoutMs;
+    const timeoutMs = limitOf(check, { history, lessons });
     const started = now();
     const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, { cwd, timeoutMs }, runner) : { result: runCheck(command, args, { cwd, timeoutMs }, runner), leftovers: [] };
     const ranMs = result.durationMs ?? now() - started;
     history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });
     const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
     appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
-    lessons?.record(check, { result, leftovers, stopped: result.stopped === true, what: `${outcomeOf(result, timeoutMs, ranMs)}${left}`, at: now() });
+    lessons?.record(check, { result, leftovers, limitMs: timeoutMs,stopped: result.stopped === true, what: `${outcomeOf(result, timeoutMs, ranMs)}${left}`, at: now() });
     if (!result.ok || leftovers.length > 0) failures.push(name);
     if (!result.ok && result.timedOut) timedOut.push(name);
     results.push({ name, command: commandLine({ command, args }), exitCode: result.status ?? null, durationMs: Math.max(0, Math.round(ranMs)), ...(result.timedOut ? { timedOut: true } : {}), ...(leftovers.length > 0 ? { leftovers } : {}) });

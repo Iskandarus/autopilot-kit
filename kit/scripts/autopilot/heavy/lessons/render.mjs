@@ -4,7 +4,7 @@ const plain = (text) => String(text).replace(/\s+/g, ' ').replace(/[^\x20-\x7e]/
 
 const sentence = (text) => plain(text).replace(/\.+$/, '');
 
-export const lessonLine = ({ kind, check, count, what, why, right }) => `- ${kind} on ${plain(check)} (x${count}): ${sentence(what)}. Why: ${sentence(why)}. Right way: ${sentence(right)}`;
+export const lessonLine = ({ kind, check, count, what, why, right, applied }) => `- ${kind} on ${plain(check)} (x${count}): ${sentence(what)}. Why: ${sentence(why)}. Right way: ${sentence(right)}. applied: ${applied ? sentence(applied) : 'no'}`;
 
 export function countsByKind(lessons) {
   const counts = {};
