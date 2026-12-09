@@ -34,7 +34,8 @@ function teeOutput(child, output) {
   }
 }
 
-async function keepAlive(queue, place, { heartbeatMs, signal, limit }) {
+/** Moves the expected end of `place` to `place.minutes` from now every `heartbeatMs` until `signal` aborts, or calls `limit.exceeded` once the run outlived `limit.ms`. */
+export async function keepAlive(queue, place, { heartbeatMs = HEARTBEAT_MS, signal, limit = null }) {
   while (!signal.aborted) {
     try {
       await queue.sleep(heartbeatMs, signal);

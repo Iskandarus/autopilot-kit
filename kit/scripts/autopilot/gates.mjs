@@ -143,5 +143,8 @@ export function readyPlan(folder, pr, issue, skip = new Set()) {
   };
 }
 
-/** The minutes `checks` may take one after another: the sum of the limits their runs get from `stores`. */
-export const claimMinutes = (checks, stores) => checks.reduce((sum, check) => sum + limitOf(check, stores), 0) / MINUTE_MS;
+/** The minutes a place for `check` claims: what its passing runs in `stores` say it takes, never above the limit its run gets, and that limit with no passing run. */
+export function claimMinutes(check, stores) {
+  const limitMs = limitOf(check, stores);
+  return stores.history ? stores.history.claim(check, limitMs) : limitMs / MINUTE_MS;
+}
