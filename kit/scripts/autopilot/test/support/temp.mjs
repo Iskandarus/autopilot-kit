@@ -1,5 +1,5 @@
 // Gives the test process a temp folder of its own and removes it when the process exits, whether its tests passed, failed or threw,
-// drops the machine's AUTOPILOT_WORKTREES_ROOT and points AUTOPILOT_RESOURCES_DIR into the temp folder, so no test or child step touches the real ones.
+// drops the machine's AUTOPILOT_WORKTREES_ROOT and points AUTOPILOT_RESOURCES_DIR and AUTOPILOT_HEAVY_DIR into the temp folder, so no test or child step touches the real ones.
 // Import it, or the sandbox that builds on it, before anything else in a test file that makes folders in the temp folder.
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -27,6 +27,7 @@ export const TEMP = retried(() => mkdtempSync(join(tmpdir(), `kit-test-${testFil
 for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = TEMP;
 delete process.env.AUTOPILOT_WORKTREES_ROOT;
 process.env.AUTOPILOT_RESOURCES_DIR = join(TEMP, 'machine-default');
+process.env.AUTOPILOT_HEAVY_DIR = join(TEMP, 'heavy-default');
 
 process.on('exit', () => {
   try {

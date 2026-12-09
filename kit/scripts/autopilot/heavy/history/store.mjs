@@ -40,6 +40,7 @@ function writeAll(file, data) {
 export function openHistory(file) {
   return {
     limit: (check, configuredMs, floorMs = 0) => checkLimit(configuredMs, readAll(file)[historyKey(check)] ?? [], floorMs),
+    keys: () => Object.keys(readAll(file)),
     record(check, entry) {
       try {
         const data = readAll(file);
