@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { readEvents } from '../../../analyze/read/journal.mjs';
 import { projectName } from '../../../config/active.mjs';
 import { LedgerError, ledgerPath, readLedger } from '../../../leftovers/ledger.mjs';
+import { processAlive } from '../../../leftovers/state.mjs';
 import { runFolder } from '../../../run/journal.mjs';
 import { treeBytes } from '../tree.mjs';
 import { formRefusal, ledgerGuard } from './guard.mjs';
@@ -32,7 +33,9 @@ const statOf = (path, stat) => {
   }
 };
 
-function sortEntry(entry, { earlier, current, guard, stat }) {
+const inUseBy = (pid) => `in use by process ${pid}`;
+
+function sortEntry(entry, { earlier, current, guard, stat, alive }) {
   if (entry?.project !== projectName() || typeof entry.path !== 'string') return null;
   if (entry.session === current) return null;
   const { path } = entry;
@@ -43,6 +46,7 @@ function sortEntry(entry, { earlier, current, guard, stat }) {
   if (entry.keep !== null && entry.keep !== undefined) return { kept: { path, reason: KEPT_FOR_OWNER } };
   if (typeof entry.session !== 'string' || entry.session === '') return { kept: { path, reason: NO_SESSION } };
   if (!earlier.has(entry.session)) return null;
+  if (Number.isInteger(entry.pid) && alive(entry.pid)) return { kept: { path, reason: inUseBy(entry.pid) } };
   const refused = guard(path);
   if (refused) return { kept: { path, reason: refused } };
   return { listed: { path, kind: own.isDirectory() ? 'folder' : 'file', bytes: treeBytes(path, stat) } };
@@ -65,7 +69,7 @@ export function scanLedger(context, layout, env = process.env) {
   if (read.reason) return { file, reason: read.reason };
   try {
     const guard = ledgerGuard(layout, env);
-    const sorting = { earlier: earlierSessions(context.root, current), current, guard, stat: context.stat ?? lstatSync };
+    const sorting = { earlier: earlierSessions(context.root, current), current, guard, stat: context.stat ?? lstatSync, alive: context.alive ?? processAlive };
     const rows = read.entries.map((entry) => ({ entry, ...sortEntry(entry, sorting) }));
     const settled = settleNesting(rows);
     return { file, guard, listed: settled.listed, kept: [...rows.flatMap(({ kept }) => (kept ? [kept] : [])), ...settled.kept] };
