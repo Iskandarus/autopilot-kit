@@ -100,6 +100,9 @@ function absent(path) {
 
 /** Puts back a tree a crashed swap left moved aside, then removes the staging folders and entry temp files crashed runs left. */
 function recoverCrashed(dir) {
+  if (absent(dir)) return;
+  const top = lstatSync(dir);
+  if (top.isSymbolicLink() || !top.isDirectory()) return;
   const leftovers = readdirSync(dir, { withFileTypes: true })
     .filter((found) => LEFTOVER.test(found.name) && (found.isDirectory() || found.isFile()))
     .map((found) => join(dir, found.name))

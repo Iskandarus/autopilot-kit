@@ -41,3 +41,13 @@ test('TC-machine-resources-command-04 a copy folder that is a junction or symlin
   symlinkSync(elsewhere, link, 'junction');
   installRefused(place, link, [elsewhere]);
 });
+
+test('TC-machine-resources-command-04 a resources folder that is a junction is not the kit\'s, and a leftover in its target is left as it is', () => {
+  const place = machine();
+  const elsewhere = mkdtempSync(join(TEMP, 'elsewhere-'));
+  const leftover = join(elsewhere, 'autopilot-kit.1234-0123abcd.old');
+  mkdirSync(leftover);
+  writeFileSync(join(leftover, 'mine.txt'), 'kept\n');
+  symlinkSync(elsewhere, place.dir, 'junction');
+  installRefused(place, place.dir, [elsewhere]);
+});
