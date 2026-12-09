@@ -152,3 +152,22 @@ test('TC-leftovers-removal-line-06 answers an empty line with nothing to remove,
   assert.match(refused.stderr, /is not JSON/);
   assert.equal(readFileSync(broken.ledger, 'utf8'), '{ not json');
 });
+
+test('TC-leftovers-removal-line-07 keeps out a taken path that holds the path of an entry not taken', () => {
+  const m = machine();
+  const a = folderWith('nest-a', 3);
+  const c = folderWith('nest-c', 0);
+  const e = folderWith('nest-e', 0);
+  const [sub, kept, f] = [join(a, 'sub'), join(c, 'kept'), join(e, 'f')];
+  for (const path of [sub, kept, f]) mkdirSync(path);
+  const entries = [entryOf(a), entryOf(sub, { state: 'in use', pid: process.pid }), entryOf(c), entryOf(kept, { keep: 'evidence for the owner' }), entryOf(e), entryOf(f, { project: 'q' })];
+  writeFileSync(m.ledger, JSON.stringify(entries, null, 2));
+  const holding = (...paths) => paths.map((path) => ({ path, reason: 'holds an entry not taken' }));
+  const plain = json(runRaw(m.dir, ['command', '--os', 'linux', '--project', 'p'], m.dir));
+  assert.deepEqual(plain, { code: 0, answer: { ok: true, os: 'linux', command: null, count: 0, bytes: 0, skipped: holding(a, c, e) } });
+  const withKept = json(runRaw(m.dir, ['command', '--os', 'linux', '--project', 'p', '--with-kept'], m.dir));
+  assert.equal(withKept.code, 0);
+  assert.equal(withKept.answer.command, line(c));
+  assert.equal(withKept.answer.count, 1);
+  assert.deepEqual(withKept.answer.skipped, holding(a, e));
+});

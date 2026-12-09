@@ -122,4 +122,5 @@ test('the reference names the command and the closing-report rule', () => {
   const reference = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', '.claude', 'skills', 'autopilot', 'references', 'leftovers.md'), 'utf8');
   assert.ok(reference.includes('leftovers.mjs command [--os windows|macos|linux]'));
   assert.match(reference, /closing report to the owner names `leftovers\.mjs command`/);
+  for (const reason of ['holds an entry not taken', 'git folder']) assert.ok(reference.includes(`\`${reason}\``), reason);
 });

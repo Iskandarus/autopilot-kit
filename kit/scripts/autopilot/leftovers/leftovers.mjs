@@ -120,7 +120,8 @@ function removalLine(file, options, env, deps) {
   const os = options.os ?? osFor(deps.platform);
   const present = readLedger(file).filter((entry) => stat(entry?.path));
   const selected = selectEntries(present, options.filters, { alive: deps.alive, now: deps.now().getTime() });
-  const guard = machineGuard({ os, platform: deps.platform, home: deps.home, env, cwd: deps.cwd });
+  const others = present.filter((entry) => !selected.includes(entry)).map((entry) => entry.path);
+  const guard = machineGuard({ os, platform: deps.platform, home: deps.home, env, cwd: deps.cwd, others });
   return buildRemoval(selected, { os, platform: deps.platform, guard });
 }
 

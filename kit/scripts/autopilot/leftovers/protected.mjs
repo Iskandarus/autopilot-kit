@@ -1,4 +1,4 @@
-// The paths a removal line never holds: relative paths, roots, the home and ledger folders, the main folder of the project, its git folder, what holds them, its registered worktrees and links.
+// The paths a removal line never holds: relative paths, roots, the home and ledger folders, the main folder of the project, its git folder, what holds them, its registered worktrees, the paths of entries not taken and links.
 
 import path from 'node:path';
 
@@ -34,14 +34,14 @@ const rulesOf = (windows) => (windows ? path.win32 : path.posix);
 const holds = (key, inner) => inner.startsWith(`${key}/`);
 
 /** The guard of a removal line: a function of a path that answers the reason it stays out, or null when it may go in. */
-export function protectionGuard({ os, platform = process.platform, home = null, env = {}, main = null, worktrees = [], gitDir = null, realpath = (value) => value, isLink = () => false }) {
+export function protectionGuard({ os, platform = process.platform, home = null, env = {}, main = null, worktrees = [], gitDir = null, others = [], realpath = (value) => value, isLink = () => false }) {
   const windows = windowsStyle(os, platform);
   const style = keyStyle(os, platform);
   const absolute = (value) => (os === 'windows' ? DRIVE_OR_SHARE.test(value) : path.posix.isAbsolute(value) || (platform === 'win32' && DRIVE_OR_SHARE.test(value)));
   const formsOf = (value) => [...new Set([value, realpath(value)])];
   const keysOf = (values) => values.filter((value) => typeof value === 'string' && value !== '').flatMap(formsOf).map((value) => keyOf(value, style));
   const ledgerFolders = [home && rulesOf(windows).join(home, '.claude'), env.AUTOPILOT_RESOURCES_DIR];
-  const folders = { home: keysOf([home]), ledger: keysOf(ledgerFolders), main: keysOf([main]), worktrees: keysOf(worktrees), git: keysOf([gitDir]) };
+  const folders = { home: keysOf([home]), ledger: keysOf(ledgerFolders), main: keysOf([main]), worktrees: keysOf(worktrees), git: keysOf([gitDir]), others: keysOf(others) };
   const same = [
     ['home folder', folders.home],
     ['ledger folder', folders.ledger],
@@ -64,6 +64,7 @@ export function protectionGuard({ os, platform = process.platform, home = null, 
     for (const [reason, list] of same) if (keys.some((key) => list.includes(key))) return reason;
     if (keys.some((key) => folders.git.some((git) => key === git || holds(git, key)))) return 'git folder';
     for (const [reason, list] of held) if (keys.some((key) => list.some((inner) => holds(key, inner)))) return reason;
+    if (keys.some((key) => folders.others.some((other) => key === other || holds(key, other)))) return 'holds an entry not taken';
     const own = trimmed(value, windows);
     if (isLink(own)) return 'link';
     return null;

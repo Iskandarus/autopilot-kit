@@ -48,5 +48,5 @@ export function projectFolders(cwd) {
   }
 }
 
-/** The guard of the machine the command runs on: its home, ledger folders, project folders, real paths and links. */
-export const machineGuard = ({ os, platform, home, env, cwd }) => protectionGuard({ os, platform, home, env, ...projectFolders(cwd), realpath: readReal, isLink });
+/** The guard of the machine the command runs on: its home, ledger folders, project folders, the paths of entries not taken, real paths and links. */
+export const machineGuard = ({ os, platform, home, env, cwd, others = [] }) => protectionGuard({ os, platform, home, env, others, ...projectFolders(cwd), realpath: readReal, isLink });
