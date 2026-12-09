@@ -106,3 +106,7 @@ To read them:
 
 - `node scripts/autopilot/heavy/catalogue/runs.mjs [--json]` prints the catalogue: each check with its folder, its configured and effective limit, its priority and its log.
 - `node scripts/autopilot/heavy/lessons/lessons.mjs [--counts] [--json]` prints the lessons of the repository, one line each, or the count per kind with `--counts`.
+
+## After a red run
+
+After a red run, rerun only the failed test files, one at a time and not exclusive, and queue the full run again only once they pass alone. A gate is never queued while a test of its tree is known red: a full run queued again with known red files is recorded as the lesson `requeued-red` (see [quality.md](quality.md)).
