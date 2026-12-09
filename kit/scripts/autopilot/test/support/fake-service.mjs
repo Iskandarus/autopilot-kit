@@ -5,7 +5,6 @@ import { createServer } from 'node:http';
 import { schemaFaults } from '../analyze/session-data/schema/check.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
-const CLOSE_GRACE_MS = 15;
 const KEEP_ALIVE_MS = 60 * 1000;
 export const TOKEN = 'test-token';
 export const SESSION_SCHEMA = JSON.parse(readFileSync(new URL('../analyze/fixtures/sessions-schema.json', import.meta.url), 'utf8'));
@@ -22,7 +21,7 @@ async function formOf(raw, contentType) {
 }
 
 export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer } = {}) {
-  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, eventsOpen: 0, eventsOpenMax: 0, closed: false };
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, closed: false };
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
   const health = (token) => {
@@ -171,12 +170,6 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
       state.requests.push(`${request.method} ${url.pathname}`);
       state.urls.push(`${request.method} ${url.pathname}${url.search}`);
       state.authorizations.push(request.headers.authorization ?? '');
-      const polling = request.method === 'GET' && url.pathname === '/api/events';
-      if (polling) {
-        state.eventsOpen += 1;
-        setTimeout(() => { state.eventsOpenMax = Math.max(state.eventsOpenMax, state.eventsOpen); }, CLOSE_GRACE_MS);
-        response.on('close', () => { state.eventsOpen -= 1; });
-      }
       let answer;
       const token = tokenOf(request.headers.authorization);
       if (url.pathname === '/health') answer = [200, token ? health(token) : { ok: true }];
