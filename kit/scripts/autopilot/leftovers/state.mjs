@@ -1,4 +1,4 @@
-// The state of a ledger entry: whether its holder still uses the path, judged from a recorded process only.
+// The state of a ledger entry: whether its holder still uses the path, judged from a recorded process only, and the entry marked left or refused.
 
 export const STATES = ['in use', 'left', 'refused'];
 
@@ -20,3 +20,12 @@ export function usage(entry, alive = processAlive) {
 
 /** The entry marked left at a time, with the reason when there is one. */
 export const leftEntry = (entry, leftAt, why) => ({ ...entry, state: 'left', leftAt, ...(why ? { leftWhy: why } : {}) });
+
+/** The entry marked refused with its refusal `{reason, at, by}`, its attempts counted up. */
+export const refusedEntry = (entry, { reason, at, by }) => ({
+  ...entry,
+  state: 'refused',
+  refusal: { reason, at, by },
+  refusedAt: at,
+  attempts: (entry.attempts ?? (entry.state === 'refused' ? 1 : 0)) + 1,
+});
