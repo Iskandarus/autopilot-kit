@@ -117,6 +117,29 @@ test('TC-ready-cheap-first-01 ready runs the form check at once, waits behind an
   assert.deepEqual(ownEntries(dir), []);
 });
 
+test('the admitted place of ready runs its until from the start of the heavy checks, one minute of margin per check', async () => {
+  previous = useConfig(configWith((raw) => { raw.checks.always[0].timeoutMinutes = 45; }));
+  const { dir, clock, queue } = await arrangeQueued({ pulls: DOCS, changed: ['docs/x.md'], issues: NONE });
+  queue.enqueue(OTHER);
+  const untilAtHeavy = [];
+  const { commands } = world.github;
+  const push = commands.push.bind(commands);
+  commands.push = (line) => {
+    if (line === NODE_COMMAND) untilAtHeavy.push(...ownEntries(dir).map(({ until }) => until));
+    return push(line);
+  };
+
+  const running = world.ready();
+  await untilTrue(() => ownEntries(dir).length > 0, 'the place of ready');
+  writeFileSync(join(dir, 'resources-in-use.json'), JSON.stringify(readState(dir).filter(({ holder }) => holder !== OTHER.holder)));
+  const result = await running;
+
+  assert.deepEqual(result, { ok: true });
+  assert.ok(clock.now() >= 30 * 1000);
+  assert.deepEqual(untilAtHeavy, [new Date(clock.now() + 46 * MINUTE).toISOString()]);
+  assertOnePlace(dir, { minutes: 45, outcome: 'done' });
+});
+
 const CHEAP_REFUSALS = [
   { name: 'a case with no test', options: { issues: issueWith(`## Test cases\n\n${TABLE}| TC-demo-03 | happy | unit | Given a, when b, then c | AC1 |\n`) }, reason: () => 'No test carries the ID of these unit or integration cases: TC-demo-03. ' },
   { name: 'an unticked item', options: { pulls: { [PR]: { branch: BRANCH, head: C1, files: ['app/lib/a.dart'], body: '- [ ] AC2 covered by a test\n' } } }, reason: () => 'The pull request description has unticked items: - [ ] AC2 covered by a test. ' },

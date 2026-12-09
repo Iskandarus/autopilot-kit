@@ -25,7 +25,9 @@ async function takePlace(context, task, plan) {
   try {
     const queue = context.queue ?? openQueue();
     if (heldByParent(queue)) return { refusal: WRAPPED_REFUSAL };
-    return { queue, place: await queue.join(placeOf(task, plan)) };
+    const place = await queue.join(placeOf(task, plan));
+    queue.heartbeat(place.key, { minutes: claimMinutes(plan.heavy, plan) + plan.heavy.length });
+    return { queue, place };
   } catch (error) {
     return { refusal: `The processor queue gave ready no place: ${error.message}. No heavy check ran; call ready again.` };
   }
