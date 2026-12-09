@@ -40,7 +40,7 @@ const contextWith = (hooks = new Map()) => ({
 
 const clean = (context) => steps.clean(context, ['--yes']);
 
-test('an in-use entry another session writes for a path whose removal then fails stays exactly as written', async () => {
+test('TC-clean-ledger-states-08 an in-use entry another session writes for a path whose removal then fails stays exactly as written', async () => {
   const x = leftover(project, 'qa-locked', 400);
   writeLedger([entry(x, { state: 'left' })]);
   const added = fresh(x);
@@ -58,7 +58,7 @@ test('an in-use entry another session writes for a path whose removal then fails
   assert.equal(ledgerText(), asWritten([added]));
 });
 
-test('an entry another session adds again for a path clean removed stays exactly as written', async () => {
+test('TC-clean-ledger-states-09 an entry another session adds again for a path clean removed stays exactly as written', async () => {
   const x = leftover(project, 'qa-old', 400);
   writeLedger([entry(x, { state: 'left' })]);
   const added = fresh(x);
@@ -92,7 +92,7 @@ function partlyRemoved(after = () => {}) {
   return { x, a, b, entries, context: contextWith(new Map([[x, failing]])), reason: `EBUSY: resource busy or locked, rmdir '${x}'` };
 }
 
-test('a failed outer removal drops the entries of its inner paths that are gone, keeps those still on disk, and the next clean retries it', async () => {
+test('TC-clean-ledger-states-10 a failed outer removal drops the entries of its inner paths that are gone, keeps those still on disk, and the next clean retries it', async () => {
   const { x, a, b, entries, context, reason } = partlyRemoved();
 
   const failed = await clean(context);
@@ -111,7 +111,7 @@ test('a failed outer removal drops the entries of its inner paths that are gone,
   assert.deepEqual(ledgerEntries(), []);
 });
 
-test('a failed outer removal leaves an entry another session writes for a gone inner path exactly as written', async () => {
+test('TC-clean-ledger-states-11 a failed outer removal leaves an entry another session writes for a gone inner path exactly as written', async () => {
   let added;
   const { entries, context, reason } = partlyRemoved(({ a }) => {
     added = fresh(a);
