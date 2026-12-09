@@ -33,7 +33,7 @@ function projectRoot(folder) {
 }
 
 /** Runs the place command and answers its exit code with the line it printed. */
-export function runPlace(argv, cwd = process.cwd(), options = {}) {
+export function runPlace(argv, cwd = process.cwd()) {
   const [flag, value, ...rest] = argv;
   if ((flag !== undefined && (flag !== '--project' || value === undefined)) || rest.length > 0) return { code: 2, out: [], err: [USAGE] };
   const folder = resolve(cwd, value ?? '.');
@@ -42,7 +42,7 @@ export function runPlace(argv, cwd = process.cwd(), options = {}) {
     const root = projectRoot(folder);
     const lock = readLock(root);
     if (!lock) throw new Error(`no ${LOCK_FILE} in ${root}: install the kit first`);
-    const { status, line } = placeCopy(lock.tag, lockedKit(root, lock), options);
+    const { status, line } = placeCopy(lock.tag, lockedKit(root, lock));
     return DONE.includes(status) ? { code: 0, out: [line], err: [] } : { code: 1, out: [], err: [line] };
   } catch (error) {
     const reason = error.causes ? error.causes.join('; ') : error.message;

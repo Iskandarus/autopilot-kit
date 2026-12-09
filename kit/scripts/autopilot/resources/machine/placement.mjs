@@ -118,7 +118,7 @@ export function placeCopy(tag, kit, { dir = machineFolder() } = {}) {
 }
 
 /** The line a project's install or update prints for the placement, or none when there is nothing to say. */
-export function installLines(tag, kit, options) {
-  const { status, line } = placeCopy(tag, kit, options);
+export function installLines(tag, kit) {
+  const { status, line } = placeCopy(tag, kit);
   return status === 'none' || status === 'current' ? [] : [line];
 }
