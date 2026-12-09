@@ -49,7 +49,7 @@ function keyListed(rows) {
 
 const outerOf = (going, item, at) => going.find((other, index) => index !== at && covers(other.keys, item.keys) && !(covers(item.keys, other.keys) && at < index));
 
-/** `{listed, kept}` of the sorted ledger `rows` (`{entry, listed}` or `{entry}`): each listed item carries `inner`, the listed paths it holds. */
+/** `{listed, kept}` of the sorted ledger `rows` (`{entry, listed}` or `{entry}`): each listed item carries its scanned `entry` and `inner`, the scanned entries of the listed paths it holds. */
 export function settleNesting(rows) {
   const withPath = rows.filter(({ entry }) => typeof entry?.path === 'string');
   const { going, unread } = keyListed(withPath.filter(({ listed }) => listed));
@@ -64,6 +64,6 @@ export function settleNesting(rows) {
   }
   const kept = [...unreadKept, ...keepNearStaying(going, staying)];
   const outer = going.filter((item, at) => !outerOf(going, item, at));
-  const listed = outer.map((item) => ({ ...item.listed, inner: going.filter((other) => other !== item && covers(item.keys, other.keys)).map(({ listed: { path } }) => path) }));
+  const listed = outer.map((item) => ({ ...item.listed, entry: item.entry, inner: going.filter((other) => other !== item && covers(item.keys, other.keys)).map(({ entry }) => entry) }));
   return { listed, kept };
 }

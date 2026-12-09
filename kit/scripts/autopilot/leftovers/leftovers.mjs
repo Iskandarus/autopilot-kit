@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { LedgerError, ledgerPath, readLedger, updateLedger } from './ledger.mjs';
 import { machineGuard } from './machine.mjs';
 import { buildRemoval, osFor, selectEntries, SYSTEMS } from './removal.mjs';
-import { leftEntry, processAlive, STATES, usage as usageOf } from './state.mjs';
+import { leftEntry, processAlive, refusedEntry, STATES, usage as usageOf } from './state.mjs';
 
 const USAGE = 'usage: add <path> --holder <session> --agent "<role task>" --project <name> [--why ...] [--keep ...] [--pid <n>] [--task <n>] | leave <path> [--why ...] | done <path> [--reason ...] | list [--project <name>] [--holder <session>] [--state <in use|left|refused>] | command [--os windows|macos|linux] [--project <name>] [--holder <session>] [--state left,refused] [--with-kept] [--older-than <days>] [--plain]; states: in use, left, refused';
 const STILL_THERE = 'still on disk: the removal was refused or not done';
@@ -76,8 +76,7 @@ function done(file, target, args, env, deps) {
     const held = Number.isInteger(entry.pid) && deps.alive(entry.pid);
     const reason = flagOf(args, 'reason') ?? (held ? `held by process ${entry.pid}` : STILL_THERE);
     const at = deps.now().toISOString();
-    const refusal = { reason, at, by: env.CLAUDE_CODE_SESSION_ID || 'unknown' };
-    const refused = { ...entry, state: 'refused', refusal, refusedAt: at, attempts: (entry.attempts ?? (entry.state === 'refused' ? 1 : 0)) + 1 };
+    const refused = refusedEntry(entry, { reason, at, by: env.CLAUDE_CODE_SESSION_ID || 'unknown' });
     return { entries: entries.map((e) => (e === entry ? refused : e)), result: { ok: false, left: entry.path, reason } };
   });
 }
