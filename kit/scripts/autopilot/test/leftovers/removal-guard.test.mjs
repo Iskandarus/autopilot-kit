@@ -1,5 +1,7 @@
 import { machine } from './support.mjs';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../../leftovers/leftovers.mjs';
 import { protectionGuard } from '../../leftovers/protected.mjs';
@@ -62,4 +64,10 @@ test('command refuses an unknown flag, a flag with no value, an unknown state an
     assert.match(lines.join('\n'), /^usage: /);
   }
   assert.deepEqual(m.files(), []);
+});
+
+test('the reference names the command and the closing-report rule', () => {
+  const reference = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', '.claude', 'skills', 'autopilot', 'references', 'leftovers.md'), 'utf8');
+  assert.ok(reference.includes('leftovers.mjs command [--os windows|macos|linux]'));
+  assert.match(reference, /closing report to the owner names `leftovers\.mjs command`/);
 });

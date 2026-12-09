@@ -11,6 +11,7 @@ The command is `scripts/autopilot/leftovers/leftovers.mjs` of any project that h
 - After removing a path, run `done`; when the removal failed, give `--reason "<why>"` (a process holds it, access denied, the removal was denied by the permission mode).
 - A path that stays on purpose is added with `--keep "<why the owner is meant to look at it>"`.
 - A refused entry is named in the hand-back, with its reason.
+- The closing report to the owner names `leftovers.mjs command` whenever `left` or `refused` entries remain on disk, and gives the line it prints (`command --plain`) for the owner's system, so the owner can remove them all with one paste.
 
 The state of an entry is `in use` (its holder still works with it), `left` (the work that made it is over and the path stayed on disk) or `refused` (a removal was tried and the path is still there). `keep` is a field of its own.
 
@@ -21,12 +22,14 @@ node scripts/autopilot/leftovers/leftovers.mjs add <path> --holder <session> --a
 node scripts/autopilot/leftovers/leftovers.mjs leave <path> [--why "..."]
 node scripts/autopilot/leftovers/leftovers.mjs done <path> [--reason "<why the removal failed>"]
 node scripts/autopilot/leftovers/leftovers.mjs list [--project <name>] [--holder <session>] [--state <in use|left|refused>]
+node scripts/autopilot/leftovers/leftovers.mjs command [--os windows|macos|linux] [--project <name>] [--holder <session>] [--state left,refused] [--with-kept] [--older-than <days>] [--plain]
 ```
 
 - `add` prints `{"ok":true,"added":"<path>"}`; adding a path that is already there replaces its entry.
 - `leave` prints `{"ok":true,"left":"<path>","state":"left"}`, or `{"ok":true,"unknown":true}` when there is no entry and writes nothing; a `refused` entry stays `refused`.
 - `done` prints `{"ok":true,"removed":"<path>"}`, `{"ok":false,"left":"<path>","reason":"..."}` for a path still on disk (the entry becomes `refused` with `refusal` `{reason, at, by}`, `refusedAt` and `attempts` counted up), or `{"ok":true,"unknown":true}` when there is no entry. With no `--reason` the reason is `held by process <pid>` when the recorded `pid` is alive, otherwise `still on disk: the removal was refused or not done`.
 - `list` prints `count`, `gone` and `entries`, and drops the entries whose path is gone. Every entry carries `inUse` and `inUseWhy`: an `in use` entry with a `pid` is in use only while that process is alive (`process <pid> is running` or `process <pid> is gone`), one with no `pid` stays in use (`in use, no process recorded`), and `left` and `refused` entries are not in use.
+- `command` prints one command line that removes every entry whose path is still on disk and that is not in use (`left`, `refused`, or `in use` with its process gone); an entry with `keep` joins only with `--with-kept`, and `--older-than <days>` also takes the `in use` entries with no live process whose `since` is older than that. `--project`, `--holder` and `--state` (a comma list) filter as in `list`. `--os` defaults to the system it runs on: Windows gets one PowerShell line, `Remove-Item -LiteralPath '<p1>','<p2>' -Recurse -Force` (a single quote in a path doubled), macOS and Linux one `rm -rf -- '<p1>' '<p2>'` line (a single quote written as `'\''`). It answers `{ok, os, command, count, bytes, skipped}`, where `bytes` sums the file sizes under the paths without following links and `skipped` lists `{path, reason}` for every path it keeps out: `relative`, `root`, `home folder`, `ledger folder` (`~/.claude` or `AUTOPILOT_RESOURCES_DIR`), `main folder` or `worktree` of the repository it runs in, `holds the main folder`, `holds a worktree`, `holds the home folder`, `holds the ledger folder` and `link`, each judged on the path as written and on its real path. A path nested in another or listed twice goes in once. `--plain` prints the line alone; with nothing to remove the answer has `command: null`, `count: 0` and `bytes: 0`, `--plain` prints nothing, and both exit 0. It removes nothing and writes nothing to the ledger; once the owner has run the line, `list` drops the entries whose paths are gone. The line is one line however many paths it holds; a very long one may need running in parts (with `--project`, `--holder` or `--state`). An unknown flag, a flag with no value or `--os` other than `windows`, `macos` or `linux` prints the usage and exits 2.
 - A ledger that is not a JSON array is refused with a reason naming the file, exit code 1, and is never written over. A call without a path prints the usage and exits 2.
 
 ## The entry
