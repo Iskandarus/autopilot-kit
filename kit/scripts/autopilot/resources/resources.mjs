@@ -9,7 +9,7 @@
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config as activeConfig } from '../config/active.mjs';
-import { ConfigError } from '../config/load.mjs';
+import { ConfigMissing } from '../config/load.mjs';
 import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
 import { recorderOf, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
@@ -104,7 +104,7 @@ function catalogueConfig(deps) {
   try {
     return activeConfig();
   } catch (error) {
-    if (error instanceof ConfigError) throw new UsageError(`--run names a check of a project's catalogue, and this command has no project configuration (${error.message.replace(/\.$/, '')}): give the command after --`);
+    if (error instanceof ConfigMissing) throw new UsageError(`--run names a check of a project's catalogue, and this command has no project configuration (${error.message.replace(/\.$/, '')}): give the command after --`);
     throw error;
   }
 }

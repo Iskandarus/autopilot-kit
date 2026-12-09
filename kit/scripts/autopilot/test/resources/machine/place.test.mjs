@@ -1,6 +1,6 @@
 import { checkoutSource, installed, machine, node, placedLine, sampleProject, stampOf } from './support.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { lockedKit } from '../../../resources/machine/place.mjs';
@@ -48,6 +48,25 @@ test('a kit file checked out with CRLF line ends is placed with the bytes the lo
     assert.deepEqual(lockedKit(project, lock).get(path), original);
   } finally {
     writeFileSync(join(project, path), original);
+  }
+});
+
+test('a project\'s own queue command answers --run with exit 1 and the reason when its configuration is there but not valid', () => {
+  const configFile = join(project, 'autopilot.config.json');
+  const original = readFileSync(configFile);
+  const place = machine();
+  const ownCommand = join(project, 'scripts', 'autopilot', 'resources', 'resources.mjs');
+  const cases = [['{ not json\n', /^resources run: autopilot\.config\.json: the file is not valid JSON\.$/], ['{}\n', /^resources run: autopilot\.config\.json: /]];
+  try {
+    for (const [text, reason] of cases) {
+      writeFileSync(configFile, text);
+      const named = node(ownCommand, ['run', 'cpu', '--run', 'test', '--cwd', '.'], { cwd: project, env: { AUTOPILOT_RESOURCES_DIR: place.root } });
+      assert.equal(named.code, 1, named.stderr);
+      assert.match(named.stderr.trim(), reason);
+      assert.equal(existsSync(join(place.root, 'resources-in-use.json')), false);
+    }
+  } finally {
+    writeFileSync(configFile, original);
   }
 });
 
