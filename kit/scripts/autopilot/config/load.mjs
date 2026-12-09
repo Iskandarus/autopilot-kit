@@ -2,13 +2,13 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_FILE, ConfigError, folder, folderPattern, list, object, pattern, refuse, text } from './fields.mjs';
+import { CONFIG_FILE, ConfigError, ConfigMissing, folder, folderPattern, list, object, pattern, refuse, text } from './fields.mjs';
 import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { ROLE_KEYS, roleRules, secretFiles, securityPaths, testers } from './rules.mjs';
 
-export { CONFIG_FILE, ConfigError };
+export { CONFIG_FILE, ConfigError, ConfigMissing };
 
 const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -156,7 +156,7 @@ export function validConfig(raw) {
 /** The configuration at `root`; with `boardToCome`, one whose board the setup has not made yet, with no project number, is read too. */
 export function loadConfig(root, { boardToCome = false } = {}) {
   const file = join(root, CONFIG_FILE);
-  if (!existsSync(file)) throw new ConfigError(`${CONFIG_FILE}: the file is missing at the root of the project.`);
+  if (!existsSync(file)) throw new ConfigMissing(`${CONFIG_FILE}: the file is missing at the root of the project.`);
   let raw;
   try {
     raw = JSON.parse(readFileSync(file, 'utf8'));

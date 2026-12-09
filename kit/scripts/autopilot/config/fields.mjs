@@ -6,6 +6,8 @@ export const CONFIG_FILE = 'autopilot.config.json';
 
 export class ConfigError extends Error {}
 
+export class ConfigMissing extends ConfigError {}
+
 const SECRET_KEY = /token|secret|password|key$/i;
 
 export const refuse = (field, problem) => {
