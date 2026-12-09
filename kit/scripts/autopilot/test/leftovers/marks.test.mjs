@@ -28,7 +28,7 @@ function ledgerOfTwoSessions() {
   return entries;
 }
 
-test('TC-leftovers-marks-01 the handoff marks the in-use entries of the current session left before the line, run_finished then marks none, and with no session id nothing is marked', async () => {
+test('TC-leftovers-marks-01 the handoff marks the in-use entries of the current session left before the line, run_finished then marks none', async () => {
   const entries = ledgerOfTwoSessions();
 
   const answer = await log('handoff', '{"reason":"small"}');
