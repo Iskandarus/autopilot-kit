@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { steps } from '../../../../skill.mjs';
+import { put } from '../../support.mjs';
 import { entry, exampleProject, ledgerEntries, ledgerText, leftover, writeLedger } from '../support.mjs';
 
 const NOW_MS = Date.parse('2026-12-09T08:00:00.000Z');
@@ -72,4 +73,52 @@ test('an entry another session adds again for a path clean removed stays exactly
   assert.ok(answer.removed.includes(x));
   assert.equal(existsSync(x), false);
   assert.equal(ledgerText(), asWritten([added]));
+});
+
+/** X holds A and B, all three left by an earlier session and listed; the removal of X takes A, then `after` runs and it throws EBUSY. */
+function partlyRemoved(after = () => {}) {
+  const x = leftover(project, 'qa-outer', 400);
+  const a = join(x, 'a');
+  const b = join(x, 'b');
+  put(join(a, 'data.bin'), 50);
+  put(join(b, 'data.bin'), 70);
+  const entries = { x: entry(x, { state: 'left' }), a: entry(a, { state: 'left' }), b: entry(b, { state: 'left' }) };
+  writeLedger([entries.x, entries.a, entries.b]);
+  const failing = (path) => {
+    rmSync(a, { recursive: true, force: true });
+    after({ a, b });
+    throw busy(path);
+  };
+  return { x, a, b, entries, context: contextWith(new Map([[x, failing]])), reason: `EBUSY: resource busy or locked, rmdir '${x}'` };
+}
+
+test('a failed outer removal drops the entries of its inner paths that are gone, keeps those still on disk, and the next clean retries it', async () => {
+  const { x, a, b, entries, context, reason } = partlyRemoved();
+
+  const failed = await clean(context);
+
+  assert.deepEqual(failed.ledger.listed.map(({ path }) => path), [x]);
+  assert.deepEqual(failed.ledger.refused, [{ path: x, reason }]);
+  assert.equal(existsSync(a), false);
+  assert.equal(existsSync(join(b, 'data.bin')), true);
+  assert.equal(ledgerText(), asWritten([refusedAs(entries.x, reason), entries.b]));
+
+  const retried = await clean(contextWith());
+
+  assert.deepEqual(retried.ledger.listed.map(({ path }) => path), [x]);
+  assert.equal(retried.ok, true);
+  assert.equal(existsSync(x), false);
+  assert.deepEqual(ledgerEntries(), []);
+});
+
+test('a failed outer removal leaves an entry another session writes for a gone inner path exactly as written', async () => {
+  let added;
+  const { entries, context, reason } = partlyRemoved(({ a }) => {
+    added = fresh(a);
+    replaceEntry(added);
+  });
+
+  await clean(context);
+
+  assert.equal(ledgerText(), asWritten([refusedAs(entries.x, reason), added, entries.b]));
 });

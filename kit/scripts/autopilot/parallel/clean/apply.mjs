@@ -1,4 +1,4 @@
-// Removes what a scan listed, after every item has passed its guard; a record goes with git worktree prune, everything else with fs.rmSync; a removed ledger path loses its scanned entry and those of the listed paths inside it, and one whose removal failed is marked refused.
+// Removes what a scan listed, after every item has passed its guard; a record goes with git worktree prune, everything else with fs.rmSync; a removed ledger path loses its scanned entry and those of the listed paths inside it, and one whose removal failed is marked refused and loses the scanned entries inside it whose paths are gone.
 
 import { rmSync } from 'node:fs';
 import { run } from '../../shell.mjs';
@@ -20,9 +20,10 @@ const ledgerRefusals = (ledger) => (ledger?.listed ?? []).flatMap((item) => {
 });
 
 function settleScanned(file, ledgerRemoved, ledgerFailed, now) {
-  const drop = ledgerRemoved.flatMap(({ entry, inner = [] }) => [entry, ...inner]);
+  const drop = [...ledgerRemoved.flatMap(({ entry, inner = [] }) => [entry, ...inner]), ...ledgerFailed.flatMap(({ inner }) => inner)];
   if (drop.length === 0 && ledgerFailed.length === 0) return {};
-  const settled = settleLedger(file, { drop, failed: ledgerFailed, at: new Date(now).toISOString() });
+  const failed = ledgerFailed.map(({ entry, reason }) => ({ entry, reason }));
+  const settled = settleLedger(file, { drop, failed, at: new Date(now).toISOString() });
   if (settled.reason) return { ledgerReason: settled.reason };
   return settled.refused.length > 0 ? { ledgerRefused: settled.refused } : {};
 }
@@ -46,7 +47,7 @@ export function applyPlan(items, layout, remove = rmSync, ledger = null, now = D
       if (fromLedger) ledgerRemoved.push(item);
     } catch (error) {
       failed.push({ path: item.path, reason: error.message.slice(0, 300) });
-      if (fromLedger) ledgerFailed.push({ entry: item.entry, reason: refusalReason(error) });
+      if (fromLedger) ledgerFailed.push({ entry: item.entry, inner: item.inner ?? [], reason: refusalReason(error) });
     }
   }
   const records = items.filter(({ kind }) => kind === 'record');
