@@ -1,7 +1,7 @@
 // Places the queue command of a kit tag as the machine's copy: a newer v<n> tag replaces an older copy, and a path the kit did not place is never written over.
 
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { dropLock, takeLock } from '../store.mjs';
 import { inspectCopy, sha256 } from './copy.mjs';
@@ -10,6 +10,8 @@ import { ENTRY, ENTRY_BYTES, LOCK, QUEUE_COMMAND, STAMP, TREE, inTree, machineFo
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 const RETRY_MS = 3000;
 const RELEASE = /^v(\d+)$/;
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const LEFTOVER = new RegExp(`^(?:${literal(TREE)}\\.\\d+-[0-9a-f]{8}\\.(?:new|old)|${literal(ENTRY)}\\.\\d+\\.[0-9a-f]{8}\\.tmp)$`);
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -65,20 +67,46 @@ function swapIn(dir, tag, tree, hadTree) {
   const target = local(dir, TREE);
   const staging = `${target}.${suffix}.new`;
   const old = `${target}.${suffix}.old`;
+  let oldIsTheOnlyTree = false;
   try {
     writeTree(staging, tag, tree);
     if (hadTree) retried(() => renameSync(target, old));
     try {
       retried(() => renameSync(staging, target));
     } catch (error) {
-      if (hadTree) retried(() => renameSync(old, target));
+      if (hadTree) {
+        oldIsTheOnlyTree = true;
+        retried(() => renameSync(old, target));
+        oldIsTheOnlyTree = false;
+      }
       throw error;
     }
     writeEntry(dir);
   } finally {
     rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
-    rmSync(old, { recursive: true, force: true, maxRetries: 3 });
+    if (!oldIsTheOnlyTree) rmSync(old, { recursive: true, force: true, maxRetries: 3 });
   }
+}
+
+function absent(path) {
+  try {
+    lstatSync(path);
+    return false;
+  } catch (error) {
+    if (error.code === 'ENOENT') return true;
+    throw error;
+  }
+}
+
+/** Puts back a tree a crashed swap left moved aside, then removes the staging folders and entry temp files crashed runs left. */
+function recoverCrashed(dir) {
+  const leftovers = readdirSync(dir, { withFileTypes: true })
+    .filter((found) => LEFTOVER.test(found.name) && (found.isDirectory() || found.isFile()))
+    .map((found) => join(dir, found.name))
+    .sort();
+  const movedAside = leftovers.find((path) => path.endsWith('.old'));
+  if (movedAside && absent(local(dir, TREE))) retried(() => renameSync(movedAside, local(dir, TREE)));
+  for (const path of leftovers) rmSync(path, { recursive: true, force: true, maxRetries: 3 });
 }
 
 /** The files of `kit` (path to bytes) that go into the copy, or null when the kit carries no queue command. */
@@ -96,15 +124,17 @@ export function placeCopy(tag, kit, { dir = machineFolder() } = {}) {
   try {
     mkdirSync(dir, { recursive: true });
     nonce = takeLock(join(dir, LOCK));
+    recoverCrashed(dir);
     const found = inspectCopy(dir);
+    const hasTree = found.kind === 'kit' && found.tag !== null;
     if (found.kind === 'foreign') return { status: 'refused', line: `machine command not placed: ${found.path} is not the kit's` };
-    if (found.kind === 'kit') {
+    if (hasTree) {
       const how = standing(found.tag, tag);
       if (how === 'same' && found.missing.length === 0) return { status: 'current', line: `machine command already at ${tag}: ${entry}` };
       if (how === 'older') return { status: 'kept', line: `machine command kept at ${found.tag}, newer than ${tag}` };
       if (how === 'unordered') return { status: 'kept', line: `machine command kept at ${found.tag}, not replaced by ${tag}` };
     }
-    swapIn(dir, tag, tree, found.kind === 'kit');
+    swapIn(dir, tag, tree, hasTree);
     return { status: 'placed', line: `machine command placed ${tag}: ${entry}` };
   } catch (error) {
     return { status: 'failed', line: `machine command not placed: ${error.message}` };

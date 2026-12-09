@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ENTRY, STAMP, TREE } from './layout.mjs';
+import { ENTRY, ENTRY_BYTES, STAMP, TREE } from './layout.mjs';
 
 const HASH = /^[0-9a-f]{64}$/;
 const SAFE_SEGMENT = /^(?!\.{1,2}$)[^\\/:]+$/;
@@ -50,7 +50,7 @@ function strayIn(dir, folder, stamped) {
   return null;
 }
 
-/** What stands in `dir`: `{kind: 'none'}`, `{kind: 'foreign', path}` naming the first path the kit did not place, or `{kind: 'kit', tag, files, missing}`. */
+/** What stands in `dir`: `{kind: 'none'}`, `{kind: 'foreign', path}`, or `{kind: 'kit', tag, files, missing}`, its tag null for the kit's entry alone. */
 export function inspectCopy(dir) {
   const foreign = (path) => ({ kind: 'foreign', path: path === '' ? dir : local(dir, path) });
   const top = statOf(dir);
@@ -61,6 +61,7 @@ export function inspectCopy(dir) {
   if (entry && !entry.isFile()) return foreign(ENTRY);
   if (tree && (tree.isSymbolicLink() || !tree.isDirectory())) return foreign(TREE);
   if (!entry && !tree) return { kind: 'none' };
+  if (!tree && readFileSync(local(dir, ENTRY)).equals(ENTRY_BYTES)) return { kind: 'kit', tag: null, files: {}, missing: [TREE] };
   const stamp = tree ? readStamp(dir) : null;
   if (!stamp) return foreign(entry ? ENTRY : statOf(local(dir, STAMP)) ? STAMP : TREE);
   const stray = strayIn(dir, TREE, stamp.files);
