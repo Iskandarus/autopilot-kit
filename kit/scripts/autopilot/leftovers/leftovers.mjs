@@ -3,14 +3,18 @@
 //   leave <path> [--why "..."]   marks the entry left: the work is over and the path stays on disk
 //   done <path> [--reason "..."]   drops the entry when the path is gone; marks it refused, with the reason, when it is still there
 //   list [--project <name>] [--holder <session>] [--state <in use|left|refused>]   entries still on disk, each with inUse; drops the ones already gone
+//   command [--os windows|macos|linux] [--project <name>] [--holder <session>] [--state left,refused] [--with-kept] [--older-than <days>] [--plain]   one line that removes the entries not in use; writes nothing
 
 import { lstatSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LedgerError, ledgerPath, updateLedger } from './ledger.mjs';
-import { processAlive, usage as usageOf } from './state.mjs';
+import { LedgerError, ledgerPath, readLedger, updateLedger } from './ledger.mjs';
+import { machineGuard } from './machine.mjs';
+import { buildRemoval, osFor, selectEntries, SYSTEMS } from './removal.mjs';
+import { processAlive, STATES, usage as usageOf } from './state.mjs';
 
-const USAGE = 'usage: add <path> --holder <session> --agent "<role task>" --project <name> [--why ...] [--keep ...] [--pid <n>] [--task <n>] | leave <path> [--why ...] | done <path> [--reason ...] | list [--project <name>] [--holder <session>] [--state <in use|left|refused>]; states: in use, left, refused';
+const USAGE = 'usage: add <path> --holder <session> --agent "<role task>" --project <name> [--why ...] [--keep ...] [--pid <n>] [--task <n>] | leave <path> [--why ...] | done <path> [--reason ...] | list [--project <name>] [--holder <session>] [--state <in use|left|refused>] | command [--os windows|macos|linux] [--project <name>] [--holder <session>] [--state left,refused] [--with-kept] [--older-than <days>] [--plain]; states: in use, left, refused';
 const STILL_THERE = 'still on disk: the removal was refused or not done';
 
 const key = (path) => resolve(path).replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
@@ -92,22 +96,58 @@ function list(file, args, deps) {
   });
 }
 
+const VALUE_FLAGS = ['os', 'project', 'holder', 'state', 'older-than'];
+const SWITCHES = ['with-kept', 'plain'];
+
+function commandOptions(args) {
+  const given = {};
+  for (let index = 0; index < args.length; index += 1) {
+    const name = args[index].replace(/^--/, '');
+    if (!args[index].startsWith('--') || name in given) return null;
+    if (SWITCHES.includes(name)) given[name] = true;
+    else if (VALUE_FLAGS.includes(name) && args[index + 1] !== undefined && !args[index + 1].startsWith('--')) given[name] = args[(index += 1)];
+    else return null;
+  }
+  const states = given.state?.split(',').map((state) => state.trim());
+  if (given.os !== undefined && !SYSTEMS.includes(given.os)) return null;
+  if (states && !states.every((state) => STATES.includes(state))) return null;
+  if (given['older-than'] !== undefined && !/^\d+(\.\d+)?$/.test(given['older-than'])) return null;
+  const olderThanDays = given['older-than'] === undefined ? undefined : Number(given['older-than']);
+  return { os: given.os, plain: given.plain === true, filters: { project: given.project, holder: given.holder, states, withKept: given['with-kept'] === true, olderThanDays } };
+}
+
+function removalLine(file, options, env, deps) {
+  const os = options.os ?? osFor(deps.platform);
+  const present = readLedger(file).filter((entry) => stat(entry?.path));
+  const selected = selectEntries(present, options.filters, { alive: deps.alive, now: deps.now().getTime() });
+  const others = present.filter((entry) => !selected.includes(entry)).map((entry) => entry.path);
+  const guard = machineGuard({ os, platform: deps.platform, home: deps.home, env, cwd: deps.cwd, others });
+  return buildRemoval(selected, { os, platform: deps.platform, guard });
+}
+
 /** Runs one command of the ledger; returns its exit code after printing its JSON. */
 export function main(argv, env = process.env, out = (text) => console.log(text), err = (text) => console.error(text), injected = {}) {
-  const deps = { now: () => new Date(), alive: processAlive, ...injected };
+  const deps = { now: () => new Date(), alive: processAlive, platform: process.platform, home: homedir(), cwd: process.cwd(), ...injected };
   const [op, target, ...rest] = argv;
   const file = ledgerPath(env);
+  const options = op === 'command' ? commandOptions(argv.slice(1)) : null;
   try {
     let result;
     if (op === 'add' && target) result = add(file, target, rest, env, deps);
     else if (op === 'leave' && target) result = leave(file, target, rest, deps);
     else if (op === 'done' && target) result = done(file, target, rest, env, deps);
     else if (op === 'list') result = list(file, [target, ...rest], deps);
-    else {
+    else if (options) {
+      result = removalLine(file, options, env, deps);
+      if (options.plain) {
+        if (result.command) out(result.command);
+        return 0;
+      }
+    } else {
       out(USAGE);
       return 2;
     }
-    out(op === 'list' ? JSON.stringify(result, null, 2) : JSON.stringify(result));
+    out(op === 'list' || op === 'command' ? JSON.stringify(result, null, 2) : JSON.stringify(result));
     return 0;
   } catch (error) {
     err(error instanceof LedgerError ? error.message : `leftovers: ${error.message}`);
