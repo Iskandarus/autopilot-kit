@@ -2,7 +2,7 @@
 
 Whatever a session or an agent puts on disk for a while outside the scratchpad and the task worktree (a QA folder, a throwaway project, a copy of a repository, evidence for the owner) is recorded in one ledger at once, and removed by whoever made it.
 
-The command is `scripts/autopilot/leftovers/leftovers.mjs` of any project that has the kit installed; from another folder, give its absolute path. The ledger is `leftovers.json` in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The first `add` creates it; installing or updating the kit writes nothing there.
+The command is `scripts/autopilot/leftovers/leftovers.mjs` of any project that has the kit installed; from another folder, give its absolute path. The ledger is `leftovers.json` in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The first `add` creates it; installing or updating the kit never writes the ledger. The one thing the kit writes outside the project is the machine's copy of the queue command under `resources/` of that folder ([resources.md](resources.md)); the owner's own `leftovers.mjs`, `history.mjs`, `common.mjs` and `watch.mjs` there are never touched, and the kit's `leftovers.mjs` is not placed there.
 
 ## The rule
 
