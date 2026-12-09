@@ -74,16 +74,17 @@ export function shortHead(folder) {
   return git(['rev-parse', '--short', 'HEAD'], folder);
 }
 
-export const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes }) => ({
+export const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes, cheap }) => ({
   name: `${name}${suffix}`,
   command,
   args,
   cwd,
   timeoutMs: Math.round(timeoutMinutes * MINUTE_MS),
   ...(ownTemp ? { ownTemp } : {}),
+  ...(cheap ? { cheap } : {}),
 });
 
-export const formCheck = (folder) => checkIn(folder)(config().checks.form);
+export const formCheck = (folder) => ({ ...checkIn(folder)(config().checks.form), cheap: true });
 
 export const scriptChecks = (folder) => config().checks.always.map(checkIn(folder));
 
@@ -128,9 +129,9 @@ export const commandLine = ({ command, args }) => [command, ...args].join(' ');
 
 const outcomeName = (result) => (result.ok ? 'passed' : result.timedOut ? 'timedOut' : 'failed');
 
-/** Runs the checks not named in `skip` one after another into `log` under `header`, each to the limit its `history` allows; records every run in it, records a lesson from a run that failed by its method, and names those that failed and, of them, those that timed out, with each run's exit code and duration. */
-export function runChecks(checks, log, { skip = new Set(), header = '', runner = run, now = Date.now, history = null, lessons = null } = {}) {
-  writeFileSync(log, header);
+/** Runs the checks not named in `skip` one after another into `log` under `header`, or after what it holds with `append`, each to the limit its `history` allows; records every run in it, records a lesson from a run that failed by its method, and names those that failed and, of them, those that timed out, with each run's exit code and duration. */
+export function runChecks(checks, log, { skip = new Set(), header = '', append = false, runner = run, now = Date.now, history = null, lessons = null } = {}) {
+  if (!append) writeFileSync(log, header);
   const failures = [];
   const timedOut = [];
   const results = [];
@@ -162,3 +163,18 @@ export function checksPass(folder, pr, issue, skip = new Set()) {
   const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);
   return { ...runGate(checks, log, { skip, history: historyOf(folder), lessons: lessonsOf(folder) }), log };
 }
+
+/** The checks of `ready` for `pr` in `folder` but those named in `skip`, cheap and heavy apart in run order, with the one log they share and the stores of their runs. */
+export function readyPlan(folder, pr, issue, skip = new Set()) {
+  const checks = readyChecks(folder, pr.paths).filter(({ name }) => !skip.has(name));
+  return {
+    cheap: checks.filter(({ cheap }) => cheap),
+    heavy: checks.filter(({ cheap }) => !cheap),
+    log: logPath(folder, `ready-${issue}-${shortHead(folder)}.log`),
+    history: historyOf(folder),
+    lessons: lessonsOf(folder),
+  };
+}
+
+/** The minutes `checks` may take one after another: the sum of the limits their runs get from `stores`. */
+export const claimMinutes = (checks, stores) => checks.reduce((sum, check) => sum + limitOf(check, stores), 0) / MINUTE_MS;
