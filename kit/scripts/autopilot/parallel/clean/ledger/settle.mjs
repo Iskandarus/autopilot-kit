@@ -1,7 +1,6 @@
-// Settles the leftovers ledger after clean --yes in one write under its lock: the entries of the removed paths go, and those of the paths whose removal failed are marked refused.
+// Settles the leftovers ledger after clean --yes in one write under its lock: the scanned entries whose paths are gone are dropped, and those whose removal failed are marked refused; an entry that no longer matches its scan stays as it is.
 
 import { lstatSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { updateLedger } from '../../../leftovers/ledger.mjs';
 import { refusedEntry } from '../../../leftovers/state.mjs';
 import { formRefusal } from './guard.mjs';
@@ -9,7 +8,8 @@ import { formRefusal } from './guard.mjs';
 const REASON_LIMIT = 300;
 const REFUSED_BY = 'clean';
 
-const key = (path) => resolve(path).replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
+/** The whole entry as read, the key that matches an entry of the ledger to its scan. */
+const identity = (entry) => JSON.stringify(entry);
 
 const onDisk = (path) => {
   try {
@@ -27,21 +27,21 @@ export function refusalReason(error) {
   return reason.slice(0, REASON_LIMIT);
 }
 
-/** Drops the entries of `removed` that are gone and marks refused, at `at`, the entries of `failed` (`[{path, reason}]`) still on disk; `{refused}` names the paths marked, `{reason}` why the ledger `file` is not updated. */
-export function settleLedger(file, { removed = [], failed = [], at }) {
-  const removedKeys = new Set(removed.map(key));
-  const failures = new Map(failed.map((item) => [key(item.path), item]));
+/** Drops the scanned entries of `drop` whose paths are gone and marks refused, at `at`, those of `failed` (`[{entry, reason}]`) still on disk; `{refused}` names the paths marked, `{reason}` why the ledger `file` is not updated. */
+export function settleLedger(file, { drop = [], failed = [], at }) {
+  const dropping = new Set(drop.map(identity));
+  const failures = new Map(failed.map((item) => [identity(item.entry), item]));
   const plain = (entry) => typeof entry?.path === 'string' && formRefusal(entry.path) === null;
   try {
     const refused = updateLedger(file, (entries) => {
       const marked = new Map();
       const next = entries.flatMap((entry) => {
         if (!plain(entry)) return [entry];
-        const path = key(entry.path);
-        if (removedKeys.has(path) && !onDisk(entry.path)) return [];
-        const failure = failures.get(path);
+        const scanned = identity(entry);
+        if (dropping.has(scanned) && !onDisk(entry.path)) return [];
+        const failure = failures.get(scanned);
         if (!failure || !onDisk(entry.path)) return [entry];
-        marked.set(path, failure);
+        marked.set(scanned, { path: entry.path, reason: failure.reason });
         return [refusedEntry(entry, { reason: failure.reason, at, by: REFUSED_BY })];
       });
       const changed = next.length !== entries.length || marked.size > 0;
