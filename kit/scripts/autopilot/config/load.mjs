@@ -32,14 +32,21 @@ function priority(value = PRIORITIES[0]) {
   return value;
 }
 
-function check(value, field) {
-  object(value, field, ['name', 'run', 'ownTemp', 'timeoutMinutes']);
+function flag(value, field) {
+  if (typeof value !== 'boolean') refuse(field, 'must be true or false');
+  return value;
+}
+
+/** A check of `checks`; the form check is always cheap, so only the others take `cheap`. */
+function check(value, field, { cheapKey = true } = {}) {
+  object(value, field, ['name', 'run', 'ownTemp', 'timeoutMinutes', ...(cheapKey ? ['cheap'] : [])]);
   const run = command(value.run, `${field}.run`);
   return {
     name: value.name === undefined ? run.join(' ') : text(value.name, `${field}.name`),
     run,
     ownTemp: value.ownTemp === true,
     timeoutMinutes: value.timeoutMinutes === undefined ? CHECK_TIMEOUT_MINUTES : minutes(value.timeoutMinutes, `${field}.timeoutMinutes`),
+    ...(cheapKey ? { cheap: value.cheap === undefined ? false : flag(value.cheap, `${field}.cheap`) } : {}),
   };
 }
 
@@ -130,7 +137,7 @@ export function validConfig(raw) {
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),
-    checks: { form: check(checks.form, 'checks.form'), always: list(checks.always ?? [], 'checks.always', check, { empty: true }), areas: list(checks.areas ?? [], 'checks.areas', area, { empty: true }), priority: priority(checks.priority) },
+    checks: { form: check(checks.form, 'checks.form', { cheapKey: false }), always: list(checks.always ?? [], 'checks.always', check, { empty: true }), areas: list(checks.areas ?? [], 'checks.areas', area, { empty: true }), priority: priority(checks.priority) },
     dependencies: list(raw.dependencies ?? [], 'dependencies', (item, field) => ({ ...step(item, field, ['files']), files: list(item.files, `${field}.files`, folder) }), { empty: true }),
     testCases: { folders: list(testCases.folders, 'testCases.folders', pattern), desktopPaths: list(testCases.desktopPaths ?? [], 'testCases.desktopPaths', pattern, { empty: true }) },
     deviceCheck: device,
