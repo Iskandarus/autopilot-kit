@@ -1,6 +1,6 @@
 import { TEMP } from '../support/temp.mjs';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,21 @@ const environment = (dir, extra) => {
 export function run(dir, args, extra = {}) {
   const done = spawnSync(process.execPath, [COMMAND, ...args], { env: environment(dir, extra), encoding: 'utf8' });
   return { code: done.status, out: done.stdout.trim(), err: done.stderr };
+}
+
+/** Runs the command in `cwd` and answers its exit code and its output as printed, untrimmed. */
+export function runRaw(dir, args, cwd) {
+  const done = spawnSync(process.execPath, [COMMAND, ...args], { cwd, env: environment(dir, {}), encoding: 'utf8' });
+  return { code: done.status, stdout: done.stdout, stderr: done.stderr };
+}
+
+/** A fresh folder under the temp folder holding one file of `bytes` bytes. */
+export function folderWith(name, bytes) {
+  counter += 1;
+  const dir = join(TEMP, `${name}-${counter}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'data.bin'), 'x'.repeat(bytes));
+  return dir;
 }
 
 export function runAsync(dir, args) {
