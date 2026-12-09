@@ -1,8 +1,13 @@
-// The fixture of the reuse cases: issue 7012 begun in the worktree of ops/demo-gates, pull request 7205 changing app/lib/a.dart, commits and trees of the cases.
+// The fixture of the ready cases: issue 7012 begun in the worktree of ops/demo-gates, pull request 7205 changing app/lib/a.dart, commits and trees of the cases, and the processor queue ready takes its places in.
 
-import { mainFolder, worktreeFolder } from '../../support/sandbox.mjs';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { TEMP, mainFolder, worktreeFolder } from '../../support/sandbox.mjs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { validConfig } from '../../../config/load.mjs';
+import { openQueue } from '../../../resources/queue.mjs';
+import { replaceRunner } from '../../../shell.mjs';
+import { fakeClock } from '../../support/clock/fake-clock.mjs';
+import { OWN_ROOT } from '../../config/support.mjs';
 import { readEvents } from '../../../analyze/read/journal.mjs';
 import { logEvent } from '../../../run/events.mjs';
 import { eventsPathOf, startJournal } from '../../../run/journal.mjs';
@@ -71,3 +76,70 @@ export async function arrange({ head = C1, prHead = C1, begun = true, ...options
 
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value));
+
+export const HOLDER = 'lead-test';
+export const MINUTE = 60 * 1000;
+
+const readJsonLines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : []);
+export const readState = (dir) => (existsSync(join(dir, 'resources-in-use.json')) ? JSON.parse(readFileSync(join(dir, 'resources-in-use.json'), 'utf8')) : []);
+export const historyLines = (dir) => readJsonLines(join(dir, 'resources-history.jsonl'));
+export const ownLines = (dir) => historyLines(dir).filter((line) => line.holder === HOLDER);
+export const ownEntries = (dir) => readState(dir).filter((entry) => entry.holder === HOLDER);
+export const span = (line) => Date.parse(line.until) - Date.parse(line.since);
+
+/** A queue in a temp folder on a fake clock, `stepped` when time should move only by `clock.advance`. */
+export function testQueue(clockOptions) {
+  const clock = fakeClock(clockOptions);
+  const dir = mkdtempSync(join(TEMP, 'queue-'));
+  return { dir, clock, queue: openQueue({ dir, now: clock.now, sleep: clock.sleep, alive: () => true, watch: null }) };
+}
+
+/** The kit's own configuration with `change` applied to its raw form. */
+export function configWith(change) {
+  const raw = JSON.parse(readFileSync(join(OWN_ROOT, 'autopilot.config.json'), 'utf8'));
+  change(raw);
+  return validConfig(raw);
+}
+
+export async function untilTrue(condition, what, limit = 2000) {
+  for (let index = 0; index < limit; index += 1) {
+    if (condition()) return;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  throw new Error(`${what} did not happen within ${limit} turns of the event loop`);
+}
+
+const turns = async (count = 2) => {
+  for (let index = 0; index < count; index += 1) await new Promise((resolve) => setImmediate(resolve));
+};
+
+/** Makes each check whose line starts with a key of `steps` call `at[0]`, move the stepped `clock` one minute at a time for `minutes` calling `at[<minute>]`, then throw `throws` or answer as the fake does; answers their calls with the `timeoutMs` each got. */
+export function timeChecks(clock, steps) {
+  const calls = [];
+  let inner = null;
+  const timed = async (step, command, args, options) => {
+    await step.at?.[0]?.();
+    for (let minute = 1; minute <= (step.minutes ?? 0); minute += 1) {
+      clock.advance(MINUTE);
+      await turns();
+      await step.at?.[minute]?.();
+    }
+    if (step.throws) throw step.throws;
+    return inner(command, args, options);
+  };
+  inner = replaceRunner((command, args, options = {}) => {
+    const line = [command, ...args].join(' ');
+    const prefix = Object.keys(steps).find((key) => line.startsWith(key));
+    if (!prefix) return inner(command, args, options);
+    calls.push({ line, timeoutMs: options.timeoutMs });
+    return timed(steps[prefix], command, args, options);
+  });
+  return calls;
+}
+
+/** Seeds the run history of the world's repository with `runs`, keyed `<name> :: <command line>`. */
+export function seedHistory(github, runs) {
+  const file = join(github.commonDir, 'autopilot', 'heavy', 'history.json');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(runs));
+}
