@@ -45,7 +45,7 @@ test('a merge pulls main, closes the worktree, moves the card to Done and remove
 
   const result = await steps.next(context);
 
-  assert.deepEqual(result.merged, [{ pr: PR, issue: ISSUE, sha: 'abc1234', pulled: true }]);
+  assert.deepEqual(result.merged, [{ pr: PR, issue: ISSUE, sha: 'abc1234', pulled: true, ledger: { ok: true, marked: 0 } }]);
   before('git pull', 'worktree removed flutter-pause-upload');
   before('worktree removed flutter-pause-upload', `board ${ISSUE} Done`);
   before(`board ${ISSUE} Done`, `row ${ISSUE} removed`);
@@ -153,7 +153,7 @@ test('a merge whose pull request does not close the issue still finishes it when
 
   const result = await steps.next(context);
 
-  assert.deepEqual(result.merged, [{ pr: PARTIAL, issue: ISSUE, sha: 'abc1234', pulled: true }]);
+  assert.deepEqual(result.merged, [{ pr: PARTIAL, issue: ISSUE, sha: 'abc1234', pulled: true, ledger: { ok: true, marked: 0 } }]);
   assert.equal(github.board.get(ISSUE), 'Done');
   assert.deepEqual(service.state.rows, []);
   assert.deepEqual(github.comments, []);
