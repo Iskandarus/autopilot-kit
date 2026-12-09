@@ -31,8 +31,8 @@ test('a check of an area or of checks.always is cheap only when it says true, an
 
   const { checks } = validConfig(raw);
 
-  assert.deepEqual(checks.areas[0].checks.map(({ cheap }) => cheap), [false, true, false, false]);
-  assert.equal(checks.always[0].cheap, false);
+  assert.deepEqual(checks.areas[0].checks.map((check) => Object.hasOwn(check, 'cheap')), [false, true, false, false]);
+  assert.equal(Object.hasOwn(checks.always[0], 'cheap'), false);
   raw.checks.form.cheap = true;
   assert.equal(refusal(raw), 'autopilot.config.json: checks.form.cheap is not a field.');
 });

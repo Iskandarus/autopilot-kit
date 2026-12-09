@@ -37,6 +37,11 @@ function flag(value, field) {
   return value;
 }
 
+function cheapMark(value, field) {
+  if (value === undefined) return {};
+  return flag(value, field) ? { cheap: true } : {};
+}
+
 /** A check of `checks`; the form check is always cheap, so only the others take `cheap`. */
 function check(value, field, { cheapKey = true } = {}) {
   object(value, field, ['name', 'run', 'ownTemp', 'timeoutMinutes', ...(cheapKey ? ['cheap'] : [])]);
@@ -46,7 +51,7 @@ function check(value, field, { cheapKey = true } = {}) {
     run,
     ownTemp: value.ownTemp === true,
     timeoutMinutes: value.timeoutMinutes === undefined ? CHECK_TIMEOUT_MINUTES : minutes(value.timeoutMinutes, `${field}.timeoutMinutes`),
-    ...(cheapKey ? { cheap: value.cheap === undefined ? false : flag(value.cheap, `${field}.cheap`) } : {}),
+    ...(cheapKey ? cheapMark(value.cheap, `${field}.cheap`) : {}),
   };
 }
 
