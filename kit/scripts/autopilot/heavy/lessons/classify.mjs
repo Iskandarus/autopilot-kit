@@ -13,6 +13,7 @@ const ADVICE = {
   'missing-tool': { why: 'the tool the check starts is not installed or not on the path', right: 'install the tool or fix the path, and check it with its version command before the run' },
   leftover: { why: 'an earlier run left a lock or a file that this run met', right: 'end the process that holds it, remove the leftover and run again' },
   'broken-argument': { why: 'the command was given an option its tool does not know', right: 'read the help of the tool and fix the arguments of the check' },
+  'requeued-red': { why: 'the full run was queued again while test files of the last red run were known red', right: 'rerun only the failed test files, one at a time and not exclusive, and queue the full run once they pass alone' },
 };
 
 export const KINDS = Object.keys(ADVICE);
@@ -20,9 +21,10 @@ export const KINDS = Object.keys(ADVICE);
 export const adviceOf = (kind) => ADVICE[kind];
 
 /** The kind of method failure a run shows, or none when it passed, was stopped or failed its tests. */
-export function classify({ ok = false, status = null, timedOut = false, stopped = false, stdout = '', stderr = '', error = null, leftovers = [] } = {}) {
+export function classify({ ok = false, status = null, timedOut = false, stopped = false, full = false, knownRed = [], stdout = '', stderr = '', error = null, leftovers = [] } = {}) {
   if (stopped || status === STOPPED_CODE) return null;
   if (timedOut) return 'timeout';
+  if (full && knownRed.length > 0) return 'requeued-red';
   if (ok) return leftovers.length > 0 ? 'leftover' : null;
   const text = `${stdout}\n${stderr}`;
   if (error?.code === 'ENOENT' || status === 127 || status === 9009 || MISSING_TOOL.test(text)) return 'missing-tool';

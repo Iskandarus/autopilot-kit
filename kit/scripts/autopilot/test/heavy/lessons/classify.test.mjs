@@ -1,7 +1,7 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classify } from '../../../heavy/lessons/classify.mjs';
+import { KINDS, adviceOf, classify } from '../../../heavy/lessons/classify.mjs';
 
 const failed = (status, text = '', more = {}) => ({ ok: false, status, stdout: '', stderr: text, ...more });
 
@@ -41,4 +41,22 @@ test('a passing run is judged by its leftovers only, whatever its output says', 
   assert.equal(classify({ ok: true, status: 0, stdout: output, stderr: output }), null);
   assert.equal(classify({ ok: true, status: 2, stdout: output, stderr: '' }), null);
   assert.equal(classify({ ok: true, status: 0, stdout: output, leftovers: ['x.tmp'] }), 'leftover');
+});
+
+const RED = ['kit/scripts/a.test.mjs'];
+
+test('TC-red-files-first-01 a full run queued again with known red files is a method failure, red or green', () => {
+  assert.equal(classify({ ok: true, status: 0, full: true, knownRed: RED }), 'requeued-red');
+  assert.equal(classify({ ok: false, status: 1, full: true, knownRed: RED }), 'requeued-red');
+  assert.match(adviceOf('requeued-red').why, /known red/);
+  assert.match(adviceOf('requeued-red').right, /one at a time/);
+  assert.match(adviceOf('requeued-red').right, /pass alone/);
+  assert.ok(KINDS.includes('requeued-red'));
+});
+
+test('TC-red-files-first-02 a rerun of one file, no known red file, a timeout and a stop are not the new kind', () => {
+  assert.equal(classify({ ok: true, status: 0, full: false, knownRed: ['a.test.mjs'] }), null);
+  assert.equal(classify({ ok: true, status: 0, full: true, knownRed: [] }), null);
+  assert.equal(classify({ ok: false, status: null, full: true, knownRed: ['a.test.mjs'], timedOut: true }), 'timeout');
+  assert.equal(classify({ ok: false, status: null, full: true, knownRed: ['a.test.mjs'], stopped: true }), null);
 });
