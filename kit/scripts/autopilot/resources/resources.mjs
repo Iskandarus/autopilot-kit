@@ -9,6 +9,7 @@
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config as activeConfig } from '../config/active.mjs';
+import { ConfigError } from '../config/load.mjs';
 import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
 import { recorderOf, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
@@ -98,14 +99,25 @@ function refuseRetry(command, options, queue, resource, env) {
   throw new UsageError(oneAttemptMessage(resource, `--${asked[0]} is refused`));
 }
 
+function catalogueConfig(deps) {
+  if (deps.config) return deps.config;
+  try {
+    return activeConfig();
+  } catch (error) {
+    if (error instanceof ConfigError) throw new UsageError(`--run names a check of a project's catalogue, and this command has no project configuration (${error.message.replace(/\.$/, '')}): give the command after --`);
+    throw error;
+  }
+}
+
 function namedFrom(options, deps, env) {
   if (options.tail?.length) throw new UsageError('--run and a command after -- cannot be given together');
+  const config = catalogueConfig(deps);
   const processFolder = deps.cwd ?? process.cwd();
   const mainRoot = deps.mainRoot ?? dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], processFolder));
   try {
     return namedRun(
       { name: options.run, folder: options.cwd, main: Boolean(options.main) },
-      { config: deps.config ?? activeConfig(), mainRoot, processFolder, ...storesOf(deps, mainRoot, env) },
+      { config, mainRoot, processFolder, ...storesOf(deps, mainRoot, env) },
     );
   } catch (error) {
     throw error instanceof NamedRunError ? new UsageError(error.message) : error;
