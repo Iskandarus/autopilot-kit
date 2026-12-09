@@ -29,6 +29,8 @@ From inside the project, after a clean checkout of its own changes:
 node scripts/autopilot/kit/kit.mjs update --ref <tag>
 ```
 
+After an update from v10 or older, run `node scripts/autopilot/resources/machine/place.mjs` once from the project: the older `kit.mjs` that carried out the update does not place the machine's copy of the queue command in `~/.claude/resources/`.
+
 An update refuses, and changes nothing, when a kit file was edited or removed in the project: a kit file belongs to the kit, and a change to it goes into this repository. An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/`, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists.
 
 ## What a tag ships
