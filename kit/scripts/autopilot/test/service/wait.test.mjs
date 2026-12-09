@@ -3,16 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
-import { ServiceError, connect } from '../../service/api.mjs';
+import { ServiceError } from '../../service/api.mjs';
 import { openState } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
 import { heldEvents } from '../support/clock/held-events.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
-import { fakeService } from '../support/fake-service.mjs';
 
 const SLICE_MS = 30;
-const SLICED_WINDOW_MINUTES = String(120 / 60000);
 const WINDOW_MINUTES = '1';
 const NEVER_ANSWERED_WAITS = [50, 50, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5];
 
@@ -97,17 +95,31 @@ test('TC-fake-clock-owner-wait-06 wait on the real clock leaves no cut or retry 
   assert.ok(timeouts() <= before, `${timeouts()} timeouts after the wait, ${before} before`);
 });
 
-test('wait leaves no events request open when a slice ends', async () => {
-  const service = await fakeService();
-  try {
-    const context = { ...folder, service: connect({ url: service.url, token: service.token }), stopCheckMs: SLICE_MS };
+for (const [window, lastSlice] of [[120, 30], [100, 10]]) {
+  test(`TC-sliced-wait-load-01 with a window of ${window} ms at most one events request is open and none is left when a slice ends`, async () => {
+    const { clock, service, context } = onFakeClock();
 
-    const result = await steps.wait(context, [SLICED_WINDOW_MINUTES]);
+    const result = await steps.wait({ ...context, stopCheckMs: SLICE_MS }, [String(window / 60000)]);
 
     assert.deepEqual(result, { ownerActed: false });
-    assert.ok(service.state.eventsOpenMax >= 1);
-    assert.equal(service.state.eventsOpenMax, 1);
-  } finally {
-    await service.close();
-  }
+    assert.deepEqual(service.polls.map(({ at }) => at), [0, 30, 60, 90]);
+    assert.deepEqual(clock.sleeps.slice(-1), [lastSlice]);
+    assert.equal(service.openMax, 1);
+    assert.equal(service.open, 0);
+    assert.equal(clock.now(), window);
+  });
+}
+
+test('TC-sliced-wait-load-02 when every events request fails at most one is open and the wait pauses a slice after each', async () => {
+  const { clock, service, context } = onFakeClock(() => {
+    throw new ServiceError('The service at http://stub does not answer: ECONNREFUSED', 0);
+  });
+
+  const result = await steps.wait({ ...context, stopCheckMs: SLICE_MS }, [String(120 / 60000)]);
+
+  assert.deepEqual(result, { ownerActed: false });
+  assert.deepEqual(service.polls.map(({ at }) => at), [0, 30, 60, 90]);
+  assert.deepEqual(clock.sleeps, [30, 30, 30, 30]);
+  assert.equal(service.openMax, 1);
+  assert.equal(service.open, 0);
 });
