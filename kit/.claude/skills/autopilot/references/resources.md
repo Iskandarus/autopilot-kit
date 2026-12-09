@@ -2,7 +2,7 @@
 
 Every session and agent on one machine takes its turn on a shared resource through one command of the kit, in a live queue: it joins at the end of the resource's queue and is let in when its turn comes. Nobody edits the state file by hand or polls it.
 
-The command is `scripts/autopilot/resources/resources.mjs` of any project that has the kit installed; from another folder, give its absolute path. Both files live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The history of runs lives in `autopilot/heavy/history.json` of the repository's git common dir and the lessons in `autopilot/lessons.json` of it; when `AUTOPILOT_HEAVY_DIR` is set, `history.json` and `lessons.json` are directly in that folder.
+The command is `scripts/autopilot/resources/resources.mjs` of any project that has the kit installed; from another folder, give its absolute path. Both files live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The history of runs lives in `autopilot/heavy/history.json` of the repository's git common dir and the lessons in `autopilot/lessons.json` of it; when `AUTOPILOT_HEAVY_DIR` is set, `history.json`, `lessons.json` and `lessons.md` are directly in that folder. A run that `run` records has its stdout and stderr piped: they are copied through to the terminal as they come, and the last 64 KB of each are kept for the lessons classifier. So the child sees no terminal: a tool may drop its colour and its progress output, and the interleaving of stdout and stderr is kept only per chunk.
 
 ## Resources
 
@@ -21,6 +21,7 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 ```
 
 - `run` is the usual way. It joins, runs the command when let in, moves the expected end of its place forward every minute while the command runs, and releases the place whatever the end: outcome `done` on exit code 0, `failed` on any other, `stopped` when it is stopped. It exits with the command's code, 130 when stopped. The command starts with its arguments unchanged: a program directly with no shell, a batch file on Windows through cmd with every argument quoted for it.
+- `run ... --run <name> --cwd <worktree> [--main]` takes a check of the project's catalogue by name instead of a command after `--`, and is described under Heavy runs below.
 - `run` on a one-attempt resource (see below) takes exactly one command and refuses `--retry <n>` and `--then <command...>` with exit 2.
 - `--below-normal` starts the command at below-normal priority, so a long run gives way while the owner works; without it the priority is left as it is.
 - Stopping `run` (Ctrl+C, SIGINT, SIGTERM, SIGHUP, SIGBREAK) ends the command's whole process tree and releases the place as `stopped`. A process killed outright on Windows cannot release: its place is dropped as stale once its pid is gone, and the tree of its command is not ended.
@@ -78,3 +79,19 @@ A place may carry more keys; a reader keeps the ones it does not know.
 - `ended` when it ends, with `outcome`: `done`, `failed`, `stopped` or `stale`.
 
 A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.
+
+## Heavy runs
+
+`run cpu --run <name>` runs a check of the project's catalogue (the form check, `checks.always` and the areas' checks of `autopilot.config.json`): its command, arguments, priority and limit come from the catalogue, and it is recorded under the check's name. Its folder is the one `--cwd` names, or the folder the command is started in without it, and an area's check runs in its subfolder of that folder.
+
+- `--run` refuses the main folder of the repository, unless `--main` names it, because a check belongs to a task worktree. The main-folder check ignores letter case and the direction of slashes on every platform, so on Linux a folder that differs from the main folder only by case is refused too. The refusal is recorded as a `wrong-folder` lesson.
+- `--main` is given only with `--run`; without it, `run` refuses the option.
+- `--run` and a command after `--` cannot be given together.
+- A plain `run ... -- <command>` is not checked against any folder and gets no limit: it is only recorded, as `run: <command line>`, and is listed by `runs.mjs` with no limit.
+
+The limit of a named run and what the history and the lessons do with its end are in [quality.md](quality.md).
+
+To read them:
+
+- `node scripts/autopilot/heavy/catalogue/runs.mjs [--json]` prints the catalogue: each check with its folder, its configured and effective limit, its priority and its log.
+- `node scripts/autopilot/heavy/lessons/lessons.mjs [--counts] [--json]` prints the lessons of the repository, one line each, or the count per kind with `--counts`.
