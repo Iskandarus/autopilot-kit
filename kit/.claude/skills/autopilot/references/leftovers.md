@@ -43,9 +43,9 @@ Every write takes a lock beside the ledger and replaces the file whole through a
 When the work ends the entries still `in use` become `left` with `leftAt`, without looking at any process; a `keep` stays on the entry and still says why it stays.
 
 - `log handoff` and `log run_finished` mark every `in use` entry of the current session (`CLAUDE_CODE_SESSION_ID`); with no session id nothing is marked. At the handoff the mark comes before the leftovers line, so the line counts them as `left`.
-- The close of a merged task in `next` and `status N cancelled` mark every `in use` entry with `task: N`.
+- The close of a merged task in `next` and `status N cancelled` mark every `in use` entry with `task: N` of this project (the ledger is shared by the machine).
 - `start` marks the `in use` entries of the sessions it names in `handoffMissing` with `leftWhy` `session cut`, never the current session's.
-- Each answers `ledger: {ok: true, marked: n}`. Entries of other sessions and tasks, `left` and `refused` entries and legacy entries with neither `session` nor `task` are never touched.
+- Each answers `ledger: {ok: true, marked: n}`. Entries of other sessions, tasks and projects, `left` and `refused` entries and legacy entries with neither `session` nor `task` are never touched.
 - A mark that fails (the ledger is not JSON, the lock stays held past its wait) never fails the step: the step gives its normal answer plus `ledger: {ok: false, reason}`, the reason names the file, and the ledger is left as it is.
 
 ## What clean does with it
