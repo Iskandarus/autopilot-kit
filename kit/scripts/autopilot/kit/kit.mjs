@@ -5,6 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { lockedKit } from '../resources/machine/place.mjs';
+import { installLines } from '../resources/machine/placement.mjs';
 import { UndoFailed, applyPlan } from './apply.mjs';
 import { Refusal, git, refuse } from './git.mjs';
 import { lockProblems, planInstall, planUpdate } from './plan.mjs';
@@ -38,6 +40,15 @@ function projectRoot(folder) {
 }
 
 const listed = (label, paths) => paths.map((path) => `${label} ${path}`);
+
+/** The line of the machine's copy of the queue command, placed from `kit()`; a placement never fails the kit command. */
+function machineLines(tag, kit) {
+  try {
+    return installLines(tag, kit());
+  } catch (error) {
+    return [`machine command not placed: ${error.message}`];
+  }
+}
 
 function summary(mode, lock, tag, report) {
   if (mode === 'install') {
@@ -76,7 +87,7 @@ export function runKit(argv, cwd = process.cwd()) {
     if (lock && lock.tag === command.ref && lock.source === source) {
       const problems = lockProblems(root, lock);
       if (problems.length > 0) throw new Refusal(problems);
-      return { code: 0, out: [`already at ${command.ref}`], err: [] };
+      return { code: 0, out: [`already at ${command.ref}`, ...machineLines(command.ref, () => lockedKit(root, lock))], err: [] };
     }
     staging = mkdtempSync(join(tmpdir(), 'autopilot-kit-'));
     const fetched = readTag(source, command.ref, staging);
@@ -84,7 +95,8 @@ export function runKit(argv, cwd = process.cwd()) {
     const backups = join(staging, 'backups');
     mkdirSync(backups);
     applyPlan(root, plan, backups);
-    return { code: 0, out: summary(command.mode, lock, command.ref, plan.report), err: [] };
+    const placed = machineLines(command.ref, () => new Map([...fetched.kit].map(([path, entry]) => [path, entry.bytes])));
+    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report), ...placed], err: [] };
   } catch (error) {
     return { code: 1, out: [], err: failureLines(command.mode, error) };
   } finally {
