@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { git } from '../../shell.mjs';
-import { checkLimit } from './limit.mjs';
+import { checkClaim, checkLimit } from './limit.mjs';
 
 const KEPT_PER_KEY = 20;
 const OUTCOMES = ['passed', 'failed', 'timedOut'];
@@ -40,6 +40,7 @@ function writeAll(file, data) {
 export function openHistory(file) {
   return {
     limit: (check, configuredMs, floorMs = 0) => checkLimit(configuredMs, readAll(file)[historyKey(check)] ?? [], floorMs),
+    claim: (check, limitMs) => checkClaim(limitMs, readAll(file)[historyKey(check)] ?? []),
     keys: () => Object.keys(readAll(file)),
     record(check, entry) {
       try {
