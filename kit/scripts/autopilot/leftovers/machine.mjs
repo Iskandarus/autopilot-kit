@@ -1,6 +1,6 @@
 // The protected paths of the machine the removal line is built on: its real paths and links, read without following one, and the folders git registers for the project.
 
-import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { worktreeRecords } from '../parallel/worktrees/records.mjs';
 import { run } from '../shell.mjs';
@@ -22,7 +22,25 @@ const lstatOf = (value) => {
   }
 };
 
+const childrenOf = (folder) => {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
+  }
+};
+
 const isLink = (value) => lstatOf(value)?.isSymbolicLink() === true;
+
+/** Whether anything under `folder` is a link or junction, walked with lstat and never through a link. */
+export function holdsLink(folder) {
+  if (lstatOf(folder)?.isDirectory() !== true) return false;
+  return childrenOf(folder).some((name) => {
+    const inner = path.join(folder, name);
+    const stat = lstatOf(inner);
+    return stat !== null && (stat.isSymbolicLink() || (stat.isDirectory() && holdsLink(inner)));
+  });
+}
 
 function insideRepository(cwd) {
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
@@ -49,4 +67,4 @@ export function projectFolders(cwd) {
 }
 
 /** The guard of the machine the command runs on: its home, ledger folders, project folders, the paths of entries not taken, real paths and links. */
-export const machineGuard = ({ os, platform, home, env, cwd, others = [] }) => protectionGuard({ os, platform, home, env, others, ...projectFolders(cwd), realpath: readReal, isLink });
+export const machineGuard = ({ os, platform, home, env, cwd, others = [] }) => protectionGuard({ os, platform, home, env, others, ...projectFolders(cwd), realpath: readReal, isLink, holdsLink });

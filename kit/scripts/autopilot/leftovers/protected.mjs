@@ -34,7 +34,7 @@ const rulesOf = (windows) => (windows ? path.win32 : path.posix);
 const holds = (key, inner) => inner.startsWith(`${key}/`);
 
 /** The guard of a removal line: a function of a path that answers the reason it stays out, or null when it may go in. */
-export function protectionGuard({ os, platform = process.platform, home = null, env = {}, main = null, worktrees = [], gitDir = null, others = [], realpath = (value) => value, isLink = () => false }) {
+export function protectionGuard({ os, platform = process.platform, home = null, env = {}, main = null, worktrees = [], gitDir = null, others = [], realpath = (value) => value, isLink = () => false, holdsLink = () => false }) {
   const windows = windowsStyle(os, platform);
   const style = keyStyle(os, platform);
   const absolute = (value) => (os === 'windows' ? DRIVE_OR_SHARE.test(value) : path.posix.isAbsolute(value) || (platform === 'win32' && DRIVE_OR_SHARE.test(value)));
@@ -67,6 +67,7 @@ export function protectionGuard({ os, platform = process.platform, home = null, 
     if (keys.some((key) => folders.others.some((other) => key === other || holds(key, other)))) return 'holds an entry not taken';
     const own = trimmed(value, windows);
     if (isLink(own)) return 'link';
+    if (holdsLink(own)) return 'holds a link';
     return null;
   };
 }

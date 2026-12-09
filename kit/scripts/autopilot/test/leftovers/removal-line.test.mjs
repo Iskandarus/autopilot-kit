@@ -1,11 +1,11 @@
 import { folderWith, machine, repository, runRaw, TEMP } from './support.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../../leftovers/leftovers.mjs';
 import { protectionGuard } from '../../leftovers/protected.mjs';
-import { buildRemoval } from '../../leftovers/removal.mjs';
+import { buildRemoval, removalCommand } from '../../leftovers/removal.mjs';
 
 const DEAD = 999999;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -170,4 +170,22 @@ test('TC-leftovers-removal-line-07 keeps out a taken path that holds the path of
   assert.equal(withKept.answer.command, line(c));
   assert.equal(withKept.answer.count, 1);
   assert.deepEqual(withKept.answer.skipped, holding(a, e));
+});
+
+const HOST_TARGET = process.platform === 'win32' ? 'windows' : 'linux';
+
+test('TC-leftovers-removal-line-08 keeps out a path whose tree holds a directory link and leaves the link target alone', () => {
+  const m = machine();
+  const target = folderWith('link-target', 4);
+  const a = folderWith('link-a', 0);
+  symlinkSync(target, join(a, 'link'), process.platform === 'win32' ? 'junction' : 'dir');
+  const b = folderWith('link-b', 2);
+  writeFileSync(m.ledger, JSON.stringify([entryOf(a), entryOf(b)], null, 2));
+  const done = json(runRaw(m.dir, ['command', '--os', HOST_TARGET], m.dir));
+  assert.deepEqual(done, { code: 0, answer: { ok: true, os: HOST_TARGET, command: removalCommand([b], HOST_TARGET), count: 1, bytes: 2, skipped: [{ path: a, reason: 'holds a link' }] } });
+  assert.ok(existsSync(join(target, 'data.bin')));
+  if (HOST_TARGET !== 'windows') {
+    const windows = json(runRaw(m.dir, ['command', '--os', 'windows'], m.dir)).answer;
+    assert.deepEqual(windows.skipped, [{ path: a, reason: 'relative' }, { path: b, reason: 'relative' }]);
+  }
 });
