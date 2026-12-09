@@ -38,6 +38,16 @@ node scripts/autopilot/leftovers/leftovers.mjs command [--os windows|macos|linux
 
 Every write takes a lock beside the ledger and replaces the file whole through a temp file, so two writers at once never lose an entry.
 
+## What marks an entry left
+
+When the work ends the entries still `in use` become `left` with `leftAt`, without looking at any process; a `keep` stays on the entry and still says why it stays.
+
+- `log handoff` and `log run_finished` mark every `in use` entry of the current session (`CLAUDE_CODE_SESSION_ID`); with no session id nothing is marked. At the handoff the mark comes before the leftovers line, so the line counts them as `left`.
+- The close of a merged task in `next` and `status N cancelled` mark every `in use` entry with `task: N`.
+- `start` marks the `in use` entries of the sessions it names in `handoffMissing` with `leftWhy` `session cut`, never the current session's.
+- Each answers `ledger: {ok: true, marked: n}`. Entries of other sessions and tasks, `left` and `refused` entries and legacy entries with neither `session` nor `task` are never touched.
+- A mark that fails (the ledger is not JSON, the lock stays held past its wait) never fails the step: the step gives its normal answer plus `ledger: {ok: false, reason}`, the reason names the file, and the ledger is left as it is.
+
 ## What clean does with it
 
 `clean` of a project lists the entries of that project that earlier sessions left on disk, and only an explicit `clean --yes` removes them and drops their entries; the automatic clean of `start` names them in `ledgerPending` and removes none. An entry with `keep` or with no `session` is never removed, and every path passes a guard of its own first: never the main folder, a worktree, a project beside it or a path inside a repository beside it, a share, a link, the home, temp or resources folder, nor a path that is, holds or lies inside the path of an entry that stays, nor anything while an entry that stays has a path that cannot be compared. Nested listed paths go as the outermost one. With no current session id nothing of the ledger is listed. The `clean` row of the skill names every refusal.
