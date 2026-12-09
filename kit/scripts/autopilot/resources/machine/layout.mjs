@@ -24,7 +24,7 @@ export const ENTRY_BYTES = Buffer.from(`#!/usr/bin/env node
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { main } from './${TREE}/${QUEUE_COMMAND}';
+import { main } from ${JSON.stringify(`./${TREE}/${QUEUE_COMMAND}`)};
 
 export { main };
 
