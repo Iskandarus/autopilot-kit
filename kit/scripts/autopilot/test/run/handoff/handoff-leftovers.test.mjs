@@ -62,6 +62,7 @@ test('TC-leftovers-handoff-02 none for the session, and an unreadable ledger nev
   const answer = run();
   assert.deepEqual(answer, { ok: true, ledger: { ok: false, reason: answer.ledger.reason } });
   assert.match(answer.ledger.reason, /is not JSON/);
+  assert.ok(answer.ledger.reason.includes(ledger));
   const last = previous().at(-1);
   assert.match(last, /^- leftovers: the ledger is not readable: .*is not JSON/);
   assert.equal(readFileSync(ledger, 'utf8'), 'not json');
