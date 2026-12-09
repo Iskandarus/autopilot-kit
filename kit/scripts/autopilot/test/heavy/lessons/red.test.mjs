@@ -26,6 +26,7 @@ function recording(name) {
     lessons,
     history,
     full: (code, stdout = '') => recorderOf({ check: unit, history, lessons, now })({ code, ms: 1000, output: { stdout } }),
+    ran: (args, code, stdout = '') => recorderOf({ check: { ...unit, args }, history, lessons, now })({ code, ms: 1000, output: { stdout } }),
     alone: (file, code) => recorderOf({ check: seenCheck('node', ['--test', file]), history, lessons, now })({ code, ms: 1000, output: {} }),
   };
 }
@@ -79,6 +80,23 @@ test('TC-red-files-first-04 files that passed alone are cleared, and a full pass
   cleared.full(0);
   assert.equal(cleared.lessons.list().length, 1);
   assert.equal(cleared.lessons.list()[0].count, 1);
+
+  const glob = recording('four-glob');
+  glob.full(1, RED_OUTPUT);
+  glob.ran(['--test', 'kit/scripts/**/*.test.mjs'], 0);
+  assert.equal(glob.lessons.list()[0].kind, 'requeued-red');
+  assert.match(glob.lessons.list()[0].what, /a\.test\.mjs/);
+
+  const flutter = recording('four-flutter');
+  flutter.full(1, '00:05 +3 -1: test/zoom_test.dart: group case [E]\n');
+  flutter.ran(['test', 'test/zoom_test.dart'], 0);
+  flutter.full(0);
+  assert.deepEqual(flutter.lessons.list(), []);
+
+  const unnamed = recording('four-unnamed');
+  unnamed.full(1, RED_OUTPUT);
+  unnamed.full(1, 'something failed with no file named');
+  assert.equal(JSON.parse(readFileSync(join(unnamed.dir, 'red.json'), 'utf8'))['unit tests'].length, 2);
 });
 
 test('TC-red-files-first-05 an unreadable red record or folder never throws, writes no lesson and keeps the history', () => {
@@ -88,6 +106,14 @@ test('TC-red-files-first-05 an unreadable red record or folder never throws, wri
   assert.doesNotThrow(() => broken.full(0));
   assert.deepEqual(broken.lessons.list(), []);
   assert.equal(broken.history.keys().length, 1);
+
+  const shaped = recording('five-shape');
+  mkdirSync(shaped.dir, { recursive: true });
+  writeFileSync(join(shaped.dir, 'red.json'), JSON.stringify({ 'unit tests': [5, null], other: 'x', 'kit/scripts/a.test.mjs': 1 }));
+  assert.doesNotThrow(() => shaped.full(0));
+  assert.doesNotThrow(() => shaped.alone('kit/scripts/a.test.mjs', 0));
+  assert.deepEqual(shaped.lessons.list(), []);
+  assert.equal(shaped.history.keys().length, 2);
 
   const blocked = recording('five-dir');
   writeFileSync(join(folder, 'five-dir'), 'a file where the heavy folder belongs');

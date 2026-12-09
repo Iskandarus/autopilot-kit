@@ -29,6 +29,10 @@ export function recorderOf({ check, history = null, lessons = null, red = redSto
     if (!red || timedOut) return;
     if (!full) {
       if (outcome === 'passed') red.passedAlone((check.args ?? []).filter(isTestFile));
-    } else red.set(check, outcome === 'passed' ? [] : failedFilesOf(`${output.stdout ?? ''}\n${output.stderr ?? ''}`));
+    } else if (outcome === 'passed') red.set(check, []);
+    else {
+      const failed = failedFilesOf(`${output.stdout ?? ''}\n${output.stderr ?? ''}`);
+      if (failed.length > 0) red.set(check, failed);
+    }
   };
 }
