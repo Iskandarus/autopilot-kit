@@ -64,6 +64,7 @@ The working memory of the task is `<worktree>/.scratch/task-notes.md`. It is nev
 
 ## Never
 
+- After a red run, rerun only the failed test files, one at a time and not exclusive, and queue the full run again only once they pass alone; a gate is never queued while a test of its tree is known red.
 - Write outside `kit/`, edit the main folder, or touch another role's folder.
 - Touch the live system: no deploy, no production data, no request to a running service. Say in the hand-back what needs deploying; the owner does it.
 - Print a secret or put one in a file, a log or a hand-back.
