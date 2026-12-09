@@ -1,6 +1,5 @@
-import { folderWith, machine, runRaw, TEMP } from './support.mjs';
+import { folderWith, machine, repository, runRaw, TEMP } from './support.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -98,14 +97,7 @@ test('TC-leftovers-removal-line-03 keeps every protected path out of the line an
 });
 
 test('TC-leftovers-removal-line-04 leaves the main folder and a registered worktree of the repository it runs in out of the line', () => {
-  const base = join(TEMP, 'repo-case');
-  const root = join(base, 'main');
-  mkdirSync(root, { recursive: true });
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-q');
-  git('symbolic-ref', 'HEAD', 'refs/heads/main');
-  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']]) git('config', key, value);
-  git('commit', '-q', '--allow-empty', '-m', 'Start');
+  const { base, root, git } = repository('repo-case');
   const worktree = join(base, 'wt', 'task');
   git('worktree', 'add', '-q', '-b', 'task', worktree);
   const normal = folderWith('normal', 2);

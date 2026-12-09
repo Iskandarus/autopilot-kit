@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LedgerError, ledgerPath, readLedger, updateLedger } from './ledger.mjs';
-import { machineGuard } from './protected.mjs';
+import { machineGuard } from './machine.mjs';
 import { buildRemoval, osFor, selectEntries, SYSTEMS } from './removal.mjs';
 import { processAlive, STATES, usage as usageOf } from './state.mjs';
 

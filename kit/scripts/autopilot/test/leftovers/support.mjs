@@ -1,5 +1,5 @@
 import { TEMP } from '../support/temp.mjs';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,20 @@ export function folderWith(name, bytes) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'data.bin'), 'x'.repeat(bytes));
   return dir;
+}
+
+/** A fresh git repository under the temp folder with one empty commit on main: its base folder, its root and a git runner in it. */
+export function repository(name) {
+  counter += 1;
+  const base = join(TEMP, `${name}-${counter}`);
+  const root = join(base, 'main');
+  mkdirSync(root, { recursive: true });
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '-q');
+  git('symbolic-ref', 'HEAD', 'refs/heads/main');
+  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']]) git('config', key, value);
+  git('commit', '-q', '--allow-empty', '-m', 'Start');
+  return { base, root, git };
 }
 
 export function runAsync(dir, args) {

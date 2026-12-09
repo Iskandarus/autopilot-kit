@@ -1,7 +1,7 @@
 // The removal line of the leftovers ledger: which entries it takes, how each system quotes a path, and the answer of the command; it reads no ledger and removes nothing.
 
 import { treeBytes } from '../parallel/clean/tree.mjs';
-import { keyOf, protectionGuard, windowsStyle } from './protected.mjs';
+import { keyOf, keyStyle, protectionGuard, trimmed } from './protected.mjs';
 import { usage } from './state.mjs';
 
 export const SYSTEMS = ['windows', 'macos', 'linux'];
@@ -36,8 +36,6 @@ export function selectEntries(entries, { project, holder, states, withKept = fal
   });
 }
 
-const trimmed = (value, os) => value.replace(os === 'windows' ? /(?<=.)[\\/]+$/ : /(?<=.)\/+$/, '');
-
 function outermost(paths, key) {
   const keyed = paths.map((value) => ({ value, key: key(value) }));
   const nested = (item, index) => keyed.some((other, at) => (other.key === item.key ? at < index : item.key.startsWith(`${other.key}/`)));
@@ -53,10 +51,10 @@ export function buildRemoval(entries, { os, platform = process.platform, guard, 
   for (const entry of entries) {
     const reason = judge(entry.path);
     if (reason) skipped.push({ path: entry.path, reason });
-    else taken.push(trimmed(entry.path, target));
+    else taken.push(trimmed(entry.path, target === 'windows'));
   }
-  const windows = windowsStyle(target, platform);
-  const paths = outermost(taken, (value) => keyOf(value, windows));
+  const style = keyStyle(target, platform);
+  const paths = outermost(taken, (value) => keyOf(value, style));
   const bytes = paths.reduce((sum, value) => sum + bytesOf(value), 0);
   return { ok: true, os: target, command: removalCommand(paths, target), count: paths.length, bytes, skipped };
 }

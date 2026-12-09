@@ -1,7 +1,7 @@
-import { machine } from './support.mjs';
+import { folderWith, machine, repository, runRaw } from './support.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../../leftovers/leftovers.mjs';
 import { protectionGuard } from '../../leftovers/protected.mjs';
@@ -64,6 +64,58 @@ test('command refuses an unknown flag, a flag with no value, an unknown state an
     assert.match(lines.join('\n'), /^usage: /);
   }
   assert.deepEqual(m.files(), []);
+});
+
+test('for a Windows target a path with no drive or share is relative', () => {
+  for (const platform of ['win32', 'linux']) {
+    const guard = protectionGuard({ os: 'windows', platform });
+    assert.equal(guard('\\Temp\\x'), 'relative', platform);
+    assert.equal(guard('/tmp/x'), 'relative', platform);
+    assert.equal(guard('C:\\Temp\\x'), null, platform);
+    assert.equal(guard('\\\\server\\share\\x'), null, platform);
+  }
+});
+
+test('a macOS path is compared without regard to case, in the guard and in the nesting', () => {
+  const guard = protectionGuard({ os: 'macos', platform: 'darwin', home: '/Users/Me', main: '/Work/Proj', worktrees: ['/Work/Proj'] });
+  assert.equal(guard('/users/me'), 'home folder');
+  assert.equal(guard('/WORK/PROJ'), 'main folder');
+  assert.equal(guard('/work'), 'holds the main folder');
+  const answer = buildRemoval([entryOf('/tmp/Build'), entryOf('/tmp/build/out')], { os: 'macos', platform: 'darwin', guard, bytesOf: () => 1 });
+  assert.deepEqual({ command: answer.command, count: answer.count }, { command: "rm -rf -- '/tmp/Build'", count: 1 });
+});
+
+test('a link is judged on the path without its trailing separators', () => {
+  const asked = [];
+  const guard = linux({ isLink: (path) => asked.push(path) && path === '/tmp/link' });
+  assert.equal(guard('/tmp/link/'), 'link');
+  assert.equal(guard('/tmp/link//'), 'link');
+  assert.deepEqual(asked, ['/tmp/link', '/tmp/link']);
+});
+
+test('the git folder of the project and every path inside it stay out, and so does a folder that holds it', () => {
+  assert.equal(linux({ gitDir: '/work/proj/.git' })('/work/proj/.git'), 'git folder');
+  assert.equal(linux({ gitDir: '/work/proj/.git' })('/work/proj/.git/worktrees/task/'), 'git folder');
+  assert.equal(linux({ gitDir: '/work/proj/.git' })('/work/proj/.github'), null);
+  assert.equal(linux({ gitDir: '/srv/git/proj.git' })('/srv/git'), 'holds the git folder');
+  const { root } = repository('git-folder');
+  const m = machine();
+  const inside = [resolve(root, '.git'), resolve(root, '.git', 'hooks')];
+  writeFileSync(m.ledger, JSON.stringify(inside.map((path) => entryOf(path)), null, 2));
+  const answer = JSON.parse(runRaw(m.dir, ['command', '--os', 'linux'], root).stdout);
+  assert.deepEqual({ command: answer.command, skipped: answer.skipped }, { command: null, skipped: inside.map((path) => ({ path, reason: 'git folder' })) });
+});
+
+test('command exits 1 and prints nothing when git cannot list the worktrees of the repository it runs in', () => {
+  const broken = folderWith('broken-repo', 0);
+  writeFileSync(join(broken, '.git'), 'gitdir: no-such-git-dir\n');
+  const m = machine();
+  writeFileSync(m.ledger, JSON.stringify([entryOf(folderWith('normal', 1))], null, 2));
+  for (const extra of [[], ['--plain']]) {
+    const done = runRaw(m.dir, ['command', '--os', 'linux', ...extra], broken);
+    assert.deepEqual({ code: done.code, stdout: done.stdout }, { code: 1, stdout: '' });
+    assert.match(done.stderr, /worktrees of the repository .* cannot be read/);
+  }
 });
 
 test('the reference names the command and the closing-report rule', () => {
