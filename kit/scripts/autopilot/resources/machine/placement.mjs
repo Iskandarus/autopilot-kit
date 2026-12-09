@@ -87,10 +87,7 @@ export function treeOf(kit) {
   return new Map([...kit].filter(([path]) => inTree(path)).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-/**
- * Places the copy of `tag` from `kit` (path to bytes) in `dir` and answers `{status, line}`; never throws.
- * Status: 'none' (no queue command in the tag), 'placed', 'current', 'kept', 'refused' or 'failed'.
- */
+/** Places the copy of `tag` from `kit` (path to bytes) in `dir`; answers `{status, line}`, status none, placed, current, kept, refused or failed. */
 export function placeCopy(tag, kit, { dir = machineFolder() } = {}) {
   const entry = join(dir, ENTRY);
   const tree = treeOf(kit);

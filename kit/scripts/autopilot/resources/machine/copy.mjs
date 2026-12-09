@@ -50,10 +50,7 @@ function strayIn(dir, folder, stamped) {
   return null;
 }
 
-/**
- * What stands in `dir`: `{kind: 'none'}`, `{kind: 'foreign', path}` naming the first path the kit did not place,
- * or `{kind: 'kit', tag, files, missing}` for its own copy, `missing` listing the stamped files that are gone.
- */
+/** What stands in `dir`: `{kind: 'none'}`, `{kind: 'foreign', path}` naming the first path the kit did not place, or `{kind: 'kit', tag, files, missing}`. */
 export function inspectCopy(dir) {
   const foreign = (path) => ({ kind: 'foreign', path: path === '' ? dir : local(dir, path) });
   const top = statOf(dir);
