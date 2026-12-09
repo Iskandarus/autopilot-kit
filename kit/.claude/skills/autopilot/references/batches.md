@@ -52,6 +52,8 @@ From the moment the end is reached:
 
 A prompt that starts with `/autopilot recover` follows a session that was cut (a limit, a reboot, a stop now, a crash). Before anything else read the journal and the output of the `recover` step in the prompt: for each task in flight, its worktree's `git status --short` and `git diff --stat origin/main...HEAD`. Then, for each task in flight, start a fresh agent for its stage with a recovery brief (see Resume or fresh): why the last agent stopped, and what the worktree shows. The agent reads the task notes of the worktree first. Do not resume the old agent. A tester is the exception: give it no brief, since the first `next` of the session puts every card left in In test back in Ready for test (`requeued`) and the testers take them again with `test-take`. The verdicts already given stay in the journal and still count while the task's diff keeps its patch id, so only what is left is checked again, and a task whose `- tests:` line says `left none` goes to `ready` with no new Lead review. Then go on with the loop.
 
+Every brief, a recovery brief included, names the lessons file `<main folder>/.git/autopilot/lessons.md` (the `autopilot/lessons.md` of the git common dir of the repository) and says the agent reads it, when it exists, before its first heavy run; the kinds of lessons are in [quality.md](quality.md).
+
 ## In the editor chat, after a batch
 
 When the batch is done and the closing phase is over:
