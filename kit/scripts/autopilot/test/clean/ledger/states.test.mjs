@@ -156,3 +156,92 @@ for (const [name, fields] of deadOrNone) {
     }
   });
 }
+
+/** X fails with EBUSY, Y goes, Z is kept for the owner. */
+function lockedSetup() {
+  const x = leftover(project, 'qa-locked', 400);
+  const y = leftover(project, 'qa-old', 1200);
+  const z = leftover(project, 'qa-evidence', 300);
+  const entries = { x: entry(x, { state: 'left' }), y: entry(y, { state: 'left' }), z: entry(z, { keep: 'evidence' }) };
+  writeLedger([entries.x, entries.y, entries.z]);
+  return { x, y, z, entries, reason: `EBUSY: resource busy or locked, rmdir '${x}'` };
+}
+
+const refusedAs = (written, reason, attempts) => ({ ...written, state: 'refused', refusal: { reason, at: AT, by: 'clean' }, refusedAt: AT, attempts });
+
+test('TC-clean-ledger-states-04 a failed removal marks the entry refused, names it in ledger.refused and leaves the other entries', async () => {
+  const { x, y, entries, reason } = lockedSetup();
+
+  const answer = await clean(contextWith({ failures: new Map([[x, busy(x)]]) }), '--yes');
+
+  assert.equal(answer.ok, false);
+  assert.equal(answer.reason, 'Some paths were not removed.');
+  assert.ok(answer.failed.some((item) => item.path === x), JSON.stringify(answer.failed));
+  assert.deepEqual(answer.ledger.refused, [{ path: x, reason }]);
+  assert.equal(existsSync(y), false);
+  assert.equal(existsSync(x), true);
+  assert.equal(ledgerText(), asWritten([refusedAs(entries.x, reason, 1), entries.z]));
+  assert.deepEqual(leftNextToLedger(), []);
+});
+
+const attemptCases = [
+  ['refused with attempts 2', { state: 'refused', attempts: 2, refusal: { reason: 'old', at: '2026-12-01T10:00:00.000Z', by: 'sess-old', extra: true }, refusedAt: '2026-12-01T10:00:00.000Z' }, 3],
+  ['refused with no attempts', { state: 'refused', refusal: { reason: 'old', at: '2026-12-01T10:00:00.000Z', by: 'sess-old', extra: true }, refusedAt: '2026-12-01T10:00:00.000Z' }, 2],
+  ['in use with a dead pid and no attempts', { state: 'in use', pid: DEAD }, 1],
+];
+
+for (const [name, fields, attempts] of attemptCases) {
+  test(`TC-clean-ledger-states-05 an entry ${name} counts ${attempts} attempts and its refusal is replaced whole`, async () => {
+    const path = leftover(project, 'qa-stuck', 200);
+    const written = entry(path, fields);
+    writeLedger([written]);
+    const error = Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+
+    await clean(contextWith({ failures: new Map([[path, error]]) }), '--yes');
+
+    assert.deepEqual(ledgerEntries(), [refusedAs(written, 'EPERM: operation not permitted', attempts)]);
+  });
+}
+
+const reasonCases = [
+  ['a code and a plain message', Object.assign(new Error('operation not permitted'), { code: 'EPERM' }), 'EPERM: operation not permitted'],
+  ['a message that starts with its code', Object.assign(new Error("EBUSY: resource busy or locked, rmdir 'P'"), { code: 'EBUSY' }), "EBUSY: resource busy or locked, rmdir 'P'"],
+  ['no code', new Error('boom'), 'UNKNOWN: boom'],
+];
+
+for (const [name, error, reason] of reasonCases) {
+  test(`TC-clean-ledger-states-05 an error with ${name} gives the reason ${reason}`, async () => {
+    const path = leftover(project, 'qa-stuck', 200);
+    writeLedger([entry(path, { state: 'left' })]);
+
+    const answer = await clean(contextWith({ failures: new Map([[path, error]]) }), '--yes');
+
+    assert.equal(ledgerEntries()[0].refusal.reason, reason);
+    assert.deepEqual(answer.ledger.refused, [{ path, reason }]);
+  });
+}
+
+test('TC-clean-ledger-states-05 a 400-character message gives a reason of at most 300 characters', async () => {
+  const path = leftover(project, 'qa-stuck', 200);
+  writeLedger([entry(path, { state: 'left' })]);
+  const error = Object.assign(new Error('m'.repeat(400)), { code: 'EPERM' });
+
+  await clean(contextWith({ failures: new Map([[path, error]]) }), '--yes');
+
+  const { reason } = ledgerEntries()[0].refusal;
+  assert.ok(reason.length <= 300, String(reason.length));
+  assert.ok(reason.startsWith('EPERM: mmm'), reason);
+});
+
+test('TC-clean-ledger-states-06 an entry another session writes during the removal stays when the failed one is marked refused', async () => {
+  const { x, entries, reason } = lockedSetup();
+  const w = leftover(project, 'qa-new', 100);
+  const entryW = entry(w, { state: 'in use' });
+  const before = () => writeLedger([...ledgerEntries(), entryW]);
+
+  await clean(contextWith({ failures: new Map([[x, busy(x)]]), before }), '--yes');
+
+  assert.equal(ledgerText(), asWritten([refusedAs(entries.x, reason, 1), entries.z, entryW]));
+  assert.ok(!removedPaths().includes(w));
+  assert.equal(existsSync(join(w, 'data.bin')), true);
+});
