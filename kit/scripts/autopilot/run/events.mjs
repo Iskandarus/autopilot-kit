@@ -26,11 +26,11 @@ export function logLimits(root, journal = currentJournal(root)) {
   return data !== null;
 }
 
-export function logEvent(root, event, data = {}, journal = currentJournal(root)) {
+export function logEvent(root, event, data = {}, journal = currentJournal(root), ledgerLock) {
   if (!journal) return false;
   append(journal, event, data);
   if (event === 'handoff') {
-    noteLeftovers(journal);
+    noteLeftovers(journal, process.env, ledgerLock);
     rotateJournal(journal);
   }
   if (SAMPLE_LIMITS_AFTER.includes(event)) logLimits(root, journal);
@@ -38,7 +38,7 @@ export function logEvent(root, event, data = {}, journal = currentJournal(root))
   return true;
 }
 
-export function logStep({ root, stateDir, relay }, [name, text = '{}']) {
+export function logStep({ root, stateDir, relay, ledgerLock }, [name, text = '{}']) {
   if (!JUDGMENT_EVENTS.includes(name)) return { ok: false, reason: `"${name}" is not an event. Events: ${JUDGMENT_EVENTS.join(', ')}.` };
   let data;
   try {
@@ -48,8 +48,8 @@ export function logStep({ root, stateDir, relay }, [name, text = '{}']) {
   }
   if (data === null || typeof data !== 'object' || Array.isArray(data)) return { ok: false, reason: 'The data must be a JSON object.' };
   const journal = currentJournal(root);
-  const ledger = journal && MARKS_SESSION.includes(name) ? markSession() : null;
-  if (!logEvent(root, name, data, journal)) return { ok: false, reason: 'There is no run journal: run start first.' };
+  const ledger = journal && MARKS_SESSION.includes(name) ? markSession({ lock: ledgerLock }) : null;
+  if (!logEvent(root, name, data, journal, ledgerLock)) return { ok: false, reason: 'There is no run journal: run start first.' };
   if (name !== 'run_finished') return { ok: true, ...(ledger ? { ledger } : {}) };
   if (!relay && stateDir) releaseChatLock(stateDir);
   const logs = clearLogs(root, journal);

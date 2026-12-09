@@ -30,7 +30,7 @@ async function settle(context, event, issue, pull) {
   if (!pull.issues.includes(issue) && issueState(context.root, issue).open) return keepOpen(context, event, issue);
   const { agent } = await finishTask(context, issue);
   setHandedOverFrom(context.stateDir, issue, null);
-  const ledger = markTask(issue);
+  const ledger = markTask(issue, { lock: context.ledgerLock });
   return agent.ok ? { ledger } : { agent, ledger };
 }
 

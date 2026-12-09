@@ -79,7 +79,7 @@ for (const [what, step] of Object.entries(examples)) {
     test(`TC-leftovers-marks-03 ${what} with the ledger lock held past its wait gives its normal answer plus ledger ok false naming the file, and the ledger stays`, async () => {
       seed(entries());
       const text = ledgerText();
-      release = holdLock();
+      release = holdLock(run.context);
 
       const answer = await step();
 

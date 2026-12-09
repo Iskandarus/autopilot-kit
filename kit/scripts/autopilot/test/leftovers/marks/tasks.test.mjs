@@ -17,6 +17,7 @@ beforeEach(async () => {
     entryOf('cut', { session: 'sess-cut' }),
     entryOf('current', { session: SESSION }),
     entryOf('legacy'),
+    entryOf('foreign', { session: SESSION, task: ISSUE, project: 'other-project' }),
   ];
   seed(entries);
 });
@@ -32,7 +33,7 @@ test('TC-leftovers-marks-02 the merged close of a task marks only its in-use ent
   assert.deepEqual(merged.ledger, { ok: true, marked: 2 });
   assert.deepEqual(['task-1', 'task-2'].map((name) => stateOf(name).state), ['left', 'left']);
   assert.equal(stateOf('task-2').keep, 'for the owner');
-  untouched('other-task', 'cut', 'current', 'legacy');
+  untouched('other-task', 'cut', 'current', 'legacy', 'foreign');
 });
 
 test('TC-leftovers-marks-02 status cancelled marks only the entries of that task left', async () => {
@@ -40,7 +41,7 @@ test('TC-leftovers-marks-02 status cancelled marks only the entries of that task
 
   assert.deepEqual(answer.ledger, { ok: true, marked: 2 });
   assert.deepEqual(['task-1', 'task-2'].map((name) => stateOf(name).state), ['left', 'left']);
-  untouched('other-task', 'cut', 'current', 'legacy');
+  untouched('other-task', 'cut', 'current', 'legacy', 'foreign');
 });
 
 test('TC-leftovers-marks-02 another status does not mark the ledger', async () => {
@@ -63,5 +64,21 @@ test('TC-leftovers-marks-02 start marks the in-use entries of a cut session left
   assert.equal(stateOf('cut').state, 'left');
   assert.equal(stateOf('cut').leftWhy, 'session cut');
   assert.ok(Number.isFinite(Date.parse(stateOf('cut').leftAt)));
-  untouched('task-1', 'task-2', 'other-task', 'current', 'legacy');
+  untouched('task-1', 'task-2', 'other-task', 'current', 'legacy', 'foreign');
+});
+
+test('TC-leftovers-marks-04 the merged close and status cancelled mark the entries of this project only, never those of another project of the machine', async () => {
+  seed([entryOf('mine', { task: ISSUE }), entryOf('foreign', { task: ISSUE, project: 'other-project' })]);
+  const kept = ledgerEntries()[1];
+
+  const merged = await merge(run);
+  assert.deepEqual(merged.ledger, { ok: true, marked: 1 });
+  assert.deepEqual(ledgerEntries().map((entry) => entry.state), ['left', 'in use']);
+  assert.deepEqual(ledgerEntries()[1], kept);
+
+  seed([entryOf('mine', { task: ISSUE }), kept]);
+  const cancelled = await steps.status(run.context, [String(ISSUE), 'cancelled']);
+  assert.deepEqual(cancelled.ledger, { ok: true, marked: 1 });
+  assert.deepEqual(ledgerEntries().map((entry) => entry.state), ['left', 'in use']);
+  assert.deepEqual(ledgerEntries()[1], kept);
 });

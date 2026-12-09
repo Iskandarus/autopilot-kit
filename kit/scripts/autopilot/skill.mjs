@@ -146,7 +146,7 @@ async function start(context) {
   const decisions = prepareDecisions(root);
   const journal = startJournal(root);
   const missing = handoffMissing(journal);
-  const ledger = markCutSessions(missing);
+  const ledger = markCutSessions(missing, { lock: context.ledgerLock });
   const before = sessionBefore(journal);
   logEvent(root, 'session_start', process.env.CLAUDE_CODE_SESSION_ID ? { session: process.env.CLAUDE_CODE_SESSION_ID } : {}, journal);
   logLimits(root, journal);
@@ -232,7 +232,7 @@ async function status(context, [number, name, ...flags]) {
   if (testOn.reason) return { ok: false, reason: testOn.reason };
   if (name === 'readytest') return queueForTest(context, number, testOn.value);
   const moved = await moveTask(context, number, name);
-  const ledger = name === 'cancelled' && moved.board ? { ledger: markTask(number) } : {};
+  const ledger = name === 'cancelled' && moved.board ? { ledger: markTask(number, { lock: context.ledgerLock }) } : {};
   return { ok: moved.board, row: moved.row, ...ledger, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value) } : {}) };
 }
 

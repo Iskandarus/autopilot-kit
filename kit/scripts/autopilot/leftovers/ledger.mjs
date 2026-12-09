@@ -9,9 +9,6 @@ export const LEDGER_FILE = 'leftovers.json';
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 const RETRY_MS = 3000;
 
-/** Options of the ledger lock; a test sets a fake clock and wait here. */
-export const lockOptions = {};
-
 export class LedgerError extends Error {}
 
 export const ledgerPath = (env = process.env) => join(resourcesDir(env), LEDGER_FILE);
@@ -62,8 +59,8 @@ function writeLedger(file, entries) {
   }
 }
 
-/** Calls `change(entries)` under the lock; writes what it returns when that is an array, and returns `result` of the call. */
-export function updateLedger(file, change) {
+/** Calls `change(entries)` under the lock taken with `lockOptions`; writes what it returns when that is an array, and returns `result` of the call. */
+export function updateLedger(file, change, lockOptions = {}) {
   mkdirSync(join(file, '..'), { recursive: true });
   const lock = `${file}.lock`;
   const nonce = takeLock(lock, lockOptions);
