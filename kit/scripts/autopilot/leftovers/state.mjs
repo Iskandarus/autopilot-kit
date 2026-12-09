@@ -17,3 +17,6 @@ export function usage(entry, alive = processAlive) {
   if (!Number.isInteger(entry.pid)) return { inUse: true, inUseWhy: 'in use, no process recorded' };
   return alive(entry.pid) ? { inUse: true, inUseWhy: `process ${entry.pid} is running` } : { inUse: false, inUseWhy: `process ${entry.pid} is gone` };
 }
+
+/** The entry marked left at a time, with the reason when there is one. */
+export const leftEntry = (entry, leftAt, why) => ({ ...entry, state: 'left', leftAt, ...(why ? { leftWhy: why } : {}) });

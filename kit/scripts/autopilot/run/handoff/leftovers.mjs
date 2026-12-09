@@ -13,14 +13,14 @@ const onDisk = (path) => {
   }
 };
 
-function leftoversLine(env) {
+function leftoversLine(env, lock) {
   const session = env.CLAUDE_CODE_SESSION_ID;
   try {
     const mine = updateLedger(ledgerPath(env), (entries) => {
       const gone = entries.filter((entry) => entry.session === session && !onDisk(entry.path));
       const left = entries.filter((entry) => entry.session === session && !gone.includes(entry));
       return { entries: gone.length > 0 ? entries.filter((entry) => !gone.includes(entry)) : undefined, result: left };
-    });
+    }, lock);
     if (!session || mine.length === 0) return '- leftovers: none in the ledger';
     const count = (state) => mine.filter((entry) => entry.state === state);
     const refused = count('refused');
@@ -32,12 +32,12 @@ function leftoversLine(env) {
   }
 }
 
-export function noteLeftovers(journal, env = process.env) {
+export function noteLeftovers(journal, env = process.env, lock) {
   const sections = parseSections(readFileSync(journal, 'utf8'));
   const current = findSection(sections, ['This session']);
   if (!current || bodyOf(current) === '') return false;
   setBody(current, `${bodyOf(current)}
-${leftoversLine(env)}`);
+${leftoversLine(env, lock)}`);
   writeWhole(journal, renderSections(sections));
   return true;
 }

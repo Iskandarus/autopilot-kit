@@ -59,11 +59,11 @@ function writeLedger(file, entries) {
   }
 }
 
-/** Calls `change(entries)` under the lock; writes what it returns when that is an array, and returns `result` of the call. */
-export function updateLedger(file, change) {
+/** Calls `change(entries)` under the lock taken with `lockOptions`; writes what it returns when that is an array, and returns `result` of the call. */
+export function updateLedger(file, change, lockOptions = {}) {
   mkdirSync(join(file, '..'), { recursive: true });
   const lock = `${file}.lock`;
-  const nonce = takeLock(lock);
+  const nonce = takeLock(lock, lockOptions);
   try {
     const { entries, result } = change(readLedger(file));
     if (entries) writeLedger(file, entries);

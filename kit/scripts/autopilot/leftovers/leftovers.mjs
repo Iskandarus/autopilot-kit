@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { LedgerError, ledgerPath, readLedger, updateLedger } from './ledger.mjs';
 import { machineGuard } from './machine.mjs';
 import { buildRemoval, osFor, selectEntries, SYSTEMS } from './removal.mjs';
-import { processAlive, STATES, usage as usageOf } from './state.mjs';
+import { leftEntry, processAlive, STATES, usage as usageOf } from './state.mjs';
 
 const USAGE = 'usage: add <path> --holder <session> --agent "<role task>" --project <name> [--why ...] [--keep ...] [--pid <n>] [--task <n>] | leave <path> [--why ...] | done <path> [--reason ...] | list [--project <name>] [--holder <session>] [--state <in use|left|refused>] | command [--os windows|macos|linux] [--project <name>] [--holder <session>] [--state left,refused] [--with-kept] [--older-than <days>] [--plain]; states: in use, left, refused';
 const STILL_THERE = 'still on disk: the removal was refused or not done';
@@ -63,7 +63,7 @@ function leave(file, target, args, deps) {
     if (!entry) return { result: { ok: true, unknown: true } };
     if (entry.state === 'refused') return { result: { ok: true, left: entry.path, state: entry.state } };
     const why = flagOf(args, 'why');
-    const marked = { ...entry, state: 'left', leftAt: deps.now().toISOString(), ...(why ? { leftWhy: why } : {}) };
+    const marked = leftEntry(entry, deps.now().toISOString(), why);
     return { entries: entries.map((e) => (e === entry ? marked : e)), result: { ok: true, left: entry.path, state: 'left' } };
   });
 }

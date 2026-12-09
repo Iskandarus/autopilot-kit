@@ -6,6 +6,7 @@ import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
 import { closeWorktree } from '../parallel/worktrees.mjs';
+import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { run } from '../shell.mjs';
 import { clearPostedOf, handedOverFrom, openState, requestStop, setHandedOverFrom } from './state.mjs';
@@ -29,7 +30,8 @@ async function settle(context, event, issue, pull) {
   if (!pull.issues.includes(issue) && issueState(context.root, issue).open) return keepOpen(context, event, issue);
   const { agent } = await finishTask(context, issue);
   setHandedOverFrom(context.stateDir, issue, null);
-  return agent.ok ? {} : { agent };
+  const ledger = markTask(issue, { lock: context.ledgerLock });
+  return agent.ok ? { ledger } : { agent, ledger };
 }
 
 async function merge(context, event, report) {

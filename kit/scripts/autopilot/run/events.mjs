@@ -5,6 +5,7 @@ import { clearLogs } from '../relay/clear/logs.mjs';
 import { releaseChatLock } from '../service/lock.mjs';
 import { currentJournal, eventsPathOf, markFinished } from './journal.mjs';
 import { limitsData } from './limits.mjs';
+import { markSession } from '../leftovers/marks.mjs';
 import { noteLeftovers } from './handoff/leftovers.mjs';
 import { rotateJournal } from './rotate.mjs';
 
@@ -13,6 +14,7 @@ export const JUDGMENT_EVENTS = [
 ];
 
 const SAMPLE_LIMITS_AFTER = ['handoff', 'run_finished'];
+const MARKS_SESSION = ['handoff', 'run_finished'];
 
 function append(journal, event, data) {
   appendFileSync(eventsPathOf(journal), `${JSON.stringify({ ...data, ts: new Date().toISOString(), event })}\n`);
@@ -24,11 +26,11 @@ export function logLimits(root, journal = currentJournal(root)) {
   return data !== null;
 }
 
-export function logEvent(root, event, data = {}, journal = currentJournal(root)) {
+export function logEvent(root, event, data = {}, journal = currentJournal(root), ledgerLock) {
   if (!journal) return false;
   append(journal, event, data);
   if (event === 'handoff') {
-    noteLeftovers(journal);
+    noteLeftovers(journal, process.env, ledgerLock);
     rotateJournal(journal);
   }
   if (SAMPLE_LIMITS_AFTER.includes(event)) logLimits(root, journal);
@@ -36,7 +38,7 @@ export function logEvent(root, event, data = {}, journal = currentJournal(root))
   return true;
 }
 
-export function logStep({ root, stateDir, relay }, [name, text = '{}']) {
+export function logStep({ root, stateDir, relay, ledgerLock }, [name, text = '{}']) {
   if (!JUDGMENT_EVENTS.includes(name)) return { ok: false, reason: `"${name}" is not an event. Events: ${JUDGMENT_EVENTS.join(', ')}.` };
   let data;
   try {
@@ -46,9 +48,10 @@ export function logStep({ root, stateDir, relay }, [name, text = '{}']) {
   }
   if (data === null || typeof data !== 'object' || Array.isArray(data)) return { ok: false, reason: 'The data must be a JSON object.' };
   const journal = currentJournal(root);
-  if (!logEvent(root, name, data, journal)) return { ok: false, reason: 'There is no run journal: run start first.' };
-  if (name !== 'run_finished') return { ok: true };
+  const ledger = journal && MARKS_SESSION.includes(name) ? markSession({ lock: ledgerLock }) : null;
+  if (!logEvent(root, name, data, journal, ledgerLock)) return { ok: false, reason: 'There is no run journal: run start first.' };
+  if (name !== 'run_finished') return { ok: true, ...(ledger ? { ledger } : {}) };
   if (!relay && stateDir) releaseChatLock(stateDir);
   const logs = clearLogs(root, journal);
-  return logs.ok ? { ok: true, logsRemoved: logs.removed.length, busy: logs.busy } : { ok: true, logsRefused: logs.reason };
+  return logs.ok ? { ok: true, ledger, logsRemoved: logs.removed.length, busy: logs.busy } : { ok: true, ledger, logsRefused: logs.reason };
 }

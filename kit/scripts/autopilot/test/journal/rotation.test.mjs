@@ -15,7 +15,7 @@ test('TC-journal-per-session-02 a handoff moves This session to Previous session
 
   const result = await run.handoff();
 
-  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(result, { ok: true, ledger: { ok: true, marked: 0 } });
   assert.equal(run.read(run.historyPath), '## Session 1\n\nP line one\nP line two\n');
   assert.equal(run.read(run.journal), 'Status: running\n# Autopilot run 2026-10-20 09:00\n\n## Open items\n\n- [ ] keep me\n\n## State\n\nstate text\n\n## Previous session\n\nT line\n- leftovers: none in the ledger\n\n## This session\n');
   assert.ok(run.read(run.events).includes('"event":"handoff"'));
