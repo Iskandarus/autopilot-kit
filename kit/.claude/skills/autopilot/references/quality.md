@@ -116,7 +116,8 @@ An empty result from a source the agent could not read is a failure and is never
 An `ask` must make sense to someone who has not followed the run:
 
 - Ask nothing that the decisions files already answer (the archives in `decisions/archive/<role>.md` are not read at start, only searched by `ask` and grepped when in doubt): read the Lead files first, and when `ask` refuses with entries in `decisions` (an active file or an archive), act on the one that answers the question; add `--decisions-read` only when none does.
-- Open with one or two sentences on the situation, and explain any term.
-- Give each option's consequence in the question text.
+- Write the question as if the owner had forgotten the task completely. It holds four parts, in this order, in the English text on the issue and in the Russian text of the bot: the background (what the task is and why it was made, in plain words); the source of the conflict (which earlier decision, test, rule or limit meets which part of the work, in plain words); the essence (what exactly has to be decided); and the options (each with what it changes and the result of choosing it, the recommended one first).
+- Name nothing internal without saying what it is. A test case ID, a rule, a file, an issue or pull request number or a decision entry comes with its meaning in the same sentence: not "TC-x-03 forbids it" but "the agreed check that a rename keeps the file count forbids it". A bare name is never enough, and the Russian text is held to this as much as the English.
+- The question is as long as the four parts need; there is no cap on its length.
 - The recommended option goes first and ends with `(recommended)`; the step refuses the question otherwise and posts nothing.
 - Each button is under 60 characters.
