@@ -3,6 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { ghEnvironment } from './config/active.mjs';
+import { isBurstRefusal, isRepeatable } from './gh-burst/refusal.mjs';
 import { runEndingTree, runEndingTreeAsync } from './process-tree/run.mjs';
 
 const onWindows = process.platform === 'win32';
@@ -29,6 +30,29 @@ function spawn(command, args, options) {
 }
 
 let runner = spawn;
+let pauseOverride = null;
+let exhausted = false;
+
+export const TRIES = 3;
+export const PAUSES_MS = [60_000, 120_000];
+
+const noWait = () => {};
+const waitHere = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const waitLater = (ms) => new Promise((done) => setTimeout(done, ms));
+
+function pauseFunction(later) {
+  if (pauseOverride) return pauseOverride;
+  if (runner !== spawn) return noWait;
+  return later ? waitLater : waitHere;
+}
+
+/** Sends every pause of a retried gh call to `fake(ms)` instead of waiting, for tests; `null` restores the real wait. Answers the one it replaced. */
+export function replacePause(fake) {
+  const replaced = pauseOverride;
+  pauseOverride = fake ?? null;
+  exhausted = false;
+  return replaced;
+}
 
 /** Runs a command on the system whatever runner is in place, for a fake that passes some commands through. */
 export const systemRun = (command, args, options = {}) => spawn(command, args, options);
@@ -37,19 +61,47 @@ export const systemRun = (command, args, options = {}) => spawn(command, args, o
 export function replaceRunner(fake) {
   const replaced = runner;
   runner = fake ?? spawn;
+  exhausted = false;
   return replaced;
 }
 
 const withEnvironment = (command, options) => (command === 'gh' ? { ...options, env: ghEnvironment(options.env) } : options);
 
+const retries = (command, args, options, result, tries) =>
+  command === 'gh' && !exhausted && tries < TRIES && isBurstRefusal(result) && isRepeatable(args, options.input);
+
+function finished(command, result, tries) {
+  if (command !== 'gh' || tries < TRIES || !isBurstRefusal(result)) return result;
+  exhausted = true;
+  return { ...result, tried: TRIES, stderr: `${(result.stderr || result.stdout).trimEnd()} (tried ${TRIES} times)` };
+}
+
 export function run(command, args, options = {}) {
-  return runner(command, args, withEnvironment(command, options));
+  let result = runner(command, args, withEnvironment(command, options));
+  let tries = 1;
+  while (retries(command, args, options, result, tries)) {
+    pauseFunction(false)(PAUSES_MS[tries - 1]);
+    result = runner(command, args, withEnvironment(command, options));
+    tries += 1;
+  }
+  return finished(command, result, tries);
+}
+
+async function runOnceAsync(command, args, options) {
+  if (runner !== spawn) return runner(command, args, withEnvironment(command, options));
+  return options.endTree ? runEndingTreeAsync(command, args, options) : spawn(command, args, withEnvironment(command, options));
 }
 
 /** Runs a command as `run` does but without holding the event loop: a fake in place answers it, else one with `endTree` runs under its supervisor as a child process. */
 export async function runAsync(command, args, options = {}) {
-  if (runner !== spawn) return runner(command, args, withEnvironment(command, options));
-  return options.endTree ? runEndingTreeAsync(command, args, options) : spawn(command, args, withEnvironment(command, options));
+  let result = await runOnceAsync(command, args, options);
+  let tries = 1;
+  while (retries(command, args, options, result, tries)) {
+    await pauseFunction(true)(PAUSES_MS[tries - 1]);
+    result = await runOnceAsync(command, args, options);
+    tries += 1;
+  }
+  return finished(command, result, tries);
 }
 
 /** The last line of a command's output, at most 300 characters, for a reason. */
@@ -59,7 +111,8 @@ export function must(command, args, options = {}) {
   const result = run(command, args, options);
   if (!result.ok) {
     const detail = (result.stderr || result.stdout).trim().split('\n').slice(-5).join('\n');
-    throw new Error(`${command} ${args.join(' ')} failed:\n${detail}`);
+    const tried = result.tried ? ` (tried ${result.tried} times)` : '';
+    throw new Error(`${command} ${args.join(' ')} failed${tried}:\n${detail}`);
   }
   return result.stdout.trim();
 }
