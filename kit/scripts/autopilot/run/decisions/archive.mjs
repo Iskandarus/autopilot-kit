@@ -16,7 +16,7 @@ export const archiveTexts = (root) => {
 
 const pad = (value) => String(value).padStart(2, '0');
 
-function today() {
+export function today() {
   const now = new Date();
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
@@ -29,11 +29,11 @@ export function cutOldest(text, count) {
   return { moved: text.slice(from, to), rest: text.slice(0, from) + text.slice(to) };
 }
 
-export function appendToArchive(root, role, moved) {
+export function appendToArchive(root, role, moved, heading = `Moved ${today()}`) {
   const path = archivePathOf(root, role);
   mkdirSync(archiveFolderOf(root), { recursive: true });
   const old = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const lead = old === '' || old.endsWith('\n') ? '' : '\n';
-  appendFileSync(path, `${lead}## Moved ${today()}\n${moved.endsWith('\n') ? moved : `${moved}\n`}`);
+  appendFileSync(path, `${lead}## ${heading}\n${moved.endsWith('\n') ? moved : `${moved}\n`}`);
   return path;
 }
