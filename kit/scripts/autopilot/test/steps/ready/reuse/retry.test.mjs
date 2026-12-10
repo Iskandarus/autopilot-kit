@@ -5,20 +5,10 @@ import { config, useConfig } from '../../../../config/active.mjs';
 import { STATUS } from '../../../../parallel/project.mjs';
 import { clearPostedOf } from '../../../../service/state.mjs';
 import { issueUrl } from '../../../support/fake-github.mjs';
-import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, T2, T3, arrange, ownLines, testQueue } from '../support.mjs';
+import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, TITLE_READ, T2, T3, arrange, liftTitleRefusal, ownLines, refuseTitleRead, testQueue } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
-const TITLE_READ = `gh api repos/{owner}/{repo}/issues/${ISSUE}`;
-
-/** Refuses the issue read after the body gate, the one that gives the card its URL and title. */
-const refuseTitleRead = (github) => {
-  github.restFailures[TITLE_READ] = [null, `refused by the test: ${TITLE_READ}`];
-};
-
-const liftTitleRefusal = (github) => {
-  delete github.restFailures[TITLE_READ];
-};
 const CARD = { issue: ISSUE, pr: PR, title: 'Gates', summary: 'Adds gates.', url: issueUrl(ISSUE) };
 const MAIN_REFUSAL = 'The branch head does not contain the current origin/main: rebase on origin/main and push, then call ready again.';
 

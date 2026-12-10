@@ -1,20 +1,9 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { C1, C2, C4, HOLDER, ISSUE, PR, SIX_COMMANDS, T1, arrange } from '../support.mjs';
+import { C1, C2, C4, HOLDER, PR, SIX_COMMANDS, T1, arrange, liftTitleRefusal, refuseTitleRead } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
-
-const TITLE_READ = `gh api repos/{owner}/{repo}/issues/${ISSUE}`;
-
-/** Refuses the issue read after the body gate, the one that gives the card its URL and title. */
-const refuseTitleRead = (github) => {
-  github.restFailures[TITLE_READ] = [null, `refused by the test: ${TITLE_READ}`];
-};
-
-const liftTitleRefusal = (github) => {
-  delete github.restFailures[TITLE_READ];
-};
 
 let world;
 

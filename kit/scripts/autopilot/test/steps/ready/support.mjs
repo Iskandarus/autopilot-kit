@@ -19,6 +19,16 @@ import { fakeService } from '../../support/fake-service.mjs';
 export const ISSUE = 7012;
 export const PR = 7205;
 export const BRANCH = 'ops/demo-gates';
+export const TITLE_READ = `gh api repos/{owner}/{repo}/issues/${ISSUE}`;
+
+/** Lets the first issue read (the body gate) through and refuses the second, the one that gives the card its URL and title. */
+export const refuseTitleRead = (github) => {
+  github.restFailures[TITLE_READ] = [null, `refused by the test: ${TITLE_READ}`];
+};
+
+export const liftTitleRefusal = (github) => {
+  delete github.restFailures[TITLE_READ];
+};
 export const T1 = '1'.repeat(40);
 export const T2 = '2'.repeat(40);
 export const T3 = '3'.repeat(40);
