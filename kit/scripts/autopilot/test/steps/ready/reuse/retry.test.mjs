@@ -9,7 +9,16 @@ import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, T2, T3, arrange, ownL
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
-const TITLE_READ = `gh issue view ${ISSUE} --json url,title`;
+const TITLE_READ = `gh api repos/{owner}/{repo}/issues/${ISSUE}`;
+
+/** Refuses the issue read after the body gate, the one that gives the card its URL and title. */
+const refuseTitleRead = (github) => {
+  github.restFailures[TITLE_READ] = [null, `refused by the test: ${TITLE_READ}`];
+};
+
+const liftTitleRefusal = (github) => {
+  delete github.restFailures[TITLE_READ];
+};
 const CARD = { issue: ISSUE, pr: PR, title: 'Gates', summary: 'Adds gates.', url: issueUrl(ISSUE) };
 const MAIN_REFUSAL = 'The branch head does not contain the current origin/main: rebase on origin/main and push, then call ready again.';
 
@@ -28,9 +37,9 @@ function freshQueue() {
 async function retriedOnTitleRead(options) {
   world = await arrange(options);
   freshQueue();
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
   const first = await world.ready();
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   world.forget();
   return first;
 }
@@ -38,7 +47,7 @@ async function retriedOnTitleRead(options) {
 test('TC-retry-after-green-checks-01 a refused title read after green checks answers retry, and the next ready on the same head posts the card with no check and no place', async () => {
   world = await arrange();
   freshQueue();
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
 
   const first = await world.ready();
 
@@ -51,7 +60,7 @@ test('TC-retry-after-green-checks-01 a refused title read after green checks ans
   assert.equal(world.github.board.get(ISSUE), STATUS.progress);
   assert.deepEqual(world.events('ready'), []);
 
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   const { dir } = freshQueue();
   world.forget();
   const second = await world.ready();
@@ -62,7 +71,7 @@ test('TC-retry-after-green-checks-01 a refused title read after green checks ans
   assert.deepEqual(world.service.state.cards, [CARD]);
   assert.equal(world.github.board.get(ISSUE), STATUS.owner);
   assert.equal(world.events('ready').length, 1);
-  for (const gate of [`gh pr view ${PR}`, 'git merge-base --is-ancestor origin/main HEAD', `gh issue view ${ISSUE} --json body`]) {
+  for (const gate of [`gh pr view ${PR}`, 'git merge-base --is-ancestor origin/main HEAD', TITLE_READ]) {
     assert.ok(world.github.commands.some((line) => line.startsWith(gate)), gate);
   }
 });
@@ -95,12 +104,12 @@ test('TC-retry-after-green-checks-03 a ready that reused a green record and fail
   const checked = await world.checks();
   assert.equal(checked.ok, true, checked.reason);
   world.forget();
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
 
   const first = await world.ready();
 
   assert.equal(first.retry, true, first.reason);
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   const second = await world.ready();
 
   const reused = SIX.map((name) => ({ name, commit: C1, log: checked.checks[0].log }));

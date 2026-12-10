@@ -126,7 +126,7 @@ test('TC-limits-per-window-05 a limit event with only a percent sets both window
 });
 
 test('an event is acknowledged only once it is carried out, and is tried again on the next read', async () => {
-  github.failing.add('gh issue comment');
+  github.failing.add(`gh api --method POST repos/{owner}/{repo}/issues/${ISSUE}/comments`);
   service.addEvent('answer', { issue: ISSUE, data: { option: null, text: 'Yes.' } });
   service.addEvent('skip', { issue: ISSUE, pr: PR });
 

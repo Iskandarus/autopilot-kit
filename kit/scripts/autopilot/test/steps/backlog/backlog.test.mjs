@@ -96,7 +96,7 @@ test('TC-backlog-fallback-04 begin on a Backlog row comments where it came from,
 });
 
 test('TC-backlog-fallback-04 a failing comment on begin from Backlog still opens the task and reports the comment', async () => {
-  const { context, github } = await run({ board: { 7511: 'Backlog' }, failing: ['gh issue comment'] });
+  const { context, github } = await run({ board: { 7511: 'Backlog' }, failing: ['gh api --method POST repos/{owner}/{repo}/issues/7511/comments'] });
 
   const taken = await steps.begin(context, ['7511', 'ops/z']);
 

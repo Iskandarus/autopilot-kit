@@ -34,7 +34,7 @@ test('TC-tests-clean-temp-02 a comment goes to gh on stdin and writes no file', 
 
   comment('D:/repo', 7, 'text');
 
-  assert.deepEqual(calls, [{ line: 'gh issue comment 7 --body-file -', input: 'text' }]);
+  assert.deepEqual(calls, [{ line: 'gh api --method POST repos/{owner}/{repo}/issues/7/comments --input -', input: '{"body":"text"}' }]);
   assert.deepEqual(readdirSync(tmpdir()), before);
 });
 

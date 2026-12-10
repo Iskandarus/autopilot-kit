@@ -5,7 +5,16 @@ import { C1, C2, C4, HOLDER, ISSUE, PR, SIX_COMMANDS, T1, arrange } from '../sup
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
-const TITLE_READ = `gh issue view ${ISSUE} --json url,title`;
+const TITLE_READ = `gh api repos/{owner}/{repo}/issues/${ISSUE}`;
+
+/** Refuses the issue read after the body gate, the one that gives the card its URL and title. */
+const refuseTitleRead = (github) => {
+  github.restFailures[TITLE_READ] = [null, `refused by the test: ${TITLE_READ}`];
+};
+
+const liftTitleRefusal = (github) => {
+  delete github.restFailures[TITLE_READ];
+};
 
 let world;
 
@@ -23,9 +32,9 @@ function steadyHead(head) {
 
 /** Runs a ready whose title read is refused, then lifts the refusal and forgets its commands; answers that ready. */
 async function refusedTitleRead() {
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
   const answer = await world.ready();
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   world.forget();
   return answer;
 }
