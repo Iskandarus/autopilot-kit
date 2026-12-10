@@ -32,7 +32,7 @@ function pick(root, role, name) {
   const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
   const spans = entrySpans(text).filter((span) => nameOf(span.lines.join('\n')) === name);
   if (spans.length === 0) return { reason: `No entry of ${role}.md has the name "${name}".` };
-  if (spans.length > 1) return { reason: `${spans.length} entries of ${role}.md have the name "${name}": the owner's list names one.` };
+  if (spans.length > 1) return { reason: `${spans.length} entries of ${role}.md have the name "${name}" (their first 100 characters): promoted cannot tell them apart, so reword one of them by hand first.` };
   const from = spans[0].start;
   const to = endOf(spans[0], text);
   return { path, moved: text.slice(from, to), rest: text.slice(0, from) + text.slice(to) };
