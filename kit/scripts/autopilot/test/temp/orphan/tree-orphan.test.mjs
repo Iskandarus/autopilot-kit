@@ -27,7 +27,6 @@ const LAUNCHER = "const { spawn } = require('node:child_process'); const check =
 
 const HOOK = "import { existsSync } from 'node:fs';\nsetInterval(() => { if (existsSync('grandchild.pid')) process.kill(process.pid, 'SIGKILL'); }, 10);\n";
 
-
 function folderOf() {
   const folder = mkdtempSync(join(tmpdir(), 'tree-orphan-'));
   writeFileSync(join(folder, 'check.mjs'), CHECK);
@@ -229,6 +228,7 @@ test('TC-cut-supervisor-tree-06 the supervisor writes the pid of the check befor
     assert.equal(second.outcome.timedOut, true);
     assert.deepEqual(second.file, { pid: second.file.pid, ended: true });
     assert.ok(second.file.pid > 0);
+    if (existsSync(join(limited, 'own.pid'))) assert.equal(second.file.pid, checkPid(limited));
   } finally {
     endAll(normal);
     endAll(limited);
@@ -279,12 +279,15 @@ function fakeWait(onSleep) {
 
 test('TC-load-proof-tree-tests-01 a pid file written 30000 ms late by a live owner is waited for on the fake clock', () => {
   const folder = mkdtempSync(join(tmpdir(), 'tree-wait-'));
-  const file = join(folder, 'grandchild.pid');
-  const clock = fakeWait((time) => { if (time >= 30000) writeFileSync(file, '1'); });
-  waitForFile(file, { ownerPid: 1, isAlive: () => true, ...clock.options });
+  try {
+    const file = join(folder, 'grandchild.pid');
+    const clock = fakeWait((time) => { if (time >= 30000) writeFileSync(file, '1'); });
+    waitForFile(file, { ownerPid: 1, isAlive: () => true, ...clock.options });
 
-  assert.ok(Math.abs(clock.total() - 30000) <= 25);
-  rmSync(folder, { recursive: true, force: true });
+    assert.ok(Math.abs(clock.total() - 30000) <= 25);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('TC-load-proof-tree-tests-02 a pid file that a live owner never writes fails after the 120000 ms ceiling on the fake clock', () => {

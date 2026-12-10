@@ -49,7 +49,7 @@ function poll(done, { boundMs, now, sleep }) {
 export function waitForFile(file, { ownerPid = null, boundMs = WAIT_BOUND_MS, now = Date.now, sleep = realSleep, isAlive = alive } = {}) {
   const ownerGone = () => ownerPid !== null && !isAlive(ownerPid);
   const settled = poll(() => existsSync(file) || ownerGone(), { boundMs, now, sleep });
-  assert.ok(existsSync(file), settled ? `${file} was written, but its owner pid ${ownerPid} exited first` : `${file} was written`);
+  assert.ok(existsSync(file), settled ? `${file} was not written; its owner pid ${ownerPid} exited first` : `${file} was written`);
 }
 
 export function waitUntilGone(pid, { boundMs = WAIT_BOUND_MS, now = Date.now, sleep = realSleep, isAlive = alive } = {}) {
