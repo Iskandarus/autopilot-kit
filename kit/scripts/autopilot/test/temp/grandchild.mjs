@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -5,9 +6,11 @@ const POLL_MS = 25;
 
 const GONE_BOUND_MS = 10000;
 
+export const WAIT_BOUND_MS = 120000;
+
 export const realSleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-function alive(pid) {
+export function alive(pid) {
   try {
     process.kill(pid, 0);
     return true;
@@ -32,4 +35,23 @@ export function endGrandchild(folder, { kill = process.kill, boundMs = GONE_BOUN
     if (now() >= deadline) throw new Error(`the grandchild ${pid} was still alive ${boundMs} ms after the kill`);
     sleep(POLL_MS);
   }
+}
+
+function poll(done, { boundMs, now, sleep }) {
+  const deadline = now() + boundMs;
+  while (!done()) {
+    if (now() >= deadline) return false;
+    sleep(POLL_MS);
+  }
+  return true;
+}
+
+export function waitForFile(file, { ownerPid = null, boundMs = WAIT_BOUND_MS, now = Date.now, sleep = realSleep, isAlive = alive } = {}) {
+  const ownerGone = () => ownerPid !== null && !isAlive(ownerPid);
+  const settled = poll(() => existsSync(file) || ownerGone(), { boundMs, now, sleep });
+  assert.ok(existsSync(file), settled ? `${file} was written, but its owner pid ${ownerPid} exited first` : `${file} was written`);
+}
+
+export function waitUntilGone(pid, { boundMs = WAIT_BOUND_MS, now = Date.now, sleep = realSleep, isAlive = alive } = {}) {
+  poll(() => !isAlive(pid), { boundMs, now, sleep });
 }
