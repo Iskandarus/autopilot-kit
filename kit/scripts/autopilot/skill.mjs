@@ -23,6 +23,8 @@
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs log <event> [json]
 //   node scripts/autopilot/skill.mjs decide <text> [--for <role,...>]
+//   node scripts/autopilot/skill.mjs promotions
+//   node scripts/autopilot/skill.mjs promoted <role> <entry name> (--to <file> --pr <number> | --drop)
 //   node scripts/autopilot/skill.mjs wait [minutes]
 //   node scripts/autopilot/skill.mjs limit [5h|7d] [<percent 1 to 90>|reset]
 //   node scripts/autopilot/skill.mjs rate-limit
@@ -84,6 +86,8 @@ import { continueStep } from './run/continue.mjs';
 import { logEvent, logLimits, logStep } from './run/events.mjs';
 import { decideStep } from './run/decisions/decide.mjs';
 import { prepareDecisions } from './run/decisions/files.mjs';
+import { promotedStep } from './run/decisions/promoted.mjs';
+import { promotionsStep } from './run/decisions/promotions.mjs';
 import { currentJournal, eventsPathOf, startJournal, writeTaskLines } from './run/journal.mjs';
 import { kitUpdate, kitUpdateText } from './newer-kit/notice.mjs';
 import { config, openProject } from './config/active.mjs';
@@ -275,6 +279,8 @@ export const steps = {
   ask: async (context, args) => askStep(context, args),
   log: async (context, args) => logStep(context, args),
   decide: async (context, args) => decideStep(context, args),
+  promotions: async (context) => promotionsStep(context),
+  promoted: async (context, args) => promotedStep(context, args),
   wait: async (context, args) => waitStep(context, args),
   limit,
   'rate-limit': async (context) => rateLimitStep(context),
