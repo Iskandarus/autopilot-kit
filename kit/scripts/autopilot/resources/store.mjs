@@ -15,8 +15,10 @@ const LOCK_STALE_MS = 10000;
 const LIVE_LOCK_STALE_MS = 60000;
 const NONCE = /^[0-9a-f]{16}$/;
 const RETRY_MS = 3000;
-const UNREADABLE_ATTEMPTS = 5;
-const UNREADABLE_PAUSE_MS = 50;
+const EMPTY_ATTEMPTS = 5;
+const EMPTY_PAUSE_MS = 50;
+const BROKEN_WINDOW_MS = LOCK_WAIT_MS;
+const BROKEN_PAUSE_MS = 250;
 
 export const resourcesDir = (env = process.env) => env.AUTOPILOT_RESOURCES_DIR || join(homedir(), '.claude');
 
@@ -159,20 +161,22 @@ function readText(file) {
   }
 }
 
-/** The entries of the state, read again for a moment while a writer outside the lock leaves it empty or half written; an absent file is an empty state, one that stays unreadable is an error. */
-function readEntries(file) {
+/** The entries of the state, read again while a writer outside the lock leaves it empty or half written; an absent file is an empty state, one that stays not JSON for the whole window is an error. */
+function readEntries(file, { now, wait }) {
+  const deadline = now() + BROKEN_WINDOW_MS;
   for (let attempt = 1; ; attempt += 1) {
     const text = readText(file);
     if (text === null) return [];
+    const empty = text.trim() === '';
     try {
-      if (text.trim() === '' && attempt < UNREADABLE_ATTEMPTS) throw new SyntaxError('empty');
-      const entries = text.trim() === '' ? [] : JSON.parse(text);
+      if (empty && attempt < EMPTY_ATTEMPTS) throw new SyntaxError('empty');
+      const entries = empty ? [] : JSON.parse(text);
       if (!Array.isArray(entries)) throw new Error(`${file} does not hold a JSON array`);
       return entries;
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
-      if (attempt >= UNREADABLE_ATTEMPTS) throw new Error(`${file} is not JSON: ${error.message}`);
-      pause(UNREADABLE_PAUSE_MS);
+      if (!empty && now() >= deadline) throw new Error(`${file} is not JSON: ${error.message}`);
+      wait(empty ? EMPTY_PAUSE_MS : BROKEN_PAUSE_MS);
     }
   }
 }
@@ -194,15 +198,16 @@ function writeEntries(file, entries) {
   }
 }
 
-/** The state and history files of `dir`. */
-export function openStore(dir) {
+/** The state and history files of `dir`, on the given clock and synchronous pause. */
+export function openStore(dir, { now = Date.now, wait = pause } = {}) {
   const stateFile = join(dir, STATE_FILE);
   const historyFile = join(dir, HISTORY_FILE);
   const lock = `${stateFile}${LOCK_SUFFIX}`;
+  const appendLines = (lines) => retried(() => appendFileSync(historyFile, lines.map((line) => `${JSON.stringify(line)}\n`).join('')));
   return {
     dir,
     stateFile,
-    read: () => readEntries(stateFile),
+    read: () => readEntries(stateFile, { now, wait }),
     /** The lines of the history that parse, oldest first. */
     history() {
       const text = readText(historyFile) ?? '';
@@ -214,15 +219,25 @@ export function openStore(dir) {
         }
       });
     },
+    /** Appends history lines under the lock, with no need for a readable state. */
+    log(lines) {
+      mkdirSync(dir, { recursive: true });
+      const nonce = takeLock(lock, { now, wait });
+      try {
+        appendLines(lines);
+      } finally {
+        dropLock(lock, nonce);
+      }
+    },
     /** Calls `change(entries)` under the lock; when it returns `{ entries, lines }`, writes the entries whole and appends the history lines. */
     update(change) {
       mkdirSync(dir, { recursive: true });
-      const nonce = takeLock(lock);
+      const nonce = takeLock(lock, { now, wait });
       let result;
       try {
-        result = change(readEntries(stateFile));
+        result = change(readEntries(stateFile, { now, wait }));
         if (result?.entries) writeEntries(stateFile, result.entries);
-        if (result?.lines?.length) retried(() => appendFileSync(historyFile, result.lines.map((line) => `${JSON.stringify(line)}\n`).join('')));
+        if (result?.lines?.length) appendLines(result.lines);
       } finally {
         dropLock(lock, nonce);
       }

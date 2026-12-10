@@ -55,5 +55,5 @@ export function fakeClock({ stepped = false } = {}) {
       resolve();
     });
   });
-  return { now: () => time, sleep, sleeps };
+  return { now: () => time, sleep, sleeps, wait: (ms) => { time += ms; } };
 }
