@@ -45,6 +45,7 @@ test('TC-queued-run-limit-03 a real run past its limit has its whole tree ended,
   const queue = { ...parts.queue, sleep };
   const place = { resource: 'cpu', exclusive: true, holder: 'tree', what: 'a tree', minutes: 10, pid: process.pid };
   const running = runQueued({ place, command: 'node', args: ['tree.js'], cwd: folder, stdio: 'ignore', limitMs: 2 * MINUTE }, { queue, launch, err: () => {} });
+  running.then(() => { settled = true; }, () => { settled = true; });
   await signalled;
   assert.equal(grandchildStarted(), true, 'the tree ended before its grandchild signalled');
   assert.equal(parts.clock.now() < 2 * MINUTE, true, 'the fake clock passed the limit before the grandchild signalled');
