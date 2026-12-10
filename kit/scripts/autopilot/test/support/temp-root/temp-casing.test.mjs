@@ -1,4 +1,4 @@
-import './temp.mjs';
+import '../temp.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const tempModule = pathToFileURL(fileURLToPath(new URL('./temp.mjs', import.meta.url))).href;
+const tempModule = pathToFileURL(fileURLToPath(new URL('../temp.mjs', import.meta.url))).href;
 const PRINT = `import { realpathSync } from 'node:fs';
 import { TEMP } from ${JSON.stringify(tempModule)};
 console.log(JSON.stringify({ TEMP, real: realpathSync.native(TEMP), env: [process.env.TEMP, process.env.TMP, process.env.TMPDIR] }));`;
