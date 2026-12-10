@@ -1,14 +1,16 @@
 // What the autopilot checks itself before it hands a pull request to the owner, and on main before it hands out a task.
 
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { commandLine, runOne } from './checks/run.mjs';
 import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
 import { historyOf } from './heavy/history/store.mjs';
 import { limitOf } from './heavy/lessons/apply.mjs';
 import { lessonsOf } from './heavy/lessons/store.mjs';
 import { gh, git, run } from './shell.mjs';
+
+export { commandLine };
 
 const MINUTE_MS = 60 * 1000;
 const UNTICKED = /^[ \t]*[-*][ \t]+\[ \][ \t]*(.*)$/gm;
@@ -102,33 +104,6 @@ export function baselineChecks(root) {
   return [...present.flatMap((area) => areaChecks(root, area)), ...scriptChecks(root), formCheck(root)];
 }
 
-const runCheck = (command, args, options, runner = run) => runner(command, args, { ...options, endTree: true });
-
-function runInOwnTemp(command, args, options, runner) {
-  const temp = mkdtempSync(join(tmpdir(), 'autopilot-check-'));
-  const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
-  const result = runCheck(command, args, { ...options, env }, runner);
-  const leftovers = readdirSync(temp);
-  try {
-    rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
-  } catch (error) {
-    leftovers.push(`${temp} itself, still held (${error.code})`);
-  }
-  return { result, leftovers };
-}
-
-const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
-
-function outcomeOf(result, timeoutMs, ranMs) {
-  if (result.ok) return 'passed';
-  if (result.timedOut) return `timed out after ${span(ranMs, timeoutMs)} (limit ${span(timeoutMs, timeoutMs)})`;
-  return `failed with ${result.status}`;
-}
-
-export const commandLine = ({ command, args }) => [command, ...args].join(' ');
-
-const outcomeName = (result) => (result.ok ? 'passed' : result.timedOut ? 'timedOut' : 'failed');
-
 /** Runs the checks not named in `skip` one after another into `log` under `header`, or after what it holds with `append`, each to the limit its `history` allows; records every run in it, records a lesson from a run that failed by its method, and names those that failed and, of them, those that timed out, with each run's exit code and duration. */
 export function runChecks(checks, log, { skip = new Set(), header = '', append = false, runner = run, now = Date.now, history = null, lessons = null } = {}) {
   if (!append) writeFileSync(log, header);
@@ -136,18 +111,10 @@ export function runChecks(checks, log, { skip = new Set(), header = '', append =
   const timedOut = [];
   const results = [];
   for (const check of checks.filter((candidate) => !skip.has(candidate.name))) {
-    const { name, command, args, cwd, ownTemp } = check;
-    const timeoutMs = limitOf(check, { history, lessons });
-    const started = now();
-    const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, { cwd, timeoutMs }, runner) : { result: runCheck(command, args, { cwd, timeoutMs }, runner), leftovers: [] };
-    const ranMs = result.durationMs ?? now() - started;
-    history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });
-    const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
-    appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
-    lessons?.record(check, { result, leftovers, limitMs: timeoutMs, stopped: result.stopped === true, what: `${outcomeOf(result, timeoutMs, ranMs)}${left}`, at: now() });
-    if (!result.ok || leftovers.length > 0) failures.push(name);
-    if (!result.ok && result.timedOut) timedOut.push(name);
-    results.push({ name, command: commandLine({ command, args }), exitCode: result.status ?? null, durationMs: Math.max(0, Math.round(ranMs)), ...(result.timedOut ? { timedOut: true } : {}), ...(leftovers.length > 0 ? { leftovers } : {}) });
+    const { failed, timedOut: outOfTime, row } = runOne(check, log, { runner, now, history, lessons });
+    if (failed) failures.push(check.name);
+    if (outOfTime) timedOut.push(check.name);
+    results.push(row);
   }
   return { failures, timedOut, results };
 }
@@ -176,5 +143,8 @@ export function readyPlan(folder, pr, issue, skip = new Set()) {
   };
 }
 
-/** The minutes `checks` may take one after another: the sum of the limits their runs get from `stores`. */
-export const claimMinutes = (checks, stores) => checks.reduce((sum, check) => sum + limitOf(check, stores), 0) / MINUTE_MS;
+/** The minutes a place for `check` claims: what its passing runs in `stores` say it takes, never above the limit its run gets, and that limit with no passing run. */
+export function claimMinutes(check, stores) {
+  const limitMs = limitOf(check, stores);
+  return stores.history ? stores.history.claim(check, limitMs) : limitMs / MINUTE_MS;
+}

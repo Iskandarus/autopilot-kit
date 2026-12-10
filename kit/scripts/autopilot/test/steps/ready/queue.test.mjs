@@ -1,20 +1,14 @@
-import { TEMP } from '../../support/sandbox.mjs';
+import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
-import { validConfig } from '../../../config/load.mjs';
 import { STATUS } from '../../../parallel/project.mjs';
-import { openQueue } from '../../../resources/queue.mjs';
-import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { OWN_ROOT } from '../../config/support.mjs';
-import { BRANCH, C1, ISSUE, NODE_COMMAND, PR, arrange } from './support.mjs';
+import { BRANCH, C1, HOLDER, ISSUE, MINUTE, NODE_COMMAND, PR, arrange, configWith, ownEntries, ownLines, readState, span, testQueue, untilTrue } from './support.mjs';
 
-const HOLDER = 'lead-test';
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
-const MINUTE = 60 * 1000;
 const FORM = 'node scripts/check-repo-form.mjs';
 const DART = 'dart format --output=none --set-exit-if-changed lib test integration_test';
 const HEAVY_APP = ['flutter pub get', 'flutter analyze', 'flutter test'];
@@ -35,31 +29,13 @@ afterEach(() => {
   previous = null;
 });
 
-const readJsonLines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : []);
-const readState = (dir) => (existsSync(join(dir, 'resources-in-use.json')) ? JSON.parse(readFileSync(join(dir, 'resources-in-use.json'), 'utf8')) : []);
-const ownLines = (dir) => readJsonLines(join(dir, 'resources-history.jsonl')).filter((line) => line.holder === HOLDER);
-const ownEntries = (dir) => readState(dir).filter((entry) => entry.holder === HOLDER);
-const span = (line) => Date.parse(line.until) - Date.parse(line.since);
 const logOf = () => join(world.github.commonDir, 'autopilot', 'logs', `ready-${ISSUE}-abc1234.log`);
-
-function testQueue() {
-  const clock = fakeClock();
-  const dir = mkdtempSync(join(TEMP, 'queue-'));
-  return { dir, clock, queue: openQueue({ dir, now: clock.now, sleep: clock.sleep, alive: () => true, watch: null }) };
-}
 
 async function arrangeQueued(options) {
   world = await arrange(options);
   const queued = testQueue();
   world.context.queue = queued.queue;
   return queued;
-}
-
-/** The kit's own configuration with `change` applied to its raw form. */
-function configWith(change) {
-  const raw = JSON.parse(readFileSync(join(OWN_ROOT, 'autopilot.config.json'), 'utf8'));
-  change(raw);
-  return validConfig(raw);
 }
 
 /** Notes for every check command the fake runs whether ready had been admitted to its place by then. */
@@ -74,14 +50,6 @@ function admissionAtEachCommand(dir) {
   return seen;
 }
 
-async function untilTrue(condition, what, limit = 2000) {
-  for (let index = 0; index < limit; index += 1) {
-    if (condition()) return;
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-  throw new Error(`${what} did not happen within ${limit} turns of the event loop`);
-}
-
 function assertOnePlace(dir, { minutes, outcome }) {
   const lines = ownLines(dir);
   assert.deepEqual(lines.map(({ event }) => event), ['joined', 'admitted', 'ended']);
@@ -93,6 +61,14 @@ function assertOnePlace(dir, { minutes, outcome }) {
   }
   assert.equal(span(lines[1]), minutes * MINUTE);
   assert.equal(lines[2].outcome, outcome);
+}
+
+function assertPlaces(dir, names, { minutes, outcome }) {
+  const lines = ownLines(dir);
+  assert.deepEqual(lines.map(({ event, what }) => [event, what]), names.flatMap((name) => ['joined', 'admitted', 'ended'].map((event) => [event, `ready ${ISSUE} ${PR}: ${name}`])));
+  for (const line of lines) assert.deepEqual([line.resource, line.exclusive], ['cpu', true]);
+  assert.deepEqual(lines.filter(({ event }) => event === 'admitted').map(span), names.map(() => minutes * MINUTE));
+  assert.deepEqual(lines.filter(({ event }) => event === 'ended').map((line) => line.outcome), names.map(() => outcome));
 }
 
 test('TC-ready-cheap-first-01 ready runs the form check at once, waits behind another holder, then runs node --test in one exclusive cpu place of 45 min', async () => {
@@ -117,7 +93,7 @@ test('TC-ready-cheap-first-01 ready runs the form check at once, waits behind an
   assert.deepEqual(ownEntries(dir), []);
 });
 
-test('the admitted place of ready runs its until from the start of the heavy checks, one minute of margin per check', async () => {
+test('the admitted place of ready runs its until from its admission for the claim of its check, with no margin', async () => {
   previous = useConfig(configWith((raw) => { raw.checks.always[0].timeoutMinutes = 45; }));
   const { dir, clock, queue } = await arrangeQueued({ pulls: DOCS, changed: ['docs/x.md'], issues: NONE });
   queue.enqueue(OTHER);
@@ -136,7 +112,8 @@ test('the admitted place of ready runs its until from the start of the heavy che
 
   assert.deepEqual(result, { ok: true });
   assert.ok(clock.now() >= 30 * 1000);
-  assert.deepEqual(untilAtHeavy, [new Date(clock.now() + 46 * MINUTE).toISOString()]);
+  const admitted = ownLines(dir).find(({ event }) => event === 'admitted');
+  assert.deepEqual(untilAtHeavy, [new Date(Date.parse(admitted.since) + 45 * MINUTE).toISOString()]);
   assertOnePlace(dir, { minutes: 45, outcome: 'done' });
 });
 
@@ -249,7 +226,7 @@ test('TC-ready-cheap-first-05 a failing cheap dart format refuses before any pla
   assert.deepEqual(world.ran().filter((line) => HEAVY_APP.includes(line)), []);
 });
 
-test('TC-ready-cheap-first-05 the cheap checks run first in config order, then the heavy ones in one place of 120 min', async () => {
+test('TC-ready-cheap-first-05 the cheap checks run first in config order, then the heavy ones in one place of 30 min each, in config order', async () => {
   previous = useConfig(cheapFormat());
   const { dir } = await arrangeQueued();
   const seen = admissionAtEachCommand(dir);
@@ -258,7 +235,7 @@ test('TC-ready-cheap-first-05 the cheap checks run first in config order, then t
 
   assert.deepEqual(result, { ok: true });
   assert.deepEqual(seen, [FORM, DART, ...HEAVY_APP, NODE_COMMAND].map((line, index) => ({ line, admitted: index >= 2 })));
-  assertOnePlace(dir, { minutes: 120, outcome: 'done' });
+  assertPlaces(dir, HEAVY_APP.concat('node --test'), { minutes: 30, outcome: 'done' });
 });
 
 test('TC-ready-cheap-first-06 ready refuses at once when its parent process holds a cpu place, as resources run would', async () => {

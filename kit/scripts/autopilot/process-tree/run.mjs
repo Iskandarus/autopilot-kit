@@ -1,6 +1,7 @@
 // Runs a command to its end or its time limit, and on the limit, or when a process it started holds its output after it exits, ends that tree before it answers.
+// The async form runs the same supervisor as a child process, so the event loop stays free while the command runs.
 
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +15,15 @@ export const KEEP_BYTES = 64 * 1024 * 1024;
 
 function launchSupervisor(request, options) {
   return spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], options);
+}
+
+function launchSupervisorAsync(request, options) {
+  return new Promise((resolve) => {
+    execFile(process.execPath, [SUPERVISOR, JSON.stringify(request)], options, (error, stdout, stderr) => {
+      const status = error ? (Number.isInteger(error.code) ? error.code : null) : 0;
+      resolve({ status, stdout: stdout ?? '', stderr: stderr ?? '', ...(error && status === null ? { error } : {}) });
+    });
+  });
 }
 
 function survivorLine(ended) {
@@ -42,32 +52,53 @@ function endHeldOpen({ heldOpen, ...outcome }, waits) {
   return { ...outcome, ok: outcome.status === 0, stderr: `${stderr}the tree of ${named(heldOpen.holders)}, which held the output open, was ended\n` };
 }
 
-/** The answer of shell.mjs's `run`, with `durationMs`; no process of the command is left when it answers a timeout. */
-export function runEndingTree(command, args, { cwd, env, timeoutMs } = {}, { launch = launchSupervisor, ...waits } = {}) {
-  const pidFolder = mkdtempSync(join(tmpdir(), 'autopilot-check-pid-'));
-  const pidFile = join(pidFolder, 'check.json');
+function answerOf(result, pidFile, waits) {
+  let outcome;
   try {
-    const result = launch({ command, args, timeoutMs, settleMs: SETTLE_MS, keepBytes: KEEP_BYTES, pidFile }, {
-      cwd,
-      env,
-      encoding: 'utf8',
-      timeout: Number.isFinite(timeoutMs) ? timeoutMs + SUPERVISOR_MARGIN_MS : undefined,
-      maxBuffer: 8 * KEEP_BYTES,
-      windowsHide: true,
-    });
-    let outcome;
-    try {
-      outcome = JSON.parse(result.stdout);
-    } catch {
-      return unanswered(result, endOrphan(pidFile, waits));
-    }
-    if (outcome.timedOut) {
-      const ended = endAndAwaitGone(pidFile, waits);
-      return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${survivorLine(ended)}` };
-    }
-    if (outcome.heldOpen) return endHeldOpen(outcome, waits);
-    return { ok: outcome.status === 0, ...outcome };
+    outcome = JSON.parse(result.stdout);
+  } catch {
+    return unanswered(result, endOrphan(pidFile, waits));
+  }
+  if (outcome.timedOut) {
+    const ended = endAndAwaitGone(pidFile, waits);
+    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${survivorLine(ended)}` };
+  }
+  if (outcome.heldOpen) return endHeldOpen(outcome, waits);
+  return { ok: outcome.status === 0, ...outcome };
+}
+
+function pidPlace() {
+  const folder = mkdtempSync(join(tmpdir(), 'autopilot-check-pid-'));
+  return { folder, file: join(folder, 'check.json'), remove: () => rmSync(folder, { recursive: true, force: true }) };
+}
+
+const requestOf = (command, args, { timeoutMs }, pidFile) => ({ command, args, timeoutMs, settleMs: SETTLE_MS, keepBytes: KEEP_BYTES, pidFile });
+
+const launchOptionsOf = ({ cwd, env, timeoutMs }) => ({
+  cwd,
+  env,
+  encoding: 'utf8',
+  timeout: Number.isFinite(timeoutMs) ? timeoutMs + SUPERVISOR_MARGIN_MS : undefined,
+  maxBuffer: 8 * KEEP_BYTES,
+  windowsHide: true,
+});
+
+/** The answer of shell.mjs's `run`, with `durationMs`; no process of the command is left when it answers a timeout. */
+export function runEndingTree(command, args, options = {}, { launch = launchSupervisor, ...waits } = {}) {
+  const pid = pidPlace();
+  try {
+    return answerOf(launch(requestOf(command, args, options, pid.file), launchOptionsOf(options)), pid.file, waits);
   } finally {
-    rmSync(pidFolder, { recursive: true, force: true });
+    pid.remove();
+  }
+}
+
+/** The answer of `runEndingTree` as a promise, its supervisor running as a child process meanwhile. */
+export async function runEndingTreeAsync(command, args, options = {}, { launch = launchSupervisorAsync, ...waits } = {}) {
+  const pid = pidPlace();
+  try {
+    return answerOf(await launch(requestOf(command, args, options, pid.file), launchOptionsOf(options)), pid.file, waits);
+  } finally {
+    pid.remove();
   }
 }
