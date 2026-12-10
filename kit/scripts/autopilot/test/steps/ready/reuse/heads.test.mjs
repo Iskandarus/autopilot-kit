@@ -61,6 +61,7 @@ test('a ready whose checks ran on an uncommitted change writes no checks mark, s
   world.github.dirty = true;
   const first = await refusedTitleRead();
   assert.equal(first.retry, true, first.reason);
+  assert.ok(first.reason.endsWith('. Call ready again.'), first.reason);
   world.github.dirty = false;
 
   const second = await world.ready();

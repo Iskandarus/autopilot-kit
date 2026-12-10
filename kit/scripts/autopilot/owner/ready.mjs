@@ -65,7 +65,7 @@ async function passGates(context, number, pr) {
   return gated;
 }
 
-/** Every gate but the checks for a card whose checks passed on the object id `head` under the same checks configuration, or null when there is no such mark. */
+/** Every gate but the checks for a card marked checked on `head` under the same checks configuration: a gate's refusal, or null when there is no such mark or the head moved. */
 function passMarkedGates(context, number, pr, posted, head) {
   const mark = checkedEntry(context.stateDir, posted);
   if (!OBJECT_ID.test(head ?? '') || !mark || mark.configHash !== checksConfigHash()) return null;
@@ -95,7 +95,7 @@ async function postCard({ root, service, stateDir }, number, pr, posted, { words
   try {
     issue = issueView(root, number);
   } catch (error) {
-    return { ok: false, retry: true, reason: `The checks passed, but the issue's URL and title could not be read: ${error.message}. Call ready again; the checks do not run again on this head.` };
+    return { ok: false, retry: true, reason: `The checks passed, but the issue's URL and title could not be read: ${error.message}. Call ready again.` };
   }
   try {
     await service.postCard({ issue: Number(number), pr: Number(pr), title: flags.ruTitle ?? issue.title, summary: words.join(' '), url: issue.url });
