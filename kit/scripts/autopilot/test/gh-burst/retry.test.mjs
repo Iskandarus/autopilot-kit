@@ -5,6 +5,7 @@ import { answering, arrange, refusing } from './support.mjs';
 
 const READ = ['project', 'item-list', '7', '--format', 'json'];
 const GRAPHQL_READ = ['api', 'graphql', '-f', 'query=query { viewer { login } }'];
+const NOT_BURST_TEXT = 'rate limit guard\tfail\t1m';
 const BURSTS = ['GraphQL: API rate limit already exceeded for user ID 1.', 'API rate limit exceeded', 'You have exceeded a secondary rate limit', 'was submitted too quickly'];
 const PAUSES = [60000, 120000];
 
@@ -63,6 +64,16 @@ for (const text of ['GraphQL: Could not resolve to a Repository', 'HTTP 404: Not
   });
 }
 
+test('TC-gh-burst-retry-03 a failed read whose output only names a check "rate limit guard" answers at once', () => {
+  const { calls, pauses } = setup([{ ...refusing('Some checks were not successful'), stdout: NOT_BURST_TEXT }]);
+  const result = run('gh', ['pr', 'checks', '5']);
+
+  assert.equal(result.ok, false);
+  assert.doesNotMatch(result.stderr, /tried 3 times/);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(pauses, []);
+});
+
 const NOT_REPEATED = [
   ['issue', 'comment', '5', '--body', 'x'],
   ['issue', 'create', '--title', 't'],
@@ -70,6 +81,14 @@ const NOT_REPEATED = [
   ['pr', 'comment', '5', '--body', 'x'],
   ['api', '-X', 'POST', 'repos/o/r/issues/5/comments'],
   ['api', '--method=POST', 'repos/o/r/issues/5/comments'],
+  ['api', '--method', 'POST', 'repos/o/r/issues/5/comments'],
+  ['api', '-XPOST', 'repos/o/r/issues/5/comments'],
+  ['api', 'repos/o/r/issues/5/comments', '-f', 'body=x'],
+  ['api', 'repos/o/r/issues/5/comments', '--raw-field', 'body=x'],
+  ['pr', 'merge', '5', '--squash'],
+  ['pr', 'review', '5', '--approve'],
+  ['release', 'create', 'v1'],
+  ['workflow', 'run', 'ci.yml'],
   ['api', 'graphql', '-f', 'query=mutation { addComment(input: {}) { clientMutationId } }'],
 ];
 
@@ -85,7 +104,28 @@ for (const args of NOT_REPEATED) {
   });
 }
 
+test('TC-gh-burst-retry-04 a mutation sent on stdin is tried once and a query on stdin is retried', () => {
+  const mutation = setup([refusing('was submitted too quickly')]);
+  const refused = run('gh', ['api', 'graphql', '--input', '-'], { input: JSON.stringify({ query: 'mutation { addComment(input: {}) { clientMutationId } }' }) });
+
+  assert.equal(refused.ok, false);
+  assert.equal(mutation.calls.length, 1);
+  assert.deepEqual(mutation.pauses, []);
+  restore();
+
+  const query = setup([refusing('was submitted too quickly'), answering('data')]);
+  const answered = run('gh', ['api', 'graphql', '--input', '-'], { input: JSON.stringify({ query: 'query { viewer { login } }' }) });
+
+  assert.equal(answered.ok, true);
+  assert.equal(query.calls.length, 2);
+  assert.deepEqual(query.pauses, [60000]);
+});
+
 const REPEATED = [
+  ['issue', 'reopen', '5'],
+  ['pr', 'checks', '5'],
+  ['api', 'repos/o/r/issues/5', '--jq', '.id'],
+  ['api', '-X', 'GET', 'repos/o/r/issues/5'],
   ['project', 'item-edit', '--id', 'x', '--field-id', 'f', '--single-select-option-id', 'o'],
   ['project', 'item-add', '7', '--url', 'u'],
   ['issue', 'edit', '5', '--title', 't'],
