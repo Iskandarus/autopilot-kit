@@ -5,6 +5,11 @@ import { Refusal } from './git.mjs';
 import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
 import { LOCK_FILE, committedClean, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
 
+/** A cause of a refusal that is a kit file edited or removed in the project. */
+class KitFileChanged extends String {}
+
+export const isKitFileChanged = (cause) => cause instanceof KitFileChanged;
+
 const write = (path, entry) => ({ path, bytes: entry.bytes, executable: entry.mode === '100755' });
 
 function projectOwned(root, kit) {
@@ -67,8 +72,8 @@ export function lockProblems(root, lock) {
   const problems = [];
   for (const [path, hash] of Object.entries(lock.files)) {
     const disk = onDisk(root, path);
-    if (disk.kind === 'absent') problems.push(`${path} of the kit was removed in the project`);
-    else if (disk.kind !== 'file' || !sameContent(disk.bytes, hash)) problems.push(`${path} of the kit was edited in the project: its hash differs from the lock`);
+    if (disk.kind === 'absent') problems.push(new KitFileChanged(`${path} of the kit was removed in the project`));
+    else if (disk.kind !== 'file' || !sameContent(disk.bytes, hash)) problems.push(new KitFileChanged(`${path} of the kit was edited in the project: its hash differs from the lock`));
   }
   return problems;
 }
