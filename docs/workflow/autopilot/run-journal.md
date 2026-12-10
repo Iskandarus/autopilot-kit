@@ -34,6 +34,8 @@ The files of `decisions/` are `common.md` and `lead.md`. Every agent reads `comm
 
 When a new entry does not fit, `decide` makes room by itself: it moves the fewest oldest entries, the ones at the top of the file, to `decisions/archive/<role>.md` and then adds the new one. The archive is append only; each move appends a `## Moved YYYY-MM-DD` line and the moved entries as they were. Nothing is deleted, and the owner is not told when entries move; the Lead notes the move in the journal's This session.
 
+An entry leaves an active file only into the archive, either by `decide` making room as above or by `promoted`, which moves an entry that has become a standing rule once its pull request is merged. The archive then holds `## Moved`, `## Promoted YYYY-MM-DD to <file>` (the file that now carries the rule) and `## Dropped YYYY-MM-DD` blocks; the last two come only from the Lead's question to the owner in the closing phase, and nothing moves before the owner's answer.
+
 Archives are not read at start, so the active files stay short. `ask` searches the archives like the active files. An agent in doubt about an earlier decision greps the archive of its role, `decisions/archive/<role>.md`, as well as its active files.
 
 ## The events and the report
