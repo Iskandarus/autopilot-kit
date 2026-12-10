@@ -31,7 +31,11 @@ node scripts/autopilot/kit/kit.mjs update --ref <tag>
 
 After an update from v10 or older, run `node scripts/autopilot/resources/machine/place.mjs` once from the project: the older `kit.mjs` that carried out the update does not place the machine's copy of the queue command in `~/.claude/resources/`.
 
-An update refuses, and changes nothing, when a kit file was edited or removed in the project: a kit file belongs to the kit, and a change to it goes into this repository. An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/`, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists.
+An update refuses, and changes nothing, when a kit file was edited or removed in the project: a kit file belongs to the kit, and a change to it goes into this repository. The refusal ends with a line naming the two ways out: a kit task, made in this repository the same for every project and reaching the project with a tag; or the project's task, which moves the behaviour into the project's own files and puts the kit file back as the kit ships it. The kit ships this rule to every project as the kit file `.claude/rules/autopilot-kit.md`, which Claude Code loads for the session and every subagent of the project, except a subagent started with `omitClaudeMd`. A project sees the new refusal line only once it runs a tag that carries it.
+
+An install or an update also refuses, before it writes anything, a kit file that git ignores in the project: the project's `.gitignore` must keep every kit file, `.claude/rules/autopilot-kit.md` included, and `git check-ignore -v <path>` names the rule that ignores it.
+
+An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/`, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists.
 
 ## What a tag ships
 
@@ -57,7 +61,7 @@ Releases are the tags `v1`, `v2` and on; a tag marks a kit release and nothing e
 
 ## Layout
 
-- `kit/` - the tree that maps to a project's root: `scripts/`, `.claude/skills/`, `.githooks/`, `.github/`, `docs/workflow/`, `.mcp.json` and an `autopilot.config.json` the kit's own tests read
+- `kit/` - the tree that maps to a project's root: `scripts/`, `.claude/skills/`, `.claude/rules/`, `.githooks/`, `.github/`, `docs/workflow/`, `.mcp.json` and an `autopilot.config.json` the kit's own tests read
 - `autopilot-kit.json` - the manifest of what a tag ships
 - `autopilot.config.json` - the configuration of this repository for the form check and the tests run from its root
 
