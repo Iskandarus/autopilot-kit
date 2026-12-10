@@ -226,9 +226,19 @@ test('TC-rest-kit-update-search-01 the open task is found through the REST searc
   assert.equal(searches.length, 1);
   assert.equal(searches[0].length, 3);
   const query = new URL(`https://api.example.test/${searches[0][2]}`).searchParams;
-  assert.equal(query.get('per_page'), '100');
   assert.equal(query.get('q'), `repo:example-owner/example-project is:issue is:open in:title "${TITLE('v7')}"`);
   assert.ok(!commands.some((line) => line.join(' ').startsWith('gh issue ')));
+});
+
+test('the search endpoint argument survives cmd.exe unquoted', async () => {
+  const { start, commands } = await withSearch([answering(SEARCH_ANSWER)]);
+
+  await start();
+
+  const endpoint = commands.find((line) => line[1] === 'api' && line[2]?.startsWith('search/issues'))[2];
+  assert.doesNotMatch(endpoint, /[&|<>^"\s]/);
+  assert.equal(endpoint, `search/issues?q=repo:example-owner/example-project+is:issue+is:open+in:title+%22${TITLE('v7').split(' ').join('+')}%22`);
+  assert.deepEqual(endpoint.match(/%[0-9A-Fa-f]{2}/g), ['%22', '%22']);
 });
 
 for (const [name, answers, expected] of [

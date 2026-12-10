@@ -10,8 +10,9 @@ export const updateTitle = (latest) => `Move the installed autopilot kit to ${la
 
 function openTask(root, latest) {
   try {
-    const query = `repo:${config().repository} is:issue is:open in:title "${updateTitle(latest)}"`;
-    const result = run('gh', ['api', `search/issues?q=${encodeURIComponent(query)}&per_page=100`], { cwd: root });
+    const title = updateTitle(latest).split(' ').join('+');
+    const query = [`repo:${config().repository}`, 'is:issue', 'is:open', 'in:title', `%22${title}%22`].join('+');
+    const result = run('gh', ['api', `search/issues?q=${query}`], { cwd: root });
     if (!result.ok) return null;
     return JSON.parse(result.stdout).items.find((issue) => issue.title === updateTitle(latest))?.number ?? null;
   } catch {
