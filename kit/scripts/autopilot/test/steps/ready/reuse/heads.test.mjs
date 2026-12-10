@@ -55,3 +55,16 @@ test('a marked retry whose pull request head moves after its first read runs all
   assert.deepEqual(second, { ok: true });
   assert.deepEqual(world.ran(), SIX_COMMANDS);
 });
+
+test('a ready whose checks ran on an uncommitted change writes no checks mark, so the next ready runs all six checks', async () => {
+  world = await arrange();
+  world.github.dirty = true;
+  const first = await refusedTitleRead();
+  assert.equal(first.retry, true, first.reason);
+  world.github.dirty = false;
+
+  const second = await world.ready();
+
+  assert.deepEqual(second, { ok: true });
+  assert.deepEqual(world.ran(), SIX_COMMANDS);
+});

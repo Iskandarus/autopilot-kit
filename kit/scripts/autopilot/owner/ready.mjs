@@ -1,7 +1,7 @@
-// The ready step: the gates a pull request passes before the owner sees it, the cheap ones before the heavy checks queue for the processor, then the card in the bot, or with --solo only the board, for a chat alone; a card whose checks passed but which was not posted runs every gate but the checks on the next call for the same head.
+// The ready step: the gates a pull request passes before the owner sees it, the cheap ones before the heavy checks queue for the processor, then the card in the bot, or with --solo only the board, for a chat alone; a card whose checks passed in a clean worktree at the head but which was not posted runs every gate but the checks on the next call for the same head.
 
 import { OBJECT_ID, checksConfigHash } from '../checks/record.mjs';
-import { reusableChecks } from '../checks/reuse.mjs';
+import { cleanHeadTree, reusableChecks } from '../checks/reuse.mjs';
 import { containsMain, pullRequest, readyPlan, runChecks, untickedItems } from '../gates.mjs';
 import { casesRefusal } from '../parallel/cases.mjs';
 import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/issues.mjs';
@@ -53,7 +53,7 @@ function passCheapGates(root, number, pr) {
   const plan = readyPlan(path, pull, number, new Set(reused.map(({ name }) => name)));
   const cheap = runChecks(plan.cheap, plan.log, { history: plan.history, lessons: plan.lessons });
   if (cheap.failures.length > 0) return failedOn(cheap, plan.log);
-  return { pull, reused, plan };
+  return { pull, path, reused, plan };
 }
 
 async function passGates(context, number, pr) {
@@ -74,11 +74,13 @@ function passMarkedGates(context, number, pr, posted, head) {
   return gated.pull.head === head ? { pull: gated.pull, reused: reusedOf(mark) } : null;
 }
 
+const checkedOnHead = (gated, head) => !gated.refusal && gated.pull.head === head && cleanHeadTree(gated.path, gated.pull) !== null;
+
 async function passCardGates(context, number, pr, posted, head) {
   const marked = passMarkedGates(context, number, pr, posted, head);
   if (marked) return marked;
   const gated = await passGates(context, number, pr);
-  if (!gated.refusal && OBJECT_ID.test(head ?? '') && gated.pull.head === head) markChecked(context.stateDir, posted, { configHash: checksConfigHash(), ...withReused(gated.reused) });
+  if (checkedOnHead(gated, head)) markChecked(context.stateDir, posted, { configHash: checksConfigHash(), ...withReused(gated.reused) });
   return gated;
 }
 
