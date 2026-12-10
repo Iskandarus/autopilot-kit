@@ -228,7 +228,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (args[0] === 'api' && args[1] === 'graphql') return fields.graphql(input);
     if (args[0] === 'api') return rest(args, input) ?? apiCommand(args.slice(1), input);
     if (args[0] === 'repo' && args[1] === 'view') return json({ owner: { login: 'owner' }, name: 'repo' });
-    if (args[0] === 'auth' || args[0] === 'label') return ok('');
+    if (args[0] === 'auth') return ok('');
     return refused(args.join(' '));
   }
 
