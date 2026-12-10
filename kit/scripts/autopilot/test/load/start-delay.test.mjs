@@ -1,7 +1,7 @@
 import '../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -33,5 +33,6 @@ test('TC-load-proof-tests-01 the run limit test passes whole when every process 
 test('TC-load-proof-tests-02 the relay config test passes whole when every process of its relay starts 4000 ms late', () => {
   const output = runDelayed(REPOSITORY);
 
+  assert.doesNotMatch(readFileSync(REPOSITORY, 'utf8'), /timeout\s*:/);
   assert.equal(output.match(/^ok \d+ - TC-autopilot-project-config-02 /gm)?.length, 2);
 });
