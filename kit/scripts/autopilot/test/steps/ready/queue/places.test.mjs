@@ -1,10 +1,10 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { useConfig } from '../../../config/active.mjs';
-import { BRANCH, C1, HOLDER, ISSUE, MINUTE, NODE_COMMAND, PR, arrange, configWith, historyLines, ownEntries, ownLines, seedHistory, span, testQueue, timeChecks } from './support.mjs';
+import { useConfig } from '../../../../config/active.mjs';
+import { BRANCH, C1, HOLDER, ISSUE, MINUTE, NODE_COMMAND, PR, arrange, configWith, historyLines, ownEntries, ownLines, seedHistory, span, testQueue, timeChecks } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
