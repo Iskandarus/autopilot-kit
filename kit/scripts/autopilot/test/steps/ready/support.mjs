@@ -91,7 +91,7 @@ export const span = (line) => Date.parse(line.until) - Date.parse(line.since);
 export function testQueue(clockOptions) {
   const clock = fakeClock(clockOptions);
   const dir = mkdtempSync(join(TEMP, 'queue-'));
-  return { dir, clock, queue: openQueue({ dir, now: clock.now, sleep: clock.sleep, alive: () => true, watch: null }) };
+  return { dir, clock, queue: openQueue({ dir, now: clock.now, sleep: clock.sleep, wait: clock.wait, alive: () => true, watch: null }) };
 }
 
 /** The kit's own configuration with `change` applied to its raw form. */

@@ -41,8 +41,8 @@ const goneMessage = (key) => `the place ${key} is no longer in the queue`;
 const abortError = (signal) => signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
 const minutesOf = (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_MINUTES);
 
-/** The queue on the state and history files of `dir`, on the given clock and pid probe, on `store` when given; `watch(dir, onChange)` returns a closable watch, or is null for none. */
-export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, oneAttempt = ONE_ATTEMPT, store = openStore(dir) } = {}) {
+/** The queue on the state and history files of `dir`, on the given clock and pid probe, on `store` when given, `wait(ms)` being the synchronous pause between reads of a broken state; `watch(dir, onChange)` returns a closable watch, or is null for none. */
+export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, oneAttempt = ONE_ATTEMPT, wait: pauseBetweenReads, store = openStore(dir, pauseBetweenReads ? { now, wait: pauseBetweenReads } : {}) } = {}) {
   const iso = (ms) => new Date(ms).toISOString();
 
   const line = (event, entry, extra = {}) => {
@@ -155,6 +155,19 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     return find(after, key);
   }
 
+  /** Ends the place of `key` as failed when the state allows it; the history line is written either way. */
+  function failPlace(key) {
+    try {
+      end(key, 'failed');
+      return;
+    } catch {}
+    const joined = store.history().findLast((row) => row.key === key && (row.event === 'joined' || row.event === 'rejoined'));
+    if (!joined) return;
+    try {
+      store.log([line('ended', joined, { outcome: 'failed' })]);
+    } catch {}
+  }
+
   async function wait(key, { signal } = {}) {
     let seen = null;
     let wakeUp = null;
@@ -187,6 +200,9 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
         if (now() - Date.parse(place.heartbeatAt) >= WAITER_BEAT_MS) heartbeat(key, { minutes: place.minutes });
         await nap();
       }
+    } catch (error) {
+      if (!(error instanceof PlaceGone) && !signal?.aborted) failPlace(key);
+      throw error;
     } finally {
       stopListening();
       watcher?.close();

@@ -1,7 +1,8 @@
 import { TEMP } from '../support/temp.mjs';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openQueue } from '../../resources/queue.mjs';
+import { openStore } from '../../resources/store.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
 
 process.env.AUTOPILOT_RESOURCES_DIR = join(TEMP, 'resources-default');
@@ -16,6 +17,34 @@ export function setup({ clock = fakeClock(), sleep = clock.sleep, oneAttempt } =
   const dead = new Set();
   const queue = openQueue({ dir, now: clock.now, sleep, alive: (pid) => !dead.has(pid), watch: null, ...(oneAttempt ? { oneAttempt } : {}) });
   return { dir, clock, dead, queue };
+}
+
+export const HALF_WRITTEN = '[{"resource": "cpu", "holder": "half';
+
+/** A queue on the fake clock whose reads of a broken state pause on that clock; `breakFor(ms)` overwrites the state with trailing bytes and rewrites it whole once the reads have paused that long. */
+export function breakable({ wrapStore = (store) => store } = {}) {
+  const clock = fakeClock();
+  const dir = queueFolder();
+  const file = join(dir, 'resources-in-use.json');
+  const pauses = [];
+  let whole = null;
+  let repairAfter = Infinity;
+  const wait = (ms) => {
+    clock.wait(ms);
+    pauses.push(ms);
+    if (pauses.reduce((sum, pause) => sum + pause, 0) >= repairAfter) {
+      writeFileSync(file, whole);
+      repairAfter = Infinity;
+    }
+  };
+  const store = wrapStore(openStore(dir, { now: clock.now, wait }));
+  const queue = openQueue({ dir, store, now: clock.now, sleep: clock.sleep, wait, alive: () => true, watch: null });
+  const breakFor = (ms = Infinity) => {
+    whole = existsSync(file) ? readFileSync(file, 'utf8') : '[]';
+    writeFileSync(file, HALF_WRITTEN);
+    repairAfter = pauses.reduce((sum, pause) => sum + pause, 0) + ms;
+  };
+  return { clock, dir, file, pauses, queue, breakFor };
 }
 
 export const request = (holder, extra = {}) => ({ resource: 'cpu', exclusive: true, holder, agent: 'core', project: 'kit', what: `run of ${holder}`, minutes: 30, ...extra });
