@@ -7,7 +7,7 @@ import { TEST_ON_FIELD } from '../fields/test-on.mjs';
 import { issueState } from '../issues.mjs';
 import { STATUS_FIELD, readCard } from '../project.mjs';
 
-export const BATCH_SIZE = 50;
+const BATCH_SIZE = 50;
 
 const OWNER = '... on User { login } ... on Organization { login }';
 const value = (alias, field) => `${alias}: fieldValueByName(name: ${JSON.stringify(field)}) { ... on ProjectV2ItemFieldSingleSelectValue { name } }`;
