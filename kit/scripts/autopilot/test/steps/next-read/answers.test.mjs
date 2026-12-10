@@ -104,3 +104,11 @@ for (const [name, field, labels, expected] of INCOMPLETE) {
     assert.deepEqual(calls, ALONE_READ);
   });
 }
+
+test('TC-batched-next-read-08 an archived card counts with its status', async () => {
+  const { result } = await runNext({ rows: todoRows(8501, 8502), issues: open(8501, 8502), board: { 8501: 'In progress', 8502: 'Todo' }, archived: [8501] });
+
+  assert.deepEqual(listed(result.inFlight), [[8501, 'In progress']]);
+  assert.deepEqual(listed(result.todo), [[8502, 'Todo']]);
+  assert.deepEqual(result.noCard, []);
+});

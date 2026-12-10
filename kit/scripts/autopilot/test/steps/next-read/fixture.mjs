@@ -44,11 +44,12 @@ export const closeService = async () => {
   service = null;
 };
 
-/** Runs next on the roadmap; answers its result, the journal, the fake GitHub, the gh calls and the GraphQL requests. */
-export async function runNext({ rows, ...github }) {
+/** Runs next on the roadmap, with the cards of `archived` archived; answers its result, the journal, the fake GitHub, the gh calls and the GraphQL requests. */
+export async function runNext({ rows, archived = [], ...github }) {
   const journal = [];
   service = await fakeService({ journal, rows });
   const model = fakeGitHub({ journal, ...github });
+  for (const issue of archived) model.archived.add(issue);
   const fake = replaceRunner(null);
   const requests = [];
   replaceRunner((command, args, options = {}) => {
