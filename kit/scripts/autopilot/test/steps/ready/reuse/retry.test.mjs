@@ -53,6 +53,7 @@ test('TC-retry-after-green-checks-01 a refused title read after green checks ans
   liftTitleRefusal(world.github);
   const { dir } = freshQueue();
   world.forget();
+  const sentBefore = world.github.commands.length;
   const second = await world.ready();
 
   assert.deepEqual(second, { ok: true });
@@ -64,6 +65,7 @@ test('TC-retry-after-green-checks-01 a refused title read after green checks ans
   for (const gate of [`gh pr view ${PR}`, 'git merge-base --is-ancestor origin/main HEAD', TITLE_READ]) {
     assert.ok(world.github.commands.some((line) => line.startsWith(gate)), gate);
   }
+  assert.ok(world.github.commands.slice(sentBefore).filter((line) => line.startsWith(TITLE_READ)).length >= 2);
 });
 
 test('TC-retry-after-green-checks-02 a card the service refused after green checks is posted on the next ready with no check and no place', async () => {
