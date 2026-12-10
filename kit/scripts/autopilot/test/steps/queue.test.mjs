@@ -77,7 +77,7 @@ test('the rows take the statuses of their cards, and the row of a closed issue l
 test('with the board unreadable the queue goes by the rows and changes none of them', async () => {
   const rows = ROWS.map((row) => ({ ...row, status: row.issue === 7101 ? 'test' : 'todo' }));
 
-  const { result, journal } = await run({ rows, failing: ['gh project item-list'] });
+  const { result, journal } = await run({ rows, failing: ['gh api graphql'] });
 
   assert.match(result.warning, /board is not readable/);
   assert.deepEqual(issues(result.inFlight), [7101]);
