@@ -31,6 +31,8 @@ function entryOf(issue) {
   return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', card: cardOf(issue.projectItems?.nodes ?? []) };
 }
 
+const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(issue.labels?.nodes) && Array.isArray(issue.projectItems?.nodes);
+
 function readBatch(root, numbers, issues) {
   const [owner, name] = config().repository.split('/');
   const { data, failure } = graphqlPartial(root, queryOf(numbers), { owner, name });
@@ -38,11 +40,11 @@ function readBatch(root, numbers, issues) {
   if (!repository || typeof repository !== 'object') throw new Error(`gh api graphql failed: ${failure ?? 'the answer holds no repository'}`);
   numbers.forEach((number, index) => {
     const issue = repository[`i${index}`];
-    if (issue) issues.set(Number(number), entryOf(issue));
+    if (issue && (!failure || isComplete(issue))) issues.set(Number(number), entryOf(issue));
   });
 }
 
-/** Reads the rows' issues as `{issues}`, a map by number without the ones that did not resolve, or `{refusal}` when a batch is refused. */
+/** Reads the rows' issues as `{issues}`, a map by number without the ones that did not resolve or came back incomplete with an error, or `{refusal}` when a batch is refused. */
 export function readRows(root, rows) {
   const numbers = [...new Set(rows.map((row) => Number(row.issue)))];
   const issues = new Map();

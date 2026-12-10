@@ -77,3 +77,30 @@ test('TC-batched-next-read-06 an issue the batch does not resolve is read on its
   assert.equal(model.rowsReads, 1);
   assert.deepEqual(calls, ['gh api graphql --input -', 'gh issue view 8021 --json state,labels']);
 });
+
+const ALONE_READ = [
+  'gh api graphql --input -',
+  'gh issue view 8401 --json state,labels',
+  'gh api graphql -F query=@- -F owner=example-owner -F name=example-project -F number=8401',
+  'gh issue view 8401 --json body',
+  'gh api repos/{owner}/{repo}/issues/8401/dependencies/blocked_by',
+  'gh api repos/{owner}/{repo}/issues/8402/dependencies/blocked_by',
+];
+
+const INCOMPLETE = [
+  ['its cards', 'projectItems', [], { reopened: [], todo: [[8401, 'Todo'], [8402, 'Todo']] }],
+  ['its labels', 'labels', ['reopened'], { reopened: [[8401, 'Todo']], todo: [[8402, 'Todo']] }],
+];
+
+for (const [name, field, labels, expected] of INCOMPLETE) {
+  test(`TC-batched-next-read-07 an issue the failed batch answers without ${name} is read on its own, and the other row is taken from the batch`, async () => {
+    const issues = open(8401, 8402);
+    Object.assign(issues[8401], { labels, nulled: [field] });
+
+    const { result, calls } = await runNext({ rows: todoRows(8401, 8402), issues, board: { 8401: 'Todo', 8402: 'Todo' } });
+
+    assert.deepEqual({ reopened: listed(result.reopened), todo: listed(result.todo) }, expected);
+    assert.deepEqual(result.noCard, []);
+    assert.deepEqual(calls, ALONE_READ);
+  });
+}

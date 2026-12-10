@@ -52,7 +52,7 @@ export async function runNext({ rows, ...github }) {
   const fake = replaceRunner(null);
   const requests = [];
   replaceRunner((command, args, options = {}) => {
-    if (command === 'gh' && args[0] === 'api' && args[1] === 'graphql' && options.input) requests.push(JSON.parse(options.input).query);
+    if (command === 'gh' && args[0] === 'api' && args[1] === 'graphql' && args.includes('--input')) requests.push(JSON.parse(options.input).query);
     return fake(command, args, options);
   });
   const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };

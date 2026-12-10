@@ -1,4 +1,4 @@
-// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, labels, body and cards. An issue marked `missing` answers null with a NOT_FOUND error, and the call exits 1 with the data it has, as gh does.
+// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, labels, body and cards. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
 
 import { config } from '../../../config/active.mjs';
 
@@ -36,6 +36,10 @@ export function fakeRows(model, issueOf) {
       const missing = model.issues[number]?.missing === true;
       repository[`i${index}`] = missing ? null : issueAnswer(Number(number));
       if (missing) errors.push({ type: 'NOT_FOUND', path: ['repository', `i${index}`], message: `Could not resolve to an Issue with the number of ${number}.` });
+      for (const field of missing ? [] : model.issues[number]?.nulled ?? []) {
+        repository[`i${index}`][field] = null;
+        errors.push({ path: ['repository', `i${index}`, field], message: `Something went wrong while executing your query on ${field}.` });
+      }
     }
     const stdout = JSON.stringify({ data: { repository }, ...(errors.length > 0 ? { errors } : {}) });
     if (errors.length === 0) return { ok: true, status: 0, timedOut: false, stdout, stderr: '' };
