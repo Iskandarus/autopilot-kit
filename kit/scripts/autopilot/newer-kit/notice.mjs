@@ -1,5 +1,6 @@
 // Whether the installed kit is behind the newest release of its source, and the open task that moves it.
 
+import { config } from '../config/active.mjs';
 import { readLock } from '../kit/project.mjs';
 import { run } from '../shell.mjs';
 import { text } from '../service/texts.mjs';
@@ -9,9 +10,11 @@ export const updateTitle = (latest) => `Move the installed autopilot kit to ${la
 
 function openTask(root, latest) {
   try {
-    const result = run('gh', ['issue', 'list', '--state', 'open', '--search', `"${updateTitle(latest)}" in:title`, '--json', 'number,title', '--limit', '100'], { cwd: root });
+    const title = updateTitle(latest).split(' ').join('+');
+    const query = [`repo:${config().repository}`, 'is:issue', 'is:open', 'in:title', `%22${title}%22`].join('+');
+    const result = run('gh', ['api', `search/issues?q=${query}`], { cwd: root });
     if (!result.ok) return null;
-    return JSON.parse(result.stdout).find((issue) => issue.title === updateTitle(latest))?.number ?? null;
+    return JSON.parse(result.stdout).items.find((issue) => issue.title === updateTitle(latest))?.number ?? null;
   } catch {
     return null;
   }
