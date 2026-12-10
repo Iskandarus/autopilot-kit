@@ -20,7 +20,7 @@ function arrange(options) {
 
 const takeWith = (options) => steps['test-take'](arrange({ itemListRefusal: REFUSED, ...options }), ['desktop']);
 const doneWith = (options) => steps['test-done'](arrange({ itemReadRefusal: REFUSED, agents: { [ISSUE]: 'qa-desktop' }, ...options }), ['desktop', String(ISSUE), 'pass']);
-const nextWith = (options) => queue(arrange({ itemListRefusal: REFUSED, ...options }).root, [{ issue: ISSUE, title: 'Task', status: 'todo' }]).warning;
+const nextWith = (options) => queue(arrange({ rowsReadRefusal: REFUSED, ...options }).root, [{ issue: ISSUE, title: 'Task', status: 'todo' }]).warning;
 
 test('TC-rate-limit-step-05 test-take refused on the limit keeps the old text and names the spent limit with the reset', async () => {
   const result = await takeWith({ rateLimit: SPENT });

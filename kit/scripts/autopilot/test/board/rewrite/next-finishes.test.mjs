@@ -22,7 +22,7 @@ test('TC-ready-for-test-status-08 next finishes a cut with no second start, rewr
   assert.equal(lists.valuesLeft, undefined);
   assert.equal(heldGone(context, 'Status'), true);
   assert.deepEqual(github.rewrites.map((rewrite) => rewrite.field), ['Status']);
-  assert.ok(github.commands.some((line) => line.startsWith('gh project item-list')));
+  assert.ok(github.rowsReads > 0);
   assert.deepEqual(lists.inFlight.map((row) => [row.issue, row.status]), [[3, 'In test']]);
 });
 

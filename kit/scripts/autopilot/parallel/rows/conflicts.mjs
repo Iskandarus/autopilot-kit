@@ -2,6 +2,7 @@
 
 import { run } from '../../shell.mjs';
 import { issueBody } from '../issues.mjs';
+import { bodyFromRead } from './read.mjs';
 
 const SECTION = /^##\s+Files \/ modules\s*$/im;
 const NEXT_HEADING = /^##\s/m;
@@ -42,7 +43,9 @@ export function openBlockers(root, number) {
   }
 }
 
-function bodyOf(root, number) {
+function bodyOf(root, number, read) {
+  const known = bodyFromRead(read, number);
+  if (known !== null) return known;
   try {
     return issueBody(root, number);
   } catch {
@@ -52,9 +55,9 @@ function bodyOf(root, number) {
 
 const BACKLOG_SHOWN = 5;
 
-function flightOf(root, inFlight, warnings) {
+function flightOf(root, inFlight, warnings, read) {
   return inFlight.flatMap(({ issue }) => {
-    const files = filesOf(bodyOf(root, issue));
+    const files = filesOf(bodyOf(root, issue, read));
     if (files === null) warnings.push(`issue ${issue} has no Files / modules`);
     return files === null ? [] : [{ issue, files }];
   });
@@ -62,8 +65,8 @@ function flightOf(root, inFlight, warnings) {
 
 const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0;
 
-function markRow(root, row, flight, warnings) {
-  const files = filesOf(bodyOf(root, row.issue));
+function markRow(root, row, flight, warnings, read) {
+  const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
   const blockers = openBlockers(root, row.issue);
@@ -71,8 +74,7 @@ function markRow(root, row, flight, warnings) {
   else row.blockedBy = blockers;
 }
 
-
-function markBacklogRow(root, row, flight, warnings) {
+function markBacklogRow(root, row, flight, warnings, read) {
   const blockers = openBlockers(root, row.issue);
   if (blockers === null) {
     warnings.push(`dependencies of issue ${row.issue} not readable`);
@@ -80,23 +82,23 @@ function markBacklogRow(root, row, flight, warnings) {
   }
   row.blockedBy = blockers;
   if (blockers.length > 0) return false;
-  const files = filesOf(bodyOf(root, row.issue));
+  const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
   return canStart(row);
 }
 
-/** Marks the rows to take with `overlaps` and `blockedBy`, and keeps `backlog` only when no Todo row can start; returns the warnings for what could not be read. */
-export function markRows(root, lists) {
+/** Marks the rows to take with `overlaps` and `blockedBy`, and keeps `backlog` only when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
+export function markRows(root, lists, read = null) {
   const { reopened, todo, backlog, inFlight } = lists;
   const warnings = [];
-  const flight = flightOf(root, inFlight, warnings);
-  for (const row of [...reopened, ...todo]) markRow(root, row, flight, warnings);
+  const flight = flightOf(root, inFlight, warnings, read);
+  for (const row of [...reopened, ...todo]) markRow(root, row, flight, warnings, read);
   const candidates = backlog.splice(0);
   if ([...reopened, ...todo].some(canStart)) return warnings;
   for (const row of candidates) {
     if (backlog.length >= BACKLOG_SHOWN) break;
-    if (markBacklogRow(root, row, flight, warnings)) backlog.push(row);
+    if (markBacklogRow(root, row, flight, warnings, read)) backlog.push(row);
   }
   return warnings;
 }

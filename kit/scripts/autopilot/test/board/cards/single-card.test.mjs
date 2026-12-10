@@ -62,7 +62,7 @@ test('TC-pack-autopilot-steps-01 next reads the board once', async () => {
 
   await steps.next(context);
 
-  assert.equal(github.itemLists, 1);
+  assert.equal(github.rowsReads, 1);
 });
 
 test('TC-pack-autopilot-steps-02 an issue with no card reads an empty status and the step answers as before', async () => {

@@ -1,0 +1,44 @@
+// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, labels, body and cards. An issue marked `missing` answers null with a NOT_FOUND error, and the call exits 1 with the data it has, as gh does.
+
+import { config } from '../../../config/active.mjs';
+
+const ALIAS = /i(\d+): issue\(number: (\d+)\)/g;
+
+export const isRowsRead = (query) => /i0: issue\(number: \d+\)/.test(query) && query.includes('projectItems(');
+
+const named = (name) => (name ? { name } : null);
+
+export function fakeRows(model, issueOf) {
+  const onBoard = (number) => model.board.has(number) || model.agents.has(number) || model.testOn.has(number);
+
+  function ownCard(number) {
+    const { number: projectNumber, owner } = config().project;
+    return { id: `ITEM-${number}`, isArchived: model.archived.has(number), project: { number: projectNumber, owner: { login: owner } }, status: named(model.board.get(number)), agent: named(model.agents.get(number)), testOn: named(model.testOn.get(number)) };
+  }
+
+  function foreignCards(number) {
+    return (model.foreignCards[number] ?? []).map(({ project, status, owner = config().project.owner }) => ({ id: `OTHER-${number}-${project}`, isArchived: false, project: { number: project, owner: { login: owner } }, status: named(status), agent: null, testOn: null }));
+  }
+
+  function issueAnswer(number) {
+    const issue = issueOf(number);
+    const cards = [...foreignCards(number), ...(onBoard(number) ? [ownCard(number)] : [])];
+    return { state: issue.state, body: issue.body, labels: { nodes: issue.labels.map((name) => ({ name })) }, projectItems: { nodes: cards } };
+  }
+
+  return function rowsRead(input) {
+    const { query } = JSON.parse(input);
+    if (model.rowsReadRefusal) return { ok: false, status: 1, timedOut: false, stdout: '', stderr: model.rowsReadRefusal };
+    model.rowsReads += 1;
+    const repository = {};
+    const errors = [];
+    for (const [, index, number] of query.matchAll(ALIAS)) {
+      const missing = model.issues[number]?.missing === true;
+      repository[`i${index}`] = missing ? null : issueAnswer(Number(number));
+      if (missing) errors.push({ type: 'NOT_FOUND', path: ['repository', `i${index}`], message: `Could not resolve to an Issue with the number of ${number}.` });
+    }
+    const stdout = JSON.stringify({ data: { repository }, ...(errors.length > 0 ? { errors } : {}) });
+    if (errors.length === 0) return { ok: true, status: 0, timedOut: false, stdout, stderr: '' };
+    return { ok: false, status: 1, timedOut: false, stdout, stderr: `GraphQL: ${errors.map((error) => error.message).join(', ')}` };
+  };
+}

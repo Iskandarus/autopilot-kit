@@ -64,6 +64,7 @@ import { assignTestOn, testOnFlag, testOnStep } from './parallel/fields/test-on.
 import { STATUS } from './parallel/project.mjs';
 import { placeStep } from './parallel/rows/place.mjs';
 import { queue } from './parallel/rows/queue.mjs';
+import { readRows } from './parallel/rows/read.mjs';
 import { unplacedStep } from './parallel/rows/unplaced.mjs';
 import { assignAgent, assignBranchRole, moveTask, syncRows } from './parallel/tasks.mjs';
 import { roundStep } from './shift/rounds.mjs';
@@ -161,9 +162,9 @@ async function start(context) {
   return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
-function queueOrReason(root, rows) {
+function queueOrReason(root, rows, read) {
   try {
-    return { listed: queue(root, rows) };
+    return { listed: queue(root, rows, read) };
   } catch (error) {
     return { reason: `The issues of the roadmap rows are not readable: ${error.message.trim().split('\n').at(-1)}` };
   }
@@ -187,12 +188,15 @@ async function next(context) {
   const board = finishWaiting(context.root);
   const valuesLeft = board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {};
   const rows = await context.service.roadmap();
-  const testers = await testersOfNext(context, rows);
-  const { listed, reason } = queueOrReason(context.root, testers.requeued ? await context.service.roadmap() : rows);
+  const read = readRows(context.root, rows);
+  const testers = await testersOfNext(context, rows, read);
+  const current = testers.requeued ? await context.service.roadmap() : rows;
+  const currentRead = testers.requeued ? readRows(context.root, current) : read;
+  const { listed, reason } = queueOrReason(context.root, current, currentRead);
   if (!listed) return { ...owner, ok: false, reason, ...valuesLeft };
   const { changes, ...lists } = listed;
   await syncRows(context.service, changes, lists.removed);
-  const warnings = [...board.warnings, lists.warning, ...markRows(context.root, lists)].filter(Boolean);
+  const warnings = [...board.warnings, lists.warning, ...markRows(context.root, lists, currentRead)].filter(Boolean);
   return { ...lists, warning: warnings.length > 0 ? warnings.join(' ') : null, ...valuesLeft, ...testers, ...owner };
 }
 
