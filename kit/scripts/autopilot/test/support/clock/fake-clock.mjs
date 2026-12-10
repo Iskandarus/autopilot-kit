@@ -12,6 +12,11 @@ function steppedClock() {
       reject(abortError(signal));
       return;
     }
+    if (ms <= 0) {
+      sleeps.push(ms);
+      resolve();
+      return;
+    }
     const sleeper = { end: time + ms, ms, resolve };
     pending.add(sleeper);
     signal?.addEventListener('abort', () => {

@@ -115,23 +115,21 @@ test('ready refuses in order: closed, conflict, rebase, description, cases, chec
   expected.forEach((pattern, index) => assert.match(reasons[index], pattern));
 });
 
-test('ready runs the app checks and the script tests for what the branch changed, and names the failed ones with the log', async () => {
+test('ready runs the app checks for what the branch changed, and stops at the first failed one, naming it with the log', async () => {
   arrange({ pull: { files: ['app/lib/a.dart', 'scripts/x.mjs'] }, failing: ['flutter test', 'dart format'] });
 
   const result = await ready();
 
   assert.equal(result.ok, false);
-  assert.match(result.reason, /dart format, flutter test/);
+  assert.match(result.reason, /Failed on the branch head: dart format\. The output is in /);
   const log = result.reason.match(/in (.*\.log)\./)[1];
   assert.ok(log.includes('autopilot'));
-  assert.match(readFileSync(log, 'utf8'), /=> flutter test failed/);
+  assert.match(readFileSync(log, 'utf8'), /=> dart format failed/);
+  assert.doesNotMatch(readFileSync(log, 'utf8'), /=> flutter test/);
   assert.deepEqual(github.commands.filter((line) => TOOLS.test(line)), [
     'node scripts/check-repo-form.mjs',
     'flutter pub get',
     'dart format --output=none --set-exit-if-changed lib test integration_test',
-    'flutter analyze',
-    'flutter test',
-    'node --test scripts/**/*.test.mjs',
   ]);
   assert.deepEqual(service.state.cards, []);
 });
