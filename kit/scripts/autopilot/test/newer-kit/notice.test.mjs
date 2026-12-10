@@ -5,7 +5,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { replacePause, replaceRunner } from '../../shell.mjs';
 import { text } from '../../service/texts.mjs';
+import { answering, refusing } from '../gh-burst/support.mjs';
 import { CACHE, HOUR, SOURCE, listing, project, writeCache } from './support.mjs';
 
 const opened = [];
@@ -16,6 +18,7 @@ const open = async (options) => {
 };
 
 afterEach(async () => {
+  replacePause(null);
   await Promise.all(opened.splice(0).map(({ service }) => service.close()));
 });
 
@@ -176,8 +179,24 @@ test('TC-load-proof-time-bounds-05 TC-newer-kit-notice-05 real git reads the tag
 
 const TITLE = (tag) => `Move the installed autopilot kit to ${tag}`;
 
+const SEARCH_ANSWER = JSON.stringify({ total_count: 2, items: [{ number: 813, title: TITLE('v70') }, { number: 812, title: TITLE('v7') }] });
+
+async function withSearch(answers) {
+  const found = await open({ remote: { stdout: listing('v7') } });
+  const commands = [];
+  const pauses = [];
+  const previous = replaceRunner(() => null);
+  replaceRunner((command, args, options) => {
+    commands.push([command, ...args]);
+    if (command === 'gh' && args[0] === 'api' && args[1]?.startsWith('search/issues')) return answers[Math.min(commands.filter((line) => line[2]?.startsWith('search/issues')).length - 1, answers.length - 1)];
+    return previous(command, args, options);
+  });
+  replacePause((ms) => pauses.push(ms));
+  return { ...found, commands, pauses };
+}
+
 test('TC-newer-kit-notice-06 an open issue with the exact title is the task of every session', async () => {
-  const { start } = await open({ remote: { stdout: listing('v7') }, github: { issues: { 812: { state: 'OPEN', labels: [], title: TITLE('v7') } } } });
+  const { start } = await withSearch([answering(JSON.stringify({ total_count: 1, items: [{ number: 812, title: TITLE('v7') }] }))]);
 
   assert.equal((await start()).kitUpdate.task, 812);
   assert.equal((await start()).kitUpdate.task, 812);
@@ -186,7 +205,7 @@ test('TC-newer-kit-notice-06 an open issue with the exact title is the task of e
 for (const [name, issues, failing] of [
   ['no such issue', {}, []],
   ['a closed issue and an open one for another tag', { 800: { state: 'CLOSED', labels: [], title: TITLE('v7') }, 801: { state: 'OPEN', labels: [], title: TITLE('v6') } }, []],
-  ['a failing gh issue list', { 812: { state: 'OPEN', labels: [], title: TITLE('v7') } }, ['gh issue list']],
+  ['a failing REST search', { 812: { state: 'OPEN', labels: [], title: TITLE('v7') } }, ['gh api search/issues']],
 ]) {
   test(`TC-newer-kit-notice-06 task is null with ${name}`, async () => {
     const { start } = await open({ remote: { stdout: listing('v7') }, github: { issues, failing } });
@@ -194,5 +213,37 @@ for (const [name, issues, failing] of [
     const result = await start();
 
     assert.deepEqual(result.kitUpdate, { current: 'v6', latest: 'v7', task: null });
+  });
+}
+
+test('TC-rest-kit-update-search-01 the open task is found through the REST search by the exact title', async () => {
+  const { start, commands } = await withSearch([answering(SEARCH_ANSWER)]);
+
+  const result = await start();
+
+  assert.deepEqual(result.kitUpdate, { current: 'v6', latest: 'v7', task: 812 });
+  const searches = commands.filter((line) => line[1] === 'api' && line[2]?.startsWith('search/issues'));
+  assert.equal(searches.length, 1);
+  assert.equal(searches[0].length, 3);
+  const query = new URL(`https://api.example.test/${searches[0][2]}`).searchParams;
+  assert.equal(query.get('per_page'), '100');
+  assert.equal(query.get('q'), `repo:example-owner/example-project is:issue is:open in:title "${TITLE('v7')}"`);
+  assert.ok(!commands.some((line) => line.join(' ').startsWith('gh issue ')));
+});
+
+for (const [name, answers, expected] of [
+  ['a validation refusal', [refusing('gh: Validation Failed (HTTP 422)')], []],
+  ['a burst on all three tries', [refusing('API rate limit exceeded')], [60000, 120000]],
+]) {
+  test(`TC-rest-kit-update-search-02 ${name} leaves task null and start answers as without the task`, async () => {
+    const baseline = await (await open({ remote: { stdout: listing('v7') } })).start();
+    const { start, pauses } = await withSearch(answers);
+
+    const result = await start();
+
+    assert.deepEqual(result.kitUpdate, { current: 'v6', latest: 'v7', task: null });
+    assert.equal(result.ok, baseline.ok);
+    assert.deepEqual(result.warnings, baseline.warnings);
+    assert.deepEqual(pauses, expected);
   });
 }
