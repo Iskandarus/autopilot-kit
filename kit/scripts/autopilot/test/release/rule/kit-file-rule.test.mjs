@@ -2,7 +2,7 @@ import { TEMP } from '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync } from 'node:fs';
-import { posix, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { porcelain, snapshot } from '../../kit/support.mjs';
 import { KIT_FOLDER, LOCK_FILE, PROJECT_FILES, TAG, bytesOf, git, install, lockOf, releaseSource, sampleProject, sha256, sourceBlob } from '../support.mjs';
@@ -64,8 +64,6 @@ test('TC-kit-file-rule-02 the rule installs beside a team CLAUDE.md the creator 
   assert.doesNotMatch(`${result.stdout}${result.stderr}`, /which the project owns/);
   assert.equal(bytesOf(project, '.claude/CLAUDE.md').toString('utf8'), TEAM_CLAUDE);
   assert.ok(RULE in lockOf(project).files);
-  assert.equal(posix.dirname(RULE), '.claude/rules');
-  assert.equal(posix.extname(RULE), '.md');
   assert.equal(bytesOf(project, RULE).toString('utf8').split('\n')[0], '# Kit files');
 });
 
@@ -105,5 +103,15 @@ test('TC-kit-file-rule-06 with .claude/rules/ kept by the .gitignore the install
   const result = install(project, source.url);
 
   assert.equal(result.code, 0, result.stderr);
+  assert.ok(porcelain(project).includes(`?? ${RULE}`), porcelain(project).join('\n'));
+});
+
+test('TC-kit-file-rule-07 a negation that keeps the rule file itself lets the install write it untracked, not ignored', () => {
+  const project = sampleProject({ ...PROJECT_FILES, '.gitignore': `.claude/rules/*\n!${RULE}\n` });
+
+  const result = install(project, source.url);
+
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(sha256(bytesOf(project, RULE)), lockOf(project).files[RULE]);
   assert.ok(porcelain(project).includes(`?? ${RULE}`), porcelain(project).join('\n'));
 });
