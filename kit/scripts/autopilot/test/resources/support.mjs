@@ -47,7 +47,7 @@ export function breakable({ wrapStore = (store) => store } = {}) {
   return { clock, dir, file, pauses, queue, breakFor };
 }
 
-export const request =(holder, extra = {}) => ({ resource: 'cpu', exclusive: true, holder, agent: 'core', project: 'kit', what: `run of ${holder}`, minutes: 30, ...extra });
+export const request = (holder, extra = {}) => ({ resource: 'cpu', exclusive: true, holder, agent: 'core', project: 'kit', what: `run of ${holder}`, minutes: 30, ...extra });
 
 export function readState(dir) {
   const file = join(dir, 'resources-in-use.json');
