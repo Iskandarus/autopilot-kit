@@ -1,8 +1,8 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { NODE_COMMAND, SIX, SIX_COMMANDS, arrange, readJson, writeJson } from './support.mjs';
+import { NODE_COMMAND, SIX, SIX_COMMANDS, arrange, readJson, writeJson } from '../support.mjs';
 
 let world;
 

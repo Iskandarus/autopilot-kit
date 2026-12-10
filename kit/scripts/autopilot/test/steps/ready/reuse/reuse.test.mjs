@@ -1,12 +1,12 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { config, useConfig } from '../../../config/active.mjs';
-import { setMainFolderTask } from '../../../service/state.mjs';
-import { pullUrl } from '../../support/fake-github.mjs';
-import { BRANCH, C1, C2, C3, C4, ISSUE, PR, SIX, SIX_COMMANDS, T1, arrange } from './support.mjs';
+import { config, useConfig } from '../../../../config/active.mjs';
+import { setMainFolderTask } from '../../../../service/state.mjs';
+import { pullUrl } from '../../../support/fake-github.mjs';
+import { BRANCH, C1, C2, C3, C4, ISSUE, PR, SIX, SIX_COMMANDS, T1, arrange } from '../support.mjs';
 
 let world;
 

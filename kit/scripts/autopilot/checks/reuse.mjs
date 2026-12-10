@@ -17,10 +17,16 @@ function gitAnswer(args, cwd) {
 
 const treeOf = (folder, ref) => gitAnswer(['rev-parse', `${ref}^{tree}`], folder);
 
-function sameTree(folder, record, pull) {
-  if (!OBJECT_ID.test(pull.head ?? '') || gitAnswer(['status', '--porcelain'], folder) !== '') return false;
+/** The tree of `pull.head` when `folder` is clean and its HEAD holds that very tree, else null. */
+export function cleanHeadTree(folder, pull) {
+  if (!OBJECT_ID.test(pull.head ?? '') || gitAnswer(['status', '--porcelain'], folder) !== '') return null;
   const tree = treeOf(folder, 'HEAD');
-  return tree !== null && tree === record.tree && treeOf(folder, pull.head) === tree;
+  return tree !== null && treeOf(folder, pull.head) === tree ? tree : null;
+}
+
+function sameTree(folder, record, pull) {
+  const tree = cleanHeadTree(folder, pull);
+  return tree !== null && tree === record.tree;
 }
 
 function agreeingLog(folder, record) {

@@ -1,11 +1,11 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { config, useConfig } from '../../../config/active.mjs';
-import { logEvent } from '../../../run/events.mjs';
-import { BRANCH, C1, ISSUE, NODE_COMMAND, PR, SIX, SIX_COMMANDS, T1, TREES, arrange, readJson, writeJson } from './support.mjs';
+import { config, useConfig } from '../../../../config/active.mjs';
+import { logEvent } from '../../../../run/events.mjs';
+import { BRANCH, C1, ISSUE, NODE_COMMAND, PR, SIX, SIX_COMMANDS, T1, TREES, arrange, readJson, writeJson } from '../support.mjs';
 
 let world;
 
