@@ -1,6 +1,6 @@
 import '../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -27,26 +27,40 @@ test('TC-tests-clean-temp-03 the node test check fails on what its run leaves in
   assert.deepEqual(checkFolders(), []);
 });
 
-const HOLDS = `import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+const HOLDER = "setTimeout(() => { if (process.argv[2] !== 'never') require('node:fs').writeFileSync(process.argv[1], '1'); }, Number(process.argv[3])); setTimeout(() => {}, 60000);";
+
+function holds({ delayMs, boundMs, ready = delayMs !== null }) {
+  return `import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const held = join(tmpdir(), 'held');
 mkdirSync(held);
-const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore', detached: true });
+const readyFile = join(process.cwd(), 'ready');
+const child = spawn(process.execPath, ['-e', ${JSON.stringify(HOLDER)}, readyFile, ${JSON.stringify(ready ? 'ok' : 'never')}, ${JSON.stringify(String(delayMs ?? 0))}], { cwd: held, stdio: 'ignore', detached: true });
 writeFileSync('holder.pid', String(child.pid));
+const deadline = Date.now() + ${boundMs};
+while (!existsSync(readyFile) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 25));
+if (!existsSync(readyFile)) {
+  await new Promise((resolve) => { child.once('exit', resolve); child.kill(); });
+  rmSync(held, { recursive: true, force: true });
+  console.error('the holder did not start within ${boundMs} ms');
+  process.exit(1);
+}
 child.unref();
 `;
+}
 
-test('TC-machine-load-03 TC-temp-gate-test-steady-01 TC-tests-clean-temp-03 a temp folder a process still holds fails the node test check with a line in its log', { skip: process.platform !== 'win32' && 'only Windows refuses to remove a folder a process works in' }, async () => {
+test('TC-load-proof-tree-tests-05 TC-machine-load-03 TC-temp-gate-test-steady-01 TC-tests-clean-temp-03 a temp folder a process still holds fails the node test check with a line in its log', { skip: process.platform !== 'win32' && 'only Windows refuses to remove a folder a process works in' }, async () => {
   const before = checkFolders();
-  const { check, log } = nodeTestsRunning(HOLDS);
+  const { check, log } = nodeTestsRunning(holds({ delayMs: 3000, boundMs: 120000 }));
 
   const failures = runGate([check], log).failures;
 
   assert.deepEqual(failures, ['node --test']);
   const pid = Number(readFileSync(join(check.cwd, 'holder.pid'), 'utf8'));
   try {
+    assert.equal(existsSync(join(check.cwd, 'ready')), true);
     assert.match(readFileSync(log, 'utf8'), /=> node --test passed, and left in its temp folder: held, \S+autopilot-check-\S+ itself, still held \(E[A-Z]+\)\n/);
   } finally {
     if (alive(pid)) process.kill(pid);
@@ -90,4 +104,15 @@ test('TC-temp-gate-test-steady-04 a held folder that outlasts the window fails t
     child.kill();
     await releaseAndRemove(child.pid, [name]);
   }
+});
+
+test('TC-load-proof-tree-tests-06 a holder that never starts fails the node test check through the bound of its probe and leaves no folder', () => {
+  const before = checkFolders();
+  const { check, log } = nodeTestsRunning(holds({ delayMs: null, boundMs: 500 }));
+
+  const failures = runGate([check], log).failures;
+
+  assert.deepEqual(failures, ['node --test']);
+  assert.match(readFileSync(log, 'utf8'), /the holder did not start within 500 ms\n\n=> node --test failed with 1\n/);
+  assert.deepEqual(checkFolders().filter((name) => !before.includes(name)), []);
 });
