@@ -2,7 +2,7 @@
 // drops the machine's AUTOPILOT_WORKTREES_ROOT and points AUTOPILOT_RESOURCES_DIR and AUTOPILOT_HEAVY_DIR into the temp folder, so no test or child step touches the real ones.
 // Import it, or the sandbox that builds on it, before anything else in a test file that makes folders in the temp folder.
 
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -23,7 +23,7 @@ function retried(action) {
   }
 }
 
-export const TEMP = retried(() => mkdtempSync(join(tmpdir(), `kit-test-${testFile}-`)));
+export const TEMP = retried(() => mkdtempSync(join(realpathSync.native(tmpdir()), `kit-test-${testFile}-`)));
 for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = TEMP;
 delete process.env.AUTOPILOT_WORKTREES_ROOT;
 process.env.AUTOPILOT_RESOURCES_DIR = join(TEMP, 'machine-default');
