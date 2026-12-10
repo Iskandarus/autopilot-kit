@@ -3,7 +3,7 @@
 import { matchesPattern } from '../config/patterns.mjs';
 import { Refusal } from './git.mjs';
 import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
-import { LOCK_FILE, committedClean, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
+import { LOCK_FILE, committedClean, ignoredByGit, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
 
 /** A cause of a refusal that is a kit file edited or removed in the project. */
 class KitFileChanged extends String {}
@@ -22,7 +22,12 @@ function projectOwned(root, kit) {
   return problems;
 }
 
-function finish(problems, plan, { source, tag, fetched }) {
+function ignoredKitFiles(root, kit) {
+  return ignoredByGit(root, [...kit.keys()]).map(({ path, rule }) => `${path} of the kit is ignored by git in the project (${rule}): the project's .gitignore must keep it`);
+}
+
+function finish(root, problems, plan, { source, tag, fetched }) {
+  problems.push(...ignoredKitFiles(root, fetched.kit));
   if (problems.length > 0) throw new Refusal(problems);
   const files = Object.fromEntries([...fetched.kit].map(([path, entry]) => [path, entry.hash]));
   plan.writes.push({ path: LOCK_FILE, bytes: lockBytes({ source, tag, commit: fetched.commit, files }), executable: false });
@@ -64,7 +69,7 @@ export function planInstall(root, target) {
     }
   }
   seedMcp(root, plan, problems);
-  return finish(problems, plan, target);
+  return finish(root, problems, plan, target);
 }
 
 /** Why the project's kit files are not the ones the lock holds: one line per file removed or edited. */
@@ -106,5 +111,5 @@ export function planUpdate(root, target) {
       plan.report.removed.push(path);
     }
   }
-  return finish(problems, plan, target);
+  return finish(root, problems, plan, target);
 }
