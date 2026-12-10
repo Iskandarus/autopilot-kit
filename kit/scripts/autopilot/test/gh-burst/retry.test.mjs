@@ -84,6 +84,7 @@ const NOT_REPEATED = [
   ['api', '--method', 'POST', 'repos/o/r/issues/5/comments'],
   ['api', '-XPOST', 'repos/o/r/issues/5/comments'],
   ['api', 'repos/o/r/issues/5/comments', '-f', 'body=x'],
+  ['api', 'repos/o/r/issues/5/comments', '-fbody=x'],
   ['api', 'repos/o/r/issues/5/comments', '--raw-field', 'body=x'],
   ['pr', 'merge', '5', '--squash'],
   ['pr', 'review', '5', '--approve'],

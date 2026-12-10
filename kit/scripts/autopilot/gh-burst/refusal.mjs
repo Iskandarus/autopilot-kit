@@ -11,7 +11,7 @@ const REPEATABLE = {
   auth: ['status'],
 };
 const METHOD = /^(?:-X|--method)=?(.*)$/i;
-const BODY_FLAG = /^(?:-f|-F|--raw-field|--field|--input)(?:=|$)/;
+const BODY_FLAG = /^(?:-[fF]|--raw-field|--field|--input)/;
 
 /** True when the failed result is GitHub's refusal for a burst of requests or the rate limit. */
 export const isBurstRefusal = (result) => !result.ok && !result.timedOut && BURST.test(`${result.stderr}\n${result.stdout}`);
