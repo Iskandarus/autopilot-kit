@@ -1,6 +1,6 @@
 {
   "root": "kit/",
-  "files": ["scripts/autopilot/", "scripts/form/", "scripts/team-plugin/enabled-team-plugins.mjs", "scripts/check-repo-form.mjs", ".githooks/", ".claude/skills/autopilot/", ".claude/skills/analyze-autopilot/"],
+  "files": ["scripts/autopilot/", "scripts/form/", "scripts/team-plugin/enabled-team-plugins.mjs", "scripts/check-repo-form.mjs", ".githooks/", ".claude/skills/autopilot/", ".claude/skills/analyze-autopilot/", ".claude/rules/autopilot-kit.md"],
   "seeds": [".github/ISSUE_TEMPLATE/bug.md", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/task.md", ".github/pull_request_template.md", "docs/workflow/test-cases.md"],
   "exclude": ["scripts/autopilot/test/", "scripts/autopilot/live/", "scripts/form/rules/own-config.mjs", "scripts/form/rules/tree.mjs"]
 }
