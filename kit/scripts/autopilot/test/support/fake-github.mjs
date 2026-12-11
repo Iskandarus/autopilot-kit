@@ -100,7 +100,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
 
   const issue = (number) => {
     model.issues[number] ??= { state: 'OPEN', labels: [] };
-    model.issues[number].body ??= NO_CASES;
+    if (!('body' in model.issues[number])) model.issues[number].body = NO_CASES;
     return model.issues[number];
   };
 

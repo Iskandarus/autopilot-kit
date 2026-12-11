@@ -35,7 +35,7 @@ An issue without a `## Test cases` section or a `Slug:` line is not started. A s
 Then you weigh the output:
 
 1. Read each case against the issue and the code. Drop a case that tests implementation, add one that a criterion needs, make the values concrete.
-2. Write the slug, the cases, Files / modules, Suggested model and dependencies into the issue body with `gh issue edit N --body-file <file>`, in the sections of `.github/ISSUE_TEMPLATE/task.md`.
+2. Write the slug, the cases, Files / modules, Suggested model and dependencies into the issue body with `node scripts/autopilot/skill.mjs edit-body N --body-file <file>`, in the sections of `.github/ISSUE_TEMPLATE/task.md`.
 3. Set the dependencies as GitHub issue dependencies with `node scripts/autopilot/skill.mjs depend <issue> <blocking issue>`, never with `gh api` (the relay's deny list refuses it), and name them in the Dependencies section.
 4. Take the product questions of the output to the owner with `ask` before the task starts; the task waits, others go on.
 5. The branch is `<role>/<slug>`. The author is started with the model the issue suggests.
