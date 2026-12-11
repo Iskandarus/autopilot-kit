@@ -51,8 +51,6 @@ for (const example of EXAMPLES) {
     if (example.runs) assert.equal(fake.of('ecs run-task').length, example.runs);
     assert.deepEqual(fake.of('ecs stop-task').map((call) => argOf(call, '--task')), fake.startedTasks());
     const removed = fake.of('s3 rm').map((call) => call.args[2]);
-    const uploaded = fake.of('s3 cp').filter((call) => call.answer.ok).map((call) => call.args[3]);
-    assert.ok(uploaded.every((key) => removed.includes(key)), `${uploaded} not all in ${removed}`);
     assert.deepEqual(removed, fake.of('s3 cp').map((call) => call.args[3]));
     assert.deepEqual(tempLeft(), []);
   });
