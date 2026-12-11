@@ -48,4 +48,4 @@ The plan does not change for such a shim: the arguments stay `/d /s /c` and the 
 
 cmd's `/v:off` on the outer line turns delayed expansion off for the line the plan starts. It would protect the registry case above, and it would not protect a shim's own `setlocal enabledelayedexpansion` or the doubling of a `call` forward. It would also change the arguments the plan passes to `cmd.exe`, so the test `TC-spawn-without-shell-02` would change with it.
 
-The start plan today has no `/v:off`. The owner has not yet decided whether it joins the shim's command line; until then the plan stays as described on this page.
+The start plan has no `/v:off`: the arguments to `cmd.exe` stay `/d /s /c`, and delayed expansion set in the registry stays a known limit of a shim's arguments.
