@@ -171,14 +171,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     return json(open.map(([number, issue]) => ({ number: Number(number), title: issue.title })));
   }
 
-  function prList(args) {
-    const branch = args[args.indexOf('--head') + 1];
-    const open = Object.entries(model.pulls).filter(([, pull]) => pull.branch === branch && (pull.state ?? 'OPEN') === 'OPEN');
-    return json(open.slice(0, 1).map(([number]) => ({ number: Number(number), url: pullUrl(number) })));
-  }
-
   function prCommand(args) {
-    if (args[1] === 'list') return prList(args);
     const [, , number, , fields] = args;
     const pull = model.pulls[number];
     if (!pull) return refused(`pr view ${number}`);
