@@ -71,18 +71,18 @@ test('TC-batched-next-read-06 an issue the batch does not resolve is read on its
   fixture.rows.push({ issue: 8021, title: 'Task 8021', status: 'todo' });
   fixture.issues[8021] = { state: 'OPEN', labels: [], missing: true };
 
-  const { result, calls, model } = await runNext({ ...fixture, failing: ['gh issue view 8021'] });
+  const { result, calls, model } = await runNext({ ...fixture, failing: ['gh api repos/{owner}/{repo}/issues/8021'] });
 
-  assert.deepEqual(result, { ...EVENTS, ok: false, reason: 'The issues of the roadmap rows are not readable: refused by the test: gh issue view 8021 --json state,labels' });
+  assert.deepEqual(result, { ...EVENTS, ok: false, reason: 'The issues of the roadmap rows are not readable: refused by the test: gh api repos/{owner}/{repo}/issues/8021' });
   assert.equal(model.rowsReads, 1);
-  assert.deepEqual(calls, ['gh api graphql --input -', 'gh issue view 8021 --json state,labels']);
+  assert.deepEqual(calls, ['gh api graphql --input -', 'gh api repos/{owner}/{repo}/issues/8021']);
 });
 
 const ALONE_READ = [
   'gh api graphql --input -',
-  'gh issue view 8401 --json state,labels',
+  'gh api repos/{owner}/{repo}/issues/8401',
   'gh api graphql -F query=@- -F owner=example-owner -F name=example-project -F number=8401',
-  'gh issue view 8401 --json body',
+  'gh api repos/{owner}/{repo}/issues/8401',
   'gh api repos/{owner}/{repo}/issues/8401/dependencies/blocked_by',
   'gh api repos/{owner}/{repo}/issues/8402/dependencies/blocked_by',
 ];

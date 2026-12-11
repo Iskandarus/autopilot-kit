@@ -1,33 +1,39 @@
 // The GitHub side of a task: its issue, the comments and labels on it, and the pull request that closes it.
 
 import { createHash } from 'node:crypto';
-import { gh, run } from '../shell.mjs';
+import { isNotFound, issuePath, restPages, restRead, restSend, restWrite } from '../gh-rest/rest.mjs';
+import { gh } from '../shell.mjs';
 
 export const HOLD_LABEL = 'on-hold';
 export const REOPENED_LABEL = 'reopened';
 
-export function issueView(root, number) {
-  return JSON.parse(gh(['issue', 'view', String(number), '--json', 'url,title'], root));
+/** The issue as `{url, title, open, labels, body}` from one REST read. */
+export function issueRead(root, number) {
+  const data = restRead(root, issuePath(number));
+  return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '' };
 }
 
-export function issueBody(root, number) {
-  return JSON.parse(gh(['issue', 'view', String(number), '--json', 'body'], root)).body ?? '';
+export function issueView(root, number) {
+  const { url, title } = issueRead(root, number);
+  return { url, title };
 }
+
+export const issueBody = (root, number) => issueRead(root, number).body;
 
 export function issueState(root, number) {
-  const data = JSON.parse(gh(['issue', 'view', String(number), '--json', 'state,labels'], root));
-  return { open: data.state === 'OPEN', labels: data.labels.map((label) => label.name) };
+  const { open, labels } = issueRead(root, number);
+  return { open, labels };
 }
 
 export function comment(root, number, text) {
-  gh(['issue', 'comment', String(number), '--body-file', '-'], root, text);
+  restWrite(root, 'POST', issuePath(number, '/comments'), { body: text });
 }
 
 /** Posts the comment unless the issue already carries one with the same hidden `mark`, so a retry never repeats it. */
 export function commentOnce(root, number, text, mark) {
   const marker = `<!-- autopilot ${mark} -->`;
-  const { comments } = JSON.parse(gh(['issue', 'view', String(number), '--json', 'comments'], root));
-  if (comments.some((existing) => existing.body.includes(marker))) return false;
+  const comments = restPages(root, issuePath(number, '/comments'));
+  if (comments.some((existing) => (existing.body ?? '').includes(marker))) return false;
   comment(root, number, `${text}\n\n${marker}`);
   return true;
 }
@@ -38,13 +44,14 @@ export function questionMark(question) {
 
 export function addLabel(root, number, label) {
   if (label === REOPENED_LABEL) {
-    run('gh', ['label', 'create', REOPENED_LABEL, '--color', 'D93F0B', '--description', 'Sent back to its author'], { cwd: root });
+    restSend(root, 'POST', 'repos/{owner}/{repo}/labels', { name: REOPENED_LABEL, color: 'D93F0B', description: 'Sent back to its author' });
   }
-  return run('gh', ['issue', 'edit', String(number), '--add-label', label], { cwd: root }).ok;
+  return restSend(root, 'POST', issuePath(number, '/labels'), { labels: [label] }).ok;
 }
 
 export function removeLabel(root, number, label) {
-  return run('gh', ['issue', 'edit', String(number), '--remove-label', label], { cwd: root }).ok;
+  const result = restSend(root, 'DELETE', issuePath(number, `/labels/${encodeURIComponent(label)}`));
+  return result.ok || isNotFound(result);
 }
 
 export function closingPullRequest(root, pr) {

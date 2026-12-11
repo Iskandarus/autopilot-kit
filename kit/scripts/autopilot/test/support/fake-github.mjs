@@ -1,5 +1,6 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
 // With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system, under the cut of its caller or, when realLsRemote is a number, under that many ms.
+// The REST calls are answered by ./rest/dispatch.mjs, with restFailures as it says, and kept with their stdin in restCalls.
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
@@ -14,21 +15,17 @@ import { STATUS } from '../../parallel/project.mjs';
 import { LIMIT_OUT, fakeBoard } from './board/fake-board.mjs';
 import { fakeRows, isRowsRead } from './board/fake-rows.mjs';
 import { NORMAL } from './rate-limit.mjs';
+import { ISSUE_ID_BASE, issueUrl, json, ok, pullUrl } from './rest/answers.mjs';
+import { fakeRest } from './rest/dispatch.mjs';
 
-const ok = (stdout = '') => ({ ok: true, status: 0, timedOut: false, stdout, stderr: '' });
-const json = (value) => ok(JSON.stringify(value));
+export { issueUrl, pullUrl };
+
 const refused = (line) => ({ ok: false, status: 1, timedOut: false, stdout: '', stderr: `refused by the test: ${line}` });
 const outOfTime = () => ({ ok: false, status: null, timedOut: true, stdout: '', stderr: '' });
 
-const MARKER = /\n\n<!-- autopilot [^>]* -->$/;
-const ISSUE_ID_BASE = 900000;
-
 const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a fake issue)\n';
 
-export const issueUrl = (number) => `https://github.com/owner/repo/issues/${number}`;
-export const pullUrl = (number) => `https://github.com/owner/repo/pull/${number}`;
-
-export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, rowsReadRefusal = null, foreignCards = {}, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
+export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, rowsReadRefusal = null, restFailures = {}, foreignCards = {}, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
   const model = {
     issues,
     board: new Map(Object.entries(board).map(([number, status]) => [Number(number), status])),
@@ -71,6 +68,9 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     itemReadRefusal,
     rowsReadRefusal,
     rowsReads: 0,
+    restFailures,
+    restCalls: [],
+    restRefusal: null,
     rateLimit: { remaining: 5000, resetAt: '2026-11-05T12:00:00Z' },
     writeLog: [],
     lagging: { status: null, agent: null, testOn: null },
@@ -164,35 +164,11 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
 
   const fields = fakeBoard(model, journal);
   const rowsRead = fakeRows(model, issue);
+  const rest = fakeRest({ model, journal, issue });
 
   function issueList() {
     const open = Object.entries(model.issues).filter(([, issue]) => issue.state === 'OPEN' && issue.title);
     return json(open.map(([number, issue]) => ({ number: Number(number), title: issue.title })));
-  }
-
-  function issueCommand([verb, number, ...rest], input) {
-    if (verb === 'list') return issueList();
-    const target = issue(Number(number));
-    if (verb === 'view') {
-      const fields = rest[1];
-      if (fields === 'body') return json({ body: target.body });
-      if (fields === 'url,title') return json({ url: issueUrl(number), title: target.title ?? `Task ${number}` });
-      if (fields === 'state,labels') return json({ state: target.state, labels: target.labels.map((name) => ({ name })) });
-      const comments = model.comments.filter((posted) => posted.issue === Number(number)).map(({ body }) => ({ body }));
-      return json({ url: issueUrl(number), comments });
-    }
-    if (verb === 'comment') {
-      model.comments.push({ issue: Number(number), body: input, text: input.replace(MARKER, '') });
-      journal.push(`comment ${number}`);
-      return ok('');
-    }
-    if (verb === 'edit') {
-      const [flag, label] = rest;
-      target.labels = flag === '--add-label' ? [...new Set([...target.labels, label])] : target.labels.filter((name) => name !== label);
-      journal.push(`label ${number} ${flag === '--add-label' ? '+' : '-'}${label}`);
-      return ok('');
-    }
-    return refused(`issue ${verb}`);
   }
 
   function prList(args) {
@@ -234,8 +210,6 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     const post = args[0] === '--method' && args[1] === 'POST';
     const path = post ? args[2] : args[0];
     if (post && path === 'repos/{owner}/{repo}/pulls') return createPull(input);
-    const issue = path.match(/issues\/(\d+)$/);
-    if (issue && args.at(-1) === '.id') return ok(String(ISSUE_ID_BASE + Number(issue[1])));
     const found = path.match(/issues\/(\d+)\/dependencies\/blocked_by$/);
     if (!found) return refused(`api ${args.join(' ')}`);
     if (!post) return json((model.blockers[found[1]] ?? []).map(([number, state]) => ({ number, state })));
@@ -246,15 +220,15 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
   }
 
   function gh(args, input) {
-    if (args[0] === 'issue') return model.limitOut ? refused(LIMIT_OUT) : issueCommand(args.slice(1), input);
+    if (args[0] === 'issue' && args[1] === 'list') return model.limitOut ? refused(LIMIT_OUT) : issueList();
     if (args[0] === 'project') return fields.project(args.slice(1));
     if (args[0] === 'pr') return prCommand(args);
     if (args[0] === 'api' && args.includes('query=@-')) return fields.card(Number(args.at(-1).replace('number=', '')));
     if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isRowsRead(input)) return rowsRead(input);
     if (args[0] === 'api' && args[1] === 'graphql') return fields.graphql(input);
-    if (args[0] === 'api') return apiCommand(args.slice(1), input);
+    if (args[0] === 'api') return rest(args, input) ?? apiCommand(args.slice(1), input);
     if (args[0] === 'repo' && args[1] === 'view') return json({ owner: { login: 'owner' }, name: 'repo' });
-    if (args[0] === 'auth' || args[0] === 'label') return ok('');
+    if (args[0] === 'auth') return ok('');
     return refused(args.join(' '));
   }
 

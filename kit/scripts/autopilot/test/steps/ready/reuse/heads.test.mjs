@@ -1,11 +1,9 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { C1, C2, C4, HOLDER, ISSUE, PR, SIX_COMMANDS, T1, arrange } from '../support.mjs';
+import { C1, C2, C4, HOLDER, PR, SIX_COMMANDS, T1, arrange, liftTitleRefusal, refuseTitleRead } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
-
-const TITLE_READ = `gh issue view ${ISSUE} --json url,title`;
 
 let world;
 
@@ -23,9 +21,9 @@ function steadyHead(head) {
 
 /** Runs a ready whose title read is refused, then lifts the refusal and forgets its commands; answers that ready. */
 async function refusedTitleRead() {
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
   const answer = await world.ready();
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   world.forget();
   return answer;
 }

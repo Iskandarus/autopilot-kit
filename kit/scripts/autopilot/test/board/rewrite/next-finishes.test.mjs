@@ -6,6 +6,7 @@ import { steps } from '../../../skill.mjs';
 import { OLD_AGENTS, STATUSES, apiBack, arrange, closeService, heldGone } from './arrange.mjs';
 
 const ROW_IN_TEST = [{ issue: 3, title: 'In test', status: 'test' }];
+const REST_LIMIT = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)';
 
 afterEach(() => closeService());
 
@@ -30,6 +31,7 @@ test('TC-ready-for-test-status-08 next during a cut that also refuses the issues
   const { github, context } = await arrange('Status', { rows: ROW_IN_TEST });
   github.refuseRestoresFrom = 1;
   await steps.start(context);
+  github.restRefusal = REST_LIMIT;
 
   const lists = await steps.next(context);
 
@@ -45,6 +47,7 @@ test('TC-ready-for-test-status-08 next during a cut still hands over the owner n
   const { github, service, context } = await arrange('Status', { rows: ROW_IN_TEST });
   github.refuseRestoresFrom = 1;
   await steps.start(context);
+  github.restRefusal = REST_LIMIT;
   service.addEvent('note', { data: { text: 'go on' } });
 
   const lists = await steps.next(context);
@@ -56,6 +59,7 @@ test('TC-ready-for-test-status-08 next during a cut still hands over the owner n
 test('TC-ready-for-test-status-08 next whose issue reads fail with no values waiting answers ok false with no valuesLeft', async () => {
   const { github, context } = await arrange('Status', { rows: ROW_IN_TEST });
   github.limitOut = true;
+  github.restRefusal = REST_LIMIT;
 
   const lists = await steps.next(context);
 

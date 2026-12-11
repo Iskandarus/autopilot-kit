@@ -18,7 +18,7 @@ test('TC-batched-next-read-02 next over 20 rows makes 7 gh calls: one batched qu
   assert.equal(calls.length, 7);
   assert.deepEqual(calls, ['gh api graphql --input -', ...BLOCKERS_READ([8009, 8001, 8002, 8003, 8004, 8005])]);
   assert.deepEqual(requests.map(aliasedIssues), [range(8001, 8020)]);
-  assert.equal(calls.some((line) => line.startsWith('gh project item-list') || line.startsWith('gh issue view')), false);
+  assert.equal(calls.some((line) => line.startsWith('gh project item-list') || /^gh api repos\/\{owner\}\/\{repo\}\/issues\/\d+$/.test(line)), false);
 });
 
 test('TC-batched-next-read-03 a roadmap of 51 rows is read in two batches of 50 and 1, and its last row is seen', async () => {
@@ -56,10 +56,10 @@ test('TC-batched-next-read-05 a refused batch with the issues readable goes by t
 });
 
 test('TC-batched-next-read-05 a refused batch with the issues refused too answers ok false with the old reason', async () => {
-  const { result } = await runNext({ ...f20(), rowsReadRefusal: REFUSAL, failing: ['gh issue view'] });
+  const { result } = await runNext({ ...f20(), rowsReadRefusal: REFUSAL, failing: ['gh api repos/{owner}/{repo}/issues/'] });
 
   assert.equal(result.ok, false);
-  assert.equal(result.reason, 'The issues of the roadmap rows are not readable: refused by the test: gh issue view 8001 --json state,labels');
+  assert.equal(result.reason, 'The issues of the roadmap rows are not readable: refused by the test: gh api repos/{owner}/{repo}/issues/8001');
 });
 
 test('TC-batched-next-read-05 a refused batch with the GraphQL limit spent names the reset in the warning', async () => {

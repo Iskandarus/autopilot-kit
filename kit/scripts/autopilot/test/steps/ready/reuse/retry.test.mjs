@@ -5,11 +5,10 @@ import { config, useConfig } from '../../../../config/active.mjs';
 import { STATUS } from '../../../../parallel/project.mjs';
 import { clearPostedOf } from '../../../../service/state.mjs';
 import { issueUrl } from '../../../support/fake-github.mjs';
-import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, T2, T3, arrange, ownLines, testQueue } from '../support.mjs';
+import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, TITLE_READ, T2, T3, arrange, liftTitleRefusal, ownLines, refuseTitleRead, testQueue } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
-const TITLE_READ = `gh issue view ${ISSUE} --json url,title`;
 const CARD = { issue: ISSUE, pr: PR, title: 'Gates', summary: 'Adds gates.', url: issueUrl(ISSUE) };
 const MAIN_REFUSAL = 'The branch head does not contain the current origin/main: rebase on origin/main and push, then call ready again.';
 
@@ -28,9 +27,9 @@ function freshQueue() {
 async function retriedOnTitleRead(options) {
   world = await arrange(options);
   freshQueue();
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
   const first = await world.ready();
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   world.forget();
   return first;
 }
@@ -38,7 +37,7 @@ async function retriedOnTitleRead(options) {
 test('TC-retry-after-green-checks-01 a refused title read after green checks answers retry, and the next ready on the same head posts the card with no check and no place', async () => {
   world = await arrange();
   freshQueue();
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
 
   const first = await world.ready();
 
@@ -51,9 +50,10 @@ test('TC-retry-after-green-checks-01 a refused title read after green checks ans
   assert.equal(world.github.board.get(ISSUE), STATUS.progress);
   assert.deepEqual(world.events('ready'), []);
 
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   const { dir } = freshQueue();
   world.forget();
+  const sentBefore = world.github.commands.length;
   const second = await world.ready();
 
   assert.deepEqual(second, { ok: true });
@@ -62,9 +62,10 @@ test('TC-retry-after-green-checks-01 a refused title read after green checks ans
   assert.deepEqual(world.service.state.cards, [CARD]);
   assert.equal(world.github.board.get(ISSUE), STATUS.owner);
   assert.equal(world.events('ready').length, 1);
-  for (const gate of [`gh pr view ${PR}`, 'git merge-base --is-ancestor origin/main HEAD', `gh issue view ${ISSUE} --json body`]) {
+  for (const gate of [`gh pr view ${PR}`, 'git merge-base --is-ancestor origin/main HEAD', TITLE_READ]) {
     assert.ok(world.github.commands.some((line) => line.startsWith(gate)), gate);
   }
+  assert.ok(world.github.commands.slice(sentBefore).filter((line) => line.startsWith(TITLE_READ)).length >= 2);
 });
 
 test('TC-retry-after-green-checks-02 a card the service refused after green checks is posted on the next ready with no check and no place', async () => {
@@ -95,12 +96,12 @@ test('TC-retry-after-green-checks-03 a ready that reused a green record and fail
   const checked = await world.checks();
   assert.equal(checked.ok, true, checked.reason);
   world.forget();
-  world.github.failing.add(TITLE_READ);
+  refuseTitleRead(world.github);
 
   const first = await world.ready();
 
   assert.equal(first.retry, true, first.reason);
-  world.github.failing.delete(TITLE_READ);
+  liftTitleRefusal(world.github);
   const second = await world.ready();
 
   const reused = SIX.map((name) => ({ name, commit: C1, log: checked.checks[0].log }));

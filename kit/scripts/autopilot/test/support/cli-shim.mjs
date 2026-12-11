@@ -14,6 +14,10 @@ if (process.env.FAKE_GH_LOG) appendFileSync(process.env.FAKE_GH_LOG, process.arg
 if (first === 'api' && second === 'rate_limit') {
   if (process.env.FAKE_RATE_LIMIT === undefined) process.exit(1);
   console.log(process.env.FAKE_RATE_LIMIT);
+} else if (first === 'api' && process.argv.some((arg) => /\\/issues\\/\\d+\\/comments$/.test(arg))) {
+  console.log('[]');
+} else if (first === 'api' && /\\/issues\\/\\d+$/.test(second)) {
+  console.log(JSON.stringify({ html_url: 'https://github.com/owner/repo/issues/1', title: 'Task', state: 'open', labels: [], body: '' }));
 } else {
   console.log(JSON.stringify({ url: 'https://github.com/owner/repo/issues/1', title: 'Task', comments: [], state: 'OPEN', labels: [], body: '' }));
 }
