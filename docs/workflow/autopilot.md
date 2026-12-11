@@ -54,4 +54,4 @@ A task goes to the owner only when every case passes, every criterion has eviden
 
 ## The run journal and the relay
 
-The Lead's memory across sessions is the run journal ([autopilot/run-journal.md](autopilot/run-journal.md)). Long runs go through the relay, which starts one session after another ([autopilot/relay.md](autopilot/relay.md)). The testers' shared rules are in [autopilot/testers.md](autopilot/testers.md).
+The Lead's memory across sessions is the run journal ([autopilot/run-journal.md](autopilot/run-journal.md)). Long runs go through the relay, which starts one session after another ([autopilot/relay.md](autopilot/relay.md)). The testers' shared rules are in [autopilot/testers.md](autopilot/testers.md). How the kit starts a command on Windows, and what cmd cannot keep intact, is in [autopilot/windows-start.md](autopilot/windows-start.md).
