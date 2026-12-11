@@ -33,6 +33,9 @@
 //   node scripts/autopilot/skill.mjs cleanup <session id>
 //   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
 //   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
+//   node scripts/autopilot/skill.mjs issue <issue>
+//   node scripts/autopilot/skill.mjs comment <issue> --body-file <file>
+//   node scripts/autopilot/skill.mjs edit-body <issue> --body-file <file>
 //   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
 //   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
 //   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
@@ -52,6 +55,8 @@ import { lowerPriority } from './process-tree/priority.mjs';
 import { pushStep } from './push/step.mjs';
 import { markRows } from './parallel/rows/conflicts.mjs';
 import { commentOnce, setDependency } from './parallel/issues.mjs';
+import { issueStep } from './issues/read.mjs';
+import { commentStep, editBodyStep } from './issues/write.mjs';
 import { hideCommentStep } from './parallel/links/hide-comment.mjs';
 import { subissueStep } from './parallel/links/subissue.mjs';
 import { rateLimitStep } from './parallel/graphql-limit/read.mjs';
@@ -293,6 +298,9 @@ export const steps = {
   cleanup: async (context, args) => cleanupStep(context, args),
   depend,
   subissue: async (context, args) => subissueStep(context, args),
+  issue: async (context, args) => issueStep(context, args),
+  comment: async (context, args) => commentStep(context, args),
+  'edit-body': async (context, args) => editBodyStep(context, args),
   'hide-comment': async (context, args) => hideCommentStep(context, args),
   settled: async (context, args) => settledStep(context, args),
   continue: async (context, args) => continueStep(context, args),
