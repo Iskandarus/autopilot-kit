@@ -6,7 +6,7 @@ import { gh } from '../shell.mjs';
 
 const PULLS = 'repos/{owner}/{repo}/pulls';
 
-/** The open pull request of `branch`, listed with a head qualified by the repository's owner, since GitHub ignores a bare branch and lists every open one. */
+/** The open pull request of `branch`, listed by a head qualified with the repository's owner. */
 export function openPull(worktree, branch) {
   const owner = config().repository.split('/')[0];
   const found = restRead(worktree, PULLS, { head: `${owner}:${branch}`, state: 'open', per_page: 1 });
