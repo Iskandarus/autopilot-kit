@@ -93,9 +93,9 @@ async function runs(job, open, clock) {
   job.definition = definition.arn;
   const file = await archive(job, open.temp);
   if (clock.signal.aborted) throw new Stopped();
+  job.uploadStarted = true;
   const uploaded = await open.aws(['s3', 'cp', file, job.object, '--only-show-errors'], { timeoutMs: UPLOAD_MS });
   if (!uploaded.ok) return refused(uploaded.reason);
-  job.uploaded = true;
   for (const capacity of [SPOT, ON_DEMAND]) {
     const attempt = await oneRun(job, open, capacity, clock);
     if (attempt.outcome) return attempt.outcome;
@@ -117,7 +117,7 @@ async function cleanUp(job, open, outcome) {
     task.stopSent = true;
     if (!await stopTask(aws, job.remote.cluster, task.arn, 'The autopilot stopped the check before its end.')) job.taskLeft.push(task.arn);
   }
-  if (job.uploaded) {
+  if (job.uploadStarted) {
     const removed = await aws(['s3', 'rm', job.object, '--only-show-errors']);
     if (!removed.ok) write(`(the upload could not be removed: ${removed.reason})\n`);
   }
@@ -125,7 +125,7 @@ async function cleanUp(job, open, outcome) {
 
 /** Runs `job` and answers its outcome `{ result, exitCode, reason? }` with the tasks it left; stops, removes and cleans whatever the end. */
 export async function runJob(job, clock) {
-  Object.assign(job, { tasks: [], taskLeft: [], capacity: null, uploaded: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
+  Object.assign(job, { tasks: [], taskLeft: [], capacity: null, uploadStarted: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);
   let outcome = refused('The run ended before its outcome.');
   try {
