@@ -54,6 +54,24 @@ const DEFAULTS = {
   'logs get-log-events': [logPage(['collected 12 items'], 'f/2'), logPage(['12 passed in 3.41s'], 'f/3'), logPage([], 'f/3')],
 };
 
+const TASK_ADDED = {
+  volumes: [],
+  placementConstraints: [],
+  compatibilities: ['EC2', 'FARGATE'],
+  requiresAttributes: [{ name: 'com.amazonaws.ecs.capability.logging-driver.awslogs' }, { name: 'ecs.capability.task-eni' }],
+  registeredAt: '2026-12-11T12:00:00.000000+00:00',
+  registeredBy: 'arn:aws:iam::123456789012:user/autopilot-runner',
+};
+const CONTAINER_ADDED = { cpu: 0, portMappings: [], environment: [], mountPoints: [], volumesFrom: [], systemControls: [] };
+
+/** The latest registered definition as describe-task-definition answers it, with the fields AWS adds and `task` and `container` fields set by hand. */
+export function described(fake, { task = {}, container = {} } = {}) {
+  const last = fake.registered.at(-1);
+  if (!last) return failed(254, UNDESCRIBED);
+  const containerDefinitions = last.containerDefinitions.map((own) => ({ ...CONTAINER_ADDED, ...own, ...container }));
+  return json({ taskDefinition: { ...TASK_ADDED, ...last, ...task, containerDefinitions, taskDefinitionArn: definitionArn(fake.registered.length), revision: fake.registered.length, status: 'ACTIVE' } });
+}
+
 const opOf = (args) => `${args[0]} ${args[1]}`;
 
 function parametersOf(args) {
@@ -67,11 +85,7 @@ function builtIn(call, fake) {
     return answered();
   }
   if (op === 's3 presign') return answered(`${presignOf(args[2].replace(/^s3:\/\/[^/]+\//, ''))}\n`);
-  if (op === 'ecs describe-task-definition') {
-    const last = fake.registered.at(-1);
-    if (!last) return failed(254, UNDESCRIBED);
-    return json({ taskDefinition: { ...last, containerDefinitions: last.containerDefinitions.map((container) => ({ cpu: 0, portMappings: [], environment: [], mountPoints: [], ...container })), taskDefinitionArn: definitionArn(fake.registered.length), revision: fake.registered.length, status: 'ACTIVE' } });
-  }
+  if (op === 'ecs describe-task-definition') return described(fake);
   if (op === 'ecs register-task-definition') {
     fake.registered.push(call.parameters[0]);
     return json({ taskDefinition: { ...call.parameters[0], taskDefinitionArn: definitionArn(fake.registered.length), revision: fake.registered.length } });

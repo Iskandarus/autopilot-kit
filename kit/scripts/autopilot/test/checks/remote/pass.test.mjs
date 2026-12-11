@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { KEY_ID, REMOTE, SIGNATURE, definitionArn, fakeAws, presignOf, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, tempLeft, twoCommits, untar } from './support.mjs';
+import { KEY_ID, REMOTE, SIGNATURE, definitionArn, described, fakeAws, presignOf, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, tempLeft, twoCommits, untar } from './support.mjs';
 
 let previous = null;
 
@@ -99,6 +99,28 @@ test('TC-remote-check-03 a second run reuses the task definition and a changed m
   assert.equal(fake.registered[1].memory, '16384');
   assert.deepEqual(tempLeft(), []);
 });
+
+const BY_HAND = [
+  ['a task role', { task: { taskRoleArn: 'arn:aws:iam::123456789012:role/autopilot-admin' } }],
+  ['an entry point', { container: { entryPoint: ['sh', '-c'] } }],
+  ['an environment', { container: { environment: [{ name: 'TOKEN', value: 'x' }] } }],
+  ['secrets', { container: { secrets: [{ name: 'TOKEN', valueFrom: 'arn:aws:ssm:us-east-1:123456789012:parameter/token' }] } }],
+  ['a volume', { task: { volumes: [{ name: 'host' }] } }],
+];
+
+for (const [name, byHand] of BY_HAND) {
+  test(`a latest revision with ${name} added by hand is not reused and a new one is registered`, async () => {
+    use();
+    const { root, a } = twoCommits();
+    const fake = fakeAws({ script: { 'ecs describe-tasks': [stoppedTask()], 'ecs describe-task-definition': (call, aws) => described(aws, byHand) } });
+    await runStep(['pytest -q', a], { root });
+    await runStep(['pytest -q', a], { root });
+    assert.equal(fake.of('ecs register-task-definition').length, 2);
+    assert.deepEqual(fake.registered[1], fake.registered[0]);
+    const second = fake.of('ecs run-task')[1].args;
+    assert.equal(second[second.indexOf('--task-definition') + 1], definitionArn(2));
+  });
+}
 
 test('TC-remote-check-03 an exit of 1 answers fail with the exit code in the log', async () => {
   use();
