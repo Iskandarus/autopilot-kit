@@ -3,7 +3,7 @@
 
 import { spawn } from 'node:child_process';
 import { endTree, findHolders, writeCheckFile } from './end.mjs';
-import { findExecutable } from './executable.mjs';
+import { startPlan } from './start.mjs';
 
 const onWindows = process.platform === 'win32';
 
@@ -62,15 +62,8 @@ let timedOut = false;
 let durationMs = null;
 let finished = false;
 let timer = null;
-
-const program = onWindows ? findExecutable(command, { args }) : null;
-const launched = Date.now();
-child = spawn(program ?? command, args, { shell: onWindows && !program, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-const started = Date.now();
-if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
-if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
-
-for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
+let launched = null;
+let started = null;
 
 function finish(status, note, heldOpen) {
   if (finished) return;
@@ -107,13 +100,29 @@ function heldOpen(status) {
   stopReading(status, `the output was still held open after the check exited, by a process it started; reading stopped ${settleMs} ms after the exit${unlisted}`, { root: child.pid, holders });
 }
 
-child.on('error', (error) => finish(null, error.message));
-child.on('exit', (code) => {
-  exited = true;
-  if (pidFile) writeCheckFile(pidFile, { pid: child.pid, ended: true });
-  if (timedOut) return;
-  clearTimeout(timer);
-  durationMs = Date.now() - started;
-  setTimeout(() => heldOpen(code), settleMs);
-});
-child.on('close', (code) => finish(timedOut ? null : code));
+function startCheck(plan) {
+  launched = Date.now();
+  child = spawn(plan.file, plan.args, { ...plan.options, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  started = Date.now();
+  if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
+  if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
+  for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
+  child.on('error', (error) => finish(null, error.message));
+  child.on('exit', (code) => {
+    exited = true;
+    if (pidFile) writeCheckFile(pidFile, { pid: child.pid, ended: true });
+    if (timedOut) return;
+    clearTimeout(timer);
+    durationMs = Date.now() - started;
+    setTimeout(() => heldOpen(code), settleMs);
+  });
+  child.on('close', (code) => finish(timedOut ? null : code));
+}
+
+const plan = startPlan(command, args);
+if (plan.refused) {
+  started = Date.now();
+  finish(null, plan.refused);
+} else {
+  startCheck(plan);
+}

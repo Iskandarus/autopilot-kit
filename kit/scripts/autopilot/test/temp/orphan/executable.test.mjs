@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { findExecutable } from '../../../process-tree/executable.mjs';
+import { startPlan } from '../../../process-tree/start.mjs';
 
 function inFolder(body) {
   const folder = mkdtempSync(join(tmpdir(), 'executable-'));
@@ -66,14 +67,14 @@ test('findExecutable looks in the working folder before PATH', () => {
   });
 });
 
-test('findExecutable leaves an argument cmd would read differently to the shell', () => {
+test('an argument cmd would read differently still starts the exe directly with no shell', () => {
   inFolder((folder) => {
     touch(folder, 'tool.exe');
     const env = { PATH: '' };
 
-    assert.equal(findExecutable('tool', { args: ['plain', '--flag=1'], env, cwd: folder }), join(folder, 'tool.exe'));
-    for (const arg of ['with space', 'a&b', 'a|b', 'a<b', 'a>b', 'a^b', '%PATH%', 'say "hi"', '']) {
-      assert.equal(findExecutable('tool', { args: [arg], env, cwd: folder }), null, JSON.stringify(arg));
+    assert.equal(findExecutable('tool', { env, cwd: folder }), join(folder, 'tool.exe'));
+    for (const arg of ['plain', '--flag=1', 'with space', 'a&b', 'a|b', 'a<b', 'a>b', 'a^b', '%PATH%', 'say "hi"', '']) {
+      assert.deepEqual(startPlan('tool', [arg], { env, cwd: folder, platform: 'win32' }), { file: join(folder, 'tool.exe'), args: [arg], options: {} }, JSON.stringify(arg));
     }
   });
 });

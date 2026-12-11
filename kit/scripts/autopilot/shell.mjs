@@ -1,21 +1,22 @@
-// Runs git, gh and the checks; on Windows through the shell, so .cmd launchers resolve; gh goes to the configured repository.
+// Runs git, gh and the checks with their arguments unchanged and no shell option, as process-tree/start.mjs plans it; gh goes to the configured repository.
 // With `endTree`, a command that runs out of time is ended with its whole process tree.
 
 import { spawnSync } from 'node:child_process';
 import { ghEnvironment } from './config/active.mjs';
 import { isBurstRefusal, isRepeatable } from './gh-burst/refusal.mjs';
 import { runEndingTree, runEndingTreeAsync } from './process-tree/run.mjs';
-
-const onWindows = process.platform === 'win32';
+import { startPlan } from './process-tree/start.mjs';
 
 function spawn(command, args, options) {
   if (options.endTree) return runEndingTree(command, args, options);
-  const result = spawnSync(command, args, {
+  const plan = startPlan(command, args, { env: options.env, cwd: options.cwd });
+  if (plan.refused) return { ok: false, status: null, timedOut: false, stdout: '', stderr: `${plan.refused}\n` };
+  const result = spawnSync(plan.file, plan.args, {
+    ...plan.options,
     cwd: options.cwd,
     input: options.input,
     env: options.env,
     encoding: 'utf8',
-    shell: onWindows,
     timeout: options.timeoutMs,
     maxBuffer: 1 << 28,
     windowsHide: true,
