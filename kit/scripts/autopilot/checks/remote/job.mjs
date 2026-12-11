@@ -112,14 +112,27 @@ const endLine = (name, outcome, limitMs) => ({
 }[outcome.result]);
 
 async function cleanUp(job, open, outcome) {
-  const { aws, write } = open;
+  const note = (text) => {
+    try {
+      open.write(text);
+    } catch {}
+  };
   for (const task of job.tasks.filter((entry) => !entry.stopSent && (outcome.result === 'refused' || !entry.stopped))) {
     task.stopSent = true;
-    if (!await stopTask(aws, job.remote.cluster, task.arn, 'The autopilot stopped the check before its end.')) job.taskLeft.push(task.arn);
+    let stopped = false;
+    try {
+      stopped = await stopTask(open.aws, job.remote.cluster, task.arn, 'The autopilot stopped the check before its end.');
+    } catch (error) {
+      note(`(the task ${task.arn} could not be stopped: ${error.message})\n`);
+    }
+    if (!stopped) job.taskLeft.push(task.arn);
   }
-  if (job.uploadStarted) {
-    const removed = await aws(['s3', 'rm', job.object, '--only-show-errors']);
-    if (!removed.ok) write(`(the upload could not be removed: ${removed.reason})\n`);
+  if (!job.uploadStarted) return;
+  try {
+    const removed = await open.aws(['s3', 'rm', job.object, '--only-show-errors']);
+    if (!removed.ok) note(`(the upload could not be removed: ${removed.reason})\n`);
+  } catch (error) {
+    note(`(the upload could not be removed: ${error.message})\n`);
   }
 }
 
@@ -127,6 +140,7 @@ async function cleanUp(job, open, outcome) {
 export async function runJob(job, clock) {
   Object.assign(job, { tasks: [], taskLeft: [], capacity: null, uploadStarted: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);
+  job.mask = open.mask;
   let outcome = refused('The run ended before its outcome.');
   try {
     open.write(`$ ${job.check.run.join(' ')}\n`);

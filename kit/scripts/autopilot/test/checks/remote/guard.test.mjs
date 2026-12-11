@@ -2,15 +2,17 @@ import { TEMP } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, test } from 'node:test';
+import { masker } from '../../../checks/remote/aws.mjs';
+import { unexpected } from '../../../checks/remote/remote.mjs';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
 import { committedRepo } from '../../config/support.mjs';
-import { KEY_ID, SIGNATURE, TASK, failed, fakeAws, logPage, presignOf, remoteConfig, restoreRunner, runStep, tempLeft, twoCommits } from './support.mjs';
+import { KEY_ID, SECOND_TASK, SIGNATURE, TASK, failed, fakeAws, json, logPage, presignOf, remoteConfig, restoreRunner, runStep, started, stoppedTask, tempLeft, twoCommits } from './support.mjs';
 
 const STEP = fileURLToPath(new URL('../../../checks/remote/remote.mjs', import.meta.url));
 
@@ -79,4 +81,70 @@ test('the step exits 2 with one refused JSON line when autopilot.config.json doe
   assert.equal(ran.status, 2, ran.stderr);
   const answer = JSON.parse(ran.stdout);
   assert.deepEqual([answer.ok, answer.result, answer.reason], [false, 'refused', 'autopilot.config.json: the file is not valid JSON.']);
+});
+
+const UNREACHABLE = 'Could not connect to the endpoint URL: "https://ecs.us-east-1.amazonaws.com/"';
+const urlOf = (aws) => presignOf(aws.of('s3 cp')[0].args[3].replace('s3://autopilot-checks-123456789012/', ''));
+
+test('a stop-task that throws leaves its ARN in taskLeft and the other stop and the removal still run', async () => {
+  previous = useConfig(validConfig(remoteConfig()));
+  const { root, a } = twoCommits();
+  const fake = fakeAws({
+    script: {
+      'ecs run-task': [started(), started(SECOND_TASK, 'FARGATE')],
+      'ecs describe-tasks': [stoppedTask({ exitCode: 143, stopCode: 'SpotInterruption', stoppedReason: 'Your Spot Task was interrupted.' }), failed(255, UNREACHABLE)],
+      'ecs stop-task': (call, aws) => {
+        if (call.args.includes(TASK)) throw new Error(`stop-task broke on\n${urlOf(aws)}`);
+        return json({ task: { taskArn: SECOND_TASK } });
+      },
+    },
+  });
+  const { code, stdout, json: answer } = await runStep(['pytest -q', a], { root });
+  assert.equal(code, 1);
+  assert.deepEqual([answer.result, answer.reason, answer.taskLeft], ['refused', UNREACHABLE, TASK]);
+  assert.deepEqual(fake.of('ecs stop-task').map((call) => call.args[call.args.indexOf('--task') + 1]), [TASK, SECOND_TASK]);
+  assert.equal(fake.of('s3 rm').length, 1);
+  const log = readFileSync(answer.log, 'utf8');
+  assert.ok(log.includes('<hidden>'), log);
+  for (const text of [stdout, log]) assert.ok(!text.includes(KEY_ID) && !text.includes(SIGNATURE), text);
+  assert.deepEqual(tempLeft(), []);
+});
+
+test('an s3 rm that throws still answers the outcome of the run with the URL hidden', async () => {
+  previous = useConfig(validConfig(remoteConfig()));
+  const { root, a } = twoCommits();
+  const fake = fakeAws({ script: { 's3 rm': (call, aws) => { throw new Error(`remove broke on ${urlOf(aws)}`); } } });
+  const { code, stdout, json: answer } = await runStep(['pytest -q', a], { root });
+  assert.deepEqual([code, answer.result], [0, 'pass']);
+  assert.equal(fake.of('s3 rm').length, 1);
+  const log = readFileSync(answer.log, 'utf8');
+  for (const text of [stdout, log]) assert.ok(!text.includes(KEY_ID) && !text.includes(SIGNATURE), text);
+  assert.deepEqual(tempLeft(), []);
+});
+
+test('a run that throws past its own clean-up answers one refused JSON line with the job fields', async () => {
+  previous = useConfig(validConfig(remoteConfig()));
+  const { root, a, commonDir } = twoCommits();
+  let log = null;
+  fakeAws({ onCall: (call) => {
+    if (call.op !== 'ecs run-task') return;
+    const logs = join(commonDir, 'autopilot', 'logs');
+    log = join(logs, readdirSync(logs).find((name) => name.startsWith('remote-')));
+    rmSync(log);
+    mkdirSync(log);
+  } });
+  const { code, stdout, json: answer } = await runStep(['pytest -q', a], { root });
+  assert.equal(code, 1);
+  assert.equal(stdout.split('\n').length, 2);
+  assert.deepEqual([answer.ok, answer.result, answer.check, answer.commit, answer.log], [false, 'refused', 'pytest -q', a, log]);
+  assert.match(answer.reason, /EISDIR|EPERM|EACCES/);
+  assert.deepEqual(tempLeft(), []);
+});
+
+test('the reason of an unexpected error is masked by the job\'s masker', () => {
+  const mask = masker();
+  const url = presignOf('checks/autopilot-example-sandbox/x.tar.gz');
+  mask.hide(url);
+  const line = JSON.parse(unexpected(new Error(`it broke\nfetching ${url} failed`), { mask, check: 'pytest -q' }));
+  assert.deepEqual([line.result, line.check, line.reason], ['refused', 'pytest -q', 'fetching <hidden> failed']);
 });

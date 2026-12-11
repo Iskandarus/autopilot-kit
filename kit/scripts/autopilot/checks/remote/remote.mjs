@@ -11,6 +11,7 @@ import { config, openProject, projectName } from '../../config/active.mjs';
 import { ConfigError } from '../../config/load.mjs';
 import { logPath } from '../../gates.mjs';
 import { git, run } from '../../shell.mjs';
+import { masker } from './aws.mjs';
 import { familyOf } from './definition.mjs';
 import { runJob } from './job.mjs';
 
@@ -72,6 +73,9 @@ export async function remoteCheck(argv, { root, now = Date.now, sleep = (ms, sig
   let outcome;
   try {
     outcome = await runJob(job, { now, sleep, signal: stop.signal });
+  } catch (error) {
+    out(unexpected(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft }));
+    return 1;
   } finally {
     stop.dispose();
   }
@@ -80,7 +84,9 @@ export async function remoteCheck(argv, { root, now = Date.now, sleep = (ms, sig
   return result === 'pass' ? 0 : 1;
 }
 
-const unexpected = (error) => answer({ result: 'refused', reason: error.message.split('\n').at(-1).slice(0, 300), check: process.argv[2] ?? null, seconds: 0 });
+/** The refused JSON line of an error no step answered, its reason masked by `mask`. */
+export const unexpected = (error, { mask = masker(), check = process.argv[2] ?? null, seconds = 0, ...fields } = {}) =>
+  answer({ result: 'refused', reason: mask.clean(String(error?.message ?? error).split('\n').at(-1)).slice(0, 300), check, seconds, ...fields });
 
 async function main() {
   let root;
