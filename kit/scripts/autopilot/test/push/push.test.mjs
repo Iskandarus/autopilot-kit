@@ -26,7 +26,7 @@ afterEach(() => service.close());
 
 const firstPush = () => steps.push(context, [String(ISSUE), '--title', 'Push demo', '--body-file', repos.bodyFile]);
 const pushes = () => github.commands.filter((line) => line.startsWith('git push'));
-const creations = () => github.commands.filter((line) => line.includes('repos/{owner}/{repo}/pulls'));
+const creations = () => github.commands.filter((line) => line.startsWith('gh api --method POST repos/{owner}/{repo}/pulls'));
 
 test('TC-push-step-01 push pushes a new branch with its upstream, opens its pull request and moves the card to In review', async () => {
   const result = await firstPush();
