@@ -7,12 +7,13 @@ import { answerLiterally } from '../support/rest/literal.mjs';
 import { BRANCH, ISSUE, contextOf, serviceWithRow } from './support.mjs';
 
 const LIST = `gh api --method GET repos/{owner}/{repo}/pulls -F head=example-owner:${BRANCH} -F state=all -F per_page=100`;
+const OPEN_PR = 7211;
 const BRANCH_HEAD = 'b4a7c0de00000000000000000000000000000042';
 const MERGED_7210 = { number: 7210, state: 'closed', merged_at: '2026-12-09T10:00:00Z', head: { sha: BRANCH_HEAD } };
-const OPEN_7211 = { number: 7211, state: 'open', merged_at: null, created_at: '2026-12-10T09:00:00Z', head: { sha: BRANCH_HEAD } };
+const OPEN_7211 = { number: OPEN_PR, state: 'open', merged_at: null, created_at: '2026-12-10T09:00:00Z', head: { sha: BRANCH_HEAD } };
 const OLDER_7210 = { ...MERGED_7210, created_at: '2026-12-01T09:00:00Z' };
 const NO_PULL = `Not brought back: ${BRANCH} has no pull request, so deleting it could lose its work. Open one, or switch to main by hand.`;
-const STILL_OPEN = `Not brought back: pull request #7211 of ${BRANCH} is still open. Wait for the owner's merge.`;
+const STILL_OPEN = `Not brought back: pull request #${OPEN_PR} of ${BRANCH} is still open. Wait for the owner's merge.`;
 const DENIED = 'gh: Resource not accessible by personal access token (HTTP 403)';
 const MOVES_THE_FOLDER = /^git (switch|pull|branch -D)/;
 

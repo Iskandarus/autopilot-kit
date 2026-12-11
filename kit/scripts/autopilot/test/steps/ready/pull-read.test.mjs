@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { answerLiterally } from '../../support/rest/literal.mjs';
-import { BRANCH, C1, HOLDER, NODE_COMMAND, SIX_COMMANDS, arrange, testQueue } from './support.mjs';
+import { BRANCH, C1, HOLDER, NODE_COMMAND, PR, SIX_COMMANDS, arrange, testQueue } from './support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
@@ -44,7 +44,7 @@ test('TC-rest-pull-reads-01 ready --solo refuses a pull request REST answers clo
 
   const result = await world.ready('--solo');
 
-  assert.deepEqual(result, { ok: false, reason: 'Pull request #7205 is not open.' });
+  assert.deepEqual(result, { ok: false, reason: `Pull request #${PR} is not open.` });
   assert.deepEqual(world.ran(), []);
 });
 
@@ -62,7 +62,7 @@ test('TC-rest-pull-reads-02 a mergeable of false refuses with the conflict and r
 
   const result = await world.ready();
 
-  assert.deepEqual(result, { ok: false, reason: 'Pull request #7205 conflicts with main: rebase on origin/main and push.' });
+  assert.deepEqual(result, { ok: false, reason: `Pull request #${PR} conflicts with main: rebase on origin/main and push.` });
   assert.deepEqual(world.ran(), []);
 });
 
