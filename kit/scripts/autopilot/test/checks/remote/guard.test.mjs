@@ -23,7 +23,7 @@ afterEach(() => {
   useConfig(previous);
 });
 
-for (const signal of ['SIGINT', 'SIGTERM']) {
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
   test(`a ${signal} while the task runs stops the task, removes the upload and answers refused`, async () => {
     previous = useConfig(validConfig(remoteConfig()));
     const { root, a } = twoCommits();

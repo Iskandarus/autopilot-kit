@@ -17,7 +17,7 @@ import { runJob } from './job.mjs';
 
 const USAGE = 'remote.mjs <check> [<commit>]';
 const MINUTE_MS = 60 * 1000;
-const SIGNALS = ['SIGINT', 'SIGTERM'];
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'];
 
 /** Every configured check as `{ name, run, folder, limitMs }`, named as the gates name them. */
 function configuredChecks() {
