@@ -1,10 +1,10 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { STATUS } from '../../parallel/project.mjs';
 import { steps } from '../../skill.mjs';
-import { HOUR_MS, addWorktree, makeRepo, put, snapshot, touch, withCaches } from './support.mjs';
+import { HOUR_MS, addWorktree, makeRepo, put, rmQuiet, snapshot, touch, withCaches } from './support.mjs';
 
 const CACHES = ['app/.dart_tool/flutter_build', 'office/.dart_tool/flutter_build'];
 
@@ -69,4 +69,20 @@ test('TC-kit-clean-worktrees-03 with no clean.caches in the configuration no cac
 
   assert.equal(snapshot(qa), before);
   assert.deepEqual([answer.listed, answer.pending], [[], []]);
+});
+
+test('TC-kit-clean-scan-vanish-02 a cache entry whose stat throws is neither listed nor kept, the older entries are listed, the newest is kept and nothing fails', async () => {
+  rmQuiet(cache('d'));
+  const entryStat = (path) => {
+    if (basename(path) === 'b') throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    return lstatSync(path);
+  };
+
+  const answer = await steps.clean({ ...repos.context, statuses: board(STATUS.todo), entryStat }, []);
+
+  assert.equal(answer.ok, true);
+  assert.deepEqual(answer.listed.map(({ path }) => basename(path)), ['a']);
+  assert.deepEqual(answer.kept, []);
+  assert.deepEqual(answer.pending, []);
+  assert.ok(existsSync(cache('b')) && existsSync(cache('c')));
 });
