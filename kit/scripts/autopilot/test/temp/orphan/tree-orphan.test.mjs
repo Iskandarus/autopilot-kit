@@ -1,33 +1,31 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runEndingTree } from '../../../process-tree/run.mjs';
-import { endGrandchild, grandchildPid, realSleep } from '../grandchild.mjs';
+import { endGrandchild, grandchildPid, realSleep, waitForFile, waitUntilGone } from '../grandchild.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('../../../process-tree/supervise.mjs', import.meta.url));
 
-const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 20000);";
+const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 120000);";
 
 const CHECK = `import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+if (process.argv[3] === 'slow') await new Promise((resolve) => setTimeout(resolve, 3000));
 writeFileSync('own.pid', String(process.pid));
 if (process.argv[2]) writeFileSync('seen.json', readFileSync(process.argv[2], 'utf8'));
 console.log('first output');
-if (process.argv[3] !== 'alone' && process.argv[3] !== 'quick') spawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'ignore' });
-if (process.argv[3] !== 'quick') setTimeout(() => process.exit(), 20000);
+if (process.argv[3] !== 'alone' && process.argv[3] !== 'quick' && process.argv[3] !== 'slow') spawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'ignore' });
+if (process.argv[3] !== 'quick') setTimeout(() => process.exit(), 120000);
 `;
 
-const LAUNCHER = "const { spawn } = require('node:child_process'); spawn(process.execPath, ['check.mjs'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();";
+const LAUNCHER = "const { spawn } = require('node:child_process'); const check = spawn(process.execPath, ['check.mjs'], { detached: true, stdio: 'ignore', windowsHide: true });\nprocess.stdout.write(String(check.pid));\ncheck.unref();";
 
 const HOOK = "import { existsSync } from 'node:fs';\nsetInterval(() => { if (existsSync('grandchild.pid')) process.kill(process.pid, 'SIGKILL'); }, 10);\n";
-
-const WAIT_POLLS = 400;
-const POLL_MS = 25;
 
 function folderOf() {
   const folder = mkdtempSync(join(tmpdir(), 'tree-orphan-'));
@@ -47,15 +45,11 @@ function fakeClock() {
   return { sleeps, injected: { now, sleep } };
 }
 
-function waitFor(file) {
-  for (let poll = 0; poll < WAIT_POLLS && !existsSync(file); poll += 1) realSleep(POLL_MS);
-  assert.ok(existsSync(file), `${file} was written`);
-}
-
 function startTree(folder) {
-  spawnSync(process.execPath, ['-e', LAUNCHER], { cwd: folder, windowsHide: true });
-  waitFor(join(folder, 'grandchild.pid'));
-  waitFor(join(folder, 'own.pid'));
+  const launched = spawnSync(process.execPath, ['-e', LAUNCHER], { cwd: folder, encoding: 'utf8', windowsHide: true });
+  const ownerPid = Number(launched.stdout);
+  waitForFile(join(folder, 'own.pid'), { ownerPid });
+  waitForFile(join(folder, 'grandchild.pid'), { ownerPid });
   return checkPid(folder);
 }
 
@@ -90,7 +84,7 @@ function runWith(folder, launch, clock) {
 }
 
 function assertGone(pid, name) {
-  for (let poll = 0; poll < WAIT_POLLS && alive(pid); poll += 1) realSleep(POLL_MS);
+  waitUntilGone(pid);
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, `${name} pid ${pid} is gone`);
 }
 
@@ -232,10 +226,27 @@ test('TC-cut-supervisor-tree-06 the supervisor writes the pid of the check befor
     const second = supervise(limited, 1500, 'alone');
 
     assert.equal(second.outcome.timedOut, true);
-    assert.deepEqual(second.file, { pid: checkPid(limited), ended: true });
+    assert.deepEqual(second.file, { pid: second.file.pid, ended: true });
+    assert.ok(second.file.pid > 0);
+    if (existsSync(join(limited, 'own.pid'))) assert.equal(second.file.pid, checkPid(limited));
   } finally {
     endAll(normal);
     endAll(limited);
+  }
+});
+
+test('TC-load-proof-tree-tests-04 a check killed at the limit before it writes anything leaves its pid marked ended in the supervisor file', () => {
+  const folder = folderOf();
+  try {
+    const { outcome, file } = supervise(folder, 300, 'slow');
+
+    assert.equal(outcome.timedOut, true);
+    assert.ok(Number.isInteger(file.pid) && file.pid > 0);
+    assert.deepEqual(file, { pid: file.pid, ended: true });
+    assertGone(file.pid, 'check');
+    assert.equal(existsSync(join(folder, 'own.pid')), false);
+  } finally {
+    endAll(folder);
   }
 });
 
@@ -258,4 +269,39 @@ test('a supervisor whose tree is ended but whose pid is still running at the bou
   assert.equal(answer.timedOut, true);
   assert.equal(answer.stderr, `cut\nthe check with pid ${process.pid} was still running after its tree was ended\n`);
   assert.equal(sleeps.length, 10, 'the runner waited up to the bound on the fake clock');
+});
+
+function fakeWait(onSleep) {
+  let time = 0;
+  const sleeps = [];
+  return { sleeps, total: () => time, options: { now: () => time, sleep: (ms) => { sleeps.push(ms); time += ms; onSleep?.(time); } } };
+}
+
+test('TC-load-proof-tree-tests-01 a pid file written 30000 ms late by a live owner is waited for on the fake clock', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'tree-wait-'));
+  try {
+    const file = join(folder, 'grandchild.pid');
+    const clock = fakeWait((time) => { if (time >= 30000) writeFileSync(file, '1'); });
+    waitForFile(file, { ownerPid: 1, isAlive: () => true, ...clock.options });
+
+    assert.ok(Math.abs(clock.total() - 30000) <= 25);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('TC-load-proof-tree-tests-02 a pid file that a live owner never writes fails after the 120000 ms ceiling on the fake clock', () => {
+  const file = join(tmpdir(), 'tree-wait-never', 'grandchild.pid');
+  const clock = fakeWait();
+
+  assert.throws(() => waitForFile(file, { ownerPid: 1, boundMs: 120000, isAlive: () => true, ...clock.options }), { message: `${file} was written` });
+  assert.ok(Math.abs(clock.total() - 120000) <= 25);
+});
+
+test('TC-load-proof-tree-tests-03 a pid file whose owner exited without writing it fails within one poll and names the owner', () => {
+  const file = join(tmpdir(), 'tree-wait-never', 'grandchild.pid');
+  const clock = fakeWait();
+
+  assert.throws(() => waitForFile(file, { ownerPid: 4321, isAlive: () => false, ...clock.options }), { message: /owner pid 4321 exited first/ });
+  assert.ok(clock.total() <= 25);
 });
