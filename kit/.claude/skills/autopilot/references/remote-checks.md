@@ -1,0 +1,73 @@
+# Remote checks on AWS Fargate
+
+A heavy check of a commit can run in a one-off container on AWS Fargate Spot instead of the machine's processor: the kit creates a task for the run with the cores the project names, waits for it to stop, reads its exit code and its log, and removes what it made. Runs never share a processor, so they take no place in the machine queue. This file is the contract between that step and the container image a project builds for it, and the list of what the AWS account must allow.
+
+## The step
+
+```
+node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
+```
+
+`<check>` is the name of a configured check as the gates name it (an area check with a label ends in ` (<label>)`), and `<commit>` is any name git resolves to a commit, `HEAD` by default. The step prints one line of JSON:
+
+```json
+{"ok":true,"result":"pass","check":"pytest -q","commit":"<40 hex>","exitCode":0,"log":"<git-common-dir>/autopilot/logs/remote-pytest-q-<sha7>.log","capacity":"FARGATE_SPOT","seconds":214}
+```
+
+- `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, AWS refused a call, or the step was stopped) and carries `reason`, the last line of the error, at most 300 characters.
+- `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is the provider the last task ran on, `null` when none started; `seconds` covers the whole step.
+- `taskLeft` appears only when a `stop-task` failed: it names the task ARN that may still run, to be stopped by hand.
+- The exit code is 0 on `pass`, 1 on every other result and 2 when `autopilot.config.json` does not load.
+- The log has the shape of a local run: `$ <command>`, the container's output, then `=> <name> passed`, `failed with N`, `timed out after ...` or `refused: <reason>`.
+- A remote run writes nothing into the local check history, the lessons or the run journal.
+
+## What a run does
+
+1. Reuses the latest revision of the task definition family `autopilot-<project>` (the project is the last segment of `repository`) while it matches the configuration, else registers a new one: `FARGATE`, `awsvpc`, the configured `cpu` and `memory`, the execution role, and one essential container `check` of the image whose log goes through `awslogs` to `/autopilot/checks` with the stream prefix `autopilot-<project>`, so a task's stream is `autopilot-<project>/check/<task id>`.
+2. Uploads a `tar.gz` of the commit (`git archive`, so only committed files) to `s3://<bucket>/checks/autopilot-<project>/<commit>-<uuid>.tar.gz`.
+3. Presigns a GET URL of the upload for the run's limit and runs the task on `FARGATE_SPOT` in the configured subnets with the security group and a public IP, `--started-by autopilot-<project>`.
+4. Polls `describe-tasks` every 10 seconds on its own clock until the task stops; three failed polls in a row give up and stop the task. Past the check's `timeoutMinutes` (30 by default), counted from `run-task` so an image pull counts, it stops the task once and answers `timedOut`.
+5. Reads the task's log stream page by page into the log.
+6. A Spot task stopped by an interruption, a Spot task stopped for want of capacity, or a `run-task` that finds no Spot capacity, runs once more on `FARGATE` with a fresh URL and a limit of its own; never a third time. A quota failure stays `refused`.
+7. Whatever the end, including SIGINT and SIGTERM: stops every task it started that is not seen stopped (on `refused`, every task it started), removes the upload and its temp files. JSON parameters go to the AWS CLI only as `file://` temp files, and the presigned URL is never printed to the JSON, the log or stderr.
+
+## The container contract
+
+- The task definition names one container, `check`; the step overrides its command with the check's `run` array.
+- The image is the configured `image`, a full ECR URI with a tag or a digest.
+- The environment holds `AUTOPILOT_ARCHIVE_URL` (a presigned GET of the `tar.gz` of the commit), `AUTOPILOT_CHECK_FOLDER` (the folder of the check's area, empty for the root) and `AUTOPILOT_LIMIT_SECONDS` (the check's limit).
+- The entrypoint downloads and unpacks the archive, changes into the folder, runs the command, and exits with its exit code. It never echoes the URL, and it ends itself once `AUTOPILOT_LIMIT_SECONDS` have passed.
+- The archive holds no `.git` folder, no submodule and no Git LFS content; an image that needs them brings them itself.
+- Ephemeral storage is the Fargate default.
+
+## The configuration
+
+The optional `remote` section of `autopilot.config.json`, refused by the configuration check when a field is missing, not of its form or not a field:
+
+```json
+"remote": {
+  "profile": "autopilot",
+  "region": "us-east-1",
+  "cluster": "autopilot-checks",
+  "bucket": "autopilot-checks-123456789012",
+  "subnets": ["subnet-0a1b2c3d4e5f60718"],
+  "securityGroup": "sg-0123456789abcdef0",
+  "executionRole": "arn:aws:iam::123456789012:role/autopilot-check-execution",
+  "image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/autopilot/example:1",
+  "cpu": 4096,
+  "memory": 8192
+}
+```
+
+`cpu` is in ECS units (256, 512, 1024, 2048, 4096, 8192 or 16384) and `memory` in MiB, one of the sizes Fargate offers with that cpu. No field holds an account id or a key: the access key lives only in the AWS CLI profile, which the kit names and never reads.
+
+## What the owner sets up
+
+The kit creates no AWS resource besides task definitions, uploads and tasks. The owner creates the cluster with the capacity providers `FARGATE_SPOT` (default) and `FARGATE`, the log group `/autopilot/checks`, the bucket with a rule that expires objects after a day, the ECR repository `autopilot/<project>`, the execution role (ECR pull and `awslogs` writes, as `AmazonECSTaskExecutionRolePolicy` gives), and the AWS CLI profile of an IAM user whose policy allows exactly these actions:
+
+- `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on the bucket's objects;
+- `ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`, `ecs:RunTask`, `ecs:DescribeTasks`, `ecs:StopTask`;
+- `iam:PassRole` on the execution role;
+- `logs:GetLogEvents` on the log group.
+
+The step uses no tags and no `ecs:ListTasks`; a task left behind is found by its `startedBy` value `autopilot-<project>`.
