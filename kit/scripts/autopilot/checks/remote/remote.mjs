@@ -3,6 +3,7 @@
 //   node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 //   Exits 0 on pass, 1 on fail, timedOut or refused, and 2 when autopilot.config.json does not load. The container it runs to is described in .claude/skills/autopilot/references/remote-checks.md.
 
+import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -67,7 +68,7 @@ export async function remoteCheck(argv, { root, now = Date.now, sleep = (ms, sig
     out(answer({ result: 'refused', reason, check: name ?? null, seconds: seconds() }));
     return 1;
   }
-  job.log = logPath(root, `remote-${job.check.name.replace(/[^\w.-]+/g, '-')}-${job.commit.slice(0, 7)}.log`);
+  job.log = logPath(root, `remote-${job.check.name.split(/[^\w.]+/).filter(Boolean).join('-')}-${job.commit.slice(0, 7)}-${randomUUID().slice(0, 8)}.log`);
   writeFileSync(job.log, '');
   const stop = signalled(signals);
   let outcome;

@@ -100,6 +100,18 @@ test('TC-remote-check-03 a second run reuses the task definition and a changed m
   assert.deepEqual(tempLeft(), []);
 });
 
+test('two runs of one check and commit at once write two logs named for the check, the commit and the run', async () => {
+  use();
+  const { root, a } = twoCommits();
+  fakeAws({ script: { 'ecs describe-tasks': [stoppedTask()] } });
+  const [first, second] = await Promise.all([runStep(['pytest -q', a], { root }), runStep(['pytest -q', a], { root })]);
+  const name = new RegExp(`[\\\\/]remote-pytest-q-${a.slice(0, 7)}-[0-9a-f]{8}\\.log$`);
+  assert.match(first.json.log, name);
+  assert.match(second.json.log, name);
+  assert.notEqual(first.json.log, second.json.log);
+  for (const { json } of [first, second]) assert.equal(readFileSync(json.log, 'utf8').match(/^\$ pytest -q$/gm).length, 1);
+});
+
 const BY_HAND = [
   ['a task role', { task: { taskRoleArn: 'arn:aws:iam::123456789012:role/autopilot-admin' } }],
   ['an entry point', { container: { entryPoint: ['sh', '-c'] } }],
