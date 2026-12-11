@@ -8,7 +8,7 @@ const ABSENT = /Unable to describe task definition/i;
 /** The family, the started-by mark and the log stream prefix of the project's tasks. */
 export const familyOf = (project) => `autopilot-${project.replace(/[^\w-]/g, '-')}`;
 
-export function wantedDefinition(remote, family) {
+function wantedDefinition(remote, family) {
   return {
     family,
     requiresCompatibilities: ['FARGATE'],

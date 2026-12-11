@@ -18,7 +18,7 @@ const GIB = 1024;
 const steps = (from, to, by) => Array.from({ length: (to - from) / by + 1 }, (_, index) => from + index * by);
 
 /** The memory sizes in MiB Fargate offers with each cpu size in ECS units. */
-export const FARGATE_SIZES = new Map([
+const FARGATE_SIZES = new Map([
   [256, [512, GIB, 2 * GIB]],
   [512, steps(GIB, 4 * GIB, GIB)],
   [1024, steps(2 * GIB, 8 * GIB, GIB)],

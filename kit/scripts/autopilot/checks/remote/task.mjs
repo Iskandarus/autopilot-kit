@@ -3,14 +3,14 @@
 import { randomUUID } from 'node:crypto';
 import { CONTAINER, LOG_GROUP } from './definition.mjs';
 
-export const POLL_MS = 10 * 1000;
-export const FAILED_POLLS = 3;
+const POLL_MS = 10 * 1000;
+const FAILED_POLLS = 3;
 const STOP_WAIT_MS = 5 * 60 * 1000;
 const LOG_PAGES = 1000;
 const NO_CAPACITY = /capacity is unavailable|insufficient\b.*\bcapacity|no (spot )?capacity/i;
 const NO_STREAM = /ResourceNotFoundException|log stream does not exist/i;
 
-export const taskIdOf = (arn) => arn.split('/').at(-1);
+const taskIdOf = (arn) => arn.split('/').at(-1);
 
 const oneLine = (text) => String(text).split('\n').at(-1).slice(0, 300);
 
