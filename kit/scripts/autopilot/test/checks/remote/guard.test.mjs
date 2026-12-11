@@ -126,7 +126,7 @@ test('a run that throws past its own clean-up answers one refused JSON line with
   previous = useConfig(validConfig(remoteConfig()));
   const { root, a, commonDir } = twoCommits();
   let log = null;
-  fakeAws({ onCall: (call) => {
+  const fake = fakeAws({ onCall: (call) => {
     if (call.op !== 'ecs run-task') return;
     const logs = join(commonDir, 'autopilot', 'logs');
     log = join(logs, readdirSync(logs).find((name) => name.startsWith('remote-')));
@@ -138,6 +138,9 @@ test('a run that throws past its own clean-up answers one refused JSON line with
   assert.equal(stdout.split('\n').length, 2);
   assert.deepEqual([answer.ok, answer.result, answer.check, answer.commit, answer.log], [false, 'refused', 'pytest -q', a, log]);
   assert.match(answer.reason, /EISDIR|EPERM|EACCES/);
+  assert.deepEqual(fake.of('ecs stop-task').map((call) => call.args[call.args.indexOf('--task') + 1]), [TASK]);
+  assert.equal(fake.of('s3 rm').length, 1);
+  assert.equal(answer.taskLeft, undefined);
   assert.deepEqual(tempLeft(), []);
 });
 
