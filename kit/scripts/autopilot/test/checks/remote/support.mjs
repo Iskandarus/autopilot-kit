@@ -106,10 +106,7 @@ function answerOf(call, fake, answers, counts) {
   return typeof next === 'function' ? next(call, fake) : next;
 }
 
-/**
- * Puts a fake `aws` in place: every call recorded with its parameters and the clock's time, `git` and the rest passed to the system.
- * `script` maps an operation such as "ecs run-task" to answers given in order, the last one repeating, or to a function of the call and the fake.
- */
+/** Puts a fake `aws` in place that records every call and answers each operation from `script` (in order, the last repeating) or the defaults. */
 export function fakeAws({ clock, script = {}, onCall = () => {} } = {}) {
   const answers = { ...DEFAULTS, ...script };
   const counts = new Map();
