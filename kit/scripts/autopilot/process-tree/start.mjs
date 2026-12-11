@@ -43,10 +43,7 @@ function throughCmd(program, args, env) {
   return { file, args: ['/d', '/s', '/c', `"${line}"`], options: { windowsVerbatimArguments: true } };
 }
 
-/**
- * How to spawn `command` with `args`: `{ file, args, options }` to pass to spawn with the caller's own options added, or `{ refused }` with a one-line reason when nothing may start.
- * On Windows an `.exe` found as cmd would find it starts directly; anything else goes through `cmd.exe /d /s /c`. Elsewhere the command starts as given.
- */
+/** How to spawn `command` with `args`: `{ file, args, options }` for spawn, or `{ refused }` with a one-line reason when nothing may start. */
 export function startPlan(command, args = [], { env = process.env, cwd = process.cwd(), platform = process.platform } = {}) {
   if (platform !== 'win32') return { file: command, args: [...args], options: {} };
   const found = findCommand(command, { env, cwd });
