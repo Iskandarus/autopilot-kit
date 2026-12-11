@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { commandLine, runOne } from './checks/run.mjs';
 import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
+import { pullPaths, pullRead } from './gh-rest/pulls.mjs';
 import { historyOf } from './heavy/history/store.mjs';
 import { limitOf } from './heavy/lessons/apply.mjs';
 import { lessonsOf } from './heavy/lessons/store.mjs';
-import { gh, git, run } from './shell.mjs';
+import { git, run } from './shell.mjs';
 
 export { commandLine };
 
@@ -19,19 +20,10 @@ export function cleanTree(root) {
   return git(['status', '--porcelain'], root) === '';
 }
 
+/** The pull request as ready gates it: `{number, open, branch, head, mergeable, paths, body, url}` from its REST read and its file pages. */
 export function pullRequest(number, root) {
-  const raw = gh(['pr', 'view', String(number), '--json', 'state,headRefName,headRefOid,mergeable,files,body,url'], root);
-  const data = JSON.parse(raw);
-  return {
-    number: Number(number),
-    open: data.state === 'OPEN',
-    branch: data.headRefName,
-    head: data.headRefOid,
-    mergeable: data.mergeable !== 'CONFLICTING',
-    paths: data.files.map((file) => file.path),
-    body: data.body ?? '',
-    url: data.url,
-  };
+  const { open, branch, head, mergeable, body, url } = pullRead(root, number);
+  return { number: Number(number), open, branch, head, mergeable, paths: pullPaths(root, number), body, url };
 }
 
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;

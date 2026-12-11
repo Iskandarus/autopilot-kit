@@ -62,7 +62,7 @@ test('TC-retry-after-green-checks-01 a refused title read after green checks ans
   assert.deepEqual(world.service.state.cards, [CARD]);
   assert.equal(world.github.board.get(ISSUE), STATUS.owner);
   assert.equal(world.events('ready').length, 1);
-  for (const gate of [`gh pr view ${PR}`, 'git merge-base --is-ancestor origin/main HEAD', TITLE_READ]) {
+  for (const gate of [`gh api repos/{owner}/{repo}/pulls/${PR}`, 'git merge-base --is-ancestor origin/main HEAD', TITLE_READ]) {
     assert.ok(world.github.commands.some((line) => line.startsWith(gate)), gate);
   }
   assert.ok(world.github.commands.slice(sentBefore).filter((line) => line.startsWith(TITLE_READ)).length >= 2);

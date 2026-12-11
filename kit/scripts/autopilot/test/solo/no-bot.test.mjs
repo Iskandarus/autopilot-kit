@@ -18,7 +18,7 @@ test('TC-solo-no-bot-03 a chat alone takes a task from begin to done-here, and o
   const github = fakeGitHub({
     board: { [ISSUE]: 'Todo', [OTHER]: 'Todo' },
     failing: ['git rev-parse --verify'],
-    pulls: { [PR]: { branch: BRANCH, files: ['scripts/x.mjs'] }, [BRANCH]: { number: PR, closes: [ISSUE], state: 'OPEN' } },
+    pulls: { [PR]: { branch: BRANCH, files: ['scripts/x.mjs'], closes: [ISSUE], state: 'OPEN' } },
   });
   const context = contextOf(service);
 
@@ -26,7 +26,7 @@ test('TC-solo-no-bot-03 a chat alone takes a task from begin to done-here, and o
   results.push(await steps.begin(context, [String(ISSUE), BRANCH, '--here']));
   results.push(await steps.status(context, [String(ISSUE), 'review']));
   results.push(await steps.ready(context, [String(ISSUE), String(PR), '--solo']));
-  github.pulls[BRANCH].state = 'MERGED';
+  github.pulls[PR].state = 'MERGED';
   github.issues[ISSUE].state = 'CLOSED';
   results.push(await steps['done-here'](context));
   results.push(await steps.begin(context, [String(OTHER), 'docs/demo-other']));

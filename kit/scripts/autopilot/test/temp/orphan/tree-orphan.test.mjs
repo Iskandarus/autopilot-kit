@@ -15,7 +15,7 @@ const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(pr
 
 const CHECK = `import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-if (process.argv[3] === 'slow') await new Promise((resolve) => setTimeout(resolve, 3000));
+if (process.argv[3] === 'slow') await new Promise((resolve) => setTimeout(resolve, 60000));
 writeFileSync('own.pid', String(process.pid));
 if (process.argv[2]) writeFileSync('seen.json', readFileSync(process.argv[2], 'utf8'));
 console.log('first output');
