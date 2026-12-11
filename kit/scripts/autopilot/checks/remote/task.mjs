@@ -1,5 +1,6 @@
 // One Fargate task of a remote check: started on a capacity provider, polled on the step's own clock to its stop or its limit, stopped, and its log read.
 
+import { randomUUID } from 'node:crypto';
 import { CONTAINER, LOG_GROUP } from './definition.mjs';
 
 export const POLL_MS = 10 * 1000;
@@ -11,21 +12,26 @@ const NO_STREAM = /ResourceNotFoundException|log stream does not exist/i;
 
 export const taskIdOf = (arn) => arn.split('/').at(-1);
 
+const oneLine = (text) => String(text).split('\n').at(-1).slice(0, 300);
+
 const failureLine = (failures = []) => failures.map(({ reason, detail }) => (detail ? `${reason} (${detail})` : reason)).filter(Boolean).join('; ');
 
-/** Starts the task: `{ arn }`, `{ noCapacity: reason }` when the provider has no room, or `{ refused: reason }`. */
+/** Starts the task, asking once more with the same client token when the answer is lost: `{ arn }`, `{ noCapacity: reason }` or `{ refused: reason }`. */
 export async function startTask(aws, { cluster, definition, capacity, network, overrides, startedBy }) {
-  const answer = await aws([
+  const args = [
     'ecs', 'run-task', '--cluster', cluster, '--task-definition', definition, '--count', '1',
     '--capacity-provider-strategy', `capacityProvider=${capacity},weight=1`,
     '--network-configuration', aws.parameter(network),
     '--overrides', aws.parameter(overrides),
     '--started-by', startedBy,
-  ], { json: true });
-  const reason = answer.ok ? failureLine(answer.json.failures) : answer.reason;
-  const arn = answer.ok ? answer.json.tasks?.[0]?.taskArn : null;
+    '--client-token', randomUUID(),
+  ];
+  let answer = await aws(args, { json: true });
+  if (!answer.ok) answer = await aws(args, { json: true });
+  if (!answer.ok) return { refused: `A task may have started under --started-by ${startedBy}: ${oneLine(answer.reason)}`.slice(0, 300) };
+  const arn = answer.json.tasks?.[0]?.taskArn;
   if (arn) return { arn };
-  const line = (reason || 'aws ecs run-task started no task.').split('\n').at(-1).slice(0, 300);
+  const line = oneLine(failureLine(answer.json.failures) || 'aws ecs run-task started no task.');
   return NO_CAPACITY.test(line) ? { noCapacity: line } : { refused: line };
 }
 
