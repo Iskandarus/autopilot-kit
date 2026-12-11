@@ -1,0 +1,124 @@
+import '../../support/sandbox.mjs';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, test } from 'node:test';
+import { useConfig } from '../../../config/active.mjs';
+import { validConfig } from '../../../config/load.mjs';
+import { fakeClock } from '../../support/clock/fake-clock.mjs';
+import { KEY_ID, REMOTE, SIGNATURE, definitionArn, fakeAws, presignOf, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, tempLeft, twoCommits, untar } from './support.mjs';
+
+let previous = null;
+
+afterEach(() => {
+  restoreRunner();
+  useConfig(previous);
+});
+
+const use = (remote = REMOTE) => {
+  const replaced = useConfig(validConfig(remoteConfig(remote)));
+  previous ??= replaced;
+};
+
+const pairs = (args) => args.slice(-6).join(' ');
+
+test('TC-remote-check-03 a check of a commit runs on Fargate Spot and answers pass with its log, the upload removed and nothing left', async () => {
+  use();
+  const { root, a, commonDir } = twoCommits();
+  const clock = fakeClock();
+  const fake = fakeAws({ clock });
+  const { code, stdout, stderr, json } = await runStep(['pytest -q', a], { root, clock });
+  assert.equal(code, 0);
+  assert.equal(stdout.split('\n').length, 2);
+  assert.ok(stdout.endsWith('\n'));
+  assert.deepEqual(Object.keys(json), ['ok', 'result', 'check', 'commit', 'exitCode', 'log', 'capacity', 'seconds']);
+  assert.deepEqual(json, { ok: true, result: 'pass', check: 'pytest -q', commit: a, exitCode: 0, log: json.log, capacity: 'FARGATE_SPOT', seconds: Math.round(clock.now() / 1000) });
+  assert.match(a, /^[0-9a-f]{40}$/);
+  assert.ok(json.log.startsWith(join(commonDir, 'autopilot', 'logs', 'remote-')) && json.log.endsWith('.log'), json.log);
+
+  const [upload] = fake.of('s3 cp');
+  const object = upload.args[3];
+  assert.equal(untar(fake.uploads.get(object)).get('api/app.py'), 'A');
+
+  const [definition] = fake.registered;
+  assert.deepEqual(definition.requiresCompatibilities, ['FARGATE']);
+  assert.equal(definition.networkMode, 'awsvpc');
+  assert.equal(definition.cpu, '4096');
+  assert.equal(definition.memory, '8192');
+  assert.equal(definition.executionRoleArn, REMOTE.executionRole);
+  const [container] = definition.containerDefinitions;
+  assert.equal(container.image, REMOTE.image);
+  assert.equal(container.logConfiguration.logDriver, 'awslogs');
+  assert.equal(container.logConfiguration.options['awslogs-group'], '/autopilot/checks');
+  assert.equal(container.logConfiguration.options['awslogs-region'], 'us-east-1');
+
+  const [runTask] = fake.of('ecs run-task');
+  const flag = (name) => runTask.args[runTask.args.indexOf(name) + 1];
+  assert.equal(flag('--cluster'), 'autopilot-checks');
+  assert.equal(flag('--capacity-provider-strategy'), 'capacityProvider=FARGATE_SPOT,weight=1');
+  assert.equal(flag('--started-by'), 'autopilot-example-sandbox');
+  assert.equal(flag('--task-definition'), definitionArn(1));
+  const [network, overrides] = runTask.parameters;
+  assert.deepEqual(network.awsvpcConfiguration, { subnets: REMOTE.subnets, securityGroups: [REMOTE.securityGroup], assignPublicIp: 'ENABLED' });
+  const [override] = overrides.containerOverrides;
+  assert.deepEqual(override.command, ['pytest', '-q']);
+  const env = Object.fromEntries(override.environment.map(({ name, value }) => [name, value]));
+  assert.equal(env.AUTOPILOT_ARCHIVE_URL, presignOf(object.replace('s3://autopilot-checks-123456789012/', '')));
+  assert.equal(env.AUTOPILOT_CHECK_FOLDER, 'api');
+
+  const log = readFileSync(json.log, 'utf8');
+  assert.ok(log.startsWith('$ pytest -q\n'), log);
+  assert.ok(log.includes('collected 12 items\n12 passed in 3.41s\n'), log);
+  assert.ok(log.trimEnd().endsWith('=> pytest -q passed'), log);
+
+  const removals = fake.of('s3 rm');
+  assert.equal(removals.length, 1);
+  assert.equal(removals[0].args[2], object);
+  assert.ok(removals[0].index > fake.of('ecs describe-tasks').at(-1).index);
+  assert.equal(fake.of('ecs describe-tasks').length, 3);
+  assert.equal(fake.of('ecs stop-task').length, 0);
+  assert.deepEqual(tempLeft(), []);
+  for (const call of fake.calls) assert.equal(pairs(call.args), '--profile autopilot --region us-east-1 --output json', call.op);
+  for (const text of [stdout, log, stderr]) {
+    assert.ok(!text.includes(KEY_ID));
+    assert.ok(!text.includes(SIGNATURE));
+  }
+});
+
+test('TC-remote-check-03 a second run reuses the task definition and a changed memory registers a new one', async () => {
+  use();
+  const { root, a } = twoCommits();
+  const fake = fakeAws({ script: { 'ecs describe-tasks': [stoppedTask()] } });
+  await runStep(['pytest -q', a], { root });
+  await runStep(['pytest -q', a], { root });
+  assert.equal(fake.of('ecs register-task-definition').length, 1);
+  assert.equal(fake.of('ecs run-task')[1].args.at(fake.of('ecs run-task')[1].args.indexOf('--task-definition') + 1), definitionArn(1));
+  use({ ...REMOTE, memory: 16384 });
+  await runStep(['pytest -q', a], { root });
+  assert.equal(fake.of('ecs register-task-definition').length, 2);
+  assert.equal(fake.registered[1].memory, '16384');
+  assert.deepEqual(tempLeft(), []);
+});
+
+test('TC-remote-check-03 an exit of 1 answers fail with the exit code in the log', async () => {
+  use();
+  const { root, a } = twoCommits();
+  fakeAws({ script: { 'ecs describe-tasks': [taskState('RUNNING'), stoppedTask({ exitCode: 1 })] } });
+  const { code, json } = await runStep(['pytest -q', a], { root });
+  assert.equal(code, 1);
+  assert.deepEqual([json.ok, json.result, json.exitCode], [false, 'fail', 1]);
+  assert.ok(readFileSync(json.log, 'utf8').trimEnd().endsWith('=> pytest -q failed with 1'));
+});
+
+test('TC-remote-check-03 an exit of 137 killed for memory answers fail and the log holds the reason', async () => {
+  use();
+  const { root, a } = twoCommits();
+  const reason = 'OutOfMemoryError: Container killed due to memory usage';
+  fakeAws({ script: { 'ecs describe-tasks': [stoppedTask({ exitCode: 137, reason, stoppedReason: 'Essential container in task exited' })] } });
+  const { code, json } = await runStep(['pytest -q', a], { root });
+  assert.equal(code, 1);
+  assert.deepEqual([json.ok, json.result, json.exitCode], [false, 'fail', 137]);
+  const log = readFileSync(json.log, 'utf8');
+  assert.ok(log.includes(reason), log);
+  assert.ok(log.trimEnd().endsWith('=> pytest -q failed with 137'), log);
+});

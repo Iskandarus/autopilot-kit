@@ -1,0 +1,90 @@
+// One Fargate task of a remote check: started on a capacity provider, polled on the step's own clock to its stop or its limit, stopped, and its log read.
+
+import { CONTAINER, LOG_GROUP } from './definition.mjs';
+
+export const POLL_MS = 10 * 1000;
+export const FAILED_POLLS = 3;
+const STOP_WAIT_MS = 5 * 60 * 1000;
+const LOG_PAGES = 1000;
+const NO_CAPACITY = /capacity is unavailable|insufficient\b.*\bcapacity|no (spot )?capacity/i;
+const NO_STREAM = /ResourceNotFoundException|log stream does not exist/i;
+
+export const taskIdOf = (arn) => arn.split('/').at(-1);
+
+const failureLine = (failures = []) => failures.map(({ reason, detail }) => (detail ? `${reason} (${detail})` : reason)).filter(Boolean).join('; ');
+
+/** Starts the task: `{ arn }`, `{ noCapacity: reason }` when the provider has no room, or `{ refused: reason }`. */
+export async function startTask(aws, { cluster, definition, capacity, network, overrides, startedBy }) {
+  const answer = await aws([
+    'ecs', 'run-task', '--cluster', cluster, '--task-definition', definition, '--count', '1',
+    '--capacity-provider-strategy', `capacityProvider=${capacity},weight=1`,
+    '--network-configuration', aws.parameter(network),
+    '--overrides', aws.parameter(overrides),
+    '--started-by', startedBy,
+  ], { json: true });
+  const reason = answer.ok ? failureLine(answer.json.failures) : answer.reason;
+  const arn = answer.ok ? answer.json.tasks?.[0]?.taskArn : null;
+  if (arn) return { arn };
+  const line = (reason || 'aws ecs run-task started no task.').split('\n').at(-1).slice(0, 300);
+  return NO_CAPACITY.test(line) ? { noCapacity: line } : { refused: line };
+}
+
+export async function stopTask(aws, cluster, arn, why) {
+  const answer = await aws(['ecs', 'stop-task', '--cluster', cluster, '--task', arn, '--reason', why], { json: true });
+  return answer.ok;
+}
+
+async function describe(aws, cluster, arn) {
+  const answer = await aws(['ecs', 'describe-tasks', '--cluster', cluster, '--tasks', arn], { json: true });
+  if (!answer.ok) return { reason: answer.reason };
+  const task = answer.json.tasks?.[0];
+  return task ? { task } : { reason: failureLine(answer.json.failures) || `aws ecs describe-tasks did not name task ${taskIdOf(arn)}.` };
+}
+
+/** True when a Spot task stopped by an interruption or for want of capacity, so the run goes again on FARGATE. */
+export const interrupted = (task) => task.stopCode === 'SpotInterruption' || NO_CAPACITY.test(task.stoppedReason ?? '');
+
+export const checkContainer = (task) => (task.containers ?? []).find(({ name }) => name === CONTAINER) ?? null;
+
+/**
+ * Polls the task until it stops; past `limitMs` from `startedAt` it stops the task once and waits for the stop.
+ * Answers `{ task, ranMs? }` with `ranMs` set on a timeout, `{ stopFailed }` when the stop was refused, `{ lost: reason }` after FAILED_POLLS failed polls, or `{ aborted }` on `signal`.
+ */
+export async function awaitStop(aws, cluster, arn, { limitMs, startedAt, now, sleep, signal, onStopSent }) {
+  let failed = 0;
+  let ranMs = null;
+  for (;;) {
+    try {
+      await sleep(POLL_MS, signal);
+    } catch {
+      return { aborted: true };
+    }
+    if (ranMs === null && now() - startedAt >= limitMs) {
+      ranMs = now() - startedAt;
+      const stopped = await stopTask(aws, cluster, arn, 'The autopilot stopped the check past its limit.');
+      onStopSent(stopped);
+      if (!stopped) return { stopFailed: true, ranMs };
+    }
+    const seen = await describe(aws, cluster, arn);
+    if (seen.task?.lastStatus === 'STOPPED') return { task: seen.task, ...(ranMs === null ? {} : { ranMs }) };
+    failed = seen.task ? 0 : failed + 1;
+    if (failed >= FAILED_POLLS) return { lost: seen.reason };
+    if (ranMs !== null && now() - startedAt - ranMs >= STOP_WAIT_MS) return { task: seen.task ?? { lastStatus: 'STOPPING' }, ranMs };
+  }
+}
+
+/** The messages of the task's log stream in order: `{ lines }`, or `{ lines, reason }` when a page could not be read. */
+export async function readLog(aws, family, arn) {
+  const stream = `${family}/${CONTAINER}/${taskIdOf(arn)}`;
+  const lines = [];
+  let token = null;
+  for (let page = 0; page < LOG_PAGES; page += 1) {
+    const answer = await aws(['logs', 'get-log-events', '--log-group-name', LOG_GROUP, '--log-stream-name', stream, '--start-from-head', ...(token ? ['--next-token', token] : [])], { json: true });
+    if (!answer.ok) return NO_STREAM.test(answer.stderr ?? answer.reason) ? { lines } : { lines, reason: answer.reason };
+    lines.push(...(answer.json.events ?? []).map(({ message }) => message));
+    const next = answer.json.nextForwardToken ?? null;
+    if (next === null || next === token) break;
+    token = next;
+  }
+  return { lines };
+}
