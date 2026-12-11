@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const KIT_FOLDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
-const SKILL_FILES = ['.claude/skills/autopilot/SKILL.md', '.claude/skills/autopilot/references/quality.md', '.claude/skills/autopilot/references/batches.md'];
+const SKILL_FILES = ['.claude/skills/autopilot/SKILL.md', '.claude/skills/autopilot/references/quality.md', '.claude/skills/autopilot/references/batches.md', '.claude/skills/autopilot/references/remote-checks.md'];
 const [SKILL, QUALITY, BATCHES] = SKILL_FILES;
 
 const ASSUMPTIONS = [
