@@ -11,12 +11,21 @@ const hasGit = (path) => existsSync(join(path, '.git'));
 
 const holdsWorktree = (layout, path) => layout.registered.some((record) => insideKey(record.key, pathKey(path)));
 
-function topLevel(layout, now, stat) {
+const statOrNull = (path, entryStat) => {
+  try {
+    return entryStat(path);
+  } catch {
+    return null;
+  }
+};
+
+function topLevel(layout, now, stat, entryStat) {
   const found = { listed: [], kept: [] };
   if (!existsSync(layout.dir)) return found;
   for (const name of readdirSync(layout.dir).sort()) {
     const path = join(layout.dir, name);
-    const own = lstatSync(path);
+    const own = statOrNull(path, entryStat);
+    if (!own) continue;
     if (own.isSymbolicLink()) found.kept.push({ path, reason: 'unknown' });
     else if (own.isFile()) {
       if (!name.startsWith('.')) found.listed.push({ path, kind: 'file', bytes: own.size });
@@ -34,13 +43,19 @@ const staleRecords = (layout) => layout.registered
   .filter((record) => record.key !== layout.rootKey && !record.locked && !existsSync(record.path))
   .map((record) => ({ path: record.path, kind: 'record', bytes: 0 }));
 
-function cacheEntries(layout) {
+function cacheEntries(layout, entryStat) {
   const entries = [];
   for (const qa of layout.qaFolders) {
     for (const cache of layout.caches) {
       const folder = layout.cachePath(qa, cache);
-      if (!existsSync(folder) || !lstatSync(folder).isDirectory()) continue;
-      const named = readdirSync(folder).map((name) => ({ path: join(folder, name), mtime: lstatSync(join(folder, name)).mtimeMs }));
+      const folderStat = statOrNull(folder, entryStat);
+      if (!folderStat || !folderStat.isDirectory()) continue;
+      const named = [];
+      for (const name of readdirSync(folder)) {
+        const path = join(folder, name);
+        const own = statOrNull(path, entryStat);
+        if (own) named.push({ path, mtime: own.mtimeMs });
+      }
       named.sort((a, b) => b.mtime - a.mtime || (a.path < b.path ? -1 : 1));
       for (const { path } of named.slice(1)) entries.push({ path, kind: 'cache' });
     }
@@ -60,8 +75,9 @@ function cachesWaitingReason(context) {
 export function scan(context) {
   const layout = cleanLayout(context.root);
   const stat = context.stat ?? lstatSync;
-  const { listed, kept } = topLevel(layout, context.now ?? Date.now(), stat);
-  const entries = cacheEntries(layout);
+  const entryStat = context.entryStat ?? lstatSync;
+  const { listed, kept } = topLevel(layout, context.now ?? Date.now(), stat, entryStat);
+  const entries = cacheEntries(layout, entryStat);
   const waiting = entries.length > 0 ? cachesWaitingReason(context) : null;
   const sized = waiting ? [] : entries.map((entry) => ({ ...entry, bytes: treeBytes(entry.path, stat) }));
   return {

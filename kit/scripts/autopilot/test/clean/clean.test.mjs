@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
@@ -62,4 +62,27 @@ test('TC-kit-clean-worktrees-02 clean --yes removes only the old task folder and
   assert.deepEqual(answer.kept.map(({ path, reason }) => [basename(path), reason]).sort(), [['notes', 'unknown'], ['ops-new', 'recent']]);
   for (const kept of ['notes', 'ops-new', 'docs-x', '.gitkeep', 'flutter-live', 'qa-desktop']) assert.ok(existsSync(join(repos.wt, kept)), kept);
   assert.deepEqual([repos.root, live, qa].map(snapshot), before);
+});
+
+test('TC-kit-clean-scan-vanish-01 a top-level entry whose stat throws is neither listed nor kept and the other leftovers are still listed, with no failure', async () => {
+  put(join(repos.wt, 'ops-a', 'a.bin'), 10);
+  touch(join(repos.wt, 'ops-a'), HOUR_MS);
+  put(join(repos.wt, 'ops-b', 'b.bin'), 20);
+  touch(join(repos.wt, 'ops-b'), HOUR_MS);
+  const entryStat = (path) => {
+    if (basename(path) === 'ops-a') throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    return lstatSync(path);
+  };
+
+  const listed = await steps.clean({ ...repos.context, entryStat }, []);
+
+  assert.equal(listed.ok, true);
+  assert.deepEqual(listed.listed.map(({ path, bytes }) => [basename(path), bytes]), [['ops-b', 20]]);
+  assert.deepEqual(listed.kept, []);
+
+  const removed = await steps.clean({ ...repos.context, entryStat }, ['--yes']);
+
+  assert.equal(removed.ok, true);
+  assert.deepEqual(removed.removed.map((path) => basename(path)), ['ops-b']);
+  assert.ok(existsSync(join(repos.wt, 'ops-a')));
 });
