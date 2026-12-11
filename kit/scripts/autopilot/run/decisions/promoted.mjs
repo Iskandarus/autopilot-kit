@@ -1,7 +1,8 @@
 // The promoted step: an entry the owner decided leaves its active file into the archive, promoted once its pull request is merged or dropped at once.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { run } from '../../shell.mjs';
+import { pullAnswer } from '../../gh-rest/pulls.mjs';
+import { lastLine } from '../../shell.mjs';
 import { appendToArchive, today } from './archive.mjs';
 import { endOf, entrySpans, nameOf } from './entries.mjs';
 import { decisionRoles, decisionsPathOf } from './files.mjs';
@@ -20,10 +21,10 @@ function parse(args) {
 }
 
 function mergedState(root, pr) {
-  const found = run('gh', ['pr', 'view', pr, '--json', 'state'], { cwd: root });
-  if (!found.ok) return { reason: `Could not read pull request ${pr}: ${(found.stderr || found.stdout).trim().split('\n').at(-1)}` };
-  const { state } = JSON.parse(found.stdout);
-  return state === 'MERGED' ? {} : { reason: `Pull request ${pr} is ${state}, not MERGED: the entry stays in its decisions file.` };
+  const found = pullAnswer(root, pr);
+  if (!found.ok) return { reason: `Could not read pull request ${pr}: ${lastLine(found)}` };
+  const { state, merged } = JSON.parse(found.stdout);
+  return merged === true ? {} : { reason: `Pull request ${pr} is ${state.toUpperCase()}, not MERGED: the entry stays in its decisions file.` };
 }
 
 function pick(root, role, name) {

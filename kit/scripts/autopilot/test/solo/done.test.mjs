@@ -14,7 +14,7 @@ afterEach(() => service.close());
 
 async function arrange({ pull, ...options } = {}) {
   service = await serviceWithRow('owner');
-  const pulls = pull ? { [BRANCH]: { number: PR, closes: [ISSUE], ...pull } } : {};
+  const pulls = pull ? { [PR]: { branch: BRANCH, closes: [ISSUE], ...pull } } : {};
   const github = fakeGitHub({ branch: BRANCH, issues: { [ISSUE]: { state: 'CLOSED', labels: [] } }, pulls, ...options });
   const context = contextOf(service);
   setMainFolderTask(context.stateDir, { issue: ISSUE, branch: BRANCH });

@@ -6,6 +6,7 @@ import { afterEach, test } from 'node:test';
 import { relatedDecisions } from '../../run/decisions/related.mjs';
 import { steps } from '../../skill.mjs';
 import { startedRun } from '../journal/support.mjs';
+import { answerLiterally } from '../support/rest/literal.mjs';
 
 let run;
 
@@ -91,4 +92,27 @@ test('TC-promote-decisions-06 the archive keeps Moved and Promoted blocks in tim
   assert.deepEqual(first.archived, [{ role: 'qa', path: archiveOf('qa'), entries: ['entry 1'] }]);
   assert.deepEqual(second.files, [{ role: 'qa', entries: 40, bytes: second.files[0].bytes }]);
   assert.equal(read(archiveOf('qa')), `## Moved 2026-12-10\n- entry 1\n## Promoted 2026-12-10 to ${TO}\n- entry 10\n## Moved 2026-12-10\n- entry 2\n`);
+});
+
+test('TC-rest-pull-reads-01 promoted reads the pull request through REST: merged promotes, open, closed and missing refuse and leave the file byte for byte', async () => {
+  await started();
+  Object.assign(run.github.pulls, { 121: { branch: 'core/y', state: 'OPEN' }, 122: { branch: 'core/z', state: 'CLOSED' } });
+  const restRead = (pr) => `gh api repos/{owner}/{repo}/pulls/${pr}`;
+  answerLiterally({ [restRead(120)]: { state: 'closed', merged: true }, [restRead(121)]: { state: 'open', merged: false }, [restRead(122)]: { state: 'closed', merged: false } });
+  const before = readFileSync(fileOf('qa'));
+  const refusals = [
+    ['121', 'Pull request 121 is OPEN, not MERGED: the entry stays in its decisions file.'],
+    ['122', 'Pull request 122 is CLOSED, not MERGED: the entry stays in its decisions file.'],
+    ['999', 'Could not read pull request 999: gh: Not Found (HTTP 404)'],
+  ];
+
+  for (const [pr, reason] of refusals) {
+    assert.deepEqual(await steps.promoted(run.context, ['qa', NAME_E, '--to', TO, '--pr', pr]), { ok: false, reason });
+    assert.ok(readFileSync(fileOf('qa')).equals(before), pr);
+  }
+  const promoted = await steps.promoted(run.context, ['qa', NAME_E, '--to', TO, '--pr', '120']);
+
+  assert.equal(promoted.ok, true);
+  assert.equal(read(fileOf('qa')), D + F);
+  assert.deepEqual(run.github.commands.filter((line) => /^gh (pr|issue) /.test(line)), []);
 });

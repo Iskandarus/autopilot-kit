@@ -2,7 +2,8 @@
 
 import { config } from '../config/active.mjs';
 import { cleanTree } from '../gates.mjs';
-import { issueState } from '../parallel/issues.mjs';
+import { branchPulls, pickedPull } from '../gh-rest/pulls.mjs';
+import { closingPullRequest, issueState } from '../parallel/issues.mjs';
 import { STATUS, readCard } from '../parallel/project.mjs';
 import { assignBranchRole, moveTask } from '../parallel/tasks.mjs';
 import { refExists, runStep } from '../parallel/worktrees.mjs';
@@ -46,10 +47,13 @@ export async function beginHere(context, number, branch) {
 }
 
 function pullRequestOf(root, branch) {
-  const found = run('gh', ['pr', 'view', branch, '--json', 'number,state,headRefOid,closingIssuesReferences'], { cwd: root });
-  if (!found.ok) return null;
-  const data = JSON.parse(found.stdout);
-  return { number: data.number, open: data.state === 'OPEN', merged: data.state === 'MERGED', head: data.headRefOid, issues: (data.closingIssuesReferences ?? []).map((issue) => issue.number) };
+  const pull = pickedPull(branchPulls(root, branch) ?? []);
+  return pull ? { number: pull.number, open: pull.state === 'open', merged: Boolean(pull.merged_at), head: pull.head.sha } : null;
+}
+
+function issueOf(root, stateDir, branch, pull) {
+  const task = mainFolderTask(stateDir);
+  return task?.branch === branch ? task.issue : closingPullRequest(root, pull.number).issues[0] ?? null;
 }
 
 function leaving(root, branch) {
@@ -103,8 +107,7 @@ export async function doneHere(context) {
   const branch = currentBranch(root);
   const { refusal, pull } = leaving(root, branch);
   if (refusal) return { ok: false, reason: refusal };
-  const task = mainFolderTask(stateDir);
-  const issue = task?.branch === branch ? task.issue : pull.issues[0] ?? null;
+  const issue = issueOf(root, stateDir, branch, pull);
   const left = git(['rev-parse', 'HEAD'], root);
   git(['switch', MAIN], root);
   const pulled = run('git', ['pull', '--ff-only'], { cwd: root }).ok;

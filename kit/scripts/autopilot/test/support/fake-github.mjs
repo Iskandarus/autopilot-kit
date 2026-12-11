@@ -1,6 +1,7 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
 // With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system, under the cut of its caller or, when realLsRemote is a number, under that many ms.
 // The REST calls are answered by ./rest/dispatch.mjs, with restFailures as it says, and kept with their stdin in restCalls.
+// The GraphQL read of the issues a pull request closes answers from its closes; a gh issue or gh pr command is refused, as no step sends one.
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
@@ -12,7 +13,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { replaceRunner, systemRun } from '../../shell.mjs';
 import { agentOptions as configuredAgents } from '../../parallel/agent.mjs';
 import { STATUS } from '../../parallel/project.mjs';
-import { LIMIT_OUT, fakeBoard } from './board/fake-board.mjs';
+import { fakeBoard } from './board/fake-board.mjs';
 import { fakeRows, isRowsRead } from './board/fake-rows.mjs';
 import { NORMAL } from './rate-limit.mjs';
 import { ISSUE_ID_BASE, issueUrl, json, ok, pullUrl } from './rest/answers.mjs';
@@ -22,6 +23,8 @@ export { issueUrl, pullUrl };
 
 const refused = (line) => ({ ok: false, status: 1, timedOut: false, stdout: '', stderr: `refused by the test: ${line}` });
 const outOfTime = () => ({ ok: false, status: null, timedOut: true, stdout: '', stderr: '' });
+
+const isClosingRead = (input) => (input ?? '').includes('closingIssuesReferences');
 
 const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a fake issue)\n';
 
@@ -166,22 +169,10 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
   const rowsRead = fakeRows(model, issue);
   const rest = fakeRest({ model, journal, issue });
 
-  function issueList() {
-    const open = Object.entries(model.issues).filter(([, issue]) => issue.state === 'OPEN' && issue.title);
-    return json(open.map(([number, issue]) => ({ number: Number(number), title: issue.title })));
-  }
-
-  function prCommand(args) {
-    const [, , number, , fields] = args;
-    const pull = model.pulls[number];
-    if (!pull) return refused(`pr view ${number}`);
-    if (fields === 'headRefName,closingIssuesReferences') {
-      return json({ headRefName: pull.branch, closingIssuesReferences: (pull.closes ?? []).map((closed) => ({ number: closed })) });
-    }
-    if (fields === 'number,state,headRefOid,closingIssuesReferences') {
-      return json({ number: pull.number, state: pull.state ?? 'OPEN', headRefOid: pull.head ?? 'feed000', closingIssuesReferences: (pull.closes ?? []).map((closed) => ({ number: closed })) });
-    }
-    return json({ state: pull.state ?? 'OPEN', headRefName: pull.branch, headRefOid: pull.head ?? 'feed000', mergeable: pull.mergeable ?? 'MERGEABLE', files: (pull.files ?? ['docs/x.md']).map((path) => ({ path })), body: pull.body ?? '', url: pullUrl(number) });
+  function closingRead(input) {
+    const pull = model.pulls[JSON.parse(input).variables.number];
+    const found = pull ? { headRefName: pull.branch, closingIssuesReferences: { nodes: (pull.closes ?? []).map((number) => ({ number })) } } : null;
+    return json({ data: { repository: { pullRequest: found } } });
   }
 
   function createPull(input) {
@@ -213,10 +204,9 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
   }
 
   function gh(args, input) {
-    if (args[0] === 'issue' && args[1] === 'list') return model.limitOut ? refused(LIMIT_OUT) : issueList();
     if (args[0] === 'project') return fields.project(args.slice(1));
-    if (args[0] === 'pr') return prCommand(args);
     if (args[0] === 'api' && args.includes('query=@-')) return fields.card(Number(args.at(-1).replace('number=', '')));
+    if (args[0] === 'api' && args[1] === 'graphql' && isClosingRead(input)) return closingRead(input);
     if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isRowsRead(input)) return rowsRead(input);
     if (args[0] === 'api' && args[1] === 'graphql') return fields.graphql(input);
     if (args[0] === 'api') return rest(args, input) ?? apiCommand(args.slice(1), input);

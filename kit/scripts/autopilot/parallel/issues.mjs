@@ -2,7 +2,9 @@
 
 import { createHash } from 'node:crypto';
 import { isNotFound, issuePath, restPages, restRead, restSend, restWrite } from '../gh-rest/rest.mjs';
+import { config } from '../config/active.mjs';
 import { gh } from '../shell.mjs';
+import { graphql } from './fields/graphql.mjs';
 
 export const HOLD_LABEL = 'on-hold';
 export const REOPENED_LABEL = 'reopened';
@@ -54,9 +56,14 @@ export function removeLabel(root, number, label) {
   return result.ok || isNotFound(result);
 }
 
+const CLOSING_READ = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefName closingIssuesReferences(first:10){nodes{number}}}}}';
+
+/** The branch of the pull request and the issues it closes, from one small GraphQL query, since REST lists no closing issues. */
 export function closingPullRequest(root, pr) {
-  const data = JSON.parse(gh(['pr', 'view', String(pr), '--json', 'headRefName,closingIssuesReferences'], root));
-  return { branch: data.headRefName, issues: (data.closingIssuesReferences ?? []).map((issue) => issue.number) };
+  const [owner, name] = config().repository.split('/');
+  const pull = graphql(root, CLOSING_READ, { owner, name, number: Number(pr) }).data?.repository?.pullRequest;
+  if (!pull) throw new Error(`GitHub has no pull request ${pr} in ${config().repository}`);
+  return { branch: pull.headRefName, issues: pull.closingIssuesReferences.nodes.map((issue) => issue.number) };
 }
 
 const blockedByPath = (number) => `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`;
