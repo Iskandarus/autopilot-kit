@@ -1,4 +1,4 @@
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
@@ -85,4 +85,58 @@ test('TC-kit-clean-scan-vanish-01 a top-level entry whose stat throws is neither
   assert.equal(removed.ok, true);
   assert.deepEqual(removed.removed.map((path) => basename(path)), ['ops-b']);
   assert.ok(existsSync(join(repos.wt, 'ops-a')));
+});
+
+const vanished = (code) => Object.assign(new Error(code), { code });
+
+test('TC-clean-folder-vanish-01 a worktree folder that cannot be read is empty and the stale record is still listed, with no failure', async () => {
+  rmQuiet(addWorktree(repos, 'ops-gone', '-b', 'ops/gone'));
+  put(join(repos.wt, 'ops-old', 'o.bin'), 10);
+  touch(join(repos.wt, 'ops-old'), HOUR_MS);
+  const readDir = (path) => {
+    if (path === repos.wt) throw vanished('ENOENT');
+    return readdirSync(path);
+  };
+
+  const answer = await steps.clean({ ...repos.context, readDir }, []);
+
+  assert.equal(answer.ok, true);
+  assert.deepEqual(answer.listed.map(({ path, kind }) => [basename(path), kind]), [['ops-gone', 'record']]);
+  assert.deepEqual(answer.kept, []);
+  assert.ok(existsSync(join(repos.wt, 'ops-old')));
+});
+
+for (const [name, kind, code] of [['ops-a', 'folder', 'ENOENT'], ['old.log', 'file', 'ENOENT'], ['ops-a', 'folder', 'EACCES']]) {
+  test(`TC-clean-folder-vanish-03 ${kind} ${name} whose guard stat throws ${code} refuses the whole plan as gone and removes nothing`, async () => {
+    put(join(repos.wt, 'ops-a', 'a.bin'), 10);
+    touch(join(repos.wt, 'ops-a'), HOUR_MS);
+    put(join(repos.wt, 'ops-b', 'b.bin'), 20);
+    touch(join(repos.wt, 'ops-b'), HOUR_MS);
+    put(join(repos.wt, 'old.log'), 5);
+    const target = join(repos.wt, name);
+    const guardStat = (path) => {
+      if (path === target) throw vanished(code);
+      return lstatSync(path);
+    };
+
+    const answer = await steps.clean({ ...repos.context, guardStat }, ['--yes']);
+
+    assert.equal(answer.ok, false);
+    assert.deepEqual(answer.refused, [{ path: target, reason: 'it is gone' }]);
+    assert.ok(answer.reason.includes(`${target}: it is gone`));
+    assert.deepEqual(answer.removed, []);
+    for (const kept of ['ops-a', 'ops-b', 'old.log']) assert.ok(existsSync(join(repos.wt, kept)), kept);
+  });
+}
+
+test('TC-clean-folder-vanish-04 with no read or guard seam given an old task folder is still listed and removed with --yes', async () => {
+  put(join(repos.wt, 'ops-a', 'a.bin'), 10);
+  touch(join(repos.wt, 'ops-a'), HOUR_MS);
+
+  const listed = await clean();
+  const removed = await clean('--yes');
+
+  assert.deepEqual(listed.listed.map(({ path, bytes }) => [basename(path), bytes]), [['ops-a', 10]]);
+  assert.deepEqual(names(removed.removed.map((path) => ({ path }))), ['ops-a']);
+  assert.ok(!existsSync(join(repos.wt, 'ops-a')));
 });

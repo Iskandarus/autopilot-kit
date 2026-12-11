@@ -7,9 +7,9 @@ import { refusal } from './worktree/guard.mjs';
 
 const REMOVE_OPTIONS = { recursive: true, force: true, maxRetries: 3 };
 
-export function refusals(items, layout) {
+export function refusals(items, layout, guardStat) {
   return items.flatMap((item) => {
-    const reason = refusal(item, layout);
+    const reason = refusal(item, layout, guardStat);
     return reason ? [{ path: item.path, reason }] : [];
   });
 }
@@ -29,8 +29,8 @@ function settleScanned(file, ledgerRemoved, ledgerFailed, now) {
 }
 
 /** Removes `items` of the worktree folder and the `listed` paths of `ledger` (a scan of the ledger, or null to leave it); nothing at all when one is refused. */
-export function applyPlan(items, layout, remove = rmSync, ledger = null, now = Date.now()) {
-  const refused = [...refusals(items, layout), ...ledgerRefusals(ledger)];
+export function applyPlan(items, layout, remove = rmSync, ledger = null, now = Date.now(), guardStat = undefined) {
+  const refused = [...refusals(items, layout, guardStat), ...ledgerRefusals(ledger)];
   if (refused.length > 0) return { ok: false, refused, removed: [], failed: [], freedBytes: 0 };
   const removed = [];
   const failed = [];

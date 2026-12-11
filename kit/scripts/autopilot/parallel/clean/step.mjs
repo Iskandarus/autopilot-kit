@@ -24,7 +24,7 @@ export function cleanStep(context, args = [], { removeLedger = true } = {}) {
   const ledger = scanLedger(context, found.layout);
   const answer = { listed: sizes(found.listed), bytes: total(found.listed), kept: sizes(found.kept), pending: sizes(found.pending), ...ledgerAnswer(ledger) };
   if (!args.includes('--yes')) return { ok: true, removedNothing: true, ...answer };
-  const applied = applyPlan(found.listed, found.layout, context.remove, removeLedger && !ledger.reason ? ledger : null, context.now ?? Date.now());
+  const applied = applyPlan(found.listed, found.layout, context.remove, removeLedger && !ledger.reason ? ledger : null, context.now ?? Date.now(), context.guardStat);
   const { refused, ledgerRefused, ...done } = applied;
   const settled = ledgerRefused ? { ledger: { ...answer.ledger, refused: ledgerRefused } } : {};
   return { ...(applied.ok ? { ok: true } : { ok: false, reason: refused.length > 0 ? `Nothing was removed: ${refused.map((item) => `${item.path}: ${item.reason}`).join('; ')}.` : 'Some paths were not removed.' }), ...answer, ...done, ...settled, ...(refused.length > 0 ? { refused } : {}) };

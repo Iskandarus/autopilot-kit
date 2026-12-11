@@ -19,10 +19,18 @@ const statOrNull = (path, entryStat) => {
   }
 };
 
-function topLevel(layout, now, stat, entryStat) {
+const namesOrEmpty = (folder, readDir) => {
+  try {
+    return readDir(folder);
+  } catch {
+    return [];
+  }
+};
+
+function topLevel(layout, now, stat, entryStat, readDir) {
   const found = { listed: [], kept: [] };
   if (!existsSync(layout.dir)) return found;
-  for (const name of readdirSync(layout.dir).sort()) {
+  for (const name of namesOrEmpty(layout.dir, readDir).sort()) {
     const path = join(layout.dir, name);
     const own = statOrNull(path, entryStat);
     if (!own) continue;
@@ -43,7 +51,7 @@ const staleRecords = (layout) => layout.registered
   .filter((record) => record.key !== layout.rootKey && !record.locked && !existsSync(record.path))
   .map((record) => ({ path: record.path, kind: 'record', bytes: 0 }));
 
-function cacheEntries(layout, entryStat) {
+function cacheEntries(layout, entryStat, readDir) {
   const entries = [];
   for (const qa of layout.qaFolders) {
     for (const cache of layout.caches) {
@@ -51,7 +59,7 @@ function cacheEntries(layout, entryStat) {
       const folderStat = statOrNull(folder, entryStat);
       if (!folderStat || !folderStat.isDirectory()) continue;
       const named = [];
-      for (const name of readdirSync(folder)) {
+      for (const name of namesOrEmpty(folder, readDir)) {
         const path = join(folder, name);
         const own = statOrNull(path, entryStat);
         if (own) named.push({ path, mtime: own.mtimeMs });
@@ -76,8 +84,9 @@ export function scan(context) {
   const layout = cleanLayout(context.root);
   const stat = context.stat ?? lstatSync;
   const entryStat = context.entryStat ?? lstatSync;
-  const { listed, kept } = topLevel(layout, context.now ?? Date.now(), stat, entryStat);
-  const entries = cacheEntries(layout, entryStat);
+  const readDir = context.readDir ?? readdirSync;
+  const { listed, kept } = topLevel(layout, context.now ?? Date.now(), stat, entryStat, readDir);
+  const entries = cacheEntries(layout, entryStat, readDir);
   const waiting = entries.length > 0 ? cachesWaitingReason(context) : null;
   const sized = waiting ? [] : entries.map((entry) => ({ ...entry, bytes: treeBytes(entry.path, stat) }));
   return {

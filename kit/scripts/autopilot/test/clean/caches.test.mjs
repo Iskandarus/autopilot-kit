@@ -1,4 +1,4 @@
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -85,4 +85,25 @@ test('TC-kit-clean-scan-vanish-02 a cache entry whose stat throws is neither lis
   assert.deepEqual(answer.kept, []);
   assert.deepEqual(answer.pending, []);
   assert.ok(existsSync(cache('b')) && existsSync(cache('c')));
+});
+
+test('TC-clean-folder-vanish-02 a cache folder that cannot be read lists nothing and the other cache folder still lists its older entries', async () => {
+  const office = (name) => join(qa, 'office', '.dart_tool', 'flutter_build', name);
+  rmQuiet(office('only'));
+  ['a', 'b', 'c'].forEach((name, at) => {
+    put(join(office(name), 'out.bin'), 10);
+    touch(office(name), (4 - at) * HOUR_MS);
+  });
+  const appCache = join(qa, 'app', '.dart_tool', 'flutter_build');
+  const readDir = (path) => {
+    if (path === appCache) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    return readdirSync(path);
+  };
+
+  const answer = await steps.clean({ ...repos.context, statuses: board(STATUS.todo), readDir }, []);
+
+  assert.equal(answer.ok, true);
+  assert.deepEqual(answer.listed.map(({ path }) => basename(path)).sort(), ['a', 'b']);
+  assert.ok(answer.listed.every(({ path }) => path.startsWith(join(qa, 'office'))));
+  assert.deepEqual(answer.pending, []);
 });
