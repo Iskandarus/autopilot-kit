@@ -21,7 +21,8 @@ async function formOf(raw, contentType) {
 }
 
 export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer } = {}) {
-  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, closed: false };
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
+  const counters = [];
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
   const health = (token) => {
@@ -159,7 +160,19 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     return [404, { detail: 'Not Found' }];
   }
 
+  const count = (name) => {
+    state[name] += 1;
+    for (const counter of [...counters]) counter.check();
+  };
+  const reached = (name, total) => new Promise((resolve) => {
+    const counter = { check: () => { if (state[name] >= total) { counters.splice(counters.indexOf(counter), 1); resolve(); } } };
+    counters.push(counter);
+    counter.check();
+  });
+
   const server = createServer((request, response) => {
+    count('arrived');
+    response.on('close', () => { if (!response.writableEnded) count('aborted'); });
     const chunks = [];
     request.on('data', (chunk) => { chunks.push(chunk); });
     request.on('end', async () => {
@@ -187,6 +200,8 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     token: ownToken,
     state,
     addEvent,
+    arrivals: (total) => reached('arrived', total),
+    aborts: (total) => reached('aborted', total),
     close: () => new Promise((resolve) => {
       state.closed = true;
       for (const wake of waiters) wake();

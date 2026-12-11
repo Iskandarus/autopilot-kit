@@ -1,11 +1,11 @@
-import '../support/temp.mjs';
+import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
-import { ServiceError, connect } from '../../service/api.mjs';
-import { checkService } from '../../service/health.mjs';
-import { fakeClock } from '../support/clock/fake-clock.mjs';
-import { fakeService } from '../support/fake-service.mjs';
+import { ServiceError, connect } from '../../../service/api.mjs';
+import { checkService } from '../../../service/health.mjs';
+import { fakeClock } from '../../support/clock/fake-clock.mjs';
+import { fakeService } from '../../support/fake-service.mjs';
 
 const SANDBOX_TOKEN = 'sandbox-token';
 const STALE = /has not polled Telegram/;
