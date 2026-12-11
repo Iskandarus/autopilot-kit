@@ -52,10 +52,7 @@ export const interrupted = (task) => task.stopCode === 'SpotInterruption' || NO_
 
 export const checkContainer = (task) => (task.containers ?? []).find(({ name }) => name === CONTAINER) ?? null;
 
-/**
- * Polls the task until it stops; past `limitMs` from `startedAt` it stops the task once and waits for the stop.
- * Answers `{ task, ranMs? }` with `ranMs` set on a timeout, `{ stopFailed }` when the stop was refused, `{ lost: reason }` after FAILED_POLLS failed polls, or `{ aborted }` on `signal`.
- */
+/** Polls the task to its stop and stops it once past `limitMs`: `{ task, ranMs?, lost? }`, `{ stopFailed, ranMs }`, `{ lost }` after FAILED_POLLS failed polls, or `{ aborted }`. */
 export async function awaitStop(aws, cluster, arn, { limitMs, startedAt, now, sleep, signal, onStopSent }) {
   let failed = 0;
   let ranMs = null;
@@ -74,7 +71,7 @@ export async function awaitStop(aws, cluster, arn, { limitMs, startedAt, now, sl
     const seen = await describe(aws, cluster, arn);
     if (seen.task?.lastStatus === 'STOPPED') return { task: seen.task, ...(ranMs === null ? {} : { ranMs }) };
     failed = seen.task ? 0 : failed + 1;
-    if (failed >= FAILED_POLLS) return { lost: seen.reason };
+    if (failed >= FAILED_POLLS) return ranMs === null ? { lost: seen.reason } : { task: { lastStatus: 'STOPPING' }, ranMs, lost: seen.reason };
     if (ranMs !== null && now() - startedAt - ranMs >= STOP_WAIT_MS) return { task: seen.task ?? { lastStatus: 'STOPPING' }, ranMs };
   }
 }

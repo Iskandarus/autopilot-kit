@@ -76,12 +76,13 @@ async function oneRun(job, open, capacity, clock) {
   };
   const waited = await awaitStop(aws, remote.cluster, entry.arn, { limitMs: job.check.limitMs, startedAt, now: clock.now, sleep: clock.sleep, signal: clock.signal, onStopSent });
   if (waited.aborted) throw new Stopped();
-  if (waited.lost) return { outcome: refused(waited.lost) };
+  if (waited.lost && waited.ranMs === undefined) return { outcome: refused(waited.lost) };
   entry.stopped = waited.task?.lastStatus === 'STOPPED';
   job.capacity = waited.task?.capacityProviderName ?? capacity;
   const log = await readLog(aws, job.family, entry.arn);
   write(log.lines.map((line) => `${line}\n`).join(''));
   if (log.reason) write(`(the log of the task could not be read: ${log.reason})\n`);
+  if (waited.lost) write(`(the task could not be seen after its stop: ${waited.lost})\n`);
   if (waited.ranMs !== undefined) return { outcome: { result: 'timedOut', exitCode: null, ranMs: waited.ranMs } };
   if (capacity === SPOT && interrupted(waited.task)) return { again: waited.task.stoppedReason || waited.task.stopCode };
   return { outcome: outcomeOf(job, waited.task, write) };

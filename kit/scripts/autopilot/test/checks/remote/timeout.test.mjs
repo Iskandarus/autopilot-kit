@@ -5,7 +5,9 @@ import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { TASK, fakeAws, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, tempLeft, twoCommits } from './support.mjs';
+import { TASK, failed, fakeAws, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, tempLeft, twoCommits } from './support.mjs';
+
+const UNREACHABLE = 'Could not connect to the endpoint URL: "https://ecs.us-east-1.amazonaws.com/"';
 
 let previous = null;
 
@@ -55,3 +57,20 @@ for (const status of ['RUNNING', 'PROVISIONING']) {
     assert.deepEqual(tempLeft(), []);
   });
 }
+
+test('a run whose limit stop was sent answers timedOut even when the polls after it fail', async () => {
+  previous = useConfig(validConfig(limitedTo20()));
+  const { root, a } = twoCommits();
+  const clock = fakeClock();
+  const fake = fakeAws({
+    clock,
+    script: { 'ecs describe-tasks': (call, aws) => (aws.of('ecs stop-task').length > 0 ? failed(255, UNREACHABLE) : taskState('RUNNING')) },
+  });
+  const { code, json } = await runStep(['pytest -q', a], { root, clock });
+  assert.equal(fake.of('ecs stop-task').length, 1);
+  assert.equal(code, 1);
+  assert.deepEqual([json.result, json.exitCode, json.reason, json.taskLeft], ['timedOut', null, undefined, undefined]);
+  assert.ok(readFileSync(json.log, 'utf8').includes(UNREACHABLE));
+  assert.equal(fake.of('s3 rm').length, 1);
+  assert.deepEqual(tempLeft(), []);
+});
