@@ -70,6 +70,7 @@ import { STATUS } from './parallel/project.mjs';
 import { placeStep } from './parallel/rows/place.mjs';
 import { queue } from './parallel/rows/queue.mjs';
 import { readRows } from './parallel/rows/read.mjs';
+import { parentsDone } from './parallel/links/parents-done.mjs';
 import { unplacedStep } from './parallel/rows/unplaced.mjs';
 import { assignAgent, assignBranchRole, moveTask, syncRows } from './parallel/tasks.mjs';
 import { roundStep } from './shift/rounds.mjs';
@@ -164,7 +165,7 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 function queueOrReason(root, rows, read) {
