@@ -7,6 +7,7 @@ import { lastLine, runAsync } from '../../shell.mjs';
 const CALL_MS = 2 * 60 * 1000;
 const SIGNED_PARAMETER = /(X-Amz-(?:Credential|Signature|Security-Token)=)[^&\s"']+/gi;
 const HIDDEN = '<hidden>';
+const NO_ANSWER = 255;
 
 /** Hides every string passed to `hide` and every signed parameter of a URL in the texts it cleans. */
 export function masker() {
@@ -21,6 +22,9 @@ export function masker() {
     },
   };
 }
+
+/** True when the service's answer is unknown: no exit status, a timeout, or the CLI's exit 255. */
+const lostAnswer = (result) => result.status === null || result.timedOut || result.status === NO_ANSWER;
 
 function parsed(stdout) {
   try {
@@ -37,10 +41,10 @@ export function awsCaller(remote, folder, mask) {
   let files = 0;
   const call = async (args, { json = false, timeoutMs = CALL_MS } = {}) => {
     const result = await runAsync('aws', [...args, ...scope], { env, timeoutMs, endTree: true });
-    if (!result.ok) return { ok: false, reason: mask.clean(lastLine(result) || `aws ${args.slice(0, 2).join(' ')} failed with ${result.status}`), stderr: result.stderr ?? '' };
+    if (!result.ok) return { ok: false, reason: mask.clean(lastLine(result) || `aws ${args.slice(0, 2).join(' ')} failed with ${result.status}`), stderr: result.stderr ?? '', lost: lostAnswer(result) };
     if (!json) return { ok: true, text: (result.stdout ?? '').trim() };
     const answer = parsed(result.stdout);
-    return answer ? { ok: true, ...answer } : { ok: false, reason: `aws ${args.slice(0, 2).join(' ')} answered with no JSON.` };
+    return answer ? { ok: true, ...answer } : { ok: false, reason: `aws ${args.slice(0, 2).join(' ')} answered with no JSON.`, lost: true };
   };
   call.parameter = (value) => {
     files += 1;

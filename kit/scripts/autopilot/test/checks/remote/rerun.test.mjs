@@ -81,7 +81,11 @@ test('TC-remote-check-04 a run-task that finds no Spot capacity gets one FARGATE
 const UNREACHABLE = 'Could not connect to the endpoint URL: "https://ecs.us-east-1.amazonaws.com/"';
 const tokenOf = (call) => call.args[call.args.indexOf('--client-token') + 1];
 
-for (const [name, lost] of [['a failed', failed(255, UNREACHABLE)], ['an unparseable', answered('<html>gateway timeout</html>')]]) {
+const TIMED_OUT = { ok: false, status: null, timedOut: true, stdout: '', stderr: '' };
+const RUN_DENIED = 'An error occurred (AccessDeniedException) when calling the RunTask operation: User: arn:aws:iam::123456789012:user/autopilot-runner is not authorized to perform: ecs:RunTask';
+const NO_CAPACITY_ERROR = `An error occurred (ServerException) when calling the RunTask operation: ${NO_SPOT_CAPACITY}`;
+
+for (const [name, lost] of [['a failed', failed(255, UNREACHABLE)], ['a timed out', TIMED_OUT], ['an unparseable', answered('<html>gateway timeout</html>')]]) {
   test(`${name} run-task answer goes once more with the same client token`, async () => {
     const { code, json: answer, fake } = await stepWith({ 'ecs run-task': [lost, started()] });
     const runs = fake.of('ecs run-task');
@@ -101,6 +105,24 @@ test('a run-task whose answer is lost twice answers refused naming the started-b
   assert.equal(answer.reason, `A task may have started under --started-by autopilot-example-sandbox: ${UNREACHABLE}`);
   assert.equal(fake.of('ecs stop-task').length, 0);
   assert.equal(fake.of('s3 rm').length, 1);
+});
+
+test('a run-task the service refuses with exit 254 answers its own line with no second ask', async () => {
+  const { code, json: answer, fake } = await stepWith({ 'ecs run-task': [failed(254, RUN_DENIED), started()] });
+  assert.equal(fake.of('ecs run-task').length, 1);
+  assert.deepEqual([code, answer.result, answer.reason], [1, 'refused', RUN_DENIED]);
+  assert.equal(fake.of('ecs stop-task').length, 0);
+  assert.equal(fake.of('s3 rm').length, 1);
+});
+
+test('a run-task error that finds no Spot capacity gets one FARGATE run', async () => {
+  const { code, json: answer, fake, log } = await stepWith({
+    'ecs run-task': [failed(254, NO_CAPACITY_ERROR), started(SECOND_TASK, 'FARGATE')],
+    'ecs describe-tasks': [taskState('RUNNING', { taskArn: SECOND_TASK, capacityProviderName: 'FARGATE' }), stoppedTask({ taskArn: SECOND_TASK, capacityProviderName: 'FARGATE' })],
+  });
+  assert.deepEqual(fake.of('ecs run-task').map(capacityOf), ['capacityProvider=FARGATE_SPOT,weight=1', 'capacityProvider=FARGATE,weight=1']);
+  assert.deepEqual([code, answer.result, answer.exitCode, answer.capacity], [0, 'pass', 0, 'FARGATE']);
+  assert.ok(log.indexOf(NO_SPOT_CAPACITY) >= 0 && log.indexOf(NO_SPOT_CAPACITY) < log.indexOf('collected 12 items'), log);
 });
 
 test('the run on FARGATE gets a client token of its own', async () => {

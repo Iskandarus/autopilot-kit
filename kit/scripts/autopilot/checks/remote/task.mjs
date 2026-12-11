@@ -27,11 +27,11 @@ export async function startTask(aws, { cluster, definition, capacity, network, o
     '--client-token', randomUUID(),
   ];
   let answer = await aws(args, { json: true });
-  if (!answer.ok) answer = await aws(args, { json: true });
-  if (!answer.ok) return { refused: `A task may have started under --started-by ${startedBy}: ${oneLine(answer.reason)}`.slice(0, 300) };
-  const arn = answer.json.tasks?.[0]?.taskArn;
+  if (answer.lost) answer = await aws(args, { json: true });
+  if (answer.lost) return { refused: `A task may have started under --started-by ${startedBy}: ${oneLine(answer.reason)}`.slice(0, 300) };
+  const arn = answer.ok ? answer.json.tasks?.[0]?.taskArn : null;
   if (arn) return { arn };
-  const line = oneLine(failureLine(answer.json.failures) || 'aws ecs run-task started no task.');
+  const line = oneLine((answer.ok ? failureLine(answer.json.failures) : answer.reason) || 'aws ecs run-task started no task.');
   return NO_CAPACITY.test(line) ? { noCapacity: line } : { refused: line };
 }
 
