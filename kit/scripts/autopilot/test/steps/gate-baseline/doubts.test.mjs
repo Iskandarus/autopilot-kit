@@ -4,9 +4,8 @@ import { afterEach, test } from 'node:test';
 import { checksConfigHash } from '../../../checks/record.mjs';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
-import { replaceRunner } from '../../../shell.mjs';
 import { writeConfig, writeFiles } from '../../config/support.mjs';
-import { B, M, T1, T2, arrange, entryOf, rawConfig } from './support.mjs';
+import { B, M, T1, T2, arrange, during, entryOf, rawConfig } from './support.mjs';
 
 const APP = ['app/lib/a.dart'];
 const NEWER = 'd2'.repeat(20);
@@ -17,14 +16,6 @@ afterEach(async () => {
   await world?.close();
   world = null;
 });
-
-/** Calls `act` as the check whose line is `check` starts. */
-function during(check, act) {
-  const inner = replaceRunner((command, args, options) => {
-    if ([command, ...args].join(' ') === check) act();
-    return inner(command, args, options);
-  });
-}
 
 const unrecorded = async () => {
   const gated = await world.ready();

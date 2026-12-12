@@ -8,6 +8,7 @@ import { logEvent } from '../../../run/events.mjs';
 import { startJournal } from '../../../run/journal.mjs';
 import { connect } from '../../../service/api.mjs';
 import { openState } from '../../../service/state.mjs';
+import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
 import { REMOTE, restoreRunner } from '../../checks/remote/support.mjs';
@@ -42,6 +43,14 @@ export const rawConfig = () => {
 };
 
 export const entryOf = (fields = {}) => ({ configHash: 'a', issue: ISSUE, pr: PR, head: HEAD, checks: [{ name: 'links', command: 'node scripts/links.mjs' }], ...fields });
+
+/** Calls `act` as the command whose line is `expected` starts. */
+export function during(expected, act) {
+  const inner = replaceRunner((command, args, options) => {
+    if ([command, ...args].join(' ') === expected) act();
+    return inner(command, args, options);
+  });
+}
 
 /** Opens the world of a case under `rawConfig()` changed by `change`, with the heavy checks in the fake cloud on `script` when `remote`. */
 export async function arrange({ change = () => {}, remote = false, script } = {}) {
@@ -92,8 +101,8 @@ export async function arrange({ change = () => {}, remote = false, script } = {}
       github.commands.length = 0;
     },
     async start() {
-      const { baselineNeeded, sha, coveredBy } = await steps.start(context);
-      return { baselineNeeded, sha, ...(coveredBy === undefined ? {} : { coveredBy }) };
+      const { baselineNeeded, sha, coveredBy, pulled } = await steps.start(context);
+      return { baselineNeeded, sha, ...(coveredBy === undefined ? {} : { coveredBy }), ...(pulled === undefined ? {} : { pulled }) };
     },
     close() {
       restoreRunner();

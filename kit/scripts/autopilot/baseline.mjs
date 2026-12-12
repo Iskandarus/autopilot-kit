@@ -5,6 +5,7 @@ import { checksConfigHash } from './checks/record.mjs';
 import { cleanTree, logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
 import { logEvent } from './run/events.mjs';
+import { pullMain } from './service/events.mjs';
 import { openState } from './service/state.mjs';
 import { text } from './service/texts.mjs';
 import { git, run } from './shell.mjs';
@@ -12,6 +13,15 @@ import { mainFolderRefusal } from './solo/guard.mjs';
 
 const SHORT_SHA = 7;
 
+function broughtToMain(root) {
+  try {
+    return pullMain(root);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `origin/main` still needs a baseline; a commit a gate covers is brought into the main folder, with `pulled: false` when that is refused. */
 export function baselineState({ root, stateDir }) {
   run('git', ['fetch', 'origin'], { cwd: root });
   const head = run('git', ['rev-parse', 'origin/main'], { cwd: root });
@@ -19,7 +29,8 @@ export function baselineState({ root, stateDir }) {
   const sha = head.stdout.trim();
   if (openState(stateDir).data.baselineGreen === sha) return { baselineNeeded: false, sha };
   const coveredBy = coveringGate({ root, stateDir }, sha);
-  return coveredBy ? { baselineNeeded: false, sha, coveredBy } : { baselineNeeded: true, sha };
+  if (!coveredBy) return { baselineNeeded: true, sha };
+  return { baselineNeeded: false, sha, coveredBy, ...(broughtToMain(root) ? {} : { pulled: false }) };
 }
 
 export async function baseline(context) {
