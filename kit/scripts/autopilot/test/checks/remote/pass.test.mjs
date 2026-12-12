@@ -22,7 +22,7 @@ const use = (remote = REMOTE) => {
 
 const pairs = (args) => args.slice(-6).join(' ');
 
-test('every aws call reads and writes UTF-8 whatever the code page of the machine, so a log of any text is read', async () => {
+test('TC-kit-check-image-09 every aws call reads and writes UTF-8 whatever the code page of the machine, so a log of any text is read', async () => {
   use();
   const { root } = twoCommits();
   const clock = fakeClock();
