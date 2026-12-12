@@ -6,7 +6,7 @@ import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { failed, fakeAws, json, answered, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, twoCommits } from './support.mjs';
+import { failed, fakeAws, json, answered, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, twoCommits } from '../../checks/remote/support.mjs';
 
 const VCPU_LIMIT = "You've reached the limit on the number of vCPUs you can run concurrently";
 const SERVER_ERROR = 'An error occurred (ServerException) when calling the RunTask operation (reached max retries: 2): Server Error';
