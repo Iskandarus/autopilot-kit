@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
-import { connect } from '../../../service/api.mjs';
 import { openState } from '../../../service/state.mjs';
 import { steps } from '../../../skill.mjs';
 import { answered, json, restoreRunner, stoppedTask } from '../../checks/remote/support.mjs';
@@ -32,7 +31,7 @@ async function baselineWorld({ config = {}, script } = {}) {
   const service = await fakeService();
   const github = fakeGitHub();
   const queued = testQueue({ stepped: true });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }), queue: queued.queue };
+  const context = { ...mainFolder(), service: service.client(), queue: queued.queue };
   const fake = chainAws(github, context, { script });
   return {
     service,
