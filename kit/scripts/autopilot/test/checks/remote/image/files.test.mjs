@@ -22,7 +22,7 @@ function reachedFrom(entry) {
 }
 
 function copiedBeside(entry) {
-  const copies = [...readFileSync(join(IMAGE, 'Dockerfile'), 'utf8').matchAll(/^COPY (.+) (\S+)$/gm)].map(([, sources, target]) => ({ sources: sources.split(' '), target }));
+  const copies = [...readFileSync(join(IMAGE, 'Dockerfile'), 'utf8').matchAll(/^COPY (?:--\S+ )*(.+) (\S+)$/gm)].map(([, sources, target]) => ({ sources: sources.split(' '), target }));
   return copies.find(({ sources }) => sources.includes(entry));
 }
 

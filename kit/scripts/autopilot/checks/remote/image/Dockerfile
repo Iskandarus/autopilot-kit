@@ -7,7 +7,7 @@ RUN apt-get update \
   && git config --system user.name autopilot \
   && git config --system user.email autopilot@localhost
 
-COPY archive.mjs command.mjs entrypoint.mjs failure.mjs /opt/autopilot/
+COPY --chmod=644 archive.mjs command.mjs entrypoint.mjs failure.mjs /opt/autopilot/
 
 USER node
 WORKDIR /home/node
