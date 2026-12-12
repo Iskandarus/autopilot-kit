@@ -1,0 +1,51 @@
+# Tests that skip on one platform
+
+The tests that skip on a platform, without a `.git` or without a live variable, by test file and title. `pc-only-list.test.mjs` fails when a test file with such a skip is not here, or when a row names a file or a title that is not there, or a file that no longer skips. Columns: the file, a unique part of the test title, when it is skipped (`off Windows`, `on Windows`, `no .git`, `no live variable`) and the reason. A Windows-only test runs on the PC; a POSIX-only test is proved by the run in the check image on Linux.
+
+## Windows only
+
+| File | Test | Skipped when | Reason |
+|---|---|---|---|
+| `kit/scripts/autopilot/test/clean/ledger/guard.test.mjs` | `on Windows the share path` | off Windows | a share path of the form `\\localhost\c$` exists only on Windows |
+| `kit/scripts/autopilot/test/clean/ledger/guard.test.mjs` | `the main folder written with the long-path prefix` | off Windows | the `\\?\` prefix exists only on Windows |
+| `kit/scripts/autopilot/test/clean/ledger/guard.test.mjs` | `on Windows a drive-letter path whose real path` | off Windows | a drive letter mapped to a share exists only on Windows |
+| `kit/scripts/autopilot/test/clean/ledger/nest.test.mjs` | `the share path of a staying entry of another project` | off Windows | a share path exists only on Windows |
+| `kit/scripts/autopilot/test/clean/ledger/nest.test.mjs` | `the drive-letter path of a staying entry whose real path is a share` | off Windows | a drive letter mapped to a share exists only on Windows |
+| `kit/scripts/autopilot/test/process-tree/arguments.test.mjs` | `TC-spawn-without-shell-04` | off Windows | cmd shims and DEP0190 concern Windows only |
+| `kit/scripts/autopilot/test/process-tree/arguments.test.mjs` | `a lone quote in one argument` | off Windows | cmd shims concern Windows only |
+| `kit/scripts/autopilot/test/process-tree/arguments.test.mjs` | `TC-spawn-without-shell-05` | off Windows | DEP0190 concerns Windows only |
+| `kit/scripts/autopilot/test/process-tree/refused.test.mjs` | `TC-spawn-without-shell-03` | off Windows | only Windows refuses an argument through cmd |
+| `kit/scripts/autopilot/test/resources/run/launch.test.mjs` | `a batch file on Windows in a folder with a space` | off Windows | batch files run only on Windows |
+| `kit/scripts/autopilot/test/resources/run/launch.test.mjs` | `a batch file named without its extension` | off Windows | batch files run only on Windows |
+| `kit/scripts/autopilot/test/steps/ready/reuse/guards.test.mjs` | `TC-reuse-green-checks-01` | off Windows | only Windows paths ignore case |
+| `kit/scripts/autopilot/test/support/temp-root/temp-casing.test.mjs` | `TC-temp-casing-02` | off Windows | a case-sensitive file system has no other spelling of a folder |
+| `kit/scripts/autopilot/test/temp/gate.test.mjs` | `a temp folder a process still holds fails the node test check` | off Windows | only Windows refuses to remove a folder a process works in |
+| `kit/scripts/autopilot/test/temp/gate.test.mjs` | `a held folder that outlasts the window` | off Windows | only Windows refuses to remove a folder a process works in |
+| `kit/scripts/autopilot/test/temp/orphan/executable.test.mjs` | `findExecutable takes a command with a backslash` | off Windows | a backslash separates a path only on Windows |
+| `kit/scripts/autopilot/test/temp/orphan/held-open.test.mjs` | `TC-held-open-tree-01` | off Windows | the detached grandchild that holds a stdout is the Windows case |
+
+## POSIX only
+
+| File | Test | Skipped when | Reason |
+|---|---|---|---|
+| `kit/scripts/autopilot/test/temp/orphan/held-open.test.mjs` | `TC-held-open-tree-02` | on Windows | a process group exists only on POSIX |
+| `kit/scripts/autopilot/test/checks/remote/image/command.test.mjs` | `a command that ends itself with SIGKILL gives 137` | on Windows | the exit code 137 of SIGKILL exists only on POSIX |
+
+## Needs .git
+
+| File | Test | Skipped when | Reason |
+|---|---|---|---|
+| `kit/scripts/autopilot/test/release/hooks.test.mjs` | `the source tree records both hooks as executable` | no .git | the archive of a commit holds no .git, and the mode of a hook is read from git's own record |
+| `kit/scripts/autopilot/test/release/install-seeds.test.mjs` | `TC-kit-release-test-tag-02` | no .git | the archive of a commit holds no .git, so no clone of the kit holds the tag v1 |
+| `kit/scripts/form/rules/form-rules.test.mjs` | `TC-form-rules-config-01` | no .git | the archive of a commit holds no .git, and the form check lists the files git knows |
+
+## Live checks
+
+| File | Test | Skipped when | Reason |
+|---|---|---|---|
+| `kit/scripts/autopilot/live/github/rest-reads.test.mjs` | `TC-rest-issue-calls-06` | no live variable | AUTOPILOT_LIVE_GITHUB is not set, and it reads the real repository |
+| `kit/scripts/autopilot/live/github/rest-reads.test.mjs` | `TC-rest-pull-reads-06` | no live variable | AUTOPILOT_LIVE_GITHUB is not set, and it reads the real repository |
+| `kit/scripts/autopilot/live/idle-cut.test.mjs` | `with the ceiling at 0 a session with a 15 minute agent` | no live variable | AUTOPILOT_LIVE_CLAUDE is not set, and it runs real claude sessions |
+| `kit/scripts/autopilot/live/idle-cut.test.mjs` | `control: with the ceiling at 60000` | no live variable | AUTOPILOT_LIVE_CLAUDE is not set, and it runs real claude sessions |
+| `kit/scripts/autopilot/live/window/orphan.test.mjs` | `TC-relay-no-orphan-session-04` | no live variable | AUTOPILOT_LIVE_CLAUDE is not set, and it needs Windows |
+| `kit/scripts/autopilot/live/window/relay-session.test.mjs` | `TC-relay-remote-control-06` | no live variable | AUTOPILOT_LIVE_CLAUDE is not set, and it needs Windows |
