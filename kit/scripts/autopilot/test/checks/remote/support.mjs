@@ -107,13 +107,13 @@ function answerOf(call, fake, answers, counts) {
 }
 
 /** Puts a fake `aws` in place that records every call and answers each operation from `script` (in order, the last repeating) or the defaults. */
-export function fakeAws({ clock, script = {}, onCall = () => {} } = {}) {
+export function fakeAws({ clock, script = {}, onCall = () => {}, next = systemRun } = {}) {
   const answers = { ...DEFAULTS, ...script };
   const counts = new Map();
   const fake = { calls: [], uploads: new Map(), registered: [] };
   fake.of = (op) => fake.calls.filter((call) => call.op === op);
   replaceRunner((command, args, options = {}) => {
-    if (command !== 'aws') return systemRun(command, args, options);
+    if (command !== 'aws') return next(command, args, options);
     const call = { index: fake.calls.length, op: opOf(args), args, parameters: parametersOf(args), at: clock?.now() ?? 0 };
     fake.calls.push(call);
     onCall(call, fake);

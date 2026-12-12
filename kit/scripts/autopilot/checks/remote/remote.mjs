@@ -48,8 +48,13 @@ function jobOf(root, [name, commitName = 'HEAD', ...rest]) {
 
 const line = (fields) => `${JSON.stringify(fields)}\n`;
 
-function answer({ ok = false, result, reason, check, commit = null, exitCode = null, log = null, capacity = null, seconds, taskLeft = [] }) {
-  return line({ ok, result, ...(reason === undefined ? {} : { reason }), check, commit, exitCode, log, capacity, seconds, ...(taskLeft.length > 0 ? { taskLeft: taskLeft.join(', ') } : {}) });
+function answerFields({ ok = false, result, reason, check, commit = null, exitCode = null, log = null, capacity = null, seconds, taskLeft = [], taskMayHaveStarted = false, startedBy, stopped = false }) {
+  return {
+    ok, result, ...(reason === undefined ? {} : { reason }), check, commit, exitCode, log, capacity, seconds,
+    ...(taskLeft.length > 0 ? { taskLeft: taskLeft.join(', ') } : {}),
+    ...(taskMayHaveStarted ? { taskMayHaveStarted: true, startedBy } : {}),
+    ...(stopped ? { stopped: true } : {}),
+  };
 }
 
 function signalled(signals) {
@@ -59,35 +64,44 @@ function signalled(signals) {
   return { signal: controller.signal, dispose: () => handlers.forEach(([name, handler]) => signals.off(name, handler)) };
 }
 
-/** Runs the check `argv` names at `root` and writes its JSON line to `out`; answers the exit code. */
-export async function remoteCheck(argv, { root, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), out = (text) => process.stdout.write(text), signals = process } = {}) {
+function ownLog(root, job) {
+  const path = logPath(root, `remote-${job.check.name.split(/[^\w.]+/).filter(Boolean).join('-')}-${job.commit.slice(0, 7)}-${randomUUID().slice(0, 8)}.log`);
+  writeFileSync(path, '');
+  return path;
+}
+
+/** Runs the check `argv` names at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file. */
+export async function runRemote(argv, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals = process } = {}) {
   const started = now();
   const seconds = () => Math.round((now() - started) / 1000);
   const { job, reason, name } = jobOf(root, argv);
-  if (!job) {
-    out(answer({ result: 'refused', reason, check: name ?? null, seconds: seconds() }));
-    return 1;
-  }
-  job.log = logPath(root, `remote-${job.check.name.split(/[^\w.]+/).filter(Boolean).join('-')}-${job.commit.slice(0, 7)}-${randomUUID().slice(0, 8)}.log`);
-  writeFileSync(job.log, '');
+  if (!job) return answerFields({ result: 'refused', reason, check: name ?? null, seconds: seconds() });
+  job.log = log ?? ownLog(root, job);
   const stop = signalled(signals);
-  let outcome;
   try {
-    outcome = await runJob(job, { now, sleep, signal: stop.signal });
+    const outcome = await runJob(job, { now, sleep, signal: stop.signal });
+    const { result, exitCode } = outcome;
+    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft, taskMayHaveStarted: outcome.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped });
   } catch (error) {
-    out(unexpected(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft }));
-    return 1;
+    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft });
   } finally {
     stop.dispose();
   }
-  const { result, exitCode } = outcome;
-  out(answer({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft }));
-  return result === 'pass' ? 0 : 1;
+}
+
+/** Runs the check `argv` names at `root` and writes its JSON line to `out`; answers the exit code. */
+export async function remoteCheck(argv, { out = (text) => process.stdout.write(text), ...options } = {}) {
+  const answer = await runRemote(argv, options);
+  out(line(answer));
+  return answer.result === 'pass' ? 0 : 1;
+}
+
+function unexpectedFields(error, { mask = masker(), check = process.argv[2] ?? null, seconds = 0, ...fields } = {}) {
+  return answerFields({ result: 'refused', reason: mask.clean(String(error?.message ?? error).split('\n').at(-1)).slice(0, 300), check, seconds, ...fields });
 }
 
 /** The refused JSON line of an error no step answered, its reason masked by `mask`. */
-export const unexpected = (error, { mask = masker(), check = process.argv[2] ?? null, seconds = 0, ...fields } = {}) =>
-  answer({ result: 'refused', reason: mask.clean(String(error?.message ?? error).split('\n').at(-1)).slice(0, 300), check, seconds, ...fields });
+export const unexpected = (error, options) => line(unexpectedFields(error, options));
 
 async function main() {
   let root;

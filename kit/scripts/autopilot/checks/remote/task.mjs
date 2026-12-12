@@ -16,7 +16,7 @@ const oneLine = (text) => String(text).split('\n').at(-1).slice(0, 300);
 
 const failureLine = (failures = []) => failures.map(({ reason, detail }) => (detail ? `${reason} (${detail})` : reason)).filter(Boolean).join('; ');
 
-/** Starts the task, asking once more with the same client token when the answer is lost: `{ arn }`, `{ noCapacity: reason }` or `{ refused: reason }`. */
+/** Starts the task, asking once more with the same client token when the answer is lost: `{ arn }`, `{ noCapacity: reason }` or `{ refused: reason }`, the last with `taskMayHaveStarted` when a lost answer leaves it unknown whether a task started. */
 export async function startTask(aws, { cluster, definition, capacity, network, overrides, startedBy }) {
   const args = [
     'ecs', 'run-task', '--cluster', cluster, '--task-definition', definition, '--count', '1',
@@ -27,12 +27,13 @@ export async function startTask(aws, { cluster, definition, capacity, network, o
     '--client-token', randomUUID(),
   ];
   let answer = await aws(args, { json: true });
-  if (answer.lost) answer = await aws(args, { json: true });
-  if (answer.lost) return { refused: `A task may have started under --started-by ${startedBy}: ${oneLine(answer.reason)}`.slice(0, 300) };
+  const lostOnce = answer.lost === true;
+  if (lostOnce) answer = await aws(args, { json: true });
+  if (answer.lost) return { refused: `A task may have started under --started-by ${startedBy}: ${oneLine(answer.reason)}`.slice(0, 300), taskMayHaveStarted: true };
   const arn = answer.ok ? answer.json.tasks?.[0]?.taskArn : null;
   if (arn) return { arn };
   const line = oneLine((answer.ok ? failureLine(answer.json.failures) : answer.reason) || 'aws ecs run-task started no task.');
-  return NO_CAPACITY.test(line) ? { noCapacity: line } : { refused: line };
+  return NO_CAPACITY.test(line) ? { noCapacity: line } : { refused: line, ...(lostOnce ? { taskMayHaveStarted: true } : {}) };
 }
 
 export async function stopTask(aws, cluster, arn, why) {

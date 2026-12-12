@@ -17,7 +17,7 @@ const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 
-const refused = (reason) => ({ result: 'refused', exitCode: null, reason: String(reason).split('\n').at(-1).slice(0, 300) });
+const refused = (reason, taskMayHaveStarted = false) => ({ result: 'refused', exitCode: null, reason: String(reason).split('\n').at(-1).slice(0, 300), ...(taskMayHaveStarted ? { taskMayHaveStarted } : {}) });
 
 class Stopped extends Error {}
 
@@ -66,7 +66,7 @@ async function oneRun(job, open, capacity, clock) {
     overrides: overridesOf(job, presigned.text),
   });
   if (started.noCapacity && capacity === SPOT) return { again: started.noCapacity };
-  if (!started.arn) return { outcome: refused(started.noCapacity ?? started.refused) };
+  if (!started.arn) return { outcome: refused(started.noCapacity ?? started.refused, started.taskMayHaveStarted) };
   const entry = { arn: started.arn, stopSent: false, stopped: false };
   job.tasks.push(entry);
   job.capacity = capacity;
@@ -155,7 +155,7 @@ export async function runJob(job, clock) {
       rmSync(open.temp, { recursive: true, force: true, maxRetries: 3 });
     }
   }
-  if (clock.signal.aborted && outcome.result === 'refused') outcome = refused(`Stopped by ${clock.signal.reason} before the check ended.`);
+  if (clock.signal.aborted && outcome.result === 'refused') outcome = { ...refused(`Stopped by ${clock.signal.reason} before the check ended.`, outcome.taskMayHaveStarted), stopped: true };
   outcome = { ...outcome, reason: outcome.reason === undefined ? undefined : open.mask.clean(outcome.reason) };
   open.write(`=> ${endLine(job.check.name, outcome, job.check.limitMs)}\n\n`);
   return outcome;
