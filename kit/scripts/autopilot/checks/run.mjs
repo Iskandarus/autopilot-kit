@@ -32,7 +32,7 @@ function ownTempFolder() {
 function begin(check, stores, now) {
   const temp = check.ownTemp ? ownTempFolder() : null;
   const timeoutMs = limitOf(check, stores);
-  return { temp, timeoutMs, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks?.priority, ...(temp ? { env: temp.env } : {}) } };
+  return { temp, timeoutMs, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(temp ? { env: temp.env } : {}) } };
 }
 
 export const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
