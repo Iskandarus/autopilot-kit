@@ -8,6 +8,9 @@ const FAILED_POLLS = 3;
 const STOP_WAIT_MS = 5 * 60 * 1000;
 const LOG_PAGES = 1000;
 const NO_CAPACITY = /capacity is unavailable|insufficient\b.*\bcapacity|no (spot )?capacity/i;
+const ENTRYPOINT_CODES = [120, 121, 122, 125];
+const ENTRYPOINT_MARK = 'autopilot-entrypoint: ';
+const REREAD_WAITS_MS = [5 * 1000, 10 * 1000];
 const NO_STREAM = /ResourceNotFoundException|log stream does not exist/i;
 
 const taskIdOf = (arn) => arn.split('/').at(-1);
@@ -97,3 +100,28 @@ export async function readLog(aws, family, arn) {
   }
   return { lines };
 }
+
+const isWhole = (log) => !log.reason && log.lines.some((line) => line.trim());
+
+function entrypointLine(log) {
+  if (log.reason) return null;
+  const last = log.lines.map((line) => line.replace(/\r+$/, '')).filter((line) => line.trim()).at(-1);
+  return last?.startsWith(ENTRYPOINT_MARK) ? last : null;
+}
+
+/** Reads the log of the task and, for a stop with a code the entrypoint ends with, up to twice more after waits of 5 and 10 seconds while its last message is not the entrypoint's line: `{ log, line, whole }`, `line` that message and `whole` true when `log` was read whole and holds a message. */
+export async function readTaskLog(aws, family, arn, { exitCode, sleep, signal }) {
+  let log = await readLog(aws, family, arn);
+  let kept = log;
+  for (const wait of ENTRYPOINT_CODES.includes(exitCode) ? REREAD_WAITS_MS : []) {
+    if (entrypointLine(log)) break;
+    await sleep(wait, signal);
+    log = await readLog(aws, family, arn);
+    if (isWhole(log) || !isWhole(kept)) kept = log;
+  }
+  const line = entrypointLine(log);
+  const answered = line ? log : kept;
+  return { log: answered, line, whole: isWhole(answered) };
+}
+
+export const isEntrypointCode = (exitCode) => ENTRYPOINT_CODES.includes(exitCode);
