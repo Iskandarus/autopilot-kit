@@ -33,7 +33,7 @@ function steppedClock() {
       sleeper.resolve();
     }
   };
-  return { now: () => time, sleep, sleeps, advance };
+  return { now: () => time, sleep, sleeps, advance, wait: (ms) => { time += ms; } };
 }
 
 export function fakeClock({ stepped = false } = {}) {
