@@ -94,6 +94,20 @@ test('TC-temp-gate-test-steady-04 a holder alive for the whole window fails the 
   }
 });
 
+test('TC-kit-suite-linux-04 a holder killed by the cleanup is gone once its exit event is seen', async () => {
+  const held = mkdtempSync(join(tmpdir(), 'gate-held-'));
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
+  const exited = once(child, 'exit');
+  try {
+    await assert.rejects(releaseAndRemove(child.pid, [], 300), (error) => error.message.includes(String(child.pid)) && error.message.includes('300 ms'));
+    await exited;
+    assert.equal(alive(child.pid), false);
+  } finally {
+    child.kill();
+    await releaseAndRemove(child.pid, [basename(held)]);
+  }
+});
+
 test('TC-temp-gate-test-steady-04 a held folder that outlasts the window fails the cleanup naming the folder and the pid, and is killed', { skip: process.platform !== 'win32' && 'only Windows refuses to remove a folder a process works in' }, async () => {
   const held = mkdtempSync(join(tmpdir(), 'gate-held-'));
   const name = basename(held);
