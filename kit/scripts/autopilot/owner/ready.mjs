@@ -68,7 +68,7 @@ function passCheapGates(root, number, pr) {
 async function passGates(context, number, pr) {
   const gated = passCheapGates(context.root, number, pr);
   if (gated.refusal) return gated;
-  const heavy = await runHeavy(context, { number, pr }, gated.plan);
+  const heavy = await runHeavy(context, { step: 'ready', what: `ready ${number} ${pr}` }, gated.plan);
   if (heavy.refusal) return heavy;
   if (heavy.stopped) return stoppedOn(heavy, gated.plan.log);
   if (heavy.failures.length > 0) return failedOn(heavy, gated.plan.log);
