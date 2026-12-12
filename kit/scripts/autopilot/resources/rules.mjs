@@ -1,18 +1,14 @@
 // The rules of the queue of a shared resource: which places are stale, which are let in, and where each waiter stands.
 
-export const SHAREABLE = ['cpu'];
+import { isAlone, isExclusive, isShort, shortOverdue } from './kinds.mjs';
+
 export const STALE_MS = 15 * 60 * 1000;
 export const ONE_ATTEMPT = ['cpu'];
 export const RETRY_WINDOW_MS = 60 * 60 * 1000;
 export const OUTCOMES = ['done', 'failed', 'stopped', 'stale'];
 
-/** Whether a place on `resource` is exclusive whatever it asked: every resource but the processor is. */
-export const exclusiveOn = (resource, asked) => !SHAREABLE.includes(resource) || asked !== false;
-
-const exclusive = (entry) => exclusiveOn(entry.resource, entry.exclusive === true);
-
 /** Whether `entry` is an exclusive place on a resource of `oneAttempt`: it covers one run of one command. */
-export const oneAttemptPlace = (entry, oneAttempt = ONE_ATTEMPT) => oneAttempt.includes(entry.resource) && exclusive(entry);
+export const oneAttemptPlace = (entry, oneAttempt = ONE_ATTEMPT) => oneAttempt.includes(entry.resource) && isExclusive(entry);
 
 /** An entry with no `state`, written by hand, counts as holding. */
 export const holding = (entry) => entry.state !== 'waiting';
@@ -26,10 +22,12 @@ const time = (iso) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** A place is stale when a pid it names is gone, or its expected end passed more than 15 min ago and its last heartbeat is older than that; a holding one-attempt place made by the command has no such grace. */
+/** A place is stale when a pid it names is gone, or its expected end passed more than 15 min ago and its last heartbeat is older than that; a holding one-attempt place made by the command has no such grace, and a holding short one is stale 4 min after it was let in. */
 export function isStale(entry, now, alive, oneAttempt = ONE_ATTEMPT) {
   const pids = holding(entry) ? [entry.pid] : [entry.pid, entry.waiterPid];
   if (pids.some((pid) => livePid(pid) && !alive(pid))) return true;
+  const since = time(entry.since);
+  if (holding(entry) && isShort(entry) && since !== null) return shortOverdue(since, now);
   const until = time(entry.until);
   if (until === null) return false;
   if (holding(entry) && entry.key && oneAttemptPlace(entry, oneAttempt)) return now > until;
@@ -46,53 +44,63 @@ export function retryOf(lines, { resource, holder, what }, now) {
   return at !== null && now - at < RETRY_WINDOW_MS ? last.key : null;
 }
 
-/** The waiting places to let in, in order: a shared one while no exclusive one holds or waits before it, an exclusive one when nothing holds or waits before it. */
+const marked = (marks, entry) => ({
+  heavy: marks.heavy || !isShort(entry),
+  exclusive: marks.exclusive || isExclusive(entry),
+  alone: marks.alone || isAlone(entry),
+  short: marks.short || isShort(entry),
+});
+
+const letIn = (entry, held, before) => {
+  if (isShort(entry)) return !held.short && !held.alone && (!before.alone || held.heavy);
+  if (!isExclusive(entry)) return !held.exclusive && !before.exclusive;
+  return !held.heavy && !before.heavy && !(isAlone(entry) && held.short);
+};
+
+/**
+ * The waiting places to let in, in order: a shared one while no exclusive one holds or waits before it, an exclusive one when no other but a short one holds or waits before it, an alone one when no short one holds either.
+ * A short one goes in while no short and no alone one holds, and passes a waiting alone one only while a heavy one holds.
+ */
 export function admissible(entries) {
   const admitted = [];
-  const byResource = new Map();
-  for (const entry of entries) {
-    if (!byResource.has(entry.resource)) byResource.set(entry.resource, []);
-    byResource.get(entry.resource).push(entry);
-  }
-  for (const list of byResource.values()) {
-    const holders = list.filter(holding);
-    let anyHeld = holders.length > 0;
-    let exclusiveHeld = holders.some(exclusive);
-    let anyBefore = false;
-    let exclusiveBefore = false;
+  for (const resource of new Set(entries.map((entry) => entry.resource))) {
+    const list = entries.filter((entry) => entry.resource === resource);
+    let held = list.filter(holding).reduce(marked, {});
+    let before = {};
     for (const entry of list.filter((item) => !holding(item))) {
-      const letIn = exclusive(entry) ? !anyHeld && !anyBefore : !exclusiveHeld && !exclusiveBefore;
-      if (letIn) {
+      if (letIn(entry, held, before)) {
         admitted.push(entry);
-        anyHeld = true;
-        exclusiveHeld ||= exclusive(entry);
-      } else {
-        anyBefore = true;
-        exclusiveBefore ||= exclusive(entry);
-      }
+        held = marked(held, entry);
+      } else before = marked(before, entry);
     }
   }
   return admitted;
 }
 
-/** Every entry with its 1-based position on its resource, holders first, and for a waiter the estimated wait from the expected ends before it. */
-export function standings(entries, now) {
-  const rows = [];
-  const resources = [...new Set(entries.map((entry) => entry.resource))];
-  for (const resource of resources) {
-    const list = entries.filter((entry) => entry.resource === resource);
-    const holders = list.filter(holding);
-    const ends = holders.map((entry) => Math.max(now, time(entry.until) ?? now));
-    let allEnd = Math.max(now, ...ends);
-    let exclusiveEnd = Math.max(now, ...holders.filter(exclusive).map((entry) => Math.max(now, time(entry.until) ?? now)));
-    holders.forEach((entry) => rows.push({ ...entry, exclusive: exclusive(entry), state: 'holding', position: rows.filter((row) => row.resource === resource).length + 1, waitMs: null }));
-    for (const entry of list.filter((item) => !holding(item))) {
-      const start = exclusive(entry) ? allEnd : exclusiveEnd;
-      const end = start + (entry.minutes ?? 0) * 60 * 1000;
-      allEnd = Math.max(allEnd, end);
-      if (exclusive(entry)) exclusiveEnd = end;
-      rows.push({ ...entry, position: rows.filter((row) => row.resource === resource).length + 1, waitMs: start - now });
+/** When each waiting place of one resource is let in if every place ends at its expected end. */
+function expectedStarts(list, now) {
+  const starts = new Map();
+  let places = list.map((entry) => ({ ...entry, entry, end: holding(entry) ? Math.max(now, time(entry.until) ?? now) : null }));
+  let at = now;
+  while (places.some((place) => !holding(place))) {
+    const ends = places.filter(holding).map((place) => place.end);
+    if (ends.length > 0) at = Math.max(at, Math.min(...ends));
+    places = places.filter((place) => !holding(place) || place.end > at);
+    for (const place of admissible(places)) {
+      starts.set(place.entry, at);
+      Object.assign(place, { state: 'holding', end: at + (place.minutes ?? 0) * 60 * 1000 });
     }
   }
-  return rows;
+  return starts;
+}
+
+/** Every entry with its 1-based position on its resource, holders first, and for a waiter the estimated wait from the expected ends before it. */
+export function standings(entries, now) {
+  return [...new Set(entries.map((entry) => entry.resource))].flatMap((resource) => {
+    const list = entries.filter((entry) => entry.resource === resource);
+    const starts = expectedStarts(list, now);
+    const holders = list.filter(holding).map((entry) => ({ ...entry, exclusive: isExclusive(entry), state: 'holding', waitMs: null }));
+    const waiters = list.filter((entry) => !holding(entry)).map((entry) => ({ ...entry, waitMs: starts.get(entry) - now }));
+    return [...holders, ...waiters].map((row, index) => ({ ...row, position: index + 1 }));
+  });
 }

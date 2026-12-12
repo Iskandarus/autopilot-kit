@@ -1,10 +1,11 @@
 // The command every session and agent on the machine uses to take its turn on a shared resource; the reference of the autopilot skill, references/resources.md, says how.
-//   join <resource> [--shared] [place options]           waits for the turn and prints the place as JSON
+//   join <resource> [place options]   waits for the turn and prints the place as JSON
 //   run <resource> [place options] [--below-normal] [--cwd <folder>] -- <command> [args...]
 //   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main]   the command, args and priority come from the catalogue of runs
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
 //   list [--json] [--resource <resource>]
-// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared.
+// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone.
+// On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it.
 
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,13 +15,14 @@ import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
 import { recorderOf, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
+import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
 import { openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
 import { STOPPED_CODE, oneAttemptMessage, runQueued } from './run.mjs';
 import { resourcesDir } from './store.mjs';
 
 const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run'];
-const FLAGS = ['exclusive', 'shared', 'json', 'below-normal', 'main'];
+const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
 
@@ -50,17 +52,32 @@ function number(value, name) {
   return parsed;
 }
 
+/** The kind and the minutes of the place the options ask for on `resource`. */
+function kindOf({ exclusive, shared, short, alone, minutes: expected }, resource) {
+  const minutes = number(expected, 'minutes');
+  const shareable = SHAREABLE.includes(resource);
+  const only = `only ${SHAREABLE.join(', ')} has`;
+  if (short) {
+    if (exclusive || shared || alone) throw new UsageError('a short place is not --exclusive, --shared or --alone');
+    if (!shareable) throw new UsageError(`${only} short places, not ${resource}`);
+    if (minutes > SHORT_MINUTES) throw new UsageError(`a short place is for at most ${SHORT_MINUTES} minutes, not ${minutes}`);
+    return { exclusive: false, short: true, minutes: minutes ?? SHORT_MINUTES };
+  }
+  if (alone && shared) throw new UsageError('a place is --alone or --shared, not both');
+  if (exclusive && shared) throw new UsageError('a place is --exclusive or --shared, not both');
+  if (alone && !shareable) throw new UsageError(`${only} places that stand alone, not ${resource}`);
+  return { exclusive: !shared, alone, minutes };
+}
+
 function placeOf(options, resource, env) {
   if (!resource) throw new UsageError('name the resource, for example cpu, emulator-5554, port:8080 or mouse-keyboard');
-  if (options.exclusive && options.shared) throw new UsageError('a place is --exclusive or --shared, not both');
   const place = {
     resource,
-    exclusive: !options.shared,
+    ...kindOf(options, resource),
     holder: options.holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed',
     agent: options.agent,
     project: options.project,
     what: options.what,
-    minutes: number(options.minutes, 'minutes'),
     pid: number(options.pid, 'pid'),
   };
   return Object.fromEntries(Object.entries(place).filter(([, value]) => value !== undefined));
@@ -83,7 +100,7 @@ function listLines(rows) {
   return rows.map((row) => {
     const who = `${row.holder}${row.agent ? ` / ${row.agent}` : ''}${row.project ? ` (${row.project})` : ''}`;
     const wait = row.waitMs === null ? '' : `  wait ~${Math.ceil(row.waitMs / 60000)} min`;
-    return `${row.resource}  ${row.position}  ${row.state}  ${row.exclusive ? 'exclusive' : 'shared'}  ${who}  since ${clock(row.since)}  until ${clock(row.until)}${wait}  ${row.what ?? ''}${row.key ? `  key ${row.key}` : ''}`;
+    return `${row.resource}  ${row.position}  ${row.state}  ${kindName(row)}  ${who}  since ${clock(row.since)}  until ${clock(row.until)}${wait}  ${row.what ?? ''}${row.key ? `  key ${row.key}` : ''}`;
   });
 }
 
@@ -137,6 +154,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     }
   }
   if (command === 'run') {
+    if (options.short && options.run !== undefined) throw new UsageError('--short and --run cannot be given together');
     if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
     const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}), ...(deps.endTree ? { endTree: deps.endTree } : {}), err };
     if (options.run !== undefined) {
@@ -149,7 +167,11 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     const [program, ...args] = options.tail;
     const check = seenCheck(program, args);
     const { history, lessons } = storesOf(deps, options.cwd ?? deps.cwd ?? process.cwd(), env);
-    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, onEnd: recorderOf({ check, history, lessons }) }, extra);
+    const record = recorderOf({ check, history, lessons });
+    const onEnd = (end) => {
+      if (!(options.short && end.timedOut)) record(end);
+    };
+    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, onEnd }, extra);
   }
   if (command === 'list') {
     const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);

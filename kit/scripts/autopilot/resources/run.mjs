@@ -3,6 +3,7 @@
 import { StringDecoder } from 'node:string_decoder';
 import { endTree as endProcessTree } from '../process-tree/end.mjs';
 import { lowerPriority } from '../process-tree/priority.mjs';
+import { SHORT_MS, isShort } from './kinds.mjs';
 import { launch as launchCommand } from './launch.mjs';
 
 export const HEARTBEAT_MS = 60 * 1000;
@@ -42,7 +43,7 @@ function teeOutput(child, output) {
 export async function keepAlive(queue, place, { heartbeatMs = HEARTBEAT_MS, signal, limit = null }) {
   while (!signal.aborted) {
     try {
-      await queue.sleep(heartbeatMs, signal);
+      await queue.sleep(limit ? Math.min(heartbeatMs, limit.startedAt + limit.ms - queue.now()) : heartbeatMs, signal);
     } catch {
       return;
     }
@@ -58,12 +59,14 @@ export async function keepAlive(queue, place, { heartbeatMs = HEARTBEAT_MS, sign
 }
 
 /**
- * The exit code of `command` run in its turn: STOPPED_CODE when `signal` stopped it, TIMEOUT_CODE when it outlived `limitMs`, its tree then ended in both cases.
+ * The exit code of `command` run in its turn: STOPPED_CODE when `signal` stopped it, TIMEOUT_CODE when it outlived `limitMs`, which is 3 min for a short place, its tree then ended in both cases.
  * `onEnd` takes `{ code, error, timedOut, stopped, ms, output }` after the place is released; what it throws is ignored. The options are data, so a caller can add to them.
  * Throws when the command could not be started, after the place is released as failed.
  */
-export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
+export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs: givenLimitMs, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
   if (then.length > 0) throw new OneAttemptError(queue.oneAttempt(place) ? oneAttemptMessage(place.resource, 'run takes one command') : 'run takes one command');
+  const limitMs = isShort(place) ? SHORT_MS : givenLimitMs;
+  const advice = isShort(place) ? '; it is no short run: run it again without --short' : '';
   const named = { ...place, what: place.what ?? [command, ...args].join(' ') };
   let held;
   try {
@@ -98,7 +101,7 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   const startedAt = queue.now();
   const exceeded = () => {
     timedOut = true;
-    err(`resources run: ended after ${Math.round((queue.now() - startedAt) / MINUTE_MS)} min (limit ${Math.round(limitMs / MINUTE_MS)} min)`);
+    err(`resources run: ended after ${Math.round((queue.now() - startedAt) / MINUTE_MS)} min (limit ${Math.round(limitMs / MINUTE_MS)} min)${advice}`);
     if (stop()) return;
     queue.sleep(heartbeatMs, beating.signal).then(() => {
       err(`resources run: the tree of ${child.pid} could not be ended`);
