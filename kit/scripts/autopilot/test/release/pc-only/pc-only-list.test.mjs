@@ -26,7 +26,19 @@ const check = (rows) => {
 };
 
 test('TC-kit-suite-linux-05 a listed file with a skip and its title is clean, and a skip with no row fails and names its file', () => {
-  assert.deepEqual(check([ROWS.clean, ROWS.titled]), [`${FOLDER}/unlisted.test.mjs skips by platform and is not in the list`]);
+  assert.deepEqual(check([ROWS.clean, ROWS.titled]), [
+    `${FOLDER}/constant.test.mjs skips by platform and is not in the list: add a row to pc-only-tests.md, or take the skip out`,
+    `${FOLDER}/unlisted.test.mjs skips by platform and is not in the list: add a row to pc-only-tests.md, or take the skip out`,
+    `${FOLDER}/windows.test.mjs skips by platform and is not in the list: add a row to pc-only-tests.md, or take the skip out`,
+  ]);
+});
+
+test('TC-kit-suite-linux-05 a skip named by a constant of a platform spelling counts, and a skip word with a platform word on other lines does not', () => {
+  const found = check([ROWS.clean, ROWS.titled]);
+
+  assert.ok(found.some((line) => line.startsWith(`${FOLDER}/constant.test.mjs skips`)), found.join('\n'));
+  assert.ok(found.some((line) => line.startsWith(`${FOLDER}/windows.test.mjs skips`)), found.join('\n'));
+  assert.equal(found.some((line) => line.includes('apart.test.mjs') || line.includes('plain.test.mjs')), false, found.join('\n'));
 });
 
 test('TC-kit-suite-linux-05 a row whose title is not in its file fails and names the row', () => {
@@ -38,7 +50,7 @@ test('TC-kit-suite-linux-05 a row whose title is not in its file fails and names
 test('TC-kit-suite-linux-05 a listed file with no skip left fails and names it', () => {
   const found = check([ROWS.clean, ROWS.titled, ROWS.stale]);
 
-  assert.ok(found.includes(`the row of ${FOLDER}/stale.test.mjs lists a file with no platform skip left`), found.join('\n'));
+  assert.ok(found.includes(`the row of ${FOLDER}/stale.test.mjs lists a file with no platform skip left: take the row out of pc-only-tests.md`), found.join('\n'));
 });
 
 test('TC-kit-suite-linux-05 a row of a file that does not exist, a missing reason and an unknown when are named', () => {
