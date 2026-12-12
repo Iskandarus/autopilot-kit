@@ -29,7 +29,7 @@ function openPlaces(context, { step, joinsParent = false }) {
     if (!heldByParent(queue)) return { queue };
     return joinsParent ? { queue: null } : { refusal: WRAPPED_REFUSAL };
   } catch (error) {
-    return { refusal: `The processor queue gave ${step} no place: ${error.message}. No heavy check ran; call ${step} again.` };
+    return { refusal: `The processor queue gave ${step} no place: ${error.message}. No heavy check ran; call ${step} again.`, why: error.message };
   }
 }
 
@@ -42,7 +42,7 @@ async function runInPlace(queue, task, check, plan, signal) {
   try {
     place = await takePlace(queue, placeOf(task, check, minutes), { signal });
   } catch (error) {
-    return { refusal: `The processor queue gave ${task.step} no place for ${check.name}: ${error.message}. Call ${task.step} again.` };
+    return { refusal: `The processor queue gave ${task.step} no place for ${check.name}: ${error.message}. Call ${task.step} again.`, why: error.message };
   }
   let outcome = 'failed';
   try {
@@ -55,7 +55,7 @@ async function runInPlace(queue, task, check, plan, signal) {
   }
 }
 
-/** Runs `plan.heavy` after the cheap checks in `plan.log`, remotely as `plan.remote` chooses, else one place each, stopping at the first that fails unless `plan.toEnd`; `task` is `{ step, what, joinsParent? }`, the step and how its places name it. Answers the failures and the runs, or a refusal when a place was not given, with `remote` and `stopped` as the choice gives them. */
+/** Runs `plan.heavy` after the cheap checks in `plan.log`, remotely as `plan.remote` chooses, else one place each, stopping at the first that fails unless `plan.toEnd`; `task` is `{ step, what, joinsParent? }`, the step and how its places name it. Answers the failures and the runs, or `{ refusal, why, runs }` when a place was not given, `runs` holding those before it, with `remote` and `stopped` as the choice gives them. */
 export async function runHeavy(context, task, plan) {
   if (plan.heavy.length === 0) return { failures: [], timedOut: [], runs: [] };
   let opened = null;

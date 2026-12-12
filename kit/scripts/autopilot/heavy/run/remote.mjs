@@ -60,7 +60,7 @@ async function runInOrder(checks, { commit, summary, root, log, local, clock, si
     if (!ran) {
       ran = await local(check, signal);
       if (signal?.aborted) return stoppedWhile(ran.refusal ? `${name} waited for a place` : `${name} ran locally`);
-      if (ran.refusal) return ran;
+      if (ran.refusal) return { ...ran, runs: ended.runs };
     }
     ended.runs.push(ran);
     if (ran.failed) ended.failures.push(name);
@@ -82,7 +82,7 @@ async function lastLook(signal, result) {
 /**
  * Runs `checks` one after another into `log`, stopping at the first that fails, or with `toEnd` running them all.
  * With a `choice` that holds a commit each goes through the runner until one gives no verdict (`refused`), which `local(check, signal)` then runs, and every one after it; a signal then ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
- * Answers `{ failures, timedOut, runs, stopped?, remote? }`, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or what `local` answers when it refuses; `remote` is `{ ran, fellBack, left? }`, or `{ skipped }` when the choice is one.
+ * Answers `{ failures, timedOut, runs, stopped?, remote? }`, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or what `local` answers when it refuses, with the `runs` before it; `remote` is `{ ran, fellBack, left? }`, or `{ skipped }` when the choice is one.
  */
 export async function runHeavyChecks(checks, { choice, root, log, local, clock = {}, toEnd = false }) {
   const commit = choice?.commit;

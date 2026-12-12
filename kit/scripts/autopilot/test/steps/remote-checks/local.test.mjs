@@ -2,14 +2,20 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { json } from '../../checks/remote/support.mjs';
+import { json, started, stoppedTask } from '../../checks/remote/support.mjs';
 import { HOLDER } from '../ready/support.mjs';
-import { NODE_TEST, PYTEST, noVerdictLines } from '../remote-gates/support.mjs';
+import { FORM, NODE_TEST, PYTEST, noVerdictLines } from '../remote-gates/support.mjs';
 import { checksWorld, placeOfChecks } from './support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
 const QUOTA = { 'ecs run-task': [json({ tasks: [], failures: [{ reason: 'x' }] })] };
+const RED_THEN_NO_VERDICT = { 'ecs run-task': [started(), ...QUOTA['ecs run-task']], 'ecs describe-tasks': [stoppedTask({ exitCode: 1 })] };
+const refuse = (message) => () => { throw new Error(message); };
+const NO_PLACE = [
+  ['does not let it in', { list: () => [], join: refuse('the lock is held') }, 'the lock is held'],
+  ['cannot be read', { list: refuse('the state is not JSON') }, 'the state is not JSON'],
+];
 const FELL_BACK = { ran: [], fellBack: [{ check: PYTEST, reason: 'x' }] };
 
 let world = null;
@@ -107,4 +113,40 @@ test('a queue that gives checks no place is a refusal that names checks and writ
   assert.deepEqual(result, { ok: false, reason: 'The processor queue gave checks no place for pytest -q: the lock is held. Call checks again.' });
   assert.deepEqual(world.localRuns(), []);
   assert.equal(existsSync(world.recordFile()), false);
+});
+
+for (const [how, queue, why] of NO_PLACE) {
+  test(`TC-checks-remote-08 a queue that ${how} after a red remote check leaves a reason that names it as failed and the next as not run, and no record`, async () => {
+    await begin({ config: { extra: true }, script: RED_THEN_NO_VERDICT });
+    world.context.queue = queue;
+
+    const result = await world.checks();
+
+    assert.equal(result.ok, false);
+    assert.ok(result.reason.startsWith(`Failed on the worktree head: ${PYTEST}. Not run: ${NODE_TEST}, as the processor queue gave checks no place: ${why}. `), result.reason);
+    assert.doesNotMatch(result.reason, /No heavy check ran/);
+    assert.deepEqual(result.remote, { ran: [PYTEST], fellBack: [{ check: NODE_TEST, reason: 'x' }] });
+    assert.deepEqual(world.localRuns(), []);
+    assert.equal(existsSync(world.recordFile()), false);
+    assert.deepEqual(world.events('checks'), []);
+  });
+}
+
+test('a queue that cannot be read after a green remote check leaves a reason that names the check with no place, not that none ran', async () => {
+  await begin({ config: { extra: true }, script: { ...RED_THEN_NO_VERDICT, 'ecs describe-tasks': [stoppedTask()] } });
+  world.context.queue = { list: refuse('the state is not JSON') };
+
+  const result = await world.checks();
+
+  assert.equal(result.reason, 'The processor queue gave checks no place for node --test: the state is not JSON. Call checks again.');
+});
+
+test('a cheap check that failed is named too when the queue gives the first heavy one no place', async () => {
+  await begin({ config: { remote: false, extra: true } });
+  world.github.failing.add(FORM);
+  world.context.queue = { list: () => [], join: refuse('the lock is held') };
+
+  const result = await world.checks();
+
+  assert.match(result.reason, /^Failed on the worktree head: check-repo-form\. Not run: pytest -q, node --test, as the processor queue gave checks no place: the lock is held\. /);
 });

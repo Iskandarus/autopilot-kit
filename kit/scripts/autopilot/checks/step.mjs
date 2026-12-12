@@ -42,6 +42,14 @@ function unchanged(worktree, head) {
   return now.commit === head.commit && now.tree === head.tree;
 }
 
+const namesOf = (runs) => runs.map(({ timedOut, row }) => (timedOut ? `${row.name} (timed out)` : row.name)).join(', ');
+
+/** Why a run ended with the checks `notRun` left, as the queue gave none of them a place for the reason `why`: with the checks of `failed` named when some had failed by then. */
+function noPlace({ failed, notRun, why, log }) {
+  if (failed.length === 0) return `The processor queue gave checks no place for ${notRun[0].name}: ${why}. Call checks again.`;
+  return `Failed on the worktree head: ${namesOf(failed)}. Not run: ${notRun.map(({ name }) => name).join(', ')}, as the processor queue gave checks no place: ${why}. No record was written. The output is in ${log}. Fix on the branch, commit and run checks again.`;
+}
+
 /** Runs every check of the plan into `log`, past a failure too: the cheap ones first, then the heavy ones; answers their runs in the order of the plan, or why they did not all end, with `remote` as the choice gives it. */
 async function runAll(context, { issue, worktree, commit, log, header }) {
   const plan = readyChecks(worktree, changedPaths(worktree));
@@ -49,9 +57,9 @@ async function runAll(context, { issue, worktree, commit, log, header }) {
   const cheap = plan.filter((check) => check.cheap);
   const heavy = plan.filter((check) => !check.cheap);
   const first = runChecks(cheap, log, { header, history });
-  const { refusal, stopped, remote, runs } = await runHeavy(context, { step: 'checks', what: `checks ${issue}`, joinsParent: true }, { heavy, root: worktree, log, history, remote: commitChoice(commit), toEnd: true });
+  const { refusal, why, stopped, remote, runs } = await runHeavy(context, { step: 'checks', what: `checks ${issue}`, joinsParent: true }, { heavy, root: worktree, log, history, remote: commitChoice(commit), toEnd: true });
   const withRemote = remote ? { remote } : {};
-  if (refusal) return { reason: refusal, ...withRemote };
+  if (refusal) return { reason: noPlace({ failed: [...first.runs, ...runs].filter((run) => run.failed), notRun: heavy.slice(runs.length), why, log }), ...withRemote };
   if (stopped) return { reason: `checks was stopped by a signal while ${stopped}, and started nothing more, so no record was written. The output is in ${log}. Run checks again.`, ...withRemote };
   const ended = new Map([...cheap.map((check, index) => [check, first.runs[index]]), ...heavy.map((check, index) => [check, runs[index]])]);
   return { runs: plan.map((check) => ended.get(check)), ...withRemote };
@@ -76,8 +84,7 @@ export async function checksStep(context, [number, ...rest]) {
   const result = failures.length === 0 ? 'pass' : 'fail';
   logEvent(context.root, 'checks', { issue, tree: head.tree, commit: head.commit, result, ...(failures.length > 0 ? { failed: failures } : {}), log, ...sessionData() });
   if (failures.length > 0) {
-    const named = failed.map(({ timedOut, row }) => (timedOut ? `${row.name} (timed out)` : row.name)).join(', ');
-    return { ok: false, reason: `Failed on the worktree head: ${named}. The output is in ${log}. Fix on the branch, commit and run checks again.`, timedOut: failed.filter(({ timedOut }) => timedOut).map(({ row }) => row.name), ...head, checks, ...remote };
+    return { ok: false, reason: `Failed on the worktree head: ${namesOf(failed)}. The output is in ${log}. Fix on the branch, commit and run checks again.`, timedOut: failed.filter(({ timedOut }) => timedOut).map(({ row }) => row.name), ...head, checks, ...remote };
   }
   return { ok: true, ...head, log, checks, ...remote };
 }
