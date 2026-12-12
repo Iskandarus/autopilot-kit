@@ -22,29 +22,31 @@ function stepsWith(priority, paths = []) {
 
 const commandsOf = (checks) => checks.map(({ command }) => command);
 
-test('TC-low-priority-01 a step lowers the priority before its first check, for baseline and for ready', async () => {
+test('TC-low-priority-01 the check a step starts is lowered, for baseline and for ready, and the step is not', async () => {
   const { table, planned } = stepsWith(undefined, ['api/app.py']);
   for (const step of ['baseline', 'ready']) {
-    const { log: calls } = recorders();
+    const { log: calls, started } = recorders();
     await runStep(step, {}, [], table);
     assert.equal(planned[step].length, 2, step);
-    assert.deepEqual(calls, ['priority(10)', ...commandsOf(planned[step])], step);
+    assert.deepEqual(calls, commandsOf(planned[step]), step);
+    assert.deepEqual(started.map(({ priority }) => priority), ['belowNormal', 'belowNormal'], step);
   }
 });
 
-test('TC-low-priority-01 a step that runs no checks does not lower the priority', async () => {
+test('TC-low-priority-01 a step that runs no checks lowers nothing', async () => {
   const { table } = stepsWith();
   const { log: calls } = recorders();
   await runStep('status', {}, [], { ...table, status: () => ({ ok: true }) });
   assert.deepEqual(calls, []);
 });
 
-test('TC-low-priority-03 a step lowers for "belowNormal" and for the field absent, and never for "normal"', async () => {
-  for (const [priority, expected] of [['normal', []], ['belowNormal', ['priority(10)']], [undefined, ['priority(10)']]]) {
+test('TC-low-priority-03 a check is started lowered for "belowNormal" and for the field absent, and never for "normal"', async () => {
+  for (const [priority, expected] of [['normal', 'normal'], ['belowNormal', 'belowNormal'], [undefined, 'belowNormal']]) {
     const { table, planned } = stepsWith(priority);
-    const { log: calls } = recorders();
+    const { started, log: calls } = recorders();
     await runStep('ready', {}, [], table);
-    assert.deepEqual(calls, [...expected, ...commandsOf(planned.ready)], String(priority));
+    assert.deepEqual(calls, commandsOf(planned.ready), String(priority));
+    assert.deepEqual(started.map((one) => one.priority), [expected, expected], String(priority));
   }
 });
 
@@ -53,9 +55,9 @@ test('TC-low-priority-04 a refusal with EACCES or ESRCH leaves the checks and th
     const { table, planned } = stepsWith();
     recorders();
     const expected = await runStep('ready', {}, [], table);
-    const refused = recorders({ refuse: code });
+    const refused = recorders({ refuseCheck: code });
     assert.deepEqual(await runStep('ready', {}, [], table), expected);
-    assert.deepEqual(refused.log, ['priority(10)', ...commandsOf(planned.ready)]);
+    assert.deepEqual(refused.log, commandsOf(planned.ready));
     assert.equal(refused.stderr.length, 1);
     assert.match(refused.stderr[0], new RegExp(code));
     assert.equal(refused.stderr[0].trim().split('\n').length, 1);
