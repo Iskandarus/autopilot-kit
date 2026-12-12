@@ -27,3 +27,10 @@ test('TC-checks-only-lowered-04 a refused raise goes on with the same result and
   assert.deepEqual(refused.log, ['priority(0)']);
   assert.deepEqual(refused.stderr, []);
 });
+
+test('TC-checks-only-lowered-06 qa-folder at priority 10 sets nothing, so the builds it runs stay below normal', async () => {
+  const kept = recorders({ current: 10 });
+  const result = await runStep('qa-folder', {}, [], { 'qa-folder': () => ({ ok: true }) });
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(kept.log, []);
+});

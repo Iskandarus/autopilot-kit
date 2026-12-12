@@ -111,6 +111,7 @@ import { mainFolderRefusal } from './solo/guard.mjs';
 import { beginHere, doneHere } from './solo/here.mjs';
 
 const ARCHIVED_REASON = 'The card of this issue is archived, so nothing was changed. Bring it back with gh project item-archive --undo, or tell the owner.';
+const KEEPS_PRIORITY = 'qa-folder';
 const FAILS_WITH_EXIT = new Set(['rate-limit']);
 const STEP_STATUS = ['backlog', 'todo', 'progress', 'review', 'readytest', 'test', 'blocked', 'cancelled'];
 
@@ -306,9 +307,9 @@ export const steps = {
   continue: async (context, args) => continueStep(context, args),
 };
 
-/** Runs one step at normal priority; only the checks it starts run lower. */
+/** Runs one step at normal priority, except `qa-folder`, whose builds keep the priority of the session; only the checks a step starts run lower. */
 export async function runStep(step, context, args, table = steps) {
-  raiseToNormal();
+  if (step !== KEEPS_PRIORITY) raiseToNormal();
   return table[step](context, args);
 }
 
