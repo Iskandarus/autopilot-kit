@@ -8,6 +8,7 @@ const CALL_MS = 2 * 60 * 1000;
 const SIGNED_PARAMETER = /(X-Amz-(?:Credential|Signature|Security-Token)=)[^&\s"']+/gi;
 const HIDDEN = '<hidden>';
 const NO_ANSWER = 255;
+const CLI_SETTINGS = { AWS_PAGER: '', AWS_CLI_FILE_ENCODING: 'UTF-8', AWS_CLI_OUTPUT_ENCODING: 'UTF-8' };
 
 /** Hides every string passed to `hide` and every signed parameter of a URL in the texts it cleans. */
 export function masker() {
@@ -37,7 +38,7 @@ function parsed(stdout) {
 /** The caller of `aws` for `remote`, writing JSON parameters into `folder` and cleaning every error with `mask`. */
 export function awsCaller(remote, folder, mask) {
   const scope = ['--profile', remote.profile, '--region', remote.region, '--output', 'json'];
-  const env = { ...process.env, AWS_PAGER: '' };
+  const env = { ...process.env, ...CLI_SETTINGS };
   let files = 0;
   const call = async (args, { json = false, timeoutMs = CALL_MS } = {}) => {
     const result = await runAsync('aws', [...args, ...scope], { env, timeoutMs, endTree: true });

@@ -40,18 +40,57 @@ With a `remote` section, `baseline`, `checks N` and `ready` send their heavy che
 2. Uploads a `tar.gz` of the commit (`git archive`, so only committed files) to `s3://<bucket>/checks/autopilot-<project>/<commit>-<uuid>.tar.gz`; the key is removed at the end even when the copy failed, since an object can land before the copy reports a failure.
 3. Presigns a GET URL of the upload for the run's limit and runs the task on `FARGATE_SPOT` in the configured subnets with the security group and a public IP, `--started-by autopilot-<project>` and a client token of its own. A `run-task` whose answer is lost or not JSON is asked once more with the same token, so it never starts a second task; when the answer is still lost, the run answers `refused` with a reason that says a task may have started under `--started-by autopilot-<project>`.
 4. Polls `describe-tasks` every 10 seconds on its own clock until the task stops; three failed polls in a row give up and stop the task. Past the check's `timeoutMinutes` (30 by default), counted from `run-task` so an image pull counts, it stops the task once and answers `timedOut`, even when the polls after that stop fail; a task still `PENDING` at the limit never ran the check, so it is stopped too and answers `refused` (one still `PROVISIONING` then answers `timedOut`).
-5. Reads the task's log stream page by page into the log.
+5. Reads the task's log stream page by page into the log; a stream that is missing or has no event leaves the line `(the log of the task is empty)` there and changes no verdict.
 6. A Spot task stopped by an interruption, a Spot task stopped for want of capacity, or a `run-task` that finds no Spot capacity, runs once more on `FARGATE` with a fresh URL and a limit of its own; never a third time. A quota failure stays `refused`.
 7. Whatever the end, including SIGINT, SIGTERM, SIGBREAK and SIGHUP: stops every task it started that is not seen stopped (on `refused`, every task it started), removes the upload and its temp files. Each stop and the removal go on their own, so one that fails or throws never skips the rest, and a stop that fails puts its task in `taskLeft`. A signal takes effect only once the `aws` call in flight ends, which can take up to 2 minutes (20 for the upload), and a console that is closed leaves the process about ten seconds; when the process is gone before the clean-up is done, the task ends at its own limit and the upload at the bucket's expiry. A kill no handler sees (SIGKILL, or a forced end of the process tree, which is how one process ends another on some systems) cleans up nothing: the task then ends at the container's own limit and the upload at the bucket's expiry. JSON parameters go to the AWS CLI only as `file://` temp files, and the presigned URL is never printed to the JSON, the log or stderr.
 
 ## The container contract
 
-- The task definition names one container, `check`; the step overrides its command with the check's `run` array.
+What the step gives the container:
+
+- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments.
 - The image is the configured `image`, a full ECR URI with a tag or a digest.
-- The environment holds `AUTOPILOT_ARCHIVE_URL` (a presigned GET of the `tar.gz` of the commit), `AUTOPILOT_CHECK_FOLDER` (the folder of the check's area, empty for the root) and `AUTOPILOT_LIMIT_SECONDS` (the check's limit).
-- The entrypoint downloads and unpacks the archive, changes into the folder, runs the command, and exits with its exit code. It never echoes the URL, and it ends itself once `AUTOPILOT_LIMIT_SECONDS` have passed.
-- The archive holds no `.git` folder, no submodule and no Git LFS content; an image that needs them brings them itself.
+- `AUTOPILOT_ARCHIVE_URL` is a presigned GET of the `tar.gz` of the commit. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit.
 - Ephemeral storage is the Fargate default.
+
+What the entrypoint does:
+
+1. Downloads the archive and unpacks it into an empty folder.
+2. Runs the command in the check's folder as an argv array with no shell between: nothing expands a `*`, a `$NAME` or a quote, and a check that needs a shell names it in its `run` array. The command gets no `AUTOPILOT_ARCHIVE_URL` in its environment and nothing on its standard input.
+3. Passes both output streams of the command on unchanged and exits with its exit code.
+4. Ends the command with its process tree, and itself, once `AUTOPILOT_LIMIT_SECONDS` have passed since the entrypoint started, the download included. The step counts its own limit from `run-task`, so it ends first; the container's limit is the guard for a step that is gone.
+
+It prints nothing of its own while all goes well, and never the URL. When it fails itself, it writes one line `autopilot-entrypoint: <reason>` to stderr and exits with one of these codes, also when stderr does not take the line:
+
+| Code | The entrypoint failed because |
+| --- | --- |
+| 120 | the archive could not be downloaded; the line names the HTTP status or the network error |
+| 121 | the archive could not be unpacked |
+| 122 | `AUTOPILOT_CHECK_FOLDER` is not a folder of the archive |
+| 124 | the limit was reached |
+| 125 | the container was started without a command, a URL or a limit above 0, or the entrypoint met an error it does not know |
+| 127 | the command was not found or could not be started |
+
+A command that the signal n ended gives 128+n with no line (137 is SIGKILL, which is also what a container out of memory gives). Every other code is the command's own, and so is one of the codes above when the log of the task was read, is not empty and holds no `autopilot-entrypoint:` line. A log with no event or no stream, which the log of the run marks with `(the log of the task is empty)`, and one that could not be read do not say whose such a code is. The step reads any code but 0 as `fail`, so a `fail` with an `autopilot-entrypoint:` line in its log says nothing about the code under test.
+
+The archive holds the committed files of one commit and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works. An image that needs more brings it itself.
+
+## The image
+
+A project runs its checks in an image of its own, with the tools they need. The kit ships one for a Node project with no dependency in `scripts/autopilot/checks/remote/image/`: a `Dockerfile` with Node 22 and git, and the entrypoint of the contract above, which imports only its own folder and the standard library of Node. Commands run in it as the user `node`, not root, git has a name and an email, and `tini` is the first process, so a process left without a parent is reaped.
+
+An image for other tools starts from their base, adds Node 22, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
+
+Build it and push it with a profile that may push to the repository; the profile of the step needs no such right:
+
+```
+docker build --platform linux/amd64 --provenance=false -t <account>.dkr.ecr.<region>.amazonaws.com/autopilot/<project>:<tag> scripts/autopilot/checks/remote/image
+aws ecr get-login-password --region <region> --profile <profile> | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
+docker push <account>.dkr.ecr.<region>.amazonaws.com/autopilot/<project>:<tag>
+docker logout <account>.dkr.ecr.<region>.amazonaws.com
+```
+
+A changed image gets a new tag and the `image` field names it, so each run says which image it ran in. To try it without the cloud, serve a `tar.gz` of `git archive` on the machine and run the container with the three variables and the command as its arguments.
 
 ## The configuration
 
@@ -82,5 +121,7 @@ The kit creates no AWS resource besides task definitions, uploads and tasks. The
 - `ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`, `ecs:RunTask`, `ecs:DescribeTasks`, `ecs:StopTask`;
 - `iam:PassRole` on the execution role;
 - `logs:GetLogEvents` on the log group.
+
+This setup was checked with the AWS CLI 2.43.7.
 
 The step uses no tags and no `ecs:ListTasks`; a task left behind is found by its `startedBy` value `autopilot-<project>`.
