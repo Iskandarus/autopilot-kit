@@ -1,4 +1,4 @@
-import { environment, ownFolder, serveCommit, served } from './support.mjs';
+import { environment, fullStderr, ownFolder, serveCommit, served } from './support.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,4 +56,14 @@ test('the limit counts from the start, so a download that hangs ends with 124', 
   await check.answer;
   assert.equal(check.code, 124);
   assert.equal(check.err, LIMIT_LINE);
+});
+
+test('TC-kit-check-image-08 the limit gives 124 when stderr takes no line', async (t) => {
+  const asked = Promise.withResolvers();
+  const clock = fakeClock({ stepped: true });
+  const env = environment(await served(t, () => asked.resolve()), LIMIT);
+  const code = runCheck([process.execPath, '-e', ''], { env, sleep: clock.sleep, err: fullStderr });
+  await asked.promise;
+  clock.advance(5000);
+  assert.equal(await code, 124);
 });

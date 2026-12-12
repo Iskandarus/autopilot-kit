@@ -67,4 +67,9 @@ export async function entrypoint(command, env) {
   return { code, ...output };
 }
 
+/** A stderr that takes no write, as a full pipe answers. */
+export const fullStderr = () => {
+  throw Object.assign(new Error('EAGAIN: resource temporarily unavailable, write'), { code: 'EAGAIN', syscall: 'write' });
+};
+
 export const ownLines = (text) => text.split('\n').filter((line) => line.startsWith('autopilot-entrypoint: '));

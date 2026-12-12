@@ -1,10 +1,11 @@
-import { COMMIT, QUERY, entrypoint, environment, ownFolder, ownLines, serveCommit, served } from './support.mjs';
+import { COMMIT, QUERY, entrypoint, environment, fullStderr, ownFolder, ownLines, serveCommit, served } from './support.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runCheck } from '../../../../checks/remote/image/entrypoint.mjs';
 
 async function closedPort() {
   const server = createServer().listen(0, '127.0.0.1');
@@ -60,6 +61,11 @@ for (const [name, expected, reason, urlOf, fields] of [...AGREED.map(named('TC-k
     assert.equal(existsSync(marker), false);
   });
 }
+
+test('TC-kit-check-image-08 a failed download gives 120 when stderr takes no line', async (t) => {
+  const env = environment(await served(t, forbidden));
+  assert.equal(await runCheck([process.execPath, '-e', ''], { env, err: fullStderr }), 120);
+});
 
 test('no command gives 125 and one line', async (t) => {
   const { code, stderr } = await entrypoint([], environment(await serveCommit(t)));

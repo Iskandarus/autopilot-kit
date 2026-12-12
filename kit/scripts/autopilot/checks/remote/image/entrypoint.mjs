@@ -46,7 +46,9 @@ export async function runCheck(command, { env = process.env, sleep = (ms, signal
     return await Promise.race([pastLimit(seconds, running, sleep, ended.signal), commandCode(command, env, { url, folder, signal: running.signal })]);
   } catch (error) {
     const failure = failureOf(running.signal.reason ?? error);
-    err(`autopilot-entrypoint: ${failure.message}\n`);
+    try {
+      err(`autopilot-entrypoint: ${failure.message}\n`);
+    } catch {}
     return failure.code;
   } finally {
     ended.abort();
