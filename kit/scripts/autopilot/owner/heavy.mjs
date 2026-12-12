@@ -32,21 +32,23 @@ function openPlaces(context) {
   }
 }
 
-/** Runs `check` in a place of its own claimed for what its history says it takes, kept by a heartbeat however long it runs, and released as soon as it ends. */
-async function runInPlace(queue, task, check, plan) {
+/** Runs `check` in a place of its own claimed for what its history says it takes, kept by a heartbeat however long it runs, and released as soon as it ends; an abort of `signal` ends the wait and the run. */
+async function runInPlace(queue, task, check, plan, signal) {
   const minutes = claimMinutes(check, plan);
   let place;
   try {
-    place = await takePlace(queue, placeOf(task, check, minutes));
+    place = await takePlace(queue, placeOf(task, check, minutes), { signal });
   } catch (error) {
     return { refusal: `The processor queue gave ready no place for ${check.name}: ${error.message}. Call ready again.` };
   }
-  let ran = null;
+  let outcome = 'failed';
   try {
-    ran = await runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons });
+    const ran = await runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons, signal });
+    if (!ran.failed) outcome = 'done';
+    else if (signal?.aborted) outcome = 'stopped';
     return ran;
   } finally {
-    await place.end(ran && !ran.failed ? 'done' : 'failed');
+    await place.end(outcome);
   }
 }
 
@@ -54,9 +56,9 @@ async function runInPlace(queue, task, check, plan) {
 export async function runHeavy(context, task, plan) {
   if (plan.heavy.length === 0) return { failures: [], timedOut: [] };
   let opened = null;
-  const local = async (check) => {
+  const local = async (check, signal) => {
     opened ??= openPlaces(context);
-    return opened.refusal ? opened : runInPlace(opened.queue, task, check, plan);
+    return opened.refusal ? opened : runInPlace(opened.queue, task, check, plan, signal);
   };
   return runHeavyChecks(plan.heavy, { choice: plan.remote ?? null, root: plan.root, log: plan.log, local, clock: context.remoteClock });
 }

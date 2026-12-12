@@ -4,6 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { runChecks } from '../../../gates.mjs';
+import { runOneAsync } from '../../../checks/run.mjs';
 import { checksConfigHash } from '../../../checks/record.mjs';
 import { openHistory } from '../../../heavy/history/store.mjs';
 import { MINUTE, check, entry, fakeRunner, fixedNow, tempFolder } from './support.mjs';
@@ -59,4 +60,17 @@ test('a missing history file never stops a run', () => {
   const { runner, calls } = fakeRunner([{ ok: true, status: 0, durationMs: 5000 }]);
   runChecks([check('m')], logOf('missing'), { runner, history: openHistory(join(folder, 'no', 'such', 'history.json')), now: fixedNow() });
   assert.equal(calls[0].timeoutMs, 30 * MINUTE);
+});
+
+test('a run a signal ended is a failure that leaves no row and no timeout', async () => {
+  const history = openHistory(fileOf('stopped'));
+  const stopping = new AbortController();
+  const runner = async (command, args, { signal }) => {
+    stopping.abort('SIGINT');
+    return { ok: false, status: null, timedOut: signal.aborted, stdout: '', stderr: '' };
+  };
+  const { failed, timedOut } = await runOneAsync(check('s'), logOf('stopped'), { runner, history, now: fixedNow(), signal: stopping.signal });
+  assert.deepEqual([failed, timedOut], [true, false]);
+  assert.deepEqual(history.keys(), []);
+  assert.match(readFileSync(logOf('stopped'), 'utf8'), /=> s stopped by a signal\n/);
 });

@@ -35,8 +35,8 @@ const failedOn = ({ failures, timedOut, remote }, log) => ({
   remote,
 });
 
-const stoppedOn = ({ failures, remote }, log) => ({
-  refusal: `ready was stopped by a signal while ${failures[0]} ran remotely, and started nothing more. The output is in ${log}. Call ready again.`,
+const stoppedOn = ({ stopped, remote }, log) => ({
+  refusal: `ready was stopped by a signal while ${stopped}, and started nothing more. The output is in ${log}. Call ready again.`,
   remote,
 });
 

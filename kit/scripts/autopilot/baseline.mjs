@@ -32,7 +32,7 @@ export async function baseline(context) {
   const { failures, timedOut, remote, refusal, stopped } = await runBaselineChecks(context, sha, log);
   const withRemote = remote ? { remote } : {};
   if (refusal) return { ok: false, result: 'refused', reason: refusal, ...withRemote };
-  if (stopped) return { ok: false, result: 'refused', reason: `baseline was stopped by a signal while ${failures[0]} ran remotely, and started nothing more. The output is in ${log}. Call baseline again.`, ...withRemote };
+  if (stopped) return { ok: false, result: 'refused', reason: `baseline was stopped by a signal while ${stopped}, and started nothing more. The output is in ${log}. Call baseline again.`, ...withRemote };
   if (failures.length > 0) {
     const told = state.data.baselineRed === sha;
     state.data.baselineRed = sha;

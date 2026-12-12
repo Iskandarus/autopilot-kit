@@ -3,7 +3,7 @@
 import { appendFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { config } from '../../config/active.mjs';
-import { runRemote } from '../../checks/remote/remote.mjs';
+import { runRemote, watchSignals } from '../../checks/remote/remote.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
 import { git } from '../../shell.mjs';
 
@@ -21,39 +21,50 @@ export function readyChoice(folder, pull) {
   return { commit: git(['rev-parse', 'HEAD'], folder) };
 }
 
-function fallback(check, answer) {
-  const { reason, taskMayHaveStarted, startedBy, taskLeft } = answer;
-  return { check, reason, ...(taskMayHaveStarted ? { taskMayHaveStarted: true, startedBy } : {}), ...(taskLeft ? { taskLeft } : {}) };
+const leftOf = ({ taskLeft, taskMayHaveStarted, startedBy }) => ({ ...(taskMayHaveStarted ? { taskMayHaveStarted: true, startedBy } : {}), ...(taskLeft ? { taskLeft } : {}) });
+
+function noteLeft(summary, check, answer) {
+  const left = leftOf(answer);
+  if (Object.keys(left).length > 0) summary.left = [...(summary.left ?? []), { check, ...left }];
 }
 
-const ended = (name, answer, summary) => ({ failures: [name], timedOut: answer.result === 'timedOut' ? [name] : [], remote: summary });
+async function runInOrder(checks, { commit, summary, root, log, local, clock, signal }) {
+  let remotely = Boolean(commit);
+  for (const check of checks) {
+    const { name } = check;
+    if (remotely) {
+      const answer = await runRemote({ check: forRunner(check, root), commit }, { root, log, now: clock.now, sleep: clock.sleep, signal });
+      const verdict = VERDICTS.includes(answer.result);
+      if (verdict) summary.ran.push(name);
+      if (verdict || signal.aborted) noteLeft(summary, name, answer);
+      if (signal.aborted) return { failures: [], timedOut: [], stopped: `${name} ran remotely` };
+      if (answer.result === 'pass') continue;
+      if (verdict) return { failures: [name], timedOut: answer.result === 'timedOut' ? [name] : [] };
+      summary.fellBack.push({ check: name, reason: answer.reason, ...leftOf(answer) });
+      appendFileSync(log, `(the remote run of ${name} gave no verdict: ${answer.reason}; it runs here)\n\n`);
+      remotely = false;
+    }
+    const ran = await local(check, signal);
+    if (signal?.aborted) return { failures: [], timedOut: [], stopped: ran.refusal ? `${name} waited for a place` : `${name} ran locally` };
+    if (ran.refusal) return ran;
+    if (ran.failed) return { failures: [name], timedOut: ran.timedOut ? [name] : [] };
+  }
+  return { failures: [], timedOut: [] };
+}
 
 /**
  * Runs `checks` one after another into `log`, stopping at the first that fails.
- * With a `choice` that holds a commit each goes through the runner until one gives no verdict (`refused`), which `local(check)` then runs, and every one after it.
- * A refused run a signal stopped ends the gate as a failure with `stopped: true` and starts nothing more.
- * Answers `{ failures, timedOut, remote? }`, or what `local` answers when it refuses; `remote` is `{ ran, fellBack }`, or `{ skipped }` when the choice is one.
+ * With a `choice` that holds a commit each goes through the runner until one gives no verdict (`refused`), which `local(check, signal)` then runs, and every one after it; a signal then ends the whole part, whatever the running check answers.
+ * Answers `{ failures, timedOut, stopped?, remote? }`, `stopped` saying what ran when the signal came, or what `local` answers when it refuses; `remote` is `{ ran, fellBack, left? }`, or `{ skipped }` when the choice is one.
  */
 export async function runHeavyChecks(checks, { choice, root, log, local, clock = {} }) {
-  const summary = choice ? (choice.commit ? { ran: [], fellBack: [] } : { skipped: choice.skipped }) : undefined;
-  const withSummary = (fields) => (summary ? { ...fields, remote: summary } : fields);
-  let remotely = Boolean(choice?.commit);
-  for (const check of checks) {
-    if (remotely) {
-      const answer = await runRemote({ check: forRunner(check, root), commit: choice.commit }, { root, log, ...clock });
-      if (VERDICTS.includes(answer.result)) {
-        summary.ran.push(check.name);
-        if (answer.result === 'pass') continue;
-        return ended(check.name, answer, summary);
-      }
-      if (answer.stopped === true) return { ...ended(check.name, answer, summary), stopped: true };
-      summary.fellBack.push(fallback(check.name, answer));
-      appendFileSync(log, `(the remote run of ${check.name} gave no verdict: ${answer.reason}; it runs here)\n\n`);
-      remotely = false;
-    }
-    const ran = await local(check);
-    if (ran.refusal) return withSummary(ran);
-    if (ran.failed) return withSummary({ failures: [check.name], timedOut: ran.timedOut ? [check.name] : [] });
+  const commit = choice?.commit;
+  if (!commit) return { ...await runInOrder(checks, { local }), ...(choice ? { remote: { skipped: choice.skipped } } : {}) };
+  const summary = { ran: [], fellBack: [] };
+  const watch = watchSignals(clock.signals);
+  try {
+    return { ...await runInOrder(checks, { commit, summary, root, log, local, clock, signal: watch.signal }), remote: summary };
+  } finally {
+    watch.dispose();
   }
-  return withSummary({ failures: [], timedOut: [] });
 }

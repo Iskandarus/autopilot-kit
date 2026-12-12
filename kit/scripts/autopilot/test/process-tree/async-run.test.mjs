@@ -1,8 +1,9 @@
 import { TEMP } from '../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { alive } from '../../process-tree/end.mjs';
 import { runEndingTreeAsync } from '../../process-tree/run.mjs';
 
 const EXITS_LATER = "setTimeout(() => { process.stdout.write('done'); process.exit(3); }, 300);";
@@ -41,4 +42,28 @@ test('the async run answers a timed-out outcome only after the root pid is gone,
   assert.deepEqual([result.ok, result.timedOut], [false, true]);
   assert.deepEqual(events, ['launch 61500', 'end 4242']);
   assert.equal(existsSync(dirname(pidFile)), false);
+});
+
+const WAITS = "import { renameSync, writeFileSync } from 'node:fs'; writeFileSync('part', String(process.pid)); renameSync('part', 'pid'); setInterval(() => {}, 1000);";
+
+test('an abort of the signal ends the tree of the running command before the async run answers', async () => {
+  const folder = mkdtempSync(join(TEMP, 'async-abort-'));
+  writeFileSync(join(folder, 'waits.mjs'), WAITS);
+  const stopping = new AbortController();
+  const running = runEndingTreeAsync('node', ['waits.mjs'], { cwd: folder, timeoutMs: 60000, signal: stopping.signal });
+  const started = join(folder, 'pid');
+  const polling = setInterval(() => {
+    if (!existsSync(started)) return;
+    clearInterval(polling);
+    stopping.abort('SIGINT');
+  }, 20);
+  try {
+    const result = await running;
+
+    assert.equal(result.ok, false);
+    assert.match(result.stderr, /aborted/);
+    assert.equal(alive(Number(readFileSync(started, 'utf8'))), false);
+  } finally {
+    clearInterval(polling);
+  }
 });

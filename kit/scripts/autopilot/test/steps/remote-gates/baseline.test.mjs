@@ -9,10 +9,10 @@ import { connect } from '../../../service/api.mjs';
 import { openState } from '../../../service/state.mjs';
 import { text } from '../../../service/texts.mjs';
 import { steps } from '../../../skill.mjs';
-import { json, restoreRunner, stoppedTask, taskState } from '../../checks/remote/support.mjs';
+import { answered, json, restoreRunner, stoppedTask, taskState } from '../../checks/remote/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
-import { HOLDER, historyLines, testQueue } from '../ready/support.mjs';
+import { HOLDER, historyLines, testQueue, timeChecks, untilTrue } from '../ready/support.mjs';
 import { FORM, NODE_TEST, PYTEST, archivedCommit, chainAws, gateConfig, readLog } from './support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
@@ -130,6 +130,52 @@ test('TC-remote-gates-04 a baseline stopped by a signal ends without a notice an
   assert.deepEqual(localRuns(), []);
   assert.deepEqual(places(), []);
   assert.equal(openState(context.stateDir).data.baselineGreen, undefined);
+});
+
+for (const exitCode of [0, 1]) {
+  test(`TC-remote-gates-08 a baseline whose remote run exited ${exitCode} before a SIGINT records no commit and sends no notice`, async () => {
+    const fake = arrange({ extra: true }, { 'ecs describe-tasks': [stoppedTask({ exitCode })], 's3 rm': () => { fake.signals.emit('SIGINT'); return answered(); } });
+
+    const result = await steps.baseline(context);
+
+    assert.deepEqual([result.ok, result.result], [false, 'refused']);
+    assert.match(result.reason, /stopped by a signal while pytest -q ran remotely/);
+    assert.deepEqual(result.remote, { ran: [PYTEST], fellBack: [] });
+    assert.equal(fake.of('ecs run-task').length, 1);
+    assert.deepEqual(localRuns(), []);
+    assert.deepEqual(service.state.notices, []);
+    const { baselineGreen, baselineRed } = openState(context.stateDir).data;
+    assert.deepEqual([baselineGreen, baselineRed], [undefined, undefined]);
+  });
+}
+
+test('a SIGINT while the fallback of a baseline waits for its place ends the wait, runs nothing and records no commit', async () => {
+  const fake = arrange({ extra: true }, { 'ecs run-task': [QUOTA] });
+  queued.queue.enqueue({ resource: 'cpu', exclusive: true, holder: 'another', agent: 'core', project: 'kit', what: 'a full suite', minutes: 20, pid: 4242 });
+
+  const waiting = steps.baseline(context);
+  await untilTrue(() => places().some(({ event }) => event === 'joined'), 'joining the queue');
+  fake.signals.emit('SIGINT');
+  const result = await waiting;
+
+  assert.deepEqual([result.ok, result.result], [false, 'refused']);
+  assert.match(result.reason, /stopped by a signal while pytest -q waited for a place/);
+  assert.deepEqual(localRuns(), []);
+  assert.deepEqual(places().map(({ event, outcome }) => [event, outcome]), [['joined', undefined], ['ended', 'stopped']]);
+  assert.deepEqual(service.state.notices, []);
+  assert.equal(openState(context.stateDir).data.baselineRed, undefined);
+});
+
+test('a SIGINT during the local run of a baseline gives its place back and starts no second check', async () => {
+  const fake = arrange({ extra: true }, { 'ecs run-task': [QUOTA] });
+  const calls = timeChecks(queued.clock, { [PYTEST]: { at: [() => fake.signals.emit('SIGINT')], throws: new Error('ended by the signal') }, [NODE_TEST]: {} });
+
+  const result = await steps.baseline(context);
+
+  assert.match(result.reason, /stopped by a signal while pytest -q ran locally/);
+  assert.deepEqual(calls.map(({ line }) => line), [PYTEST]);
+  assert.equal(places().at(-1).outcome, 'stopped');
+  assert.match(readLog(join(github.commonDir, 'autopilot', 'logs', `baseline-${SHA.slice(0, 7)}.log`)), /=> pytest -q stopped by a signal/);
 });
 
 test('TC-remote-gates-06 a baseline without a remote section calls no aws, keeps its order, takes no place and answers no remote key', async () => {

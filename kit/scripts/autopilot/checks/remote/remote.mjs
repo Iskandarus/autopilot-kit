@@ -64,7 +64,8 @@ function answerFields({ ok = false, result, reason, check, commit = null, exitCo
   };
 }
 
-function signalled(signals) {
+/** Watches `signals` for one that ends the run: `{ signal, dispose() }`, whose signal aborts with its name. */
+export function watchSignals(signals = process) {
   const controller = new AbortController();
   const handlers = SIGNALS.map((name) => [name, () => controller.abort(name)]);
   for (const [name, handler] of handlers) signals.on(name, handler);
@@ -77,22 +78,23 @@ function ownLog(root, job) {
   return path;
 }
 
-/** Runs `{ check, commit }`, the check as `{ name, run, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file. */
-export async function runRemote(request, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals = process } = {}) {
+/** Runs `{ check, commit }`, the check as `{ name, run, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `signal` that ends it in place of the watch of `signals`. */
+export async function runRemote(request, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null } = {}) {
   const started = now();
   const seconds = () => Math.round((now() - started) / 1000);
   const { job, reason, name } = jobOf(root, request);
   if (!job) return answerFields({ result: 'refused', reason, check: name ?? null, seconds: seconds() });
   job.log = log ?? ownLog(root, job);
-  const stop = signalled(signals);
+  const watch = signal ? null : watchSignals(signals);
+  const stop = signal ?? watch.signal;
   try {
-    const outcome = await runJob(job, { now, sleep, signal: stop.signal });
+    const outcome = await runJob(job, { now, sleep, signal: stop });
     const { result, exitCode } = outcome;
     return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft, taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped });
   } catch (error) {
-    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft });
+    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft, taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted });
   } finally {
-    stop.dispose();
+    watch?.dispose();
   }
 }
 

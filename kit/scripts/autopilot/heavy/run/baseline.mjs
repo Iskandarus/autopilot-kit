@@ -26,22 +26,22 @@ function placeOf(sha, minutes) {
 /** The local run of the heavy checks that need one: its place is taken at the first, claimed for all that are left, and not taken when a parent process holds one. */
 function localRuns(context, sha, heavy, { log, history }) {
   let taken = null;
-  const run = async (check) => {
+  const run = async (check, signal) => {
     if (!taken) {
       try {
         const queue = context.queue ?? openQueue();
         const minutes = heavy.slice(heavy.indexOf(check)).reduce((sum, each) => sum + claimMinutes(each, { history }), 0);
-        taken = { place: heldByParent(queue) ? null : await takePlace(queue, placeOf(sha, minutes)) };
+        taken = { place: heldByParent(queue) ? null : await takePlace(queue, placeOf(sha, minutes), { signal }) };
       } catch (error) {
         taken = { refusal: `The processor queue gave baseline no place for ${check.name}: ${error.message}. Call baseline again.` };
       }
     }
-    return taken.refusal ? taken : runOneAsync(check, log, { history });
+    return taken.refusal ? taken : runOneAsync(check, log, { history, signal });
   };
   return { run, end: (outcome) => taken?.place?.end(outcome) };
 }
 
-/** Runs the baseline checks of the main folder into `log`; answers `{ failures, timedOut, remote? }`, `{ stopped: true, ... }` when a signal ended the remote run, or `{ refusal }` when no place was given. */
+/** Runs the baseline checks of the main folder into `log`; answers `{ failures, timedOut, remote? }`, those with `stopped` when a signal ended it, or `{ refusal }` when no place was given. */
 export async function runBaselineChecks(context, sha, log) {
   const { root } = context;
   const history = historyOf(root);
@@ -52,11 +52,13 @@ export async function runBaselineChecks(context, sha, log) {
   const heavy = checks.filter(({ cheap: isCheap }) => !isCheap);
   if (cheap.failures.length > 0 || heavy.length === 0) return { failures: cheap.failures, timedOut: cheap.timedOut, remote };
   const local = localRuns(context, sha, heavy, { log, history });
-  let result = null;
+  let outcome = 'failed';
   try {
-    result = await runHeavyChecks(heavy, { choice: baselineChoice(sha), root, log, local: local.run, clock: context.remoteClock });
+    const result = await runHeavyChecks(heavy, { choice: baselineChoice(sha), root, log, local: local.run, clock: context.remoteClock });
+    if (result.stopped) outcome = 'stopped';
+    else if (!result.refusal && result.failures.length === 0) outcome = 'done';
     return result;
   } finally {
-    await local.end(result && !result.refusal && result.failures.length === 0 ? 'done' : 'failed');
+    await local.end(outcome);
   }
 }

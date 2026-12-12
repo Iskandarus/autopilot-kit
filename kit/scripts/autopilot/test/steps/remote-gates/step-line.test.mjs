@@ -1,6 +1,8 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
@@ -75,6 +77,20 @@ for (const [when, at] of [['before', 'ecs register-task-definition'], ['during',
     assert.equal(answer.startedBy, undefined);
   });
 }
+
+test('TC-remote-gates-08 a SIGINT followed by an unexpected error at the end of the run gives stopped: true', async () => {
+  const signals = new EventEmitter();
+  const answer = await answerOf({ signals, onCall: (call, commonDir) => {
+    if (call.op !== 's3 rm') return;
+    const logs = join(commonDir, 'autopilot', 'logs');
+    const log = join(logs, readdirSync(logs)[0]);
+    rmSync(log);
+    mkdirSync(log);
+    signals.emit('SIGINT');
+  } });
+  assert.deepEqual([answer.result, answer.stopped], ['refused', true]);
+  assert.match(answer.reason, /EISDIR|EPERM|EACCES/);
+});
 
 test('TC-remote-gates-07 a check name two areas share is refused with both folders named and no aws call', async () => {
   const calls = [];
