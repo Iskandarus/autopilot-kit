@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { MINUTE, eventsOf, readHistory, readState, setup, untilTrue } from '../support.mjs';
 import { command, short, states } from './support.mjs';
 import { cli, historyOnDisk } from '../../heavy/run/cli.mjs';
@@ -70,4 +72,17 @@ test('TC-short-runs-beside-heavy-03 a joined short place keeps its end at 3 min 
   const ended = [];
   assert.equal((await command(['release', '--key', s1.key], parts, { endTree: (pid) => ended.push(pid) })).code, 1);
   assert.deepEqual(ended, []);
+});
+
+test('a holding short place without a since still gets its heartbeat end 3 min after now', async () => {
+  const parts = setup();
+  const { dir, queue } = parts;
+  const s1 = queue.enqueue(short('S1', { pid: 2001 }));
+  const state = readState(dir).map(({ since, ...rest }) => rest);
+  writeFileSync(join(dir, 'resources-in-use.json'), JSON.stringify(state));
+  assert.equal(readState(dir)[0].state, 'holding');
+  assert.equal(readState(dir)[0].since, undefined);
+
+  assert.equal((await command(['heartbeat', '--key', s1.key, '--minutes', '3'], parts)).code, 0);
+  assert.equal(Date.parse(readState(dir)[0].until), 3 * MINUTE);
 });
