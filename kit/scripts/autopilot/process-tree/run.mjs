@@ -72,7 +72,7 @@ function pidPlace() {
   return { folder, file: join(folder, 'check.json'), remove: () => rmSync(folder, { recursive: true, force: true }) };
 }
 
-const requestOf = (command, args, { timeoutMs }, pidFile) => ({ command, args, timeoutMs, settleMs: SETTLE_MS, keepBytes: KEEP_BYTES, pidFile });
+const requestOf = (command, args, { timeoutMs, priority }, pidFile) => ({ command, args, timeoutMs, settleMs: SETTLE_MS, keepBytes: KEEP_BYTES, pidFile, priority });
 
 const launchOptionsOf = ({ cwd, env, timeoutMs }) => ({
   cwd,

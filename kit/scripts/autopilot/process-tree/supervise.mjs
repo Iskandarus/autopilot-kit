@@ -2,6 +2,7 @@
 // Started by run.mjs with the command as JSON in its first argument; the command runs in this process's folder and environment.
 
 import { spawn } from 'node:child_process';
+import { constants, setPriority } from 'node:os';
 import { endTree, findHolders, writeCheckFile } from './end.mjs';
 import { startPlan } from './start.mjs';
 
@@ -27,7 +28,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
-const { command, args, timeoutMs, settleMs, keepBytes, pidFile } = JSON.parse(process.argv[2]);
+const { command, args, timeoutMs, settleMs, keepBytes, pidFile, priority } = JSON.parse(process.argv[2]);
 
 /** The last `keepBytes` of a stream, and how many bytes before them were cut. */
 function tail() {
@@ -64,13 +65,24 @@ let finished = false;
 let timer = null;
 let launched = null;
 let started = null;
+let priorityRefused = null;
+
+/** Lowers this supervisor before the check starts, so the check and what it starts inherit the priority; a refusal is answered with the outcome. */
+function lowerSelf() {
+  if (priority !== 'belowNormal') return;
+  try {
+    setPriority(process.pid, constants.priority.PRIORITY_BELOW_NORMAL);
+  } catch (error) {
+    priorityRefused = error.code ?? error.name;
+  }
+}
 
 function finish(status, note, heldOpen) {
   if (finished) return;
   finished = true;
   clearTimeout(timer);
   const stderr = `${textOf(output.stderr, 'stderr')}${note ? `${note}\n` : ''}`;
-  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: textOf(output.stdout, 'stdout'), stderr, ...(heldOpen ? { heldOpen } : {}) };
+  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: textOf(output.stdout, 'stdout'), stderr, ...(heldOpen ? { heldOpen } : {}), ...(priorityRefused ? { priorityRefused } : {}) };
   process.stdout.write(JSON.stringify(outcome), () => process.exit(0));
 }
 
@@ -119,6 +131,7 @@ function startCheck(plan) {
   child.on('close', (code) => finish(timedOut ? null : code));
 }
 
+lowerSelf();
 const plan = startPlan(command, args);
 if (plan.refused) {
   started = Date.now();

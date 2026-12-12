@@ -21,11 +21,13 @@ export function withPriority(priority) {
   return useConfig({ ...current, checks: { ...current.checks, priority } });
 }
 
-/** Puts fakes for the priority call, the stderr writer and the check runner in place; the log holds the order of calls. */
-export function recorders({ refuse } = {}) {
+/** Puts fakes for the priority calls, the stderr writer and the runner in place; `log` holds the order of calls and `started` each command with the priority it was asked to run at. */
+export function recorders({ refuse, current = 0, refuseCheck } = {}) {
   const log = [];
   const stderr = [];
+  const started = [];
   replacePriority({
+    get: () => current,
     set: (pid, value) => {
       log.push(`priority(${value})`);
       assert.equal(pid, process.pid);
@@ -33,11 +35,12 @@ export function recorders({ refuse } = {}) {
     },
     write: (line) => stderr.push(line),
   });
-  replaceRunner((command) => {
+  replaceRunner((command, args, options = {}) => {
     log.push(command);
-    return { ok: true, status: 0, timedOut: false, stdout: '', stderr: '' };
+    started.push({ command, priority: options.priority });
+    return { ok: true, status: 0, timedOut: false, stdout: '', stderr: '', ...(refuseCheck && options.priority ? { priorityRefused: refuseCheck } : {}) };
   });
-  return { log, stderr };
+  return { log, stderr, started };
 }
 
 export const restore = (previous) => {

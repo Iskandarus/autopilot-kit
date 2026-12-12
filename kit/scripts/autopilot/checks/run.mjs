@@ -3,7 +3,9 @@
 import { appendFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { config } from '../config/active.mjs';
 import { limitOf } from '../heavy/lessons/apply.mjs';
+import { tellCheckRefusal } from '../process-tree/priority.mjs';
 import { run, runAsync } from '../shell.mjs';
 
 const MINUTE_MS = 60 * 1000;
@@ -30,7 +32,7 @@ function ownTempFolder() {
 function begin(check, stores, now) {
   const temp = check.ownTemp ? ownTempFolder() : null;
   const timeoutMs = limitOf(check, stores);
-  return { temp, timeoutMs, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, ...(temp ? { env: temp.env } : {}) } };
+  return { temp, timeoutMs, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(temp ? { env: temp.env } : {}) } };
 }
 
 export const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
@@ -48,6 +50,7 @@ const outcomeName = (result) => (result.ok ? 'passed' : result.timedOut ? 'timed
 function finish(check, begun, result, log, { history, lessons, now }) {
   const { name, command, args } = check;
   const { timeoutMs, started } = begun;
+  if (result.priorityRefused) tellCheckRefusal(result.priorityRefused);
   const leftovers = begun.temp ? begun.temp.close() : [];
   const ranMs = result.durationMs ?? now() - started;
   if (!result.stopped) history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });

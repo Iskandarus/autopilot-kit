@@ -51,7 +51,7 @@ import { cleanTree } from './gates.mjs';
 import { askStep } from './owner/ask.mjs';
 import { readyStep } from './owner/ready.mjs';
 import { waitStep } from './owner/wait.mjs';
-import { lowerPriority } from './process-tree/priority.mjs';
+import { raiseToNormal } from './process-tree/priority.mjs';
 import { pushStep } from './push/step.mjs';
 import { markRows } from './parallel/rows/conflicts.mjs';
 import { commentOnce, setDependency } from './parallel/issues.mjs';
@@ -112,7 +112,6 @@ import { beginHere, doneHere } from './solo/here.mjs';
 
 const ARCHIVED_REASON = 'The card of this issue is archived, so nothing was changed. Bring it back with gh project item-archive --undo, or tell the owner.';
 const FAILS_WITH_EXIT = new Set(['rate-limit']);
-export const STEPS_WITH_CHECKS = new Set(['baseline', 'checks', 'ready']);
 const STEP_STATUS = ['backlog', 'todo', 'progress', 'review', 'readytest', 'test', 'blocked', 'cancelled'];
 
 export function withStop({ stateDir }, value) {
@@ -307,9 +306,9 @@ export const steps = {
   continue: async (context, args) => continueStep(context, args),
 };
 
-/** Runs one step, lowering the priority of this process first when the step runs checks. */
+/** Runs one step at normal priority; only the checks it starts run lower. */
 export async function runStep(step, context, args, table = steps) {
-  if (STEPS_WITH_CHECKS.has(step)) lowerPriority(config().checks.priority);
+  raiseToNormal();
   return table[step](context, args);
 }
 
