@@ -3,7 +3,8 @@
 import { randomBytes } from 'node:crypto';
 import { watch as watchFolder } from 'node:fs';
 import { alive as pidAlive } from '../process-tree/end.mjs';
-import { ONE_ATTEMPT, OUTCOMES, admissible, exclusiveOn, holding, isStale, keyOf, oneAttemptPlace, retryOf, standings } from './rules.mjs';
+import { endOf, exclusiveOn } from './kinds.mjs';
+import { ONE_ATTEMPT, OUTCOMES, admissible, holding, isStale, keyOf, oneAttemptPlace, retryOf, standings } from './rules.mjs';
 import { STATE_FILE, onWrite, openStore, resourcesDir } from './store.mjs';
 
 export const POLL_MS = 30 * 1000;
@@ -46,13 +47,13 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
   const iso = (ms) => new Date(ms).toISOString();
 
   const line = (event, entry, extra = {}) => {
-    const { resource, holder, agent, project, what, exclusive, since, until } = entry;
-    return { at: iso(now()), event, key: keyOf(entry), resource, holder, agent, project, what, pid: entry.pid, exclusive, since, until, ...extra };
+    const { resource, holder, agent, project, what, exclusive, short, alone, since, until } = entry;
+    return { at: iso(now()), event, key: keyOf(entry), resource, holder, agent, project, what, pid: entry.pid, exclusive, short, alone, since, until, ...extra };
   };
 
   function admit(entry, at) {
     const { waiterPid, ...place } = entry;
-    return { ...place, state: 'holding', since: iso(at), until: iso(at + minutesOf(entry.minutes) * MINUTE), heartbeatAt: iso(at) };
+    return { ...place, state: 'holding', since: iso(at), until: iso(endOf(entry, at, minutesOf(entry.minutes))), heartbeatAt: iso(at) };
   }
 
   function settle(entries, lines) {
@@ -116,7 +117,8 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     const after = transact((entries) => {
       if (!find(entries, key)) return null;
       const at = now();
-      return entries.map((entry) => (entry.key === key ? { ...entry, heartbeatAt: iso(at), ...(minutes ? { until: iso(at + minutes * MINUTE) } : {}) } : entry));
+      const expectedEnd = (entry) => (minutes ? { until: iso(endOf(entry, at, minutes, holding(entry) && !Number.isNaN(Date.parse(entry.since)) ? Date.parse(entry.since) : at)) } : {});
+      return entries.map((entry) => (entry.key === key ? { ...entry, heartbeatAt: iso(at), ...expectedEnd(entry) } : entry));
     });
     return find(after, key);
   }
