@@ -17,21 +17,22 @@ The kit places its queue command once per machine, in `resources/` of the resour
 
 ## Resources
 
-- `cpu` - the processor, for a heavy run: a full test suite, an analyze of a whole project, a build, an emulator boot. It is the one resource a place can share.
+- `cpu` - the processor, for a heavy run: a full test suite, an analyze of a whole project, a build, an emulator boot. It is the one resource a place can share, and the one that knows short places and places that stand alone.
 - A device by its serial (`emulator-5554`, a phone), a port (`port:8080`), `mouse-keyboard` for a drive that clicks and types into desktop windows, and anything else two sessions must not use at once, named plainly. These are always exclusive: a place that asks to share one is stored exclusive.
 
 ## The command
 
 ```
-node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--below-normal] [--cwd <folder>] -- <command> [args...]
-node scripts/autopilot/resources/resources.mjs join <resource> [--shared] --holder <session> --agent "<role task>" --project <name> --what "<what>" --minutes <expected> [--pid <pid>]
+node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--cwd <folder>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --project <name> --what "<which test files>" [--cwd <folder>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs join <resource> [--shared | --short | --alone] --holder <session> --agent "<role task>" --project <name> --what "<what>" --minutes <expected> [--pid <pid>]
 node scripts/autopilot/resources/resources.mjs heartbeat --key <key> [--minutes <n>]
 node scripts/autopilot/resources/resources.mjs release --key <key> [--outcome done|failed|stopped]
 node scripts/autopilot/resources/resources.mjs leave --key <key>
 node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resource>]
 ```
 
-- `run` is the usual way. It joins, runs the command when let in, moves the expected end of its place forward every minute while the command runs, and releases the place whatever the end: outcome `done` on exit code 0, `failed` on any other, `stopped` when it is stopped. It exits with the command's code, 130 when stopped, and 124 when a named run outlived its limit: its tree is then ended and the place released as `failed`. The command starts with its arguments unchanged: a program directly with no shell, a batch file on Windows through cmd with every argument quoted for it. A command run on `cpu` gets the key of its place in `AUTOPILOT_RESOURCES_PLACE`, by which a step of the autopilot it starts, through any shell between, knows that place while it holds; the key of a place that ended means nothing.
+- `run` is the usual way. It joins, runs the command when let in, moves the expected end of its place forward every minute while the command runs, and releases the place whatever the end: outcome `done` on exit code 0, `failed` on any other, `stopped` when it is stopped. It exits with the command's code, 130 when stopped, and 124 when a named run outlived its limit or a short one its 3 minutes: its tree is then ended and the place released as `failed`. The command starts with its arguments unchanged: a program directly with no shell, a batch file on Windows through cmd with every argument quoted for it. A command run on `cpu` gets the key of its place in `AUTOPILOT_RESOURCES_PLACE`, by which a step of the autopilot it starts, through any shell between, knows that place while it holds; the key of a place that ended means nothing.
 - `run ... --run <name> --cwd <worktree> [--main]` takes a check of the project's catalogue by name instead of a command after `--`, and is described under Heavy runs below.
 - `run` on a one-attempt resource (see below) takes exactly one command and refuses `--retry <n>` and `--then <command...>` with exit 2.
 - `--below-normal` starts the command at below-normal priority, so a long run gives way while the owner works; without it the priority is left as it is.
@@ -39,21 +40,34 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 - `join` waits for the turn and prints the place as JSON, with its `key`; it exits 130 when stopped while waiting, and then gives the place up. A session that holds through `join` names the place by `--key` in `heartbeat`, `release` and `leave`, or by `--holder` and `--resource` together, and either passes `--pid` of a process that lives as long as the use or sends `heartbeat --minutes <n>` at least every 15 minutes.
 - Run a `join` that may wait long in the background: a shell call that times out kills the waiting process, and a waiter whose process is gone loses its place.
 - `leave` gives a place up before its turn, outcome `stopped`; `release` ends a use; both let in the places behind it.
-- `list` shows every place in order per resource: the holders first, then each waiter with its position and an estimate of its wait from the expected ends before it.
-- The holder is the session name others message; without `--holder` it is `AUTOPILOT_RESOURCES_HOLDER` or `unnamed`. Without `--minutes` the expected use is 30 minutes. Without `--shared` a place is exclusive.
+- `list` shows every place in order per resource: the holders first, then each waiter with its position and an estimate of its wait from the expected ends before it. Its fourth column names the kind: `exclusive`, `shared`, `short` or `alone`.
+- The holder is the session name others message; without `--holder` it is `AUTOPILOT_RESOURCES_HOLDER` or `unnamed`. Without `--minutes` the expected use is 30 minutes, 3 of a short place. Without `--shared` or `--short` a place is exclusive.
+
+### Which kind of place
+
+- `--short` is for a run of a few named test files that ends within 3 minutes. It is let in beside the heavy run that holds the processor instead of waiting behind it, one short run at a time on the machine. A whole suite, an analyze of a project, a build, an emulator and a full check never take it, however quick they are today: the 3 minutes bound the time of a short run, and this rule its weight.
+- `--alone` is for a run whose timings are the point: a measurement, a profile, an emulator drive that measures. It is an exclusive place with no short run beside it. A gate or a suite does not need it, since no verdict of theirs rests on a timing.
+- `--shared` is for a light run of more than 3 minutes that others may stand beside; it waits behind every exclusive place. Everything else is exclusive, the default.
+- `--short` and `--alone` are for `cpu` alone. `--short` with `--exclusive`, `--shared`, `--alone`, `--run` or more than 3 `--minutes`, and `--alone` with `--shared`, are refused with exit 2 and join nothing.
+- `run --short` ends its command with the whole process tree 3 minutes after its start, whatever smaller `--minutes` it was given, releases the place as `failed`, exits 124 and says to run it again without `--short`. That end is recorded neither in the history of runs nor as a lesson. `join --short` has no command to end: its place is dropped as `stale` 4 minutes after it was let in, and its process is left alone.
+- A copy of the command that answers `unknown option or missing value: --short` is older than short places: take `--shared` there.
 
 ## The queue rules
 
-- First come, first served per resource: the order of the queue is the order of the places in the state file, and nobody overtakes.
+- First come, first served per resource: the order of the queue is the order of the places in the state file, and nobody overtakes; only a short place goes in before others, and it keeps nobody but an alone place waiting.
 - A shared place is let in with the shared places around it while no exclusive place holds or waits before it.
 - An exclusive place is let in when nothing holds the resource and nothing waits before it.
+- Both rules pass over short places: a heavy place goes in while a short one still runs.
+- A short place is let in while no other short place and no alone place holds, whoever waits before it. Only an alone place that waits before it stops it, and only once no exclusive or shared place holds any more, so short runs that keep coming cannot push an alone place back.
+- An alone place is let in as an exclusive one, and only when no short place holds either.
 - An entry with no `state`, written by hand by a session that has not moved to the command yet, counts as holding.
-- A place is stale, and dropped with outcome `stale`, when a pid it names is gone (for a waiting place also the pid of the process that waits), or when its expected end passed more than 15 minutes ago and its last heartbeat is older than 15 minutes. The same rule drops a stale hand-written entry.
+- A place is stale, and dropped with outcome `stale`, when a pid it names is gone (for a waiting place also the pid of the process that waits), or when its expected end passed more than 15 minutes ago and its last heartbeat is older than 15 minutes. The same rule drops a stale hand-written entry. A holding exclusive `cpu` place has no such grace (see below), and a holding short place is stale 4 minutes after it was let in, whatever its heartbeats say: they never move its expected end past the 3 minutes.
+- A command of an older kit on the same machine reads a short place as a shared one and an alone place as an exclusive one, and keeps the keys. It lets nothing exclusive in beside a short run; the next heartbeat of that run, a minute later at most, does.
 - Whoever changes the state drops the stale places and lets in every place whose turn came; a waiting process learns it from a watch of the state file and at most once per 30 s otherwise. A waiting process keeps its place alive itself.
 
 ## One attempt per place
 
-The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` give one attempt per place; today that is `['cpu']`, and only an exclusive place counts (a shared `cpu` place keeps the plain rules). The list lives in the kit and not in `autopilot.config.json` because the queue is one for the whole machine, so a per-project list could disagree about the same place. The reason: a failed heavy run that retried under its own place would make everyone behind it wait twice.
+The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` give one attempt per place; today that is `['cpu']`, and only an exclusive place counts (a shared or short `cpu` place is none, an alone one is). The list lives in the kit and not in `autopilot.config.json` because the queue is one for the whole machine, so a per-project list could disagree about the same place. The reason: a failed heavy run that retried under its own place would make everyone behind it wait twice.
 
 - A place covers one run of one command. `run` releases it the moment the command ends, passed or failed; a second command or a retry is a new `join` or `run`, which goes to the end of the queue. `run` refuses `--retry` and `--then` there, exit 2 with a message naming "one attempt" and the resource; on any other place they are the plain unknown-option error.
 - A holding one-attempt place made by the command is stale as soon as `now` passes its `until`, with no 15-minute grace. `run` moves `until` forward by its heartbeat; a holder of a plain `join` sends `heartbeat --minutes <n>` before the end or loses the place.
@@ -66,7 +80,9 @@ The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` 
 | Key | Meaning |
 | --- | --- |
 | `resource` | `cpu`, a device serial, `port:<n>`, `mouse-keyboard` or another name |
-| `exclusive` | whether the place holds the resource alone |
+| `exclusive` | whether no other exclusive or shared place holds beside it |
+| `short` | `true` on a short place, which has `exclusive: false`; absent on any other |
+| `alone` | `true` on a place that stands alone, which has `exclusive: true`; absent on any other |
 | `holder`, `agent`, `project`, `what` | who holds or waits and for what |
 | `pid` | the process that lives as long as the use, when given; `run` gives its own |
 | `since` | when the place joined while it waits, when it was let in once it holds |
@@ -89,7 +105,7 @@ A place may carry more keys; a reader keeps the ones it does not know.
 - `rejoined` when a waiter whose place vanished with no `ended` line of its key, or with a `stale` one, joins again at its old standing,
 - `ended` when it ends, with `outcome`: `done`, `failed`, `stopped` or `stale`.
 
-A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.
+A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`, and the lines of a short or an alone place carry `short: true` or `alone: true`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.
 
 ## Heavy runs
 
@@ -109,4 +125,4 @@ To read them:
 
 ## After a red run
 
-After a red run, rerun only the failed test files on this machine, one at a time and not exclusive, and only once they pass alone do the full run again, with the whole command `node scripts/autopilot/skill.mjs checks N` and no `resources.mjs run` around it. The command goes remote or local by the project's configuration, and the rule is the same for both: a check that failed in the cloud is fixed by its failed files alone on the machine, never by sending the whole run again to see. A gate is never queued while a test of its tree is known red, and `checks N` warns of nothing when it is called too early, whichever way it ran: the lesson `requeued-red` (see [quality.md](quality.md)) is recorded only for a full run started through `resources.mjs run`.
+After a red run, rerun only the failed test files on this machine, one at a time in a short place (`run cpu --short`, or `--shared` for a file that needs more than 3 minutes), and only once they pass alone do the full run again, with the whole command `node scripts/autopilot/skill.mjs checks N` and no `resources.mjs run` around it. The command goes remote or local by the project's configuration, and the rule is the same for both: a check that failed in the cloud is fixed by its failed files alone on the machine, never by sending the whole run again to see. A gate is never queued while a test of its tree is known red, and `checks N` warns of nothing when it is called too early, whichever way it ran: the lesson `requeued-red` (see [quality.md](quality.md)) is recorded only for a full run started through `resources.mjs run`.
