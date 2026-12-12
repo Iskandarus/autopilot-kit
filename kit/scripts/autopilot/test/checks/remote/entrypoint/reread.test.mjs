@@ -47,3 +47,20 @@ test('a log read whole with other output and then unreadable is the command\'s',
 
   assert.deepEqual([run.answer.result, run.answer.exitCode], ['fail', 121]);
 });
+
+test('a SIGINT in the wait before the log is read again answers refused as stopped, stops the task once and reads no more', async () => {
+  const run = await stoppedWith(120, [['starting']], { interrupt: true });
+
+  assert.deepEqual([run.answer.result, run.answer.stopped], ['refused', true]);
+  assert.equal(run.reads, 1);
+  assert.equal(run.fake.of('ecs stop-task').length, 1);
+  assert.deepEqual(run.fake.of('s3 rm').map((call) => call.args[2]), run.fake.of('s3 cp').map((call) => call.args[3]));
+  assert.ok(run.text.includes('starting'), 'the output that was read stays in the log');
+});
+
+test('the read with most messages stays in the log when a later read fails', async () => {
+  const run = await stoppedWith(120, ['page2', 'fail']);
+
+  assert.deepEqual([run.answer.result, run.answer.reason], ['refused', UNREADABLE(120)]);
+  assert.ok(run.text.includes('collected 12 items'), run.text);
+});

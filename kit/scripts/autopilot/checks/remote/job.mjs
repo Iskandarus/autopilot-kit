@@ -84,11 +84,11 @@ async function oneRun(job, open, capacity, clock) {
   entry.stopped = waited.task?.lastStatus === 'STOPPED';
   job.capacity = waited.task?.capacityProviderName ?? capacity;
   const exitCode = waited.ranMs === undefined ? checkContainer(waited.task ?? {})?.exitCode : undefined;
-  const stoppedOnAbort = (ms, signal) => clock.sleep(ms, signal).catch(() => { throw new Stopped(); });
-  const { log, line, whole } = await readTaskLog(aws, job.family, entry.arn, { exitCode, sleep: stoppedOnAbort, signal: clock.signal });
+  const { log, line, whole, aborted } = await readTaskLog(aws, job.family, entry.arn, { exitCode, sleep: clock.sleep, signal: clock.signal });
   write(log.lines.map((line) => `${line}\n`).join(''));
   if (log.reason) write(`(the log of the task could not be read: ${log.reason})\n`);
   else if (log.lines.length === 0) write('(the log of the task is empty)\n');
+  if (aborted) throw new Stopped();
   if (waited.lost) write(`(the task could not be seen after its stop: ${waited.lost})\n`);
   if (waited.neverRan) return { outcome: refused(`The task was still PENDING at the limit of ${span(job.check.limitMs, job.check.limitMs)}, so the check never ran.`) };
   if (waited.ranMs !== undefined) return { outcome: { result: 'timedOut', exitCode: null, ranMs: waited.ranMs } };

@@ -46,9 +46,9 @@ async function refusesWithoutStarting(t, expected, reason, urlOf, fields, { onCl
   const marker = join(ownFolder(), 'started');
   const url = await urlOf(t);
   const command = [process.execPath, '-e', "require('node:fs').writeFileSync(process.argv[1], '')", marker];
-  const { code, stdout = '', stderr } = await (onClock ? runOnClock(command, environment(url, fields)) : entrypoint(command, environment(url, fields)));
+  const { code, stdout, stderr } = await (onClock ? runOnClock(command, environment(url, fields)) : entrypoint(command, environment(url, fields)));
   assert.equal(code, expected);
-  assert.equal(stdout, '');
+  if (!onClock) assert.equal(stdout, '');
   assert.equal(ownLines(stderr).length, 1);
   assert.equal(stderr, `${ownLines(stderr)[0]}\n`);
   assert.match(stderr, reason);
