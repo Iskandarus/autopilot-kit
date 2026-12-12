@@ -1,11 +1,14 @@
 // A place in the machine's cpu queue for a gate's local run: whether a parent process holds one already, and one taken, kept alive by a heartbeat and given back.
 
-import { HEARTBEAT_MS, keepAlive } from '../../resources/run.mjs';
+import { HEARTBEAT_MS, PLACE_VARIABLE, keepAlive } from '../../resources/run.mjs';
 
 const MINUTE_MS = 60 * 1000;
 
-/** True when a process that started this one holds a cpu place, so a place of its own would wait behind it forever. */
-export const heldByParent = (queue) => queue.list().some((row) => row.resource === 'cpu' && row.state === 'holding' && row.pid === process.ppid);
+/** True when a process above this one holds a cpu place of `queue`, as its parent or as the `resources run` whose key `env` carries, so a place of its own would wait behind it forever. */
+export function heldByParent(queue, env = process.env) {
+  const key = env[PLACE_VARIABLE];
+  return queue.list().some((row) => row.resource === 'cpu' && row.state === 'holding' && (row.pid === process.ppid || (Boolean(key) && row.key === key)));
+}
 
 /** Joins the queue with `place` and keeps it alive; answers `{ end(outcome) }` that gives it back as `done`, `failed` or `stopped`. Throws when the queue gives no place or `signal` aborts the wait for it. */
 export async function takePlace(queue, place, { signal } = {}) {
