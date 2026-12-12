@@ -14,13 +14,23 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 {"ok":true,"result":"pass","check":"pytest -q","commit":"<40 hex>","exitCode":0,"log":"<git-common-dir>/autopilot/logs/remote-pytest-q-<sha7>-<run>.log","capacity":"FARGATE_SPOT","seconds":214}
 ```
 
-- `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, AWS refused a call, or the step was stopped) and carries `reason`, the last line of the error, at most 300 characters.
+- `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, AWS refused a call, or the step was stopped), is no verdict, and carries `reason`, the last line of the error, at most 300 characters.
 - `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is the provider the last task ran on, `null` when none started; `seconds` covers the whole step.
 - `taskLeft` appears only when a `stop-task` failed: it names the task ARN that may still run, to be stopped by hand.
+- `taskMayHaveStarted: true` and `startedBy` (the `--started-by` value) appear only on a `refused` line, when a `run-task` answer was lost twice, or lost once and then answered with a service error: a task may run in the cloud, and it ends itself at its limit.
+- `stopped: true` appears only on a `refused` line a signal ended.
 - The log is named for the check (its words joined by one dash), the short commit and a short unique part of the run, so two runs of one check and commit at once write two logs.
 - The exit code is 0 on `pass`, 1 on every other result and 2 when `autopilot.config.json` does not load.
 - The log has the shape of a local run: `$ <command>`, the container's output, then `=> <name> passed`, `failed with N`, `timed out after ...` or `refused: <reason>`.
 - A remote run writes nothing into the local check history, the lessons or the run journal.
+
+## The gates
+
+With a `remote` section, `baseline` and `ready` send their heavy checks (those not marked `cheap`) to this step in the same process, each as one container, one after another in the order of the configuration, stopping at the first failure; the form check and the `cheap` checks run locally first. `baseline` sends the commit of `origin/main`; `ready` sends `HEAD` of the pull request's worktree, only when that worktree is clean and its tree is the pull request head's, else it runs locally and answers `remote: {skipped: <reason>}`. The step writes into the log of the gate with the same lines a local run writes.
+
+- `pass`, `fail` and `timedOut` are verdicts and count as a local run does, within the configured `timeoutMinutes`; the remote run writes nothing into the history and lessons that set the local limits.
+- Any `refused` is no verdict: the gate runs that check locally, in a cpu place as it did before (one place for the rest of `baseline`, one for each check of `ready`), and every heavy check after it runs locally with no further cloud attempt. The gate reads `result` and `stopped` only, never the reason. A `refused` with `stopped: true` ends the gate as a failure and starts nothing more.
+- The answer of the gate carries `remote: {ran: [<check>], fellBack: [{check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}]}`, and its log one line for each fallback. Without a `remote` section the answer has no `remote` key.
 
 ## What a run does
 
