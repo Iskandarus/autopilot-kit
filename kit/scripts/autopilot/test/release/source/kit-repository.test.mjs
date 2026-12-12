@@ -1,7 +1,7 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { TEMP, git, install, releaseSource, sampleProject } from '../support.mjs';
@@ -40,7 +40,10 @@ test('TC-kit-suite-linux-02 the release and neutral-text tests pass in a copy wi
 });
 
 test('kitRepository answers the toplevel with a .git and makes one repository of the files without, once', () => {
-  assert.equal(existsSync(join(kitRepository(), '.git')), true);
+  const toplevel = mkdtempSync(join(TEMP, 'toplevel-'));
+  git(['init'], toplevel);
+  mkdirSync(join(toplevel, 'kit'));
+  assert.equal(realpathSync.native(kitRepository(join(toplevel, 'kit'))), realpathSync.native(toplevel));
 
   const made = kitRepository(copy.kit);
 
