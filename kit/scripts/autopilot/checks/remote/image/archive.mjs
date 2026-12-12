@@ -11,15 +11,41 @@ import { Failure, nameOf } from './failure.mjs';
 const ARCHIVE = 'commit.tar.gz';
 const TREE = 'commit';
 
-async function download(url, work, signal) {
+const TRIES = 3;
+const WAITS_MS = [2000, 4000];
+const RETRIED_STATUS = (status) => status >= 500 || status === 408 || status === 429;
+const NOT_NETWORK = new Set(['ERR_INVALID_URL', 'ENOSPC', 'EACCES', 'EPERM', 'EROFS', 'EISDIR']);
+
+/** One try: `null` when the archive is written, else `{ what, again }` with `again` true for a failure that can pass. */
+async function attempt(url, work, signal) {
   let response;
   try {
     response = await fetch(url, { signal });
-    if (response.ok) await pipeline(Readable.fromWeb(response.body), createWriteStream(join(work, ARCHIVE)), { signal });
+    if (response.ok) {
+      await pipeline(Readable.fromWeb(response.body), createWriteStream(join(work, ARCHIVE)), { signal });
+      return null;
+    }
   } catch (error) {
-    throw new Failure('download', `the archive could not be downloaded (${nameOf(error)})`);
+    const what = nameOf(error);
+    return { what, again: !signal.aborted && !NOT_NETWORK.has(what) };
   }
-  if (!response.ok) throw new Failure('download', `the archive could not be downloaded (HTTP ${response.status})`);
+  await response.body?.cancel().catch(() => {});
+  return { what: `HTTP ${response.status}`, again: RETRIED_STATUS(response.status) };
+}
+
+async function download(url, work, signal, sleep) {
+  for (let tries = 1; ; tries += 1) {
+    const failure = await attempt(url, work, signal);
+    if (!failure) return;
+    if (failure.again && tries < TRIES) {
+      try {
+        await sleep(WAITS_MS[tries - 1], signal);
+        continue;
+      } catch {}
+    }
+    const after = tries > 1 ? ` after ${tries} tries` : '';
+    throw new Failure('download', `the archive could not be downloaded (${failure.what}${after})`);
+  }
 }
 
 const firstLine = (text) => (text ?? '').split(/\r?\n/).find((line) => line.trim())?.trim().slice(0, 200);
@@ -42,8 +68,8 @@ function folderIn(tree, folder) {
   return path;
 }
 
-/** Downloads the archive at `url` into the empty folder `work`, unpacks it there and answers the path of `folder` in it. */
-export async function fetchCommit({ url, folder, work, signal }) {
-  await download(url, work, signal);
+/** Downloads the archive at `url` into the empty folder `work`, in up to 3 tries with waits on `sleep`, unpacks it there and answers the path of `folder` in it. */
+export async function fetchCommit({ url, folder, work, signal, sleep }) {
+  await download(url, work, signal, sleep);
   return folderIn(await unpack(work, signal), folder);
 }

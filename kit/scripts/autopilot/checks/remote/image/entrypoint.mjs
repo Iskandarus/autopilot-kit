@@ -21,9 +21,9 @@ function contract([file], { AUTOPILOT_ARCHIVE_URL: url, AUTOPILOT_CHECK_FOLDER: 
   return { url, folder, seconds };
 }
 
-async function commandCode(command, env, { url, folder, signal }) {
+async function commandCode(command, env, { url, folder, signal, sleep }) {
   const work = mkdtempSync(join(tmpdir(), 'autopilot-check-'));
-  const cwd = await fetchCommit({ url, folder, work, signal });
+  const cwd = await fetchCommit({ url, folder, work, signal, sleep });
   const { AUTOPILOT_ARCHIVE_URL: hidden, ...passed } = env;
   return runCommand(command, { cwd, env: passed, signal });
 }
@@ -43,7 +43,7 @@ export async function runCheck(command, { env = process.env, sleep = (ms, signal
   const ended = new AbortController();
   try {
     const { url, folder, seconds } = contract(command, env);
-    return await Promise.race([pastLimit(seconds, running, sleep, ended.signal), commandCode(command, env, { url, folder, signal: running.signal })]);
+    return await Promise.race([pastLimit(seconds, running, sleep, ended.signal), commandCode(command, env, { url, folder, signal: running.signal, sleep })]);
   } catch (error) {
     const failure = failureOf(running.signal.reason ?? error);
     try {
