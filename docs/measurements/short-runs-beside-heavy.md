@@ -1,6 +1,6 @@
 # Short runs beside the kit's full suite
 
-Short runs that go back to back beside the kit's full suite made the suite about 28 % longer at the median: 733.4 s alone and 939.4 s beside, over three pairs. No test went red in the six suites or in the 240 short runs. The figure is rough, since the suite alone took anywhere from 495.6 to 763.3 s on one commit, and the ratio of the three pairs ranges from 1.23 to 1.87.
+Short runs that go back to back beside the kit's full suite made the suite about 28 % longer at the median: 733.4 s alone and 939.4 s beside, over three pairs. The two pairs measured under like conditions gave 23 % and 30 %. No test went red in the six suites or in the 240 short runs. The figure is rough, since the suite alone took anywhere from 495.6 to 763.3 s on one commit, and the ratio of the three pairs ranges from 1.23 to 1.87.
 
 ## What ran
 
@@ -21,7 +21,7 @@ Each suite ran 2320 tests: 2312 passed, 0 failed and 8 were skipped. Every run e
 
 ## How to read it
 
-The first two pairs disagreed by more than a fifth (1.23 and 1.87), so a third pair was run, and its ratio of 1.30 is close to the first. The suite alone swung by about 270 s on the same commit, with Defender (MsMpEng) and agent_office among the largest programs in every sample, and once the WSL virtual machine (vmmemWSL, 2.65 cores one minute into the run) in the first alone run. The suite beside the short runs held between 927.8 and 955.2 s.
+The first two pairs disagreed by more than a fifth (1.23 and 1.87), so a third pair was run, and its ratio of 1.30 is close to the first. The owner's archiver Bandizip, at idle priority, started at 00:44:23 local time, about 4.5 minutes into beside-2, and ran on through the whole third pair. So pair 1 had no archiver in either run, pair 3 had it in both, and pair 2 had it only in the run beside short runs, which is the one known reason for its ratio of 1.87; the two pairs under like conditions give 1.23 and 1.30. The suite alone swung by about 270 s on the same commit, with Defender (MsMpEng) and agent_office among the largest programs in every sample, and once the WSL virtual machine (vmmemWSL, 2.65 cores one minute into the run) in the first alone run. The suite beside the short runs held between 927.8 and 955.2 s.
 
 The figure is an upper end. The short runs had no pause between them, the short run was at normal priority against a suite at below-normal, and the file they ran starts many processes. The busy share of the processor in the first 8 s sample before each run was 17 % to 53 %, and the busy share over each whole run was 62 %, 66 %, 63 %, 52 %, 34 % and 50 % for alone-1, beside-1, alone-2, beside-2, alone-3 and beside-3.
 
