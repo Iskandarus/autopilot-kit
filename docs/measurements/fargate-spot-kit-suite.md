@@ -2,6 +2,8 @@
 
 The full suite of the kit ran once as a remote step on Fargate Spot on 2026-12-12: the step took 268 s, of which 194.6 s were the tests in the container, on 8 vCPU and 16 GB. One run costs 0.0087 USD all in; 200 hours a month would cost 26.14 USD, and the kit's present use would cost at most about 7.1 USD a month. On the PC, 17 passed full runs recorded from 2026-12-10 to 2026-12-12 took 4.8 to 17.0 minutes, median 5.5. The share of tests that need Windows still runs on the PC.
 
+The first full run ended with 11 failures; after the fixes the suite passes in the same image (2295 tests, 0 failed, 0 cancelled, 28 skipped), see "The green run".
+
 | Measure | Value |
 |---|---|
 | Full suite as a step, on Fargate Spot | 268 s, of which 194.6 s the tests in the container |
@@ -87,7 +89,28 @@ Open:
 - No lack of Spot capacity was seen. All three tasks got FARGATE_SPOT at the first call and none was interrupted, so AWS's wording for no Spot capacity is still not confirmed.
 - Whether a lack of Spot capacity keeps a task in PROVISIONING was not seen, so the question of a task still PROVISIONING at the limit stays open.
 
+## The green run
+
+The same image, the same size of task and the same capacity ran the full suite again after the fixes, and it passed.
+
+| Measure | Value |
+|---|---|
+| Date | 2026-12-12 |
+| Commit | `3cf91bd380f6b113b9f1052a0507e21c93674642` |
+| Image | `autopilot/autopilot-kit:1`, the same tag |
+| Size of the task | 8 vCPU, 16 GB |
+| Capacity | FARGATE_SPOT |
+| Command | `node --test "kit/scripts/**/*.test.mjs"`, nothing added |
+| Result (TAP summary) | tests 2295, suites 5, pass 2267, fail 0, cancelled 0, skipped 28, todo 0, duration_ms 201845.195956 |
+| Whole step | 270 s |
+
+The three files that stopped while loading in the first run now run; part of the growth from 2201 to 2295 is new tests.
+
+The 28 skipped: 19 need Windows, 3 need a `.git`, and 6 are live checks. The list that a test keeps true is `kit/scripts/autopilot/test/release/pc-only/pc-only-tests.md`.
+
 ## The failures on Linux
+
+The table describes the first run; the failures in it are fixed, and the green run above passes them.
 
 Nine of the 11 failures have one cause: the archive holds no `.git`, and the test asks git about this repository. The form rules test is the ninth: it reads the files git knows and finds none, so its first line shows a count rather than the git error. None is a fault of the image.
 
@@ -107,9 +130,11 @@ Three of the 11 failures are whole files that stopped while loading, so the test
 | kit/scripts/autopilot/test/temp/gate.test.mjs | TC-temp-gate-test-steady-04 a holder alive for the whole window fails the cleanup naming the pid and the window, and is killed | `Expected values to be strictly equal: true !== false` (line 87: a killed child is a zombie until Node reaps it, so its pid still answers) | fix: wait for the child's exit before the assert |
 | kit/scripts/autopilot/test/temp/orphan/executable.test.mjs | findExecutable takes a command with a backslash as a path and does not search PATH for it | `Expected values to be strictly equal: null` (line 82: a backslash is not a separator on Linux) | skip on Linux: the function finds programs the way Windows does |
 
-One change could answer all nine at once: make a repository of the unpacked files in the image or before the suite (`git init`, `git add`, one commit). That covers the file lists, the modes and the fixtures. It is not tried, and it hides what a check of the project may not ask in the container.
+One change could answer all nine at once: make a repository of the unpacked files in the image or before the suite (`git init`, `git add`, one commit). That covers the file lists, the modes and the fixtures. It is not tried, and it hides what a check of the project may not ask in the container. The tests build their source repository from the files instead.
 
 ## The skipped tests on Linux
+
+The table describes the first run; the living list of these tests is `kit/scripts/autopilot/test/release/pc-only/pc-only-tests.md`.
 
 No error line is given; the reason is the one the test gives.
 
