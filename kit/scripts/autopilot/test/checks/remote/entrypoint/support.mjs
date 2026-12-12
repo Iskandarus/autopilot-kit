@@ -1,5 +1,6 @@
 // The container that stopped with an exit code and a log of its own: the step run on the fake `aws`, the log read as `reads` say, the waits the step made after the stop.
 
+import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { useConfig } from '../../../../config/active.mjs';
 import { validConfig } from '../../../../config/load.mjs';
@@ -39,19 +40,22 @@ export function logReads(reads) {
 }
 
 /** The step on a container that stopped with `exitCode` and a log that reads as `reads`: `{ answer, code, fake, waits, text, reads }`, `waits` the sleeps after the first read of the log. */
-export async function stoppedWith(exitCode, reads, { script = {} } = {}) {
+export async function stoppedWith(exitCode, reads, { script = {}, interrupt = false } = {}) {
   previous = useConfig(validConfig(remoteConfig()));
   const { root, a } = twoCommits();
   const clock = fakeClock();
   let mark = null;
+  const signals = new EventEmitter();
   const fake = fakeAws({
     clock,
     script: { 'ecs describe-tasks': [stoppedTask({ exitCode })], 'logs get-log-events': logReads(reads), ...script },
     onCall: (call) => {
-      if (call.op === 'logs get-log-events' && mark === null) mark = clock.sleeps.length;
+      if (call.op !== 'logs get-log-events' || mark !== null) return;
+      mark = clock.sleeps.length;
+      if (interrupt) signals.emit('SIGINT');
     },
   });
-  const { code, json: answer } = await runStep(['pytest -q', a], { root, clock });
+  const { code, json: answer } = await runStep(['pytest -q', a], { root, clock, signals });
   return {
     answer, code, fake, tempLeft: tempLeft(),
     waits: clock.sleeps.slice(mark ?? clock.sleeps.length),

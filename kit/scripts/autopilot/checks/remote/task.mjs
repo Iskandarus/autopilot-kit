@@ -109,19 +109,24 @@ function entrypointLine(log) {
   return last?.startsWith(ENTRYPOINT_MARK) ? last : null;
 }
 
-/** Reads the log of the task and, for a stop with a code the entrypoint ends with, up to twice more after waits of 5 and 10 seconds while its last message is not the entrypoint's line: `{ log, line, whole }`, `line` that message and `whole` true when `log` was read whole and holds a message. */
+/** Reads the log of the task and, for a stop with a code the entrypoint ends with, up to twice more after waits of 5 and 10 seconds while its last message is not the entrypoint's line: `{ log, line, whole, aborted }`, `log` the read with most messages, `whole` true when a read was whole and held a message, `aborted` true when a wait was ended by `signal`. */
 export async function readTaskLog(aws, family, arn, { exitCode, sleep, signal }) {
   let log = await readLog(aws, family, arn);
   let kept = log;
+  let whole = isWhole(log);
   for (const wait of ENTRYPOINT_CODES.includes(exitCode) ? REREAD_WAITS_MS : []) {
     if (entrypointLine(log)) break;
-    await sleep(wait, signal);
+    try {
+      await sleep(wait, signal);
+    } catch {
+      return { log: kept, line: null, whole, aborted: true };
+    }
     log = await readLog(aws, family, arn);
-    if (isWhole(log) || !isWhole(kept)) kept = log;
+    whole ||= isWhole(log);
+    if (log.lines.length > kept.lines.length) kept = log;
   }
   const line = entrypointLine(log);
-  const answered = line ? log : kept;
-  return { log: answered, line, whole: isWhole(answered) };
+  return { log: line ? log : kept, line, whole, aborted: false };
 }
 
 export const isEntrypointCode = (exitCode) => ENTRYPOINT_CODES.includes(exitCode);
