@@ -1,0 +1,162 @@
+// The run of one check of a commit on Fargate: the task definition, the archive upload, a run on FARGATE_SPOT and at most one more on FARGATE, and the clean-up of every task, upload and temp file.
+
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, createReadStream, createWriteStream, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
+import { run } from '../../shell.mjs';
+import { span } from '../run.mjs';
+import { awsCaller, masker } from './aws.mjs';
+import { CONTAINER, taskDefinition } from './definition.mjs';
+import { awaitStop, checkContainer, interrupted, readLog, startTask, stopTask } from './task.mjs';
+
+const SPOT = 'FARGATE_SPOT';
+const ON_DEMAND = 'FARGATE';
+const UPLOAD_MS = 20 * 60 * 1000;
+const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
+
+const refused = (reason) => ({ result: 'refused', exitCode: null, reason: String(reason).split('\n').at(-1).slice(0, 300) });
+
+class Stopped extends Error {}
+
+function opened(job) {
+  const temp = mkdtempSync(join(tmpdir(), 'autopilot-remote-'));
+  const mask = masker();
+  return { temp, mask, aws: awsCaller(job.remote, temp, mask), write: (text) => appendFileSync(job.log, mask.clean(text)) };
+}
+
+async function archive(job, temp) {
+  const tar = join(temp, 'commit.tar');
+  const made = run('git', ['archive', '--format=tar', '-o', tar, job.commit], { cwd: job.root });
+  if (!made.ok) throw new Error(`git archive failed: ${(made.stderr || made.stdout).trim()}`);
+  const gzipped = join(temp, 'commit.tar.gz');
+  await pipeline(createReadStream(tar), createGzip(), createWriteStream(gzipped));
+  return gzipped;
+}
+
+function overridesOf(job, url) {
+  const environment = { AUTOPILOT_ARCHIVE_URL: url, AUTOPILOT_CHECK_FOLDER: job.check.folder, AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)) };
+  return { containerOverrides: [{ name: CONTAINER, command: job.check.run, environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
+}
+
+function outcomeOf(job, task, write) {
+  const container = checkContainer(task);
+  const exitCode = container?.exitCode;
+  const reasons = [container?.reason, task.stoppedReason].filter(Boolean);
+  if (exitCode === 0) return { result: 'pass', exitCode };
+  if (reasons.length > 0) write(`${reasons.join('\n')}\n`);
+  if (Number.isInteger(exitCode)) return { result: 'fail', exitCode };
+  return refused(task.stoppedReason || container?.reason || `task ${task.taskArn ?? ''} stopped with no exit code`);
+}
+
+/** One run on `capacity`: `{ again: why }` when a Spot run is to go again on FARGATE, else `{ outcome }`. */
+async function oneRun(job, open, capacity, clock) {
+  const { aws, mask, write } = open;
+  if (clock.signal.aborted) throw new Stopped();
+  const presigned = await aws(['s3', 'presign', job.object, '--expires-in', String(Math.min(MAX_PRESIGN_SECONDS, Math.max(60, Math.ceil(job.check.limitMs / 1000))))]);
+  if (!presigned.ok) return { outcome: refused(presigned.reason) };
+  mask.hide(presigned.text);
+  const { remote } = job;
+  const startedAt = clock.now();
+  const started = await startTask(aws, {
+    cluster: remote.cluster, definition: job.definition, capacity, startedBy: job.family,
+    network: { awsvpcConfiguration: { subnets: remote.subnets, securityGroups: [remote.securityGroup], assignPublicIp: 'ENABLED' } },
+    overrides: overridesOf(job, presigned.text),
+  });
+  if (started.noCapacity && capacity === SPOT) return { again: started.noCapacity };
+  if (!started.arn) return { outcome: refused(started.noCapacity ?? started.refused) };
+  const entry = { arn: started.arn, stopSent: false, stopped: false };
+  job.tasks.push(entry);
+  job.capacity = capacity;
+  const onStopSent = (ok) => {
+    entry.stopSent = true;
+    if (!ok) job.taskLeft.push(entry.arn);
+  };
+  const waited = await awaitStop(aws, remote.cluster, entry.arn, { limitMs: job.check.limitMs, startedAt, now: clock.now, sleep: clock.sleep, signal: clock.signal, onStopSent });
+  if (waited.aborted) throw new Stopped();
+  if (waited.lost && waited.ranMs === undefined) return { outcome: refused(waited.lost) };
+  entry.stopped = waited.task?.lastStatus === 'STOPPED';
+  job.capacity = waited.task?.capacityProviderName ?? capacity;
+  const log = await readLog(aws, job.family, entry.arn);
+  write(log.lines.map((line) => `${line}\n`).join(''));
+  if (log.reason) write(`(the log of the task could not be read: ${log.reason})\n`);
+  if (waited.lost) write(`(the task could not be seen after its stop: ${waited.lost})\n`);
+  if (waited.ranMs !== undefined) return { outcome: { result: 'timedOut', exitCode: null, ranMs: waited.ranMs } };
+  if (capacity === SPOT && interrupted(waited.task)) return { again: waited.task.stoppedReason || waited.task.stopCode };
+  return { outcome: outcomeOf(job, waited.task, write) };
+}
+
+async function runs(job, open, clock) {
+  const definition = await taskDefinition(open.aws, job.remote, job.family);
+  if (!definition.ok) return refused(definition.reason);
+  job.definition = definition.arn;
+  const file = await archive(job, open.temp);
+  if (clock.signal.aborted) throw new Stopped();
+  job.uploadStarted = true;
+  const uploaded = await open.aws(['s3', 'cp', file, job.object, '--only-show-errors'], { timeoutMs: UPLOAD_MS });
+  if (!uploaded.ok) return refused(uploaded.reason);
+  for (const capacity of [SPOT, ON_DEMAND]) {
+    const attempt = await oneRun(job, open, capacity, clock);
+    if (attempt.outcome) return attempt.outcome;
+    open.write(`${attempt.again}\n-- running again on ${ON_DEMAND}\n`);
+  }
+  return refused('No run was left.');
+}
+
+const endLine = (name, outcome, limitMs) => ({
+  pass: `${name} passed`,
+  fail: `${name} failed with ${outcome.exitCode}`,
+  timedOut: `${name} timed out after ${span(outcome.ranMs ?? limitMs, limitMs)} (limit ${span(limitMs, limitMs)})`,
+  refused: `${name} refused: ${outcome.reason}`,
+}[outcome.result]);
+
+async function cleanUp(job, open, outcome) {
+  const note = (text) => {
+    try {
+      open.write(text);
+    } catch {}
+  };
+  for (const task of job.tasks.filter((entry) => !entry.stopSent && (outcome.result === 'refused' || !entry.stopped))) {
+    task.stopSent = true;
+    let stopped = false;
+    try {
+      stopped = await stopTask(open.aws, job.remote.cluster, task.arn, 'The autopilot stopped the check before its end.');
+    } catch (error) {
+      note(`(the task ${task.arn} could not be stopped: ${error.message})\n`);
+    }
+    if (!stopped) job.taskLeft.push(task.arn);
+  }
+  if (!job.uploadStarted) return;
+  try {
+    const removed = await open.aws(['s3', 'rm', job.object, '--only-show-errors']);
+    if (!removed.ok) note(`(the upload could not be removed: ${removed.reason})\n`);
+  } catch (error) {
+    note(`(the upload could not be removed: ${error.message})\n`);
+  }
+}
+
+/** Runs `job` and answers its outcome `{ result, exitCode, reason? }` with the tasks it left; stops, removes and cleans whatever the end. */
+export async function runJob(job, clock) {
+  Object.assign(job, { tasks: [], taskLeft: [], capacity: null, uploadStarted: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
+  const open = opened(job);
+  job.mask = open.mask;
+  let outcome = refused('The run ended before its outcome.');
+  try {
+    open.write(`$ ${job.check.run.join(' ')}\n`);
+    outcome = await runs(job, open, clock);
+  } catch (error) {
+    if (!(error instanceof Stopped)) outcome = refused(error.message);
+  } finally {
+    try {
+      await cleanUp(job, open, outcome);
+    } finally {
+      rmSync(open.temp, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
+  if (clock.signal.aborted && outcome.result === 'refused') outcome = refused(`Stopped by ${clock.signal.reason} before the check ended.`);
+  outcome = { ...outcome, reason: outcome.reason === undefined ? undefined : open.mask.clean(outcome.reason) };
+  open.write(`=> ${endLine(job.check.name, outcome, job.check.limitMs)}\n\n`);
+  return outcome;
+}

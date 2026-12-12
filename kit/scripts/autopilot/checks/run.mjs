@@ -33,7 +33,7 @@ function begin(check, stores, now) {
   return { temp, timeoutMs, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, ...(temp ? { env: temp.env } : {}) } };
 }
 
-const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
+export const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
 
 function outcomeOf(result, timeoutMs, ranMs) {
   if (result.ok) return 'passed';

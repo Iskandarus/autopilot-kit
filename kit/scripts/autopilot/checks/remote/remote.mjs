@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// Runs one configured check of a commit in a one-off AWS Fargate Spot container and prints one JSON line, as a local run answers: the result, the exit code, the log, the capacity and the seconds.
+//   node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
+//   Exits 0 on pass, 1 on fail, timedOut or refused, and 2 when autopilot.config.json does not load. The container it runs to is described in .claude/skills/autopilot/references/remote-checks.md.
+
+import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { config, openProject, projectName } from '../../config/active.mjs';
+import { ConfigError } from '../../config/load.mjs';
+import { logPath } from '../../gates.mjs';
+import { git, run } from '../../shell.mjs';
+import { masker } from './aws.mjs';
+import { familyOf } from './definition.mjs';
+import { runJob } from './job.mjs';
+
+const USAGE = 'remote.mjs <check> [<commit>]';
+const MINUTE_MS = 60 * 1000;
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'];
+
+/** Every configured check as `{ name, run, folder, limitMs }`, named as the gates name them. */
+function configuredChecks() {
+  const { form, always, areas } = config().checks;
+  const own = (folder, suffix = '') => (check) => ({ name: `${check.name}${suffix}`, run: check.run, folder, limitMs: Math.round(check.timeoutMinutes * MINUTE_MS) });
+  return [own('')(form), ...always.map(own('')), ...areas.flatMap((area) => area.checks.map(own(area.folder, area.label ? ` (${area.label})` : '')))];
+}
+
+function commitOf(root, name) {
+  if (name.startsWith('-')) return null;
+  const found = run('git', ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], { cwd: root });
+  return found.ok ? found.stdout.trim() : null;
+}
+
+/** The job of `argv` at `root`, or `{ reason }` when nothing can run. */
+function jobOf(root, [name, commitName = 'HEAD', ...rest]) {
+  if (!name || rest.length > 0) return { reason: `Name the check and the commit: ${USAGE}.` };
+  const { remote } = config();
+  if (!remote) return { reason: 'autopilot.config.json names no remote section.', name };
+  const checks = configuredChecks();
+  const check = checks.find((candidate) => candidate.name === name);
+  if (!check) return { reason: `No check is named "${name}"; the checks are: ${checks.map((known) => known.name).join(', ')}.`, name };
+  const commit = commitOf(root, commitName);
+  if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
+  return { job: { root, remote, check, commit, family: familyOf(projectName()) } };
+}
+
+const line = (fields) => `${JSON.stringify(fields)}\n`;
+
+function answer({ ok = false, result, reason, check, commit = null, exitCode = null, log = null, capacity = null, seconds, taskLeft = [] }) {
+  return line({ ok, result, ...(reason === undefined ? {} : { reason }), check, commit, exitCode, log, capacity, seconds, ...(taskLeft.length > 0 ? { taskLeft: taskLeft.join(', ') } : {}) });
+}
+
+function signalled(signals) {
+  const controller = new AbortController();
+  const handlers = SIGNALS.map((name) => [name, () => controller.abort(name)]);
+  for (const [name, handler] of handlers) signals.on(name, handler);
+  return { signal: controller.signal, dispose: () => handlers.forEach(([name, handler]) => signals.off(name, handler)) };
+}
+
+/** Runs the check `argv` names at `root` and writes its JSON line to `out`; answers the exit code. */
+export async function remoteCheck(argv, { root, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), out = (text) => process.stdout.write(text), signals = process } = {}) {
+  const started = now();
+  const seconds = () => Math.round((now() - started) / 1000);
+  const { job, reason, name } = jobOf(root, argv);
+  if (!job) {
+    out(answer({ result: 'refused', reason, check: name ?? null, seconds: seconds() }));
+    return 1;
+  }
+  job.log = logPath(root, `remote-${job.check.name.split(/[^\w.]+/).filter(Boolean).join('-')}-${job.commit.slice(0, 7)}-${randomUUID().slice(0, 8)}.log`);
+  writeFileSync(job.log, '');
+  const stop = signalled(signals);
+  let outcome;
+  try {
+    outcome = await runJob(job, { now, sleep, signal: stop.signal });
+  } catch (error) {
+    out(unexpected(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft }));
+    return 1;
+  } finally {
+    stop.dispose();
+  }
+  const { result, exitCode } = outcome;
+  out(answer({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft }));
+  return result === 'pass' ? 0 : 1;
+}
+
+/** The refused JSON line of an error no step answered, its reason masked by `mask`. */
+export const unexpected = (error, { mask = masker(), check = process.argv[2] ?? null, seconds = 0, ...fields } = {}) =>
+  answer({ result: 'refused', reason: mask.clean(String(error?.message ?? error).split('\n').at(-1)).slice(0, 300), check, seconds, ...fields });
+
+async function main() {
+  let root;
+  try {
+    root = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
+    openProject(root);
+  } catch (error) {
+    process.stdout.write(unexpected(error));
+    process.exitCode = error instanceof ConfigError ? 2 : 1;
+    return;
+  }
+  try {
+    process.exitCode = await remoteCheck(process.argv.slice(2), { root });
+  } catch (error) {
+    process.stdout.write(unexpected(error));
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
