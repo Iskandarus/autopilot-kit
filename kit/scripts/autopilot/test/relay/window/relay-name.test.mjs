@@ -28,6 +28,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  delete process.env.AUTOPILOT_SANDBOX_URL;
+  delete process.env.AUTOPILOT_SANDBOX_TOKEN;
   useConfig(previous);
   await harness?.service.close();
   harness = null;
@@ -47,14 +49,38 @@ test('TC-relay-name-01 relayName names the session and no relayName leaves the l
   assert.equal(windowName({ number: 2, kind: 'continue', id: ID }), 'example-project relay 2 continue 3f2a9c1e');
 });
 
+const fakeProcess = () => {
+  const reports = [];
+  const codes = [];
+  const exits = [];
+  const host = { report: (message) => reports.push(message), setExitCode: (code) => codes.push(code), exit: (code) => exits.push(code) };
+  return { host, reports, codes, exits };
+};
+
+test('a normal end of the relay exits the process with its code and sets no exit code', async () => {
+  harness = await relayHarness({ ids: IDS, windows: [] });
+  writeConfig(harness.root, sandboxConfig());
+  process.env.AUTOPILOT_SANDBOX_URL = harness.service.url;
+  process.env.AUTOPILOT_SANDBOX_TOKEN = harness.service.token;
+  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
+  const { host, reports, codes, exits } = fakeProcess();
+
+  await start([], { root: harness.root, window: harness.host, interactive: true }, host);
+
+  assert.deepEqual(reports, []);
+  assert.deepEqual(exits, [0]);
+  assert.deepEqual(codes, []);
+});
+
 test('TC-relay-name-03 a relayName the command line cannot carry ends the relay with exit code 2, no window and no service call', async () => {
   harness = await relayHarness({ ids: IDS, windows: [] });
   writeConfig(harness.root, { ...sandboxConfig(), relayName: 'bad&name' });
-  const reports = [];
+  const { host, reports, codes, exits } = fakeProcess();
 
-  const code = await start([], { root: harness.root, window: harness.host, interactive: true }, (message) => reports.push(message));
+  await start([], { root: harness.root, window: harness.host, interactive: true }, host);
 
-  assert.equal(code, 2);
+  assert.deepEqual(codes, [2]);
+  assert.deepEqual(exits, []);
   assert.equal(reports.length, 1);
   assert.match(reports[0], /relayName/);
   assert.equal(reports[0].includes('bad&name'), false);

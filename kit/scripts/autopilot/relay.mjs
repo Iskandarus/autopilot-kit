@@ -209,16 +209,25 @@ async function main(argv, overrides) {
   return runRelay({ root, service, ...options, ...overrides });
 }
 
-/** Runs the relay as its command line does and answers the exit code; `overrides` replace what it would take from the machine. */
-export async function start(argv, overrides = {}, report = (message) => console.error(message)) {
+export const processHost = {
+  report: (message) => console.error(message),
+  setExitCode: (code) => { process.exitCode = code; },
+  exit: (code) => process.exit(code),
+};
+
+/** Runs the relay as its command line does; `overrides` replace what it would take from the machine, `host` takes the report and the end. */
+export async function start(argv, overrides = {}, host = processHost) {
+  let code;
   try {
-    return await main(argv, overrides);
+    code = await main(argv, overrides);
   } catch (error) {
-    report(error.message);
-    return error instanceof ConfigError ? 2 : 1;
+    host.report(error.message);
+    host.setExitCode(error instanceof ConfigError ? 2 : 1);
+    return;
   }
+  host.exit(code);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  start(process.argv.slice(2)).then((code) => process.exit(code));
+  await start(process.argv.slice(2));
 }
