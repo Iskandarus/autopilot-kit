@@ -13,7 +13,7 @@ const TREE = 'commit';
 
 const TRIES = 3;
 const WAITS_MS = [2000, 4000];
-const RETRIED_STATUS = (status) => status >= 500 || status === 408 || status === 429;
+const isRetriedStatus = (status) => status >= 500 || status === 408 || status === 429;
 const NOT_NETWORK = new Set(['ERR_INVALID_URL', 'ENOSPC', 'EACCES', 'EPERM', 'EROFS', 'EISDIR']);
 
 /** One try: `null` when the archive is written, else `{ what, again }` with `again` true for a failure that can pass. */
@@ -30,7 +30,7 @@ async function attempt(url, work, signal) {
     return { what, again: !signal.aborted && !NOT_NETWORK.has(what) };
   }
   await response.body?.cancel().catch(() => {});
-  return { what: `HTTP ${response.status}`, again: RETRIED_STATUS(response.status) };
+  return { what: `HTTP ${response.status}`, again: isRetriedStatus(response.status) };
 }
 
 async function download(url, work, signal, sleep) {
