@@ -21,10 +21,17 @@ function endTree(pid) {
 export function runCommand([file, ...args], { cwd, env, signal }) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd, env, stdio: ['ignore', 'inherit', 'inherit'], detached: !onWindows, windowsHide: true });
+    const refuse = (error) => reject(new Failure('command', `the command ${JSON.stringify(file)} could not be started (${nameOf(error)})`));
+    let child;
+    try {
+      child = spawn(file, args, { cwd, env, stdio: ['ignore', 'inherit', 'inherit'], detached: !onWindows, windowsHide: true });
+    } catch (error) {
+      refuse(error);
+      return;
+    }
     const end = () => endTree(child.pid);
     signal.addEventListener('abort', end, { once: true });
-    child.on('error', (error) => reject(new Failure('command', `the command ${JSON.stringify(file)} could not be started (${nameOf(error)})`)));
+    child.on('error', refuse);
     child.on('exit', (code, name) => {
       signal.removeEventListener('abort', end);
       resolve(code ?? 128 + constants.signals[name]);

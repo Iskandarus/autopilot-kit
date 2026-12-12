@@ -1,6 +1,9 @@
 import { entrypoint, environment, ownLines, serveCommit } from './support.mjs';
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
+import { runCheck } from '../../../../checks/remote/image/entrypoint.mjs';
 
 const node = (script) => [process.execPath, '-e', script];
 
@@ -47,6 +50,33 @@ test('TC-kit-check-image-05 a command that ends itself with SIGKILL gives 137', 
   const { code, stderr } = await entrypoint(node("process.kill(process.pid, 'SIGKILL')"), environment(await serveCommit(t)));
   assert.equal(code, 137);
   assert.deepEqual(ownLines(stderr), []);
+});
+
+async function inProcess(t, command) {
+  let stderr = '';
+  const code = await runCheck(command, { env: environment(await serveCommit(t)), err: (text) => { stderr += text; } });
+  return { code, stderr };
+}
+
+for (const refusal of ['ENAMETOOLONG', 'E2BIG']) {
+  test(`TC-kit-check-image-07 a command whose start throws ${refusal} gives 127 and one line`, async (t) => {
+    const start = t.mock.method(childProcess, 'spawn', () => {
+      throw Object.assign(new Error(`spawn ${refusal}`), { code: refusal });
+    });
+    syncBuiltinESMExports();
+    t.after(() => {
+      start.mock.restore();
+      syncBuiltinESMExports();
+    });
+    assert.deepEqual(await inProcess(t, ['tool']), { code: 127, stderr: `autopilot-entrypoint: the command "tool" could not be started (${refusal})\n` });
+  });
+}
+
+test('TC-kit-check-image-07 an argument longer than the system takes gives 127 and one line', async (t) => {
+  const { code, stderr } = await inProcess(t, [process.execPath, '-e', '', 'x'.repeat(2 * 1024 * 1024)]);
+  assert.equal(code, 127);
+  assert.equal(ownLines(stderr).length, 1);
+  assert.match(stderr, /could not be started \((ENAMETOOLONG|E2BIG)\)\n$/);
 });
 
 test('the arguments of the command reach it as they are, with no shell between', async (t) => {
