@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_FILE, ConfigError, ConfigMissing, folder, folderPattern, list, object, pattern, refuse, text } from './fields.mjs';
+import { CONFIG_FILE, ConfigError, ConfigMissing, folder, folderPattern, list, object, pattern, refuse, relayName, text } from './fields.mjs';
 import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
@@ -117,7 +117,7 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-const TOP = ['repository', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote'];
+const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote'];
 
 export function validConfig(raw) {
   object(raw, '', TOP);
@@ -133,6 +133,7 @@ export function validConfig(raw) {
   const device = deviceCheck(raw.deviceCheck);
   return {
     repository: text(raw.repository, 'repository', REPOSITORY),
+    relayName: raw.relayName === undefined ? null : relayName(raw.relayName, 'relayName'),
     project: { owner: text(project.owner, 'project.owner'), number: project.number },
     service: { urlVariable: variable(service.urlVariable, 'service.urlVariable'), tokenVariable: variable(service.tokenVariable, 'service.tokenVariable') },
     secretVariables: list(raw.secretVariables ?? [], 'secretVariables', variable, { empty: true }),

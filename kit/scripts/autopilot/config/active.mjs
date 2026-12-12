@@ -31,3 +31,6 @@ export const ghEnvironment = (base = process.env) => ({ ...base, GH_REPO: config
 
 /** The name the autopilot gives a project in window and session names: the last segment of `repository`. */
 export const projectName = () => config().repository.split('/').at(-1);
+
+/** The name of the relay's sessions: `relayName` when the project sets it, otherwise the project name. */
+export const relayName = () => config().relayName ?? projectName();
