@@ -57,10 +57,7 @@ const letIn = (entry, held, before) => {
   return !held.heavy && !before.heavy && !(isAlone(entry) && held.short);
 };
 
-/**
- * The waiting places to let in, in order: a shared one while no exclusive one holds or waits before it, an exclusive one when no other but a short one holds or waits before it, an alone one when no short one holds either.
- * A short one goes in while no short and no alone one holds, and passes a waiting alone one only while a heavy one holds.
- */
+/** The waiting places to let in, in order; a short place holds back only an alone one. */
 export function admissible(entries) {
   const admitted = [];
   for (const resource of new Set(entries.map((entry) => entry.resource))) {
