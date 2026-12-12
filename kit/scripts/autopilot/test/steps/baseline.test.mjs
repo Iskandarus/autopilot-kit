@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
 import { connect } from '../../service/api.mjs';
 import { text } from '../../service/texts.mjs';
-import { openState } from '../../service/state.mjs';
+import { markPosted, openState, wasPosted } from '../../service/state.mjs';
+import { replaceRunner } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -160,3 +161,17 @@ test('TC-check-timeout-tree-05 baseline answers timedOut [] for a check that fai
   assert.deepEqual(result.failures, ['flutter test']);
   assert.deepEqual(result.timedOut, []);
 });
+
+for (const red of [false, true]) {
+  test(`a ${red ? 'red' : 'green'} baseline keeps what another step wrote into the state while its checks ran`, async () => {
+    if (red) github.failing.add('flutter test');
+    const inner = replaceRunner((command, args, options) => {
+      if (command === 'flutter' && args[0] === 'test') markPosted(context.stateDir, 'card 12 40 head');
+      return inner(command, args, options);
+    });
+
+    assert.equal((await steps.baseline(context)).result, red ? 'fail' : 'pass');
+
+    assert.ok(wasPosted(context.stateDir, 'card 12 40 head'));
+  });
+}

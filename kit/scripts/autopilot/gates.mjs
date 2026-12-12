@@ -84,10 +84,12 @@ export const scriptChecks = (folder) => config().checks.always.map(checkIn(folde
 
 export const areaChecks = (folder, area) => area.checks.map(checkIn(join(folder, area.folder), area.label ? ` (${area.label})` : ''));
 
+/** The areas of the configuration with a file among `paths`. */
+export const touchedAreas = (paths) => config().checks.areas.filter((area) => paths.some((path) => area.paths.some((pattern) => matchesPattern(pattern, path))));
+
 /** The checks of `ready` for a pull request that changes `paths`: the form check, those of every area it touches, then the ones that always run. */
 export function readyChecks(folder, paths) {
-  const touched = config().checks.areas.filter((area) => paths.some((path) => area.paths.some((pattern) => matchesPattern(pattern, path))));
-  return [formCheck(folder), ...touched.flatMap((area) => areaChecks(folder, area)), ...scriptChecks(folder)];
+  return [formCheck(folder), ...touchedAreas(paths).flatMap((area) => areaChecks(folder, area)), ...scriptChecks(folder)];
 }
 
 /** The checks of `baseline` on main: every area whose marker file is there, the ones that always run, then the form check. */

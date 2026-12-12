@@ -13,7 +13,8 @@ import { clearPostedOf, handedOverFrom, openState, requestStop, setHandedOverFro
 
 export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
 
-function pullMain(root) {
+/** Fast-forwards the main folder to `origin/main`; false, with the folder as it is, when it is off main, not clean or refused by git. */
+export function pullMain(root) {
   const branch = run('git', ['branch', '--show-current'], { cwd: root });
   if (!branch.ok || branch.stdout.trim() !== 'main' || !cleanTree(root)) return false;
   return run('git', ['pull', '--ff-only'], { cwd: root }).ok;

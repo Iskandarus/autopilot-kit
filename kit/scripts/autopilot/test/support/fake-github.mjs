@@ -5,6 +5,7 @@
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
+// mergeBase is the commit of main the head contains, originMain when null; the same changed answers the diff between two commits.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
@@ -93,6 +94,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     trees,
     changed,
     branches,
+    mergeBase: null,
     leaving: new Set(leaving),
     itemOrder,
     drafts,
@@ -155,6 +157,8 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'rev-parse --short HEAD') return ok('abc1234');
     if (line === 'rev-parse origin/main') return ok(model.originMain);
     if (line === 'merge-base --is-ancestor origin/main HEAD') return model.containsMain ? ok('') : { ...refused(line), stderr: '' };
+    if (line === 'merge-base origin/main HEAD') return ok(model.mergeBase ?? model.originMain);
+    if (line.startsWith('diff-tree -r --name-only --no-renames -z ')) return ok(model.changed.map((path) => `${path}\0`).join(''));
     if (args[0] === 'grep') return grep(args);
     if (line.startsWith('worktree add')) {
       added.push(args.find((arg) => isAbsolute(arg)));

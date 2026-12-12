@@ -1,5 +1,6 @@
 // The ready step: the gates a pull request passes before the owner sees it, the cheap ones before the heavy checks queue for the processor, then the card in the bot, or with --solo only the board, for a chat alone; a card whose checks passed in a clean worktree at the head but which was not posted runs every gate but the checks on the next call for the same head.
 
+import { beginGate, recordGate } from '../checks/covers.mjs';
 import { OBJECT_ID, checksConfigHash } from '../checks/record.mjs';
 import { cleanHeadTree, reusableChecks } from '../checks/reuse.mjs';
 import { readyChoice } from '../heavy/run/remote.mjs';
@@ -58,11 +59,12 @@ function passCheapGates(root, number, pr) {
   const gated = passPullGates(root, number, pr);
   if (gated.refusal) return gated;
   const { pull, path } = gated;
+  const begun = beginGate(path, pull);
   const reused = reusableChecks(path, number, pull);
   const plan = readyPlan(path, pull, number, new Set(reused.map(({ name }) => name)));
   const cheap = runChecks(plan.cheap, plan.log, { history: plan.history, lessons: plan.lessons });
   if (cheap.failures.length > 0) return failedOn(cheap, plan.log);
-  return { pull, path, reused, plan: { ...plan, root: path, remote: plan.heavy.length > 0 ? readyChoice(path, pull) : null } };
+  return { pull, path, begun, reused, plan: { ...plan, root: path, remote: plan.heavy.length > 0 ? readyChoice(path, pull) : null } };
 }
 
 async function passGates(context, number, pr) {
@@ -72,6 +74,7 @@ async function passGates(context, number, pr) {
   if (heavy.refusal) return heavy;
   if (heavy.stopped) return stoppedOn(heavy, gated.plan.log);
   if (heavy.failures.length > 0) return failedOn(heavy, gated.plan.log);
+  recordGate(context, number, gated);
   return { ...gated, ...withRemote(heavy.remote) };
 }
 
