@@ -10,7 +10,7 @@ import { run } from '../../shell.mjs';
 import { span } from '../run.mjs';
 import { awsCaller, masker } from './aws.mjs';
 import { CONTAINER, taskDefinition } from './definition.mjs';
-import { awaitStop, checkContainer, interrupted, readLog, startTask, stopTask } from './task.mjs';
+import { awaitStop, checkContainer, interrupted, isEntrypointCode, readTaskLog, startTask, stopTask } from './task.mjs';
 
 const SPOT = 'FARGATE_SPOT';
 const ON_DEMAND = 'FARGATE';
@@ -41,12 +41,15 @@ function overridesOf(job, url) {
   return { containerOverrides: [{ name: CONTAINER, command: job.check.run, environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
 }
 
-function outcomeOf(job, task, write) {
+function outcomeOf(job, task, write, { line, whole }) {
   const container = checkContainer(task);
   const exitCode = container?.exitCode;
   const reasons = [container?.reason, task.stoppedReason].filter(Boolean);
   if (exitCode === 0) return { result: 'pass', exitCode };
   if (reasons.length > 0) write(`${reasons.join('\n')}\n`);
+  if (isEntrypointCode(exitCode) && line) return refused(line);
+  if (isEntrypointCode(exitCode) && !whole) return refused(`the container ended with ${exitCode} and its log could not be read`);
+  if (isEntrypointCode(exitCode)) write(`(the code ${exitCode} is taken as the command's: the log holds no autopilot-entrypoint: line)\n`);
   if (Number.isInteger(exitCode)) return { result: 'fail', exitCode };
   return refused(task.stoppedReason || container?.reason || `task ${task.taskArn ?? ''} stopped with no exit code`);
 }
@@ -80,7 +83,9 @@ async function oneRun(job, open, capacity, clock) {
   if (waited.lost && waited.ranMs === undefined) return { outcome: refused(waited.lost) };
   entry.stopped = waited.task?.lastStatus === 'STOPPED';
   job.capacity = waited.task?.capacityProviderName ?? capacity;
-  const log = await readLog(aws, job.family, entry.arn);
+  const exitCode = waited.ranMs === undefined ? checkContainer(waited.task ?? {})?.exitCode : undefined;
+  const stoppedOnAbort = (ms, signal) => clock.sleep(ms, signal).catch(() => { throw new Stopped(); });
+  const { log, line, whole } = await readTaskLog(aws, job.family, entry.arn, { exitCode, sleep: stoppedOnAbort, signal: clock.signal });
   write(log.lines.map((line) => `${line}\n`).join(''));
   if (log.reason) write(`(the log of the task could not be read: ${log.reason})\n`);
   else if (log.lines.length === 0) write('(the log of the task is empty)\n');
@@ -88,7 +93,7 @@ async function oneRun(job, open, capacity, clock) {
   if (waited.neverRan) return { outcome: refused(`The task was still PENDING at the limit of ${span(job.check.limitMs, job.check.limitMs)}, so the check never ran.`) };
   if (waited.ranMs !== undefined) return { outcome: { result: 'timedOut', exitCode: null, ranMs: waited.ranMs } };
   if (capacity === SPOT && interrupted(waited.task)) return { again: waited.task.stoppedReason || waited.task.stopCode };
-  return { outcome: outcomeOf(job, waited.task, write) };
+  return { outcome: outcomeOf(job, waited.task, write, { line, whole }) };
 }
 
 async function runs(job, open, clock) {
@@ -123,13 +128,13 @@ async function cleanUp(job, open, outcome) {
   };
   for (const task of job.tasks.filter((entry) => !entry.stopSent && (outcome.result === 'refused' || !entry.stopped))) {
     task.stopSent = true;
-    let stopped = false;
+    let left = true;
     try {
-      stopped = await stopTask(open.aws, job.remote.cluster, task.arn, 'The autopilot stopped the check before its end.');
+      left = !(await stopTask(open.aws, job.remote.cluster, task.arn, 'The autopilot stopped the check before its end.')) && !task.stopped;
     } catch (error) {
       note(`(the task ${task.arn} could not be stopped: ${error.message})\n`);
     }
-    if (!stopped) job.taskLeft.push(task.arn);
+    if (left) job.taskLeft.push(task.arn);
   }
   if (!job.uploadStarted) return;
   try {
