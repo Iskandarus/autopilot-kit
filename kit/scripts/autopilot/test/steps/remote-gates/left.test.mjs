@@ -8,6 +8,7 @@ import { PYTEST, readyWorld } from './support.mjs';
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
 const DENIED = failed(254, 'An error occurred (AccessDeniedException) when calling the StopTask operation');
+const STILL_PENDING = 'The task was still PENDING at the limit of 20 min, so the check never ran.';
 
 let world = null;
 
@@ -48,3 +49,22 @@ for (const [name, interrupted, ran] of [['the limit passed', false, [PYTEST]], [
     assert.equal(world.fake.of('ecs stop-task').length, 1);
   });
 }
+
+for (const [name, stopRefused, left] of [['stopped', false, {}], ['not stopped, as stop-task failed,', true, { taskLeft: TASK }]]) {
+  test(`TC-remote-gates-09 a task still PENDING at the limit and ${name} falls back to a local run`, async () => {
+    const result = await readyOn({ status: 'PENDING', stopRefused });
+
+    assert.deepEqual(result, { ok: true, remote: { ran: [], fellBack: [{ check: PYTEST, reason: STILL_PENDING, ...left }] } });
+    assert.equal(world.fake.of('ecs stop-task').length, 1);
+    assert.deepEqual(world.localRuns(), [PYTEST]);
+    assert.match(world.logText(), /=> pytest -q refused: The task was still PENDING/);
+  });
+}
+
+test('a task last seen PENDING that started before its stop is timed out', async () => {
+  const result = await readyOn({ status: 'PENDING', end: { startedAt: '2026-12-11T12:19:58.000000+00:00' } });
+
+  assert.deepEqual([result.ok, result.timedOut], [false, [PYTEST]]);
+  assert.deepEqual(result.remote, { ran: [PYTEST], fellBack: [] });
+  assert.deepEqual(world.localRuns(), []);
+});
