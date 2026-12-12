@@ -6,10 +6,11 @@ import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { failed, fakeAws, json, answered, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, twoCommits } from '../../checks/remote/support.mjs';
+import { SECOND_TASK, answered, failed, fakeAws, json, remoteConfig, restoreRunner, runStep, started, stoppedTask, taskState, twoCommits } from '../../checks/remote/support.mjs';
 
 const VCPU_LIMIT = "You've reached the limit on the number of vCPUs you can run concurrently";
 const SERVER_ERROR = 'An error occurred (ServerException) when calling the RunTask operation (reached max retries: 2): Server Error';
+const NO_CAPACITY = json({ tasks: [], failures: [{ reason: 'Capacity is unavailable at this time.' }] });
 const DENIED = 'upload failed: ./commit.tar.gz to s3://autopilot-checks-123456789012/checks/x.tar.gz An error occurred (AccessDenied) when calling the PutObject operation: Access Denied';
 const NEW_FIELDS = ['taskMayHaveStarted', 'startedBy', 'stopped'];
 const PASS_KEYS = ['ok', 'result', 'check', 'commit', 'exitCode', 'log', 'capacity', 'seconds'];
@@ -33,6 +34,8 @@ async function answerOf({ raw = remoteConfig(), script, check = 'pytest -q', onC
 const MAY_HAVE_STARTED = [
   { name: 'a run-task answer lost twice', script: { 'ecs run-task': [answered(''), answered('')] } },
   { name: 'a lost run-task answer and then a service error', script: { 'ecs run-task': [answered(''), failed(254, SERVER_ERROR)] } },
+  { name: 'no Spot capacity, then a lost answer and no capacity on FARGATE', script: { 'ecs run-task': [NO_CAPACITY, answered(''), NO_CAPACITY] } },
+  { name: 'a lost answer and no capacity on Spot, then a quota refusal on FARGATE', script: { 'ecs run-task': [answered(''), NO_CAPACITY, json({ tasks: [], failures: [{ reason: VCPU_LIMIT }] })] } },
 ];
 
 for (const { name, script } of MAY_HAVE_STARTED) {
@@ -86,4 +89,6 @@ test('TC-remote-gates-05 the pass, fail and timedOut lines carry exactly the fie
   };
   assert.deepEqual(Object.values(lines).map((line) => line.result), ['pass', 'fail', 'timedOut']);
   for (const line of Object.values(lines)) assert.deepEqual(Object.keys(line), PASS_KEYS);
+  const afterLostSpot = await answerOf({ script: { 'ecs run-task': [answered(''), NO_CAPACITY, started(SECOND_TASK, 'FARGATE')] } });
+  assert.deepEqual([afterLostSpot.result, Object.keys(afterLostSpot)], ['pass', PASS_KEYS]);
 });

@@ -17,7 +17,7 @@ const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 
-const refused = (reason, taskMayHaveStarted = false) => ({ result: 'refused', exitCode: null, reason: String(reason).split('\n').at(-1).slice(0, 300), ...(taskMayHaveStarted ? { taskMayHaveStarted } : {}) });
+const refused = (reason) => ({ result: 'refused', exitCode: null, reason: String(reason).split('\n').at(-1).slice(0, 300) });
 
 class Stopped extends Error {}
 
@@ -65,8 +65,9 @@ async function oneRun(job, open, capacity, clock) {
     network: { awsvpcConfiguration: { subnets: remote.subnets, securityGroups: [remote.securityGroup], assignPublicIp: 'ENABLED' } },
     overrides: overridesOf(job, presigned.text),
   });
+  if (started.taskMayHaveStarted) job.taskMayHaveStarted = true;
   if (started.noCapacity && capacity === SPOT) return { again: started.noCapacity };
-  if (!started.arn) return { outcome: refused(started.noCapacity ?? started.refused, started.taskMayHaveStarted) };
+  if (!started.arn) return { outcome: refused(started.noCapacity ?? started.refused) };
   const entry = { arn: started.arn, stopSent: false, stopped: false };
   job.tasks.push(entry);
   job.capacity = capacity;
@@ -137,9 +138,9 @@ async function cleanUp(job, open, outcome) {
   }
 }
 
-/** Runs `job` and answers its outcome `{ result, exitCode, reason? }` with the tasks it left; stops, removes and cleans whatever the end. */
+/** Runs `job` and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding the tasks it left and whether one may have started unseen; stops, removes and cleans whatever the end. */
 export async function runJob(job, clock) {
-  Object.assign(job, { tasks: [], taskLeft: [], capacity: null, uploadStarted: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
+  Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, uploadStarted: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);
   job.mask = open.mask;
   let outcome = refused('The run ended before its outcome.');
@@ -155,7 +156,7 @@ export async function runJob(job, clock) {
       rmSync(open.temp, { recursive: true, force: true, maxRetries: 3 });
     }
   }
-  if (clock.signal.aborted && outcome.result === 'refused') outcome = { ...refused(`Stopped by ${clock.signal.reason} before the check ended.`, outcome.taskMayHaveStarted), stopped: true };
+  if (clock.signal.aborted && outcome.result === 'refused') outcome = { ...refused(`Stopped by ${clock.signal.reason} before the check ended.`), stopped: true };
   outcome = { ...outcome, reason: outcome.reason === undefined ? undefined : open.mask.clean(outcome.reason) };
   open.write(`=> ${endLine(job.check.name, outcome, job.check.limitMs)}\n\n`);
   return outcome;

@@ -81,7 +81,7 @@ export async function runRemote(argv, { root, log = null, now = Date.now, sleep 
   try {
     const outcome = await runJob(job, { now, sleep, signal: stop.signal });
     const { result, exitCode } = outcome;
-    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft, taskMayHaveStarted: outcome.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped });
+    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft, taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped });
   } catch (error) {
     return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft });
   } finally {
