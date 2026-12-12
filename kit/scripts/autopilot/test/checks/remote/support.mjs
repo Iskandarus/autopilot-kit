@@ -114,7 +114,7 @@ export function fakeAws({ clock, script = {}, onCall = () => {}, next = systemRu
   fake.of = (op) => fake.calls.filter((call) => call.op === op);
   replaceRunner((command, args, options = {}) => {
     if (command !== 'aws') return next(command, args, options);
-    const call = { index: fake.calls.length, op: opOf(args), args, parameters: parametersOf(args), at: clock?.now() ?? 0 };
+    const call = { index: fake.calls.length, op: opOf(args), args, env: options.env, parameters: parametersOf(args), at: clock?.now() ?? 0 };
     fake.calls.push(call);
     onCall(call, fake);
     call.answer = answerOf(call, fake, answers, counts);

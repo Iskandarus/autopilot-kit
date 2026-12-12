@@ -22,6 +22,16 @@ const use = (remote = REMOTE) => {
 
 const pairs = (args) => args.slice(-6).join(' ');
 
+test('every aws call reads and writes UTF-8 whatever the code page of the machine, so a log of any text is read', async () => {
+  use();
+  const { root } = twoCommits();
+  const clock = fakeClock();
+  const fake = fakeAws({ clock });
+  await runStep(['pytest -q'], { root, clock });
+  assert.ok(fake.of('logs get-log-events').length > 0);
+  for (const { op, env } of fake.calls) assert.deepEqual([op, env.AWS_CLI_OUTPUT_ENCODING, env.AWS_CLI_FILE_ENCODING, env.AWS_PAGER], [op, 'UTF-8', 'UTF-8', '']);
+});
+
 test('TC-remote-check-03 a check of a commit runs on Fargate Spot and answers pass with its log, the upload removed and nothing left', async () => {
   use();
   const { root, a, commonDir } = twoCommits();
