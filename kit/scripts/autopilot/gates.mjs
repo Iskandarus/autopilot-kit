@@ -96,19 +96,19 @@ export function baselineChecks(root) {
   return [...present.flatMap((area) => areaChecks(root, area)), ...scriptChecks(root), formCheck(root)];
 }
 
-/** Runs the checks not named in `skip` one after another into `log` under `header`, or after what it holds with `append`, each to the limit its `history` allows; records every run in it, records a lesson from a run that failed by its method, and names those that failed and, of them, those that timed out, with each run's exit code and duration. */
+/** Runs the checks not named in `skip` one after another into `log` under `header`, or after what it holds with `append`, each to the limit its `history` allows; records every run in it, records a lesson from a run that failed by its method, and names those that failed and, of them, those that timed out, with `runs`, what runOne answered for each in order. */
 export function runChecks(checks, log, { skip = new Set(), header = '', append = false, runner = run, now = Date.now, history = null, lessons = null } = {}) {
   if (!append) writeFileSync(log, header);
   const failures = [];
   const timedOut = [];
-  const results = [];
+  const runs = [];
   for (const check of checks.filter((candidate) => !skip.has(candidate.name))) {
-    const { failed, timedOut: outOfTime, row } = runOne(check, log, { runner, now, history, lessons });
-    if (failed) failures.push(check.name);
-    if (outOfTime) timedOut.push(check.name);
-    results.push(row);
+    const ran = runOne(check, log, { runner, now, history, lessons });
+    if (ran.failed) failures.push(check.name);
+    if (ran.timedOut) timedOut.push(check.name);
+    runs.push(ran);
   }
-  return { failures, timedOut, results };
+  return { failures, timedOut, runs };
 }
 
 /** Runs the checks as runChecks does and names only those that failed and those that timed out. */

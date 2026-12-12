@@ -6,7 +6,7 @@ import { baselineChecks, claimMinutes, runChecks, runGate } from '../../gates.mj
 import { openQueue } from '../../resources/queue.mjs';
 import { historyOf } from '../history/store.mjs';
 import { heldByParent, takePlace } from './places.mjs';
-import { baselineChoice, runHeavyChecks } from './remote.mjs';
+import { commitChoice, runHeavyChecks } from './remote.mjs';
 
 const SHORT_SHA = 7;
 
@@ -54,7 +54,7 @@ export async function runBaselineChecks(context, sha, log) {
   const local = localRuns(context, sha, heavy, { log, history });
   let outcome = 'failed';
   try {
-    const result = await runHeavyChecks(heavy, { choice: baselineChoice(sha), root, log, local: local.run, clock: context.remoteClock });
+    const result = await runHeavyChecks(heavy, { choice: commitChoice(sha), root, log, local: local.run, clock: context.remoteClock });
     if (result.stopped) outcome = 'stopped';
     else if (!result.refusal && result.failures.length === 0) outcome = 'done';
     return result;
