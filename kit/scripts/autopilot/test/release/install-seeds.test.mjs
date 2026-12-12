@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { KIT_FOLDER, PROJECT_FILES, bytesOf, git, install, lockOf, releaseSource, sampleProject } from './support.mjs';
+import { hasGit, kitRepository } from './source/kit-repository.mjs';
 
-const KIT_HAS_V1 = git(['tag', '-l', 'v1'], KIT_FOLDER).trim() === 'v1';
+const KIT_REPOSITORY = kitRepository();
+const KIT_HAS_V1 = hasGit(join(KIT_FOLDER, '..')) && git(['tag', '-l', 'v1'], KIT_REPOSITORY).trim() === 'v1';
 const SEEDED = ['.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/task.md', 'docs/workflow/test-cases.md', '.mcp.json'];
 const SAMPLE_CONFIG = {
   ...JSON.parse(PROJECT_FILES['autopilot.config.json']),
@@ -48,21 +51,21 @@ test('TC-kit-seeds-and-v1-01 the form check of the sample passes after a commit,
 test('TC-kit-release-test-tag-01 releaseSource tags v1 in a source that holds only that tag, at the kit HEAD', () => {
   const made = releaseSource('v1');
   assert.equal(git(['tag', '-l'], made.bare), 'v1\n');
-  assert.equal(git(['rev-parse', 'v1^{commit}'], made.bare), git(['rev-parse', 'HEAD'], KIT_FOLDER));
+  assert.equal(git(['rev-parse', 'v1^{commit}'], made.bare), git(['rev-parse', 'HEAD'], KIT_REPOSITORY));
 });
 
 test('TC-kit-release-test-tag-02 the source v1 is the kit HEAD, and the kit clone keeps its own v1', { skip: KIT_HAS_V1 ? false : 'the kit clone holds no v1 tag' }, () => {
-  const kitTagBefore = git(['rev-parse', 'v1^{commit}'], KIT_FOLDER);
+  const kitTagBefore = git(['rev-parse', 'v1^{commit}'], KIT_REPOSITORY);
   const made = releaseSource('v1');
-  assert.equal(git(['rev-parse', 'v1^{commit}'], made.bare), git(['rev-parse', 'HEAD'], KIT_FOLDER));
-  assert.equal(git(['rev-parse', 'v1^{commit}'], KIT_FOLDER), kitTagBefore);
+  assert.equal(git(['rev-parse', 'v1^{commit}'], made.bare), git(['rev-parse', 'HEAD'], KIT_REPOSITORY));
+  assert.equal(git(['rev-parse', 'v1^{commit}'], KIT_REPOSITORY), kitTagBefore);
 });
 
 test('TC-kit-release-test-tag-03 the default tag and v1 in one process each get their own source, and the kit clone tags stay as they were', () => {
-  const tagsBefore = git(['tag', '-l'], KIT_FOLDER);
+  const tagsBefore = git(['tag', '-l'], KIT_REPOSITORY);
   const defaults = releaseSource();
   const withV1 = releaseSource('v1');
   assert.equal(git(['tag', '-l'], defaults.bare), 'v0-test\n');
   assert.equal(git(['tag', '-l'], withV1.bare), 'v1\n');
-  assert.equal(git(['tag', '-l'], KIT_FOLDER), tagsBefore);
+  assert.equal(git(['tag', '-l'], KIT_REPOSITORY), tagsBefore);
 });

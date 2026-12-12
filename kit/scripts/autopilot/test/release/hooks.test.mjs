@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { TEMP, git, install, releaseSource, sampleProject } from './support.mjs';
+import { NO_GIT_REASON, hasGit } from './source/kit-repository.mjs';
 
 const SOURCE_TREE = join(import.meta.dirname, '..', '..', '..', '..');
 
@@ -13,7 +14,7 @@ function hookExit(project, text) {
   return spawnSync('sh', ['.githooks/commit-msg', message], { cwd: project, encoding: 'utf8', windowsHide: true });
 }
 
-test('TC-kit-to-autopilot-repo-03 the source tree records both hooks as executable', () => {
+test('TC-kit-to-autopilot-repo-03 the source tree records both hooks as executable', { skip: !hasGit(join(SOURCE_TREE, '..')) && NO_GIT_REASON }, () => {
   const listed = git(['ls-tree', 'HEAD', '--', '.githooks/commit-msg', '.githooks/pre-push'], SOURCE_TREE).trim().split('\n');
   assert.equal(listed.length, 2);
   for (const line of listed) assert.match(line, /^100755 blob /);
