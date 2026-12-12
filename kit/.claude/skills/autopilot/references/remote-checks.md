@@ -122,4 +122,6 @@ The kit creates no AWS resource besides task definitions, uploads and tasks. The
 - `iam:PassRole` on the execution role;
 - `logs:GetLogEvents` on the log group.
 
+This setup was checked with the AWS CLI 2.43.7.
+
 The step uses no tags and no `ecs:ListTasks`; a task left behind is found by its `startedBy` value `autopilot-<project>`.
