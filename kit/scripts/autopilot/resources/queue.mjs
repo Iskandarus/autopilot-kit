@@ -117,7 +117,7 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     const after = transact((entries) => {
       if (!find(entries, key)) return null;
       const at = now();
-      const expectedEnd = (entry) => (minutes ? { until: iso(endOf(entry, at, minutes, holding(entry) ? Date.parse(entry.since) : at)) } : {});
+      const expectedEnd = (entry) => (minutes ? { until: iso(endOf(entry, at, minutes, holding(entry) && !Number.isNaN(Date.parse(entry.since)) ? Date.parse(entry.since) : at)) } : {});
       return entries.map((entry) => (entry.key === key ? { ...entry, heartbeatAt: iso(at), ...expectedEnd(entry) } : entry));
     });
     return find(after, key);
