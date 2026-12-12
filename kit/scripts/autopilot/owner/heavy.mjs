@@ -1,16 +1,13 @@
-// The heavy part of ready: each check that needs the processor runs in an exclusive cpu place of its own in the machine's queue, in configuration order, taken only after every cheap gate passed and given back the moment the check ends.
+// The heavy part of ready: each check that needs the processor runs, in configuration order and only after every cheap gate passed, remotely when the project names a runner and it gives a verdict, else in an exclusive cpu place of its own in the machine's queue, given back the moment the check ends.
 
 import { runOneAsync } from '../checks/run.mjs';
 import { projectName } from '../config/active.mjs';
 import { claimMinutes } from '../gates.mjs';
+import { heldByParent, takePlace } from '../heavy/run/places.mjs';
+import { runHeavyChecks } from '../heavy/run/remote.mjs';
 import { openQueue } from '../resources/queue.mjs';
-import { HEARTBEAT_MS, keepAlive } from '../resources/run.mjs';
 
 export const WRAPPED_REFUSAL = 'ready queues its heavy checks itself and must be called without resources run: its parent process holds a cpu place, so its own place would wait behind it forever. Call ready again on its own, in the background.';
-
-const MINUTE_MS = 60 * 1000;
-
-const heldByParent = (queue) => queue.list().some((row) => row.resource === 'cpu' && row.state === 'holding' && row.pid === process.ppid);
 
 function placeOf({ number, pr }, check, minutes) {
   return {
@@ -35,39 +32,33 @@ function openPlaces(context) {
   }
 }
 
-/** Runs `check` in a place of its own claimed for what its history says it takes, kept by a heartbeat however long it runs, and released as soon as it ends. */
-async function runInPlace(queue, task, check, plan) {
+/** Runs `check` in a place of its own claimed for what its history says it takes, kept by a heartbeat however long it runs, and released as soon as it ends; an abort of `signal` ends the wait and the run. */
+async function runInPlace(queue, task, check, plan, signal) {
   const minutes = claimMinutes(check, plan);
-  let held;
+  let place;
   try {
-    held = await queue.join(placeOf(task, check, minutes));
+    place = await takePlace(queue, placeOf(task, check, minutes), { signal });
   } catch (error) {
     return { refusal: `The processor queue gave ready no place for ${check.name}: ${error.message}. Call ready again.` };
   }
-  const beating = new AbortController();
-  const beat = keepAlive(queue, held, { heartbeatMs: Math.min(HEARTBEAT_MS, (minutes * MINUTE_MS) / 2), signal: beating.signal });
-  let ran = null;
+  let outcome = 'failed';
   try {
-    ran = await runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons });
+    const ran = await runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons, signal });
+    if (!ran.failed) outcome = 'done';
+    else if (signal?.aborted) outcome = 'stopped';
     return ran;
   } finally {
-    beating.abort();
-    await beat;
-    try {
-      queue.release(held.key, ran && !ran.failed ? 'done' : 'failed');
-    } catch {}
+    await place.end(outcome);
   }
 }
 
-/** Runs `plan.heavy` after the cheap checks in `plan.log`, one place each, stopping at the first that fails; answers the failures, or a refusal when a place was not given. */
+/** Runs `plan.heavy` after the cheap checks in `plan.log`, remotely as `plan.remote` chooses, else one place each, stopping at the first that fails; answers the failures, or a refusal when a place was not given, with `remote` and `stopped` as the choice gives them. */
 export async function runHeavy(context, task, plan) {
   if (plan.heavy.length === 0) return { failures: [], timedOut: [] };
-  const opened = openPlaces(context);
-  if (opened.refusal) return opened;
-  for (const check of plan.heavy) {
-    const ran = await runInPlace(opened.queue, task, check, plan);
-    if (ran.refusal) return ran;
-    if (ran.failed) return { failures: [check.name], timedOut: ran.timedOut ? [check.name] : [] };
-  }
-  return { failures: [], timedOut: [] };
+  let opened = null;
+  const local = async (check, signal) => {
+    opened ??= openPlaces(context);
+    return opened.refusal ? opened : runInPlace(opened.queue, task, check, plan, signal);
+  };
+  return runHeavyChecks(plan.heavy, { choice: plan.remote ?? null, root: plan.root, log: plan.log, local, clock: context.remoteClock });
 }

@@ -16,7 +16,7 @@ const oneLine = (text) => String(text).split('\n').at(-1).slice(0, 300);
 
 const failureLine = (failures = []) => failures.map(({ reason, detail }) => (detail ? `${reason} (${detail})` : reason)).filter(Boolean).join('; ');
 
-/** Starts the task, asking once more with the same client token when the answer is lost: `{ arn }`, `{ noCapacity: reason }` or `{ refused: reason }`. */
+/** Starts the task, asking once more with the same client token when the answer is lost: `{ arn }`, `{ noCapacity: reason }` or `{ refused: reason }`, the last two with `taskMayHaveStarted` when a lost answer leaves it unknown whether a task started. */
 export async function startTask(aws, { cluster, definition, capacity, network, overrides, startedBy }) {
   const args = [
     'ecs', 'run-task', '--cluster', cluster, '--task-definition', definition, '--count', '1',
@@ -27,12 +27,13 @@ export async function startTask(aws, { cluster, definition, capacity, network, o
     '--client-token', randomUUID(),
   ];
   let answer = await aws(args, { json: true });
-  if (answer.lost) answer = await aws(args, { json: true });
-  if (answer.lost) return { refused: `A task may have started under --started-by ${startedBy}: ${oneLine(answer.reason)}`.slice(0, 300) };
+  const lostOnce = answer.lost === true;
+  if (lostOnce) answer = await aws(args, { json: true });
+  if (answer.lost) return { refused: `A task may have started under --started-by ${startedBy}: ${oneLine(answer.reason)}`.slice(0, 300), taskMayHaveStarted: true };
   const arn = answer.ok ? answer.json.tasks?.[0]?.taskArn : null;
   if (arn) return { arn };
   const line = oneLine((answer.ok ? failureLine(answer.json.failures) : answer.reason) || 'aws ecs run-task started no task.');
-  return NO_CAPACITY.test(line) ? { noCapacity: line } : { refused: line };
+  return { [NO_CAPACITY.test(line) ? 'noCapacity' : 'refused']: line, ...(lostOnce ? { taskMayHaveStarted: true } : {}) };
 }
 
 export async function stopTask(aws, cluster, arn, why) {
@@ -52,10 +53,14 @@ export const interrupted = (task) => task.stopCode === 'SpotInterruption' || NO_
 
 export const checkContainer = (task) => (task.containers ?? []).find(({ name }) => name === CONTAINER) ?? null;
 
-/** Polls the task to its stop and stops it once past `limitMs`: `{ task, ranMs?, lost? }`, `{ stopFailed, ranMs }`, `{ lost }` after FAILED_POLLS failed polls, or `{ aborted }`. */
+const hasRun = (task) => Boolean(task?.startedAt) || Number.isInteger(checkContainer(task ?? {})?.exitCode);
+
+/** Polls the task to its stop and stops it once past `limitMs`: `{ task, ranMs?, lost? }`, `{ stopFailed, ranMs }`, `{ lost }` after FAILED_POLLS failed polls, or `{ aborted }`; with `ranMs`, `neverRan` says the task was still PENDING at the limit. */
 export async function awaitStop(aws, cluster, arn, { limitMs, startedAt, now, sleep, signal, onStopSent }) {
   let failed = 0;
   let ranMs = null;
+  let status = null;
+  const pastLimit = (fields) => ({ ...fields, ranMs, neverRan: status === 'PENDING' && !hasRun(fields.task) });
   for (;;) {
     try {
       await sleep(POLL_MS, signal);
@@ -66,13 +71,14 @@ export async function awaitStop(aws, cluster, arn, { limitMs, startedAt, now, sl
       ranMs = now() - startedAt;
       const stopped = await stopTask(aws, cluster, arn, 'The autopilot stopped the check past its limit.');
       onStopSent(stopped);
-      if (!stopped) return { stopFailed: true, ranMs };
+      if (!stopped) return pastLimit({ stopFailed: true });
     }
     const seen = await describe(aws, cluster, arn);
-    if (seen.task?.lastStatus === 'STOPPED') return { task: seen.task, ...(ranMs === null ? {} : { ranMs }) };
+    if (seen.task?.lastStatus === 'STOPPED') return ranMs === null ? { task: seen.task } : pastLimit({ task: seen.task });
+    if (ranMs === null) status = seen.task?.lastStatus ?? status;
     failed = seen.task ? 0 : failed + 1;
-    if (failed >= FAILED_POLLS) return ranMs === null ? { lost: seen.reason } : { task: { lastStatus: 'STOPPING' }, ranMs, lost: seen.reason };
-    if (ranMs !== null && now() - startedAt - ranMs >= STOP_WAIT_MS) return { task: seen.task ?? { lastStatus: 'STOPPING' }, ranMs };
+    if (failed >= FAILED_POLLS) return ranMs === null ? { lost: seen.reason } : pastLimit({ task: { lastStatus: 'STOPPING' }, lost: seen.reason });
+    if (ranMs !== null && now() - startedAt - ranMs >= STOP_WAIT_MS) return pastLimit({ task: seen.task ?? { lastStatus: 'STOPPING' } });
   }
 }
 

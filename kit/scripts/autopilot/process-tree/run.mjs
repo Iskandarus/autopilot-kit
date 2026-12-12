@@ -93,11 +93,11 @@ export function runEndingTree(command, args, options = {}, { launch = launchSupe
   }
 }
 
-/** The answer of `runEndingTree` as a promise, its supervisor running as a child process meanwhile. */
+/** The answer of `runEndingTree` as a promise, its supervisor running as a child process meanwhile; an abort of `options.signal` ends the command's tree. */
 export async function runEndingTreeAsync(command, args, options = {}, { launch = launchSupervisorAsync, ...waits } = {}) {
   const pid = pidPlace();
   try {
-    return answerOf(await launch(requestOf(command, args, options, pid.file), launchOptionsOf(options)), pid.file, waits);
+    return answerOf(await launch(requestOf(command, args, options, pid.file), { ...launchOptionsOf(options), ...(options.signal ? { signal: options.signal } : {}) }), pid.file, waits);
   } finally {
     pid.remove();
   }

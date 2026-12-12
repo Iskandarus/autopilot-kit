@@ -37,19 +37,20 @@ export const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(
 
 function outcomeOf(result, timeoutMs, ranMs) {
   if (result.ok) return 'passed';
+  if (result.stopped) return 'stopped by a signal';
   if (result.timedOut) return `timed out after ${span(ranMs, timeoutMs)} (limit ${span(timeoutMs, timeoutMs)})`;
   return `failed with ${result.status}`;
 }
 
 const outcomeName = (result) => (result.ok ? 'passed' : result.timedOut ? 'timedOut' : 'failed');
 
-/** Logs and records the run `result` of `check` begun as `begun`; answers whether it failed or timed out, and its row. */
+/** Logs the run `result` of `check` begun as `begun` and records it unless a signal stopped it; answers whether it failed or timed out, and its row. */
 function finish(check, begun, result, log, { history, lessons, now }) {
   const { name, command, args } = check;
   const { timeoutMs, started } = begun;
   const leftovers = begun.temp ? begun.temp.close() : [];
   const ranMs = result.durationMs ?? now() - started;
-  history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });
+  if (!result.stopped) history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });
   const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
   appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
   lessons?.record(check, { result, leftovers, limitMs: timeoutMs, stopped: result.stopped === true, what: `${outcomeOf(result, timeoutMs, ranMs)}${left}`, at: now() });
@@ -75,14 +76,15 @@ export function runOne(check, log, { runner = run, now = Date.now, history = nul
 
 const unstarted = (error) => ({ ok: false, status: null, timedOut: false, stdout: '', stderr: `${error.message}\n` });
 
-/** Runs `check` as `runOne` does without holding the event loop; a runner that throws is a failed run with its error in the log. */
-export async function runOneAsync(check, log, { runner = runAsync, now = Date.now, history = null, lessons = null } = {}) {
+/** Runs `check` as `runOne` does without holding the event loop; a runner that throws is a failed run with its error in the log, and an abort of `signal` ends the run. */
+export async function runOneAsync(check, log, { runner = runAsync, now = Date.now, history = null, lessons = null, signal = null } = {}) {
   const begun = begin(check, { history, lessons }, now);
   let result;
   try {
-    result = await runner(check.command, check.args, begun.options);
+    result = await runner(check.command, check.args, signal ? { ...begun.options, signal } : begun.options);
   } catch (error) {
     result = unstarted(error);
   }
+  if (signal?.aborted && !result.ok) result = { ...result, timedOut: false, stopped: true };
   return finish(check, begun, result, log, { history, lessons, now });
 }
