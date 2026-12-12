@@ -14,10 +14,14 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  release();
+  const letGo = release;
   release = () => {};
   process.env.CLAUDE_CODE_SESSION_ID = SESSION;
-  await run.close();
+  try {
+    letGo();
+  } finally {
+    await run.close();
+  }
 });
 
 const entries = () => [entryOf('mine', { session: SESSION, task: ISSUE }), entryOf('cut', { session: 'sess-cut' })];
