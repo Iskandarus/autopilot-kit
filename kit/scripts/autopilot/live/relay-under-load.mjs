@@ -1,5 +1,5 @@
 // The relay test files under a loaded machine: one busy process per core, then the files three times, each run to exit 0 with 0 failed tests.
-// Needs only the CPU, and the run holds it exclusive in the machine's shared resources file; it starts no claude and reaches no service. Run by name:
+// Needs only the CPU, with nothing beside it: run it in a place of the machine's queue taken with --alone; it starts no claude and reaches no service. Run by name:
 //   node scripts/autopilot/live/relay-under-load.mjs [runs]
 // The loader is stopped at the end, also after a failure. The exit code is 0 only when every run passed.
 
