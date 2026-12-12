@@ -109,4 +109,4 @@ To read them:
 
 ## After a red run
 
-After a red run, rerun only the failed test files, one at a time and not exclusive, and queue the full run again only once they pass alone. A gate is never queued while a test of its tree is known red: a full run queued again with known red files is recorded as the lesson `requeued-red` (see [quality.md](quality.md)).
+After a red run, rerun only the failed test files on this machine, one at a time and not exclusive, and only once they pass alone do the full run again, with the whole command `node scripts/autopilot/skill.mjs checks N` and no `resources.mjs run` around it. The command goes remote or local by the project's configuration, and the rule is the same for both: a check that failed in the cloud is fixed by its failed files alone on the machine, never by sending the whole run again to see. A red run in the cloud leaves no row in the history and no lesson, so nothing warns of a full run sent again too early. A gate is never queued while a test of its tree is known red: a full run queued again with known red files is recorded as the lesson `requeued-red` (see [quality.md](quality.md)).
