@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -30,7 +29,7 @@ beforeEach(async () => {
     board: { 7401: 'In progress', 7402: 'In test', 7403: 'In progress' },
     pulls: { 55: { branch: BRANCH } },
   });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   worktreeFolder(context.root, BRANCH);
 });
 

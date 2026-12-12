@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -25,7 +24,7 @@ beforeEach(async () => {
   mkdirSync(runs, { recursive: true });
   writeFileSync(join(runs, 'run-2026-10-18-1100.md'), 'Status: running\n# Autopilot run 2026-10-18 11:00\n\n## Tasks in flight\n\n## Handoff\n');
   eventsPath = join(runs, 'run-2026-10-18-1100.events.jsonl');
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 });
 
 afterEach(() => service.close());

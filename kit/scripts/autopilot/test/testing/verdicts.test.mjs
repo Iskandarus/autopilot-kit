@@ -4,7 +4,6 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { verdictsOf } from '../../parallel/testing/verdicts.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -22,7 +21,7 @@ async function arrange(issues = {}) {
   writeEvents(repos, { ts: at('10'), event: 'test_queue', issue: ISSUE, needs: ['desktop', 'mobile'] });
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Verdicts', status: 'readytest' }] });
   github = fakeGitHub({ realGit: true, board: { [ISSUE]: 'Ready for test' }, testOn: { [ISSUE]: 'Both' }, issues });
-  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: connect({ url: service.url, token: service.token }) };
+  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
 }
 
 afterEach(async () => {

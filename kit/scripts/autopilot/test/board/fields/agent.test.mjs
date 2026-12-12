@@ -1,7 +1,6 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -27,7 +26,7 @@ async function arrange({ status = 'Todo', agent, ...options } = {}) {
     pulls: { [PR]: { branch: BRANCH, closes: [ISSUE] } },
     ...options,
   });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 }
 
 afterEach(() => service.close());

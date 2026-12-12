@@ -1,7 +1,6 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -21,7 +20,7 @@ async function start({ restRefusal, ...options }) {
   const journal = [];
   const github = fakeGitHub({ journal, ...options });
   github.restRefusal = restRefusal ?? null;
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   const result = await steps.start(context);
   return { result, github };
 }

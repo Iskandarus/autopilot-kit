@@ -2,7 +2,6 @@ import { mainFolder, worktreeFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { replaceRunner } from '../../../shell.mjs';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { answering } from '../../gh-burst/support.mjs';
 import { listing, project } from '../../newer-kit/support.mjs';
@@ -31,7 +30,7 @@ async function world({ rows = [{ issue: ISSUE, title: 'Pause an upload', status:
   const service = await fakeService({ journal, rows });
   services.push(service);
   const model = fakeGitHub({ journal, issues: { [ISSUE]: { state: 'OPEN', labels: [], title: 'Pause an upload' } }, board: { [ISSUE]: 'Waiting for owner' }, ...github });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   return { journal, service, github: model, context, record: recordGh() };
 }
 

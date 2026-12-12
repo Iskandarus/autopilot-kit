@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { relayHarness, sessionLayout, write } from '../support.mjs';
 
@@ -26,7 +25,7 @@ beforeEach(async () => {
 
 afterEach(() => harness.service.close());
 
-const context = (analyzer) => ({ root: harness.root, stateDir: harness.stateDir, service: connect({ url: harness.service.url, token: harness.service.token }), ...(analyzer ? { analyzer } : {}) });
+const context = (analyzer) => ({ root: harness.root, stateDir: harness.stateDir, service: harness.service.client(), ...(analyzer ? { analyzer } : {}) });
 
 test('TC-session-report-caption-04 cleanup S1 hands the analyzer --session S1 although the newest events are S2s', async () => {
   const seen = join(harness.runs, 'analyzer-arguments.json');

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
@@ -85,7 +84,7 @@ for (const [name, value, folder, says] of mainInside) {
     touch(join(root, 'notes.log'), 2 * HOUR_MS);
     service = await fakeService({ rows: [{ issue: ISSUE, title: 'A task' }] });
     fakeGitHub({ realGit: true, board: { [ISSUE]: 'Todo' } });
-    const context = { root, stateDir: join(base, 'state'), service: connect({ url: service.url, token: service.token }) };
+    const context = { root, stateDir: join(base, 'state'), service: service.client() };
     const before = { files: snapshot(base), worktrees: gitIn(root, 'worktree', 'list', '--porcelain') };
 
     const [cleaned, begun] = await withFolder(folder, () => withRoot(value(base), async () => [

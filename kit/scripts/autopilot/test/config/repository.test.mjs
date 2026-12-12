@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { openProject, useConfig } from '../../config/active.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { IDS } from '../relay/ends/support.mjs';
 import { closing, relayHarness, until } from '../relay/support.mjs';
@@ -40,7 +39,7 @@ test('TC-autopilot-project-config-02 every gh call of the steps goes to example-
   const folder = mainFolder();
   writeConfig(folder.root, sandboxConfig());
   openProject(folder.root);
-  const context = { ...folder, service: connect({ url: service.url, token: service.token }) };
+  const context = { ...folder, service: service.client() };
 
   await steps.start(context);
   await steps.status(context, [String(ISSUE), 'review']);

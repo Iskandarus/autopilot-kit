@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { config, useConfig } from '../../config/active.mjs';
 import { STATUS } from '../../parallel/project.mjs';
-import { connect } from '../../service/api.mjs';
 import { replacePause, replaceRunner, run } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub, pullUrl } from '../support/fake-github.mjs';
@@ -36,7 +35,7 @@ afterEach(() => {
 function fixture({ pulls = {}, restFailures = {} } = {}) {
   const github = fakeGitHub({ realGit: true, board: { [ISSUE]: STATUS.progress }, pulls, restFailures });
   const repos = taskRepos();
-  const context = { ...mainFolder(), root: repos.root, service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), root: repos.root, service: service.client() };
   return { github, repos, context, withText: [String(ISSUE), '--title', 'Push demo', '--body-file', repos.bodyFile] };
 }
 

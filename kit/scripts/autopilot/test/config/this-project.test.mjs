@@ -9,7 +9,6 @@ import { loadConfig } from '../../config/load.mjs';
 import { baselineChecks, readyChecks } from '../../gates.mjs';
 import { agentOptions } from '../../parallel/agent.mjs';
 import { deviceNeed, hasTest } from '../../parallel/cases.mjs';
-import { connect } from '../../service/api.mjs';
 import { replaceRunner } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -39,7 +38,7 @@ before(() => {
 beforeEach(async () => {
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Demo', status: 'todo' }] });
   github = fakeGitHub({ board: { [ISSUE]: 'Todo' } });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 });
 
 afterEach(() => service.close());

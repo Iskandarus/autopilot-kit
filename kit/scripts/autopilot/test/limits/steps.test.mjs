@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps, withStop } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -26,7 +25,7 @@ function limitsFile(windows) {
 beforeEach(async () => {
   service = await fakeService({ rows: [] });
   fakeGitHub();
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   writeFileSync(THRESHOLDS, JSON.stringify({ '5h': 20, '7d': 20 }));
 });
 

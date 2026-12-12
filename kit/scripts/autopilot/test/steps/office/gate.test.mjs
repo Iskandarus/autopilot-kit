@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -26,7 +25,7 @@ let context;
 
 beforeEach(async () => {
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Office', status: 'progress' }] });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   worktreeFolder(context.root, BRANCH);
 });
 

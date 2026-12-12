@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useConfig } from '../../config/active.mjs';
 import { loadConfig } from '../../config/load.mjs';
-import { connect } from '../../service/api.mjs';
 import { sandboxConfig, writeConfig } from '../config/support.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -49,7 +48,7 @@ export async function arrangeWorld({ issues, board = {}, testOn = {}, agents = {
   const written = Object.fromEntries(Object.entries(bodies).map(([number, body]) => [number, { state: 'OPEN', labels: [], body }]));
   const github = fakeGitHub({ realGit: true, board, testOn, agents, issues: written, ...extra });
   if (!own) github.options.testOn.push('Browser');
-  const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: connect({ url: service.url, token: service.token }) };
+  const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
   return {
     repos,
     github,

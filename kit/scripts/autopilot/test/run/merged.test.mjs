@@ -3,7 +3,6 @@ import { mainFolder, worktreeFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -26,7 +25,7 @@ beforeEach(async () => {
     board: { [ISSUE]: 'Waiting for owner' },
     pulls: { [PR]: { branch: BRANCH, closes: [ISSUE] } },
   });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   worktreeFolder(context.root, BRANCH);
   events = (await steps.start(context)).events;
 });

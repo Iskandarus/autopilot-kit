@@ -2,7 +2,6 @@ import '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../config/active.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -30,7 +29,7 @@ async function startBoard(options) {
   useBrowserConfig();
   service = await fakeService();
   const github = fakeGitHub(options);
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   return { github, context };
 }
 

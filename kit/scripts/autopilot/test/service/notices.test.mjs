@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, test } from 'node:test';
 import { stopNotice } from '../../relay/stop/limit-wait.mjs';
 import { saveLimits } from '../../parallel/limits.mjs';
-import { connect } from '../../service/api.mjs';
 import { text } from '../../service/texts.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -23,7 +22,7 @@ let context;
 beforeEach(async () => {
   service = await fakeService({ rows: [] });
   github = fakeGitHub({ originMain: SHA });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 });
 
 afterEach(async () => {

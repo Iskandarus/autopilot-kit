@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../config/active.mjs';
 import { ConfigError } from '../../config/load.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -22,7 +21,7 @@ test('TC-kit-browser-tester-01 a config with a browser device check, tester, age
   useConfig(loaded);
   service = await fakeService();
   const github = fakeGitHub();
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
 
   const started = await steps.start(context);
 

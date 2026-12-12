@@ -2,7 +2,6 @@ import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { text } from '../../service/texts.mjs';
 import { markPosted, openState, wasPosted } from '../../service/state.mjs';
 import { replaceRunner } from '../../shell.mjs';
@@ -22,7 +21,7 @@ const ran = () => github.commands.filter((line) => TOOLS.test(line));
 beforeEach(async () => {
   service = await fakeService();
   github = fakeGitHub({ originMain: SHA });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 });
 
 afterEach(() => service.close());

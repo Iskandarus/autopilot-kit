@@ -5,7 +5,6 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { missingHandoffNote } from '../../relay/handoff.mjs';
 import { logEvent } from '../../run/events.mjs';
 import { eventsPathOf, startJournal } from '../../run/journal.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -26,7 +25,7 @@ beforeEach(async () => {
   journal = startJournal(repos.root);
   put(join(repos.wt, 'ops-old', 'a.bin'), 1234);
   touch(join(repos.wt, 'ops-old'), HOUR_MS);
-  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: connect({ url: service.url, token: service.token }), statuses: () => new Map() };
+  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client(), statuses: () => new Map() };
 });
 
 afterEach(async () => {

@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { schemaFaults } from '../analyze/session-data/schema/check.mjs';
+import { connect } from '../../service/api.mjs';
+import { fakeClock } from './clock/fake-clock.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const KEEP_ALIVE_MS = 60 * 1000;
@@ -195,9 +197,12 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
   server.keepAliveTimeout = KEEP_ALIVE_MS;
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
 
+  const url = `http://127.0.0.1:${server.address().port}`;
+
   return {
-    url: `http://127.0.0.1:${server.address().port}`,
+    url,
     token: ownToken,
+    client: () => connect({ url, token: ownToken, clock: fakeClock({ stepped: true }) }),
     state,
     addEvent,
     arrivals: (total) => reached('arrived', total),

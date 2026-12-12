@@ -2,7 +2,6 @@ import '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { testersOfNext } from '../../parallel/testing/resume.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -39,7 +38,7 @@ async function arrange(rowStatus = 'test') {
     agents: { [LEFT]: 'qa-mobile', [HALF]: 'qa-both', [ALIVE]: 'qa-desktop' },
     testOn: { [LEFT]: 'Mobile', [HALF]: 'Both', [ALIVE]: 'Desktop' },
   });
-  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: connect({ url: service.url, token: service.token }) };
+  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
 }
 
 afterEach(async () => {

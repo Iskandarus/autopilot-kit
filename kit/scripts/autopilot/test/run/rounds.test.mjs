@@ -2,7 +2,6 @@ import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -33,7 +32,7 @@ async function ownerActs(kind, data) {
 beforeEach(async () => {
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Pause an upload', status: 'progress' }] });
   fakeGitHub({ issues: { [ISSUE]: { state: 'OPEN', labels: [] } }, board: { [ISSUE]: 'In progress' } });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   ({ journal, events } = await steps.start(context));
   writeFileSync(journal, readFileSync(journal, 'utf8').replace('## State\n', STATE));
 });
