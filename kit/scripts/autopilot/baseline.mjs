@@ -26,13 +26,13 @@ export async function baseline(context) {
   const pulled = run('git', ['pull', '--ff-only'], { cwd: root });
   if (!pulled.ok) return { ok: false, result: 'refused', reason: `The main folder could not be updated: ${pulled.stderr.trim() || 'git pull --ff-only failed'}.` };
   const sha = git(['rev-parse', 'origin/main'], root);
-  const state = openState(stateDir);
-  if (state.data.baselineGreen === sha) return { ok: true, result: 'skipped', sha };
+  if (openState(stateDir).data.baselineGreen === sha) return { ok: true, result: 'skipped', sha };
   const log = logPath(root, `baseline-${sha.slice(0, SHORT_SHA)}.log`);
   const { failures, timedOut, remote, refusal, stopped } = await runBaselineChecks(context, sha, log);
   const withRemote = remote ? { remote } : {};
   if (refusal) return { ok: false, result: 'refused', reason: refusal, ...withRemote };
   if (stopped) return { ok: false, result: 'refused', reason: `baseline was stopped by a signal while ${stopped}, and started nothing more. The output is in ${log}. Call baseline again.`, ...withRemote };
+  const state = openState(stateDir);
   if (failures.length > 0) {
     const told = state.data.baselineRed === sha;
     state.data.baselineRed = sha;
