@@ -2,6 +2,7 @@ import '../../autopilot/test/support/temp.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { skipWithoutGit } from '../../autopilot/test/release/source/kit-repository.mjs';
 import { OWN_FORM, OWN_ROOT, TODAYS_OUTPUT } from './own-config.mjs';
 import { CHECK, sandboxTree } from './tree.mjs';
 
@@ -28,7 +29,7 @@ const CLEAN_SECTIONS = [
   '== HTML, CSS, JS files forbidden in docs/',
 ];
 
-test('TC-form-rules-config-01 this repository passes with the form rules of its configuration and prints the sections of today', () => {
+test('TC-form-rules-config-01 this repository passes with the form rules of its configuration and prints the sections of today', { skip: skipWithoutGit(OWN_ROOT) }, () => {
   const { status, stdout } = run(OWN_ROOT);
   assert.equal(status, 0);
   const lines = stdout.split('\n');

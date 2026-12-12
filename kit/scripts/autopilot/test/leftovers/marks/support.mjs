@@ -13,6 +13,7 @@ export const SESSION = 'sess-A';
 export const ISSUE = 106;
 export const PR = 7300;
 export const MERGED = { ok: true, sha: 'abc1234', refusal: null, reason: null, trailer: false };
+const HOUR_MS = 3600000;
 export const LEDGER = join(process.env.AUTOPILOT_RESOURCES_DIR, 'leftovers.json');
 let counter = 0;
 
@@ -47,12 +48,13 @@ export const merge = async ({ context, service }) => {
   return (await steps.next(context)).merged[0];
 };
 
-/** Holds the ledger lock and gives the lock options of the context a fake clock that runs out; returns the call that lets go. */
+/** Holds the ledger lock and gives the lock options of the context a fake clock that runs out while the lock's file time stays ahead of it; returns the call that lets go. */
 export function holdLock(context) {
   const lock = `${LEDGER}.lock`;
   writeFileSync(lock, JSON.stringify({ pid: process.pid, nonce: '0123456789abcdef' }));
   const held = Date.now();
-  utimesSync(lock, held / 1000, held / 1000);
+  const fileSecond = Math.floor((held + HOUR_MS) / 1000);
+  utimesSync(lock, fileSecond, fileSecond);
   let time = held - 100000;
   context.ledgerLock.now = () => time;
   context.ledgerLock.wait = () => {

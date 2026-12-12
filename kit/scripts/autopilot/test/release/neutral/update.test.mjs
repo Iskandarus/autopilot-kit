@@ -1,4 +1,5 @@
 import { TEMP, KIT_FOLDER, LOCK_FILE, bytesOf, git, install, lockOf, sampleProject, sha256 } from '../support.mjs';
+import { kitRepository } from '../source/kit-repository.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync } from 'node:fs';
@@ -11,7 +12,7 @@ const SKILL = '.claude/skills/autopilot/SKILL.md';
 
 function sourceWithOlderKit() {
   const work = join(mkdtempSync(join(TEMP, 'neutral-work-')), 'kit');
-  git(['clone', '-q', '--no-local', git(['rev-parse', '--show-toplevel'], KIT_FOLDER).trim(), work], TEMP);
+  git(['clone', '-q', '--no-local', kitRepository(), work], TEMP);
   git(['tag', 'v0-new', 'HEAD'], work);
   appendFileSync(join(work, 'kit', SKILL), '\nA line only the older kit carries.\n');
   git(['commit', '-q', '-am', 'older kit'], work);

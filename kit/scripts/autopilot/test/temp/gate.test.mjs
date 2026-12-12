@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import { runGate, scriptChecks } from '../../gates.mjs';
 import { alive, checkFolders, releaseAndRemove } from './cleanup.mjs';
@@ -79,11 +80,13 @@ test('TC-temp-gate-test-steady-02 TC-tests-clean-temp-03 the node test check pas
   assert.deepEqual(checkFolders().filter((name) => !before.includes(name)), []);
 });
 
-test('TC-temp-gate-test-steady-04 a holder alive for the whole window fails the cleanup naming the pid and the window, and is killed', async () => {
+test('TC-kit-suite-linux-04 TC-temp-gate-test-steady-04 a holder alive for the whole window fails the cleanup naming the pid and the window, and is gone once its exit event is seen', async () => {
   const held = mkdtempSync(join(tmpdir(), 'gate-held-'));
   const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
+  const exited = once(child, 'exit');
   try {
     await assert.rejects(releaseAndRemove(child.pid, [], 300), (error) => error.message.includes(String(child.pid)) && error.message.includes('300 ms'));
+    await exited;
     assert.equal(alive(child.pid), false);
   } finally {
     child.kill();
