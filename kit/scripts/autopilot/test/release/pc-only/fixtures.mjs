@@ -9,6 +9,9 @@ export const FILES = {
   [named('unlisted')]: "const onWindows = process.platform === 'win32';\ntest('TC-x-02 another', { skip: onWindows }, () => {});\n",
   [named('stale')]: "test('TC-x-03 a case that no longer skips', () => {});\n",
   [named('titled')]: "test('TC-x-04 the title that is here', { skip: !hasGit(root) }, () => {});\n",
+  [named('constant')]: "const mac = platform() === 'darwin';\ntest('TC-x-06 a case', { skip: mac }, () => {});\n",
+  [named('windows')]: "const isWindows = true;\ntest('TC-x-07 a case', { skip: isWindows && 'reason' }, () => {});\n",
+  [named('apart')]: "test('TC-x-08 a case that does not skip', () => {});\nconst note = 'linux';\ntest('TC-x-09 skip is a word here', () => {});\n",
   [named('plain')]: "test('TC-x-05 a case with no skip', () => {});\n",
 };
 

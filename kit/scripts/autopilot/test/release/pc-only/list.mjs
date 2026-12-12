@@ -5,11 +5,24 @@ import { join } from 'node:path';
 
 const SKIP_WORD = /\bskip\b/;
 const CONTEXT_SKIP = /\b(?:context|t)\.skip\(/;
-const PLATFORM = /process\.platform\s*[!=]==?\s*'win32'|\bonWindows\b|\bonlyWindows\b|\bWINDOWS\b|\bhasGit\b|\bKIT_HAS_V1\b|AUTOPILOT_LIVE/;
+const PLATFORM = /process\.platform|\bplatform\(\)|['"](?:win32|linux|darwin)['"]|\bisWindows\b|\bonWindows\b|\bonlyWindows\b|\bWINDOWS\b|\bhasGit\b|\bskipWithoutGit\b|\bNO_GIT_REASON\b|\bKIT_HAS_V1\b|AUTOPILOT_LIVE/;
+const PLATFORM_VALUE = /[,[]\s*process\.platform\s*[!=]==\s*'\w+'\s*\]/;
+const SKIP_CONSTANT = /\bskip:\s*!*\s*([A-Za-z_$][\w$]*)/;
 const SKIPPED_WHEN = ['off Windows', 'on Windows', 'no .git', 'no live variable'];
 const COLUMNS = 4;
 
-export const skipsByPlatform = (text) => CONTEXT_SKIP.test(text) || (SKIP_WORD.test(text) && PLATFORM.test(text));
+const definitionOf = (lines, name) => lines.find((line) => new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(line));
+
+const lineSkipsByPlatform = (line, lines) => {
+  if (CONTEXT_SKIP.test(line)) return true;
+  if (SKIP_WORD.test(line) && PLATFORM.test(line)) return true;
+  if (PLATFORM_VALUE.test(line)) return true;
+  const named = SKIP_CONSTANT.exec(line)?.[1];
+  const definition = named && definitionOf(lines, named);
+  return Boolean(definition) && PLATFORM.test(definition);
+};
+
+export const skipsByPlatform = (text) => text.split('\n').some((line, _, lines) => lineSkipsByPlatform(line, lines));
 
 /** The `*.test.mjs` files under `folder`, as paths relative to `root` with forward slashes. */
 export function testFilesUnder(root, folder) {
@@ -44,10 +57,10 @@ export function problems(root, files, markdown) {
     }
     const text = readFileSync(join(root, row.file), 'utf8');
     if (!text.includes(row.title)) found.push(`the row of ${row.file} names a title not in the file: ${row.title}`);
-    if (!skipsByPlatform(text)) found.push(`the row of ${row.file} lists a file with no platform skip left`);
+    if (!skipsByPlatform(text)) found.push(`the row of ${row.file} lists a file with no platform skip left: take the row out of pc-only-tests.md`);
   }
   for (const file of files) {
-    if (!listed.has(file) && skipsByPlatform(readFileSync(join(root, file), 'utf8'))) found.push(`${file} skips by platform and is not in the list`);
+    if (!listed.has(file) && skipsByPlatform(readFileSync(join(root, file), 'utf8'))) found.push(`${file} skips by platform and is not in the list: add a row to pc-only-tests.md, or take the skip out`);
   }
   return found;
 }
