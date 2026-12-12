@@ -1,7 +1,7 @@
 // The checks on origin/main in the main folder, run once per commit before any task is handed out.
 
-import { baselineChecks, cleanTree, logPath, runGate } from './gates.mjs';
-import { historyOf } from './heavy/history/store.mjs';
+import { cleanTree, logPath } from './gates.mjs';
+import { runBaselineChecks } from './heavy/run/baseline.mjs';
 import { logEvent } from './run/events.mjs';
 import { openState } from './service/state.mjs';
 import { text } from './service/texts.mjs';
@@ -18,7 +18,8 @@ export function baselineState({ root, stateDir }) {
   return { baselineNeeded: openState(stateDir).data.baselineGreen !== sha, sha };
 }
 
-export async function baseline({ root, stateDir, service }) {
+export async function baseline(context) {
+  const { root, stateDir, service } = context;
   const held = mainFolderRefusal(root, stateDir);
   if (held) return { ok: false, result: 'refused', reason: held };
   if (!cleanTree(root)) return { ok: false, result: 'refused', reason: 'The main folder must be clean to check main.' };
@@ -28,18 +29,21 @@ export async function baseline({ root, stateDir, service }) {
   const state = openState(stateDir);
   if (state.data.baselineGreen === sha) return { ok: true, result: 'skipped', sha };
   const log = logPath(root, `baseline-${sha.slice(0, SHORT_SHA)}.log`);
-  const { failures, timedOut } = runGate(baselineChecks(root), log, { history: historyOf(root) });
+  const { failures, timedOut, remote, refusal, stopped } = await runBaselineChecks(context, sha, log);
+  const withRemote = remote ? { remote } : {};
+  if (refusal) return { ok: false, result: 'refused', reason: refusal, ...withRemote };
+  if (stopped) return { ok: false, result: 'refused', reason: `baseline was stopped by a signal while ${failures[0]} ran remotely, and started nothing more. The output is in ${log}. Call baseline again.`, ...withRemote };
   if (failures.length > 0) {
     const told = state.data.baselineRed === sha;
     state.data.baselineRed = sha;
     state.save();
     if (!told) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
     logEvent(root, 'baseline', { result: 'fail', sha });
-    return { ok: false, result: 'fail', sha, failures, timedOut, log };
+    return { ok: false, result: 'fail', sha, failures, timedOut, log, ...withRemote };
   }
   state.data.baselineGreen = sha;
   delete state.data.baselineRed;
   state.save();
   logEvent(root, 'baseline', { result: 'pass', sha });
-  return { ok: true, result: 'pass', sha, log };
+  return { ok: true, result: 'pass', sha, log, ...withRemote };
 }

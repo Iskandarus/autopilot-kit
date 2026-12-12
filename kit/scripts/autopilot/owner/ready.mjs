@@ -2,6 +2,7 @@
 
 import { OBJECT_ID, checksConfigHash } from '../checks/record.mjs';
 import { cleanHeadTree, reusableChecks } from '../checks/reuse.mjs';
+import { readyChoice } from '../heavy/run/remote.mjs';
 import { containsMain, pullRequest, readyPlan, runChecks, untickedItems } from '../gates.mjs';
 import { casesRefusal } from '../parallel/cases.mjs';
 import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/issues.mjs';
@@ -20,15 +21,23 @@ function flagsRefusal({ words, flags }) {
   return null;
 }
 
-const refused = ({ refusal, timedOut }) => ({ ok: false, reason: refusal, ...(timedOut ? { timedOut } : {}) });
+const withRemote = (remote) => (remote ? { remote } : {});
+
+const refused = ({ refusal, timedOut, remote }) => ({ ok: false, reason: refusal, ...(timedOut ? { timedOut } : {}), ...withRemote(remote) });
 
 const withReused = (reused = []) => (reused.length > 0 ? { reused } : {});
 
 const reusedOf = (entry) => (Array.isArray(entry.reused) ? entry.reused : []);
 
-const failedOn = ({ failures, timedOut }, log) => ({
+const failedOn = ({ failures, timedOut, remote }, log) => ({
   refusal: `Failed on the branch head: ${failures.map((name) => (timedOut.includes(name) ? `${name} (timed out)` : name)).join(', ')}. The output is in ${log}. Fix on the branch and call ready again.`,
   timedOut,
+  remote,
+});
+
+const stoppedOn = ({ failures, remote }, log) => ({
+  refusal: `ready was stopped by a signal while ${failures[0]} ran remotely, and started nothing more. The output is in ${log}. Call ready again.`,
+  remote,
 });
 
 function passPullGates(root, number, pr) {
@@ -53,7 +62,7 @@ function passCheapGates(root, number, pr) {
   const plan = readyPlan(path, pull, number, new Set(reused.map(({ name }) => name)));
   const cheap = runChecks(plan.cheap, plan.log, { history: plan.history, lessons: plan.lessons });
   if (cheap.failures.length > 0) return failedOn(cheap, plan.log);
-  return { pull, path, reused, plan };
+  return { pull, path, reused, plan: { ...plan, root: path, remote: plan.heavy.length > 0 ? readyChoice(path, pull) : null } };
 }
 
 async function passGates(context, number, pr) {
@@ -61,8 +70,9 @@ async function passGates(context, number, pr) {
   if (gated.refusal) return gated;
   const heavy = await runHeavy(context, { number, pr }, gated.plan);
   if (heavy.refusal) return heavy;
+  if (heavy.stopped) return stoppedOn(heavy, gated.plan.log);
   if (heavy.failures.length > 0) return failedOn(heavy, gated.plan.log);
-  return gated;
+  return { ...gated, ...withRemote(heavy.remote) };
 }
 
 /** Every gate but the checks for a card marked checked on `head` under the same checks configuration: a gate's refusal, or null when there is no such mark or the head moved. */
@@ -84,10 +94,10 @@ async function passCardGates(context, number, pr, posted, head) {
   return gated;
 }
 
-async function soloHandOver(context, number, { pull, reused }) {
+async function soloHandOver(context, number, { pull, reused, remote }) {
   const moved = await moveTask(context, number, 'owner');
   if (!moved.board) return { ok: false, retry: true, reason: 'The checks passed, but the card did not move to Waiting for owner. Call ready --solo again.' };
-  return { ok: true, url: pull.url, row: moved.row, ...withReused(reused) };
+  return { ok: true, url: pull.url, row: moved.row, ...withReused(reused), ...withRemote(remote) };
 }
 
 async function postCard({ root, service, stateDir }, number, pr, posted, { words, flags }, reused) {
@@ -106,7 +116,7 @@ async function postCard({ root, service, stateDir }, number, pr, posted, { words
   return null;
 }
 
-async function botHandOver(context, number, pr, posted, split, reused = []) {
+async function botHandOver(context, number, pr, posted, split, reused = [], remote = undefined) {
   const { root } = context;
   if (!wasPosted(context.stateDir, posted)) {
     const failed = await postCard(context, number, pr, posted, split, reused);
@@ -116,7 +126,7 @@ async function botHandOver(context, number, pr, posted, split, reused = []) {
   const refusal = await handOverOrRetry(context, number, 'ready', posted);
   if (refusal) return refusal;
   logEvent(root, 'ready', { issue: Number(number), pr: Number(pr), ...withReused(reused), ...sessionData() });
-  return { ok: true, ...withReused(reused) };
+  return { ok: true, ...withReused(reused), ...withRemote(remote) };
 }
 
 export async function readyStep(context, [number, pr, ...rest]) {
@@ -131,7 +141,7 @@ export async function readyStep(context, [number, pr, ...rest]) {
     if (kept) return botHandOver(context, number, pr, posted, split, reusedOf(kept));
     const gated = await passCardGates(context, number, pr, posted, head);
     if (gated.refusal) return refused(gated);
-    return botHandOver(context, number, pr, posted, split, gated.reused);
+    return botHandOver(context, number, pr, posted, split, gated.reused, gated.remote);
   }
   const gated = await passGates(context, number, pr);
   if (gated.refusal) return refused(gated);
