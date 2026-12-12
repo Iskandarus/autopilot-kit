@@ -4,7 +4,6 @@ import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { STATUS } from '../../../parallel/project.mjs';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -33,7 +32,7 @@ beforeEach(async () => {
     pulls: { [PR]: { branch: MERGED_BRANCH, closes: [MERGED] } },
   });
   repos = taskRepos();
-  context = { ...mainFolder(), root: repos.root, service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), root: repos.root, service: service.client() };
   commit = gitIn(repos.root, 'rev-parse', 'origin/main');
   gitIn(repos.root, 'worktree', 'add', '-q', '--no-track', '-b', MERGED_BRANCH, join(repos.base, 'example-wt', 'flutter-x'), 'origin/main');
   for (const group of ['desktop', 'mobile']) await steps['qa-folder'](context, [group, commit]);

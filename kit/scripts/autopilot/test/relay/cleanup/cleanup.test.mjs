@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { main as analyzer } from '../../../analyze/analyze.mjs';
-import { connect } from '../../../service/api.mjs';
 import { text } from '../../../service/texts.mjs';
 import { steps } from '../../../skill.mjs';
 import { closing, listed, relayHarness, sessionLayout, snapshot, until, write } from '../support.mjs';
@@ -92,7 +91,7 @@ test('TC-batch-sessions-02 the next report still counts the subagents of S1 afte
 });
 
 const refuseTheReport = () => harness.service.state.sessionAnswers.push([502, { detail: 'Telegram did not take the session report: refused by the test' }]);
-const chatContext = () => ({ root: harness.root, stateDir: harness.stateDir, service: connect({ url: harness.service.url, token: harness.service.token }) });
+const chatContext = () => ({ root: harness.root, stateDir: harness.stateDir, service: harness.service.client() });
 const keptRunFiles = () => Object.fromEntries([harness.journal, join(harness.runs, 'run-2026-10-18-1100.events.jsonl')].map((path) => [path, readFileSync(path, 'utf8')]));
 
 test('TC-batch-sessions-02 cleanup S1 as the editor chat step sends the report itself first, then clears the same folders and keeps the rest unchanged', async () => {

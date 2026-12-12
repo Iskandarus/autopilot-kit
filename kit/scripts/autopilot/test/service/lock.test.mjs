@@ -1,7 +1,6 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { CHAT, CHAT_LOCK_MINUTES, RELAY, lockHeld, readLock, releaseLock, renewChatLock, takeLock } from '../../service/lock.mjs';
 import { requestStop } from '../../service/state.mjs';
 import { steps, withStop } from '../../skill.mjs';
@@ -29,7 +28,7 @@ test('once a relay took over a chat lock gone stale, next and wait in the chat s
   const service = await fakeService();
   fakeGitHub();
   const { root, stateDir } = mainFolder();
-  const context = { root, stateDir, service: connect({ url: service.url, token: service.token }) };
+  const context = { root, stateDir, service: service.client() };
   takeLock(stateDir, CHAT, { now: Date.now() - (CHAT_LOCK_MINUTES + 1) * MINUTE });
   assert.equal(takeLock(stateDir, RELAY).ok, true);
   service.addEvent('note', { data: { text: 'Hello.' } });
@@ -49,7 +48,7 @@ test('a stop mark in the state folder does not turn the stop now of a chat whose
   const service = await fakeService();
   fakeGitHub();
   const { root, stateDir } = mainFolder();
-  const context = { root, stateDir, service: connect({ url: service.url, token: service.token }) };
+  const context = { root, stateDir, service: service.client() };
   takeLock(stateDir, CHAT, { now: Date.now() - (CHAT_LOCK_MINUTES + 1) * MINUTE });
   takeLock(stateDir, RELAY);
   requestStop(stateDir, 'graceful');

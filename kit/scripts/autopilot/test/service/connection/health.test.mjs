@@ -33,7 +33,7 @@ const timeouts = () => process.getActiveResourcesInfo().filter((kind) => kind ==
 test('TC-service-many-projects-05 start warns about a stale bot only for the project whose token it holds', async () => {
   service = await fakeService({ otherProjects: [{ token: SANDBOX_TOKEN, polledAt: null }] });
 
-  const own = await checkService(connect({ url: service.url, token: service.token }));
+  const own = await checkService(service.client());
   const sandbox = await checkService(connect({ url: service.url, token: SANDBOX_TOKEN }));
 
   assert.deepEqual(own, { usable: true, warnings: [] });

@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { config, useConfig } from '../../../config/active.mjs';
 import { ROOT_VARIABLE } from '../../../parallel/worktrees/folder.mjs';
-import { connect } from '../../../service/api.mjs';
 import { gitIn } from '../../clean/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -61,5 +60,5 @@ export async function servedProject(root, { rows, ...model }) {
   const { head } = initRepo(root);
   const service = await fakeService({ rows });
   const github = fakeGitHub({ realGit: true, ...model });
-  return { head, service, github, context: { root, stateDir: join(root, '.autopilot'), service: connect({ url: service.url, token: service.token }) } };
+  return { head, service, github, context: { root, stateDir: join(root, '.autopilot'), service: service.client() } };
 }

@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -25,7 +24,7 @@ let context;
 beforeEach(async () => {
   service = await fakeService({ rows: [] });
   fakeGitHub({ originMain: 'a'.repeat(40) });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   mock.timers.enable({ apis: ['Date'], now: new Date(NOW) });
 });
 

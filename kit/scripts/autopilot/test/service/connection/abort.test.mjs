@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect, ServiceError } from '../../../service/api.mjs';
+import { ServiceError } from '../../../service/api.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
 let service;
@@ -8,7 +8,7 @@ let client;
 
 beforeEach(async () => {
   service = await fakeService();
-  client = connect({ url: service.url, token: service.token });
+  client = service.client();
 });
 
 afterEach(async () => {

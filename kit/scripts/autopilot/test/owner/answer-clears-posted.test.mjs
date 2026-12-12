@@ -1,7 +1,6 @@
 import { mainFolder, worktreeFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { markPosted, wasPosted } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -24,7 +23,7 @@ afterEach(() => service.close());
 async function arrangeRefusedAsk() {
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Pause an upload', status: 'review' }] });
   github = fakeGitHub({ issues: { [ISSUE]: { state: 'OPEN', labels: [], title: 'Pause an upload' } }, board: { [ISSUE]: 'In review' }, pulls: { [PR]: { branch: BRANCH } } });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   worktreeFolder(context.root, BRANCH);
   openJournal(github);
   github.writesRefused = true;

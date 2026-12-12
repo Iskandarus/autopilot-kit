@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
 import { runFolder } from '../../run/journal.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -19,7 +18,7 @@ let context;
 beforeEach(async () => {
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Demo', status: 'todo' }] });
   fakeGitHub({ issues: { [ISSUE]: { state: 'OPEN', labels: [] } }, board: { [ISSUE]: 'Todo' } });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 });
 
 afterEach(() => service.close());

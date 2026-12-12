@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { gitIn, snapshot } from '../../clean/support.mjs';
@@ -37,7 +36,7 @@ test('TC-machine-worktrees-root-07 a worktree of another repository at the compu
   for (const path of [taken, qa]) writeFileSync(join(path, 'untracked.txt'), 'kept');
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'A taken task' }] });
   const github = fakeGitHub({ realGit: true, board: { [ISSUE]: 'Todo' } });
-  const context = { root, stateDir: join(t, 'state'), service: connect({ url: service.url, token: service.token }) };
+  const context = { root, stateDir: join(t, 'state'), service: service.client() };
   const before = [snapshot(taken), snapshot(qa)];
   const heads = [gitIn(taken, 'rev-parse', 'HEAD'), gitIn(qa, 'rev-parse', 'HEAD')];
 

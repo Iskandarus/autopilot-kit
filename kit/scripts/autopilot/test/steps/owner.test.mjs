@@ -29,7 +29,7 @@ beforeEach(async () => {
     board: { [ISSUE]: 'In test' },
     pulls: { [PR]: { branch: BRANCH } },
   });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
   worktreeFolder(context.root, BRANCH);
 });
 

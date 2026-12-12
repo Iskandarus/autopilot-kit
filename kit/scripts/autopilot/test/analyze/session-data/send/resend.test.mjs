@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../../service/api.mjs';
 import { steps } from '../../../../skill.mjs';
 import { fakeService } from '../../../support/fake-service.mjs';
 import { relayHarness, sessionLayout, write } from '../../../relay/support.mjs';
@@ -44,7 +43,7 @@ test('TC-session-data-send-06 cleanup S1 on a duplicate answer clears the sessio
   writeFileSync(join(harness.runs, 'run-2026-10-18-1100.events.jsonl'), '{"ts":"2026-10-18T11:00:00.000Z","event":"session_start","session":"S1"}\n');
   service.state.sessionAnswers.push([200, { session_id: 'S1', duplicate: true }]);
 
-  const result = await steps.cleanup({ root: harness.root, stateDir: harness.stateDir, service: connect({ url: service.url, token: service.token }) }, ['S1']);
+  const result = await steps.cleanup({ root: harness.root, stateDir: harness.stateDir, service: service.client() }, ['S1']);
 
   assert.equal(result.ok, true);
   assert.equal(result.cleared, true);

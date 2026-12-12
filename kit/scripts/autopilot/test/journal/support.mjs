@@ -4,7 +4,6 @@ import { mainFolder } from '../support/sandbox.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mock } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -14,7 +13,7 @@ export const clockAt = (iso) => mock.timers.enable({ apis: ['Date'], now: new Da
 export async function sandboxRun() {
   const service = await fakeService();
   const github = fakeGitHub();
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   const folder = join(github.commonDir, 'autopilot');
   const close = async () => {
     mock.timers.reset();

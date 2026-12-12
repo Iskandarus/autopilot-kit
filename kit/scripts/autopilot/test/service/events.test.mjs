@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { logEvent } from '../../run/events.mjs';
 import { startJournal } from '../../run/journal.mjs';
-import { connect } from '../../service/api.mjs';
 import { DECIDE } from '../../service/events.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -35,7 +34,7 @@ beforeEach(async () => {
     issues: { [ISSUE]: { state: 'OPEN', labels: [] } },
     board: { [ISSUE]: 'Waiting for owner' },
   });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 });
 
 afterEach(() => service.close());

@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { ROOT_VARIABLE } from '../../../parallel/worktrees/folder.mjs';
-import { connect } from '../../../service/api.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { snapshot } from '../../clean/support.mjs';
@@ -35,7 +34,7 @@ async function refusedEverywhere({ value, folder }) {
   const { head } = initRepo(root);
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'A task' }] });
   fakeGitHub({ realGit: true, board: { [ISSUE]: 'Todo' } });
-  const context = { root, stateDir: join(t, 'state'), service: connect({ url: service.url, token: service.token }) };
+  const context = { root, stateDir: join(t, 'state'), service: service.client() };
   process.chdir(t);
   const before = snapshot(t);
   const answers = await withFolder(folder, () => withRoot(value(t), async () => [

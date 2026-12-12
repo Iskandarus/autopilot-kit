@@ -1,7 +1,6 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { agentDescriptions, agentOptions, ensureAgentField } from '../../../parallel/agent.mjs';
 import { TEST_ON_DESCRIPTIONS, TEST_ON_OPTIONS, ensureTestOnField } from '../../../parallel/fields/test-on.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
@@ -18,7 +17,7 @@ let context;
 async function arrange(options) {
   service = await fakeService({ rows: [] });
   github = fakeGitHub(options);
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 }
 
 afterEach(() => service.close());

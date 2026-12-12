@@ -5,7 +5,6 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'autopilot-files-'));
@@ -21,7 +20,7 @@ function fileOf(name, content) {
 
 async function start(options = {}) {
   service = await fakeService(options);
-  return connect({ url: service.url, token: service.token });
+  return service.client();
 }
 
 test('sendFile streams the file with its name and caption, its length declared', async () => {

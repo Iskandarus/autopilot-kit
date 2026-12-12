@@ -1,7 +1,6 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -38,7 +37,7 @@ async function run(options = {}) {
   const journal = [];
   service = await fakeService({ journal, rows: options.rows ?? ROWS });
   fakeGitHub({ journal, board: BOARD, issues: structuredClone(ISSUES), failing: options.failing ?? [] });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   return { result: await steps.next(context), journal };
 }
 

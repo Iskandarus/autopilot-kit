@@ -1,7 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
 let service;
@@ -10,7 +9,7 @@ afterEach(() => service.close());
 
 test('TC-creator-setup-04 addRow posts each row at its position, and a row already there is fine', async () => {
   service = await fakeService();
-  const client = connect({ url: service.url, token: service.token });
+  const client = service.client();
 
   const answers = [];
   for (const [issue, title] of [[1, 'Read a CSV file and print its rows'], [2, 'Trim the cells'], [3, 'Describe the options in the README']]) answers.push(await client.addRow({ issue, title, position: issue }));
@@ -24,7 +23,7 @@ test('TC-creator-setup-04 addRow posts each row at its position, and a row alrea
 
 test('TC-creator-setup-04 addRow puts a row with a position before the rows from there on', async () => {
   service = await fakeService({ rows: [{ issue: 5, title: 'Later' }] });
-  const client = connect({ url: service.url, token: service.token });
+  const client = service.client();
 
   await client.addRow({ issue: 4, title: 'First', position: 1 });
 

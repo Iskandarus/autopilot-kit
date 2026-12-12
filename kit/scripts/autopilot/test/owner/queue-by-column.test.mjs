@@ -1,7 +1,6 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -17,7 +16,7 @@ async function next({ board, issues = {}, blockers = {} }) {
   service = await fakeService({ rows: Object.keys(board).map((issue) => ({ issue: Number(issue), title: 'Task' })) });
   const full = Object.fromEntries(Object.keys(board).map((issue) => [issue, issues[issue] ?? OPEN([])]));
   fakeGitHub({ board, issues: full, blockers });
-  const result = await steps.next({ ...mainFolder(), service: connect({ url: service.url, token: service.token }) });
+  const result = await steps.next({ ...mainFolder(), service: service.client() });
   return (list) => result[list].map((row) => row.issue);
 }
 

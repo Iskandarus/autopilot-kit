@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { closing, relayHarness, sessionLayout, snapshot, until, write } from '../support.mjs';
 
@@ -23,7 +22,7 @@ beforeEach(async () => {
 
 afterEach(() => harness.service.close());
 
-const context = (extra = {}) => ({ root: harness.root, stateDir: harness.stateDir, service: connect({ url: harness.service.url, token: harness.service.token }), ...extra });
+const context = (extra = {}) => ({ root: harness.root, stateDir: harness.stateDir, service: harness.service.client(), ...extra });
 const everything = () => snapshot(harness.projects, harness.temp, harness.runs);
 const clearable = () => Object.keys(snapshot(harness.projects, harness.temp)).filter((path) => /subagents|tool-results|tasks/.test(path.replace(harness.projects, '').replace(harness.temp, '')));
 

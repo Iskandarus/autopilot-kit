@@ -1,7 +1,6 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -20,7 +19,7 @@ async function run({ board, issues = {}, blockers = {}, failing = [], flight = [
     issues[row.issue] = { state: 'OPEN', labels: [], body: `## Files / modules\n\n- \`${row.file}\`\n` };
   }
   const github = fakeGitHub({ journal, board: full, issues, blockers, failing });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   return { context, github, journal, result: await steps.next(context) };
 }
 

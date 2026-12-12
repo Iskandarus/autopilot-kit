@@ -4,7 +4,6 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { main } from '../../../analyze/analyze.mjs';
 import { loadConfig } from '../../../config/load.mjs';
-import { connect } from '../../../service/api.mjs';
 import { childEnvironment } from '../../support/cli-shim.mjs';
 import { ANALYZER, PRICES, copyRun } from '../support.mjs';
 
@@ -16,7 +15,7 @@ export const reportRequests = (service) => service.state.requests.filter((reques
 
 export function sendRun(service, run, more = ['--session', SESSION]) {
   const argv = [run.journal, '--send', '--prices', PRICES, '--projects', run.projects, ...more];
-  return main(argv, { service: connect({ url: service.url, token: service.token }), commonDir: undefined });
+  return main(argv, { service: service.client(), commonDir: undefined });
 }
 
 /** Sends the basic fixture run as the relay does, through the analyzer as a child process; answers what it printed and the configured repository. */

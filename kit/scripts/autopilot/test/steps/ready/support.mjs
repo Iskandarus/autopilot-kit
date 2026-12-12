@@ -11,7 +11,6 @@ import { OWN_ROOT } from '../../config/support.mjs';
 import { readEvents } from '../../../analyze/read/journal.mjs';
 import { logEvent } from '../../../run/events.mjs';
 import { eventsPathOf, startJournal } from '../../../run/journal.mjs';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -52,7 +51,7 @@ const TOOLS = /^(flutter|dart|node)/;
 /** Opens the fake world of a case and begins issue 7012 in its worktree; answers the world. */
 export async function arrange({ head = C1, prHead = C1, begun = true, ...options } = {}) {
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   const worktree = worktreeFolder(context.root, BRANCH);
   const github = fakeGitHub({
     issues: { [ISSUE]: { state: 'OPEN', labels: [], title: 'Gates' } },

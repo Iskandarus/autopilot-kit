@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { heldFile } from '../../../parallel/fields/held-values.mjs';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -25,7 +24,7 @@ let context;
 async function arrange(field, rows = []) {
   service = await fakeService({ rows });
   github = fakeGitHub({ board: STATUSES, agents: AGENTS, ...FIELDS[field].options });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 }
 
 const apiBack = () => {

@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { TESTERS_PER_GROUP } from '../../parallel/testing/groups.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -27,7 +26,7 @@ async function arrange(issues, { board, testOn = {}, agents = {}, events = () =>
   writeEvents(repos, ...events());
   service = await fakeService({ rows: issues.map((issue) => ({ issue, title: `Task ${issue}`, status: 'readytest' })) });
   github = fakeGitHub({ realGit: true, board, testOn, agents, pulls: { [PR]: { branch: branchOf(issues[0]), closes: [issues[0]] } } });
-  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: connect({ url: service.url, token: service.token }) };
+  context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
 }
 
 afterEach(async () => {

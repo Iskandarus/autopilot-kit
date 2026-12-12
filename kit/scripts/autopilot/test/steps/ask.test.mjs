@@ -9,7 +9,6 @@ import { readEvents } from '../../analyze/read/journal.mjs';
 import { questionMark } from '../../parallel/issues.mjs';
 import { ensureDecisions } from '../../run/decisions/files.mjs';
 import { eventsPathOf, startJournal } from '../../run/journal.mjs';
-import { connect } from '../../service/api.mjs';
 import { RECOMMENDED_RU } from '../../service/texts.mjs';
 import { steps } from '../../skill.mjs';
 import { childEnvironment } from '../support/cli-shim.mjs';
@@ -27,7 +26,7 @@ let context;
 beforeEach(async () => {
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] });
   github = fakeGitHub({ issues: { [ISSUE]: { state: 'OPEN', labels: [] } }, board: { [ISSUE]: 'In progress' } });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), service: service.client() };
 });
 
 afterEach(() => service.close());

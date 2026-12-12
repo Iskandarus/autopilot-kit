@@ -5,7 +5,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
-import { connect } from '../../../service/api.mjs';
 import { openState } from '../../../service/state.mjs';
 import { text } from '../../../service/texts.mjs';
 import { steps } from '../../../skill.mjs';
@@ -29,7 +28,7 @@ beforeEach(async () => {
   service = await fakeService();
   github = fakeGitHub({ originMain: SHA });
   queued = testQueue({ stepped: true });
-  context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }), queue: queued.queue };
+  context = { ...mainFolder(), service: service.client(), queue: queued.queue };
 });
 
 afterEach(() => {

@@ -4,7 +4,6 @@ import { afterEach, test } from 'node:test';
 import { useConfig } from '../../config/active.mjs';
 import { loadConfig } from '../../config/load.mjs';
 import { agentOptions } from '../../parallel/agent.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -21,7 +20,7 @@ async function printedProject(config) {
   service = await fakeService({ rows: [] });
   fakeGitHub();
   useConfig(config);
-  const result = await steps.start({ ...mainFolder(), service: connect({ url: service.url, token: service.token }) });
+  const result = await steps.start({ ...mainFolder(), service: service.client() });
   return result.project;
 }
 

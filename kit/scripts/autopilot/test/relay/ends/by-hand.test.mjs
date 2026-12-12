@@ -2,7 +2,6 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { NOTHING_HANDED } from '../../../relay/owner.mjs';
-import { connect } from '../../../service/api.mjs';
 import { STOPPED_BY_OWNER, stopped } from '../../support/notices.mjs';
 import { drive } from '../interactive/fake-window.mjs';
 import { IDS, bridgeSession, closedByHand, costState, endsRelay, exitsWith, fileHistory, lastPrompt, notices, promptOf, sessionLine, stoppedAtOpen } from './support.mjs';
@@ -57,7 +56,7 @@ test('TC-relay-session-ends-01 a service that does not answer when the window is
   const oldNote = (current) => ({ ...exitsWith(129, [costState(), lastPrompt(), costState()]), onOpen: () => { older = current().service.addEvent('note', { data: { text: 'older' } }); } });
   current = await endsRelay([oldNote, stoppedAtOpen]);
   const { harness } = current;
-  const client = connect({ url: harness.service.url, token: harness.service.token });
+  const client = harness.service.client();
   let failures = 0;
   const polls = [];
   let firstPoll;

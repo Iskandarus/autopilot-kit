@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { loadConfig } from '../../config/load.mjs';
 import { agentOf, testOnOf } from '../../parallel/testing/groups.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { writeConfig } from '../config/support.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -27,7 +26,7 @@ afterEach(async () => {
 test('TC-kit-browser-tester-06 under the kit config start gives Test on exactly Desktop, Mobile, Both and the qa agents as before, with the emulator warning', async () => {
   service = await fakeService();
   const github = fakeGitHub({ board: { 1: 'Todo' }, testOnField: false, agentField: false, adbDevices: '' });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
 
   const started = await steps.start(context);
 

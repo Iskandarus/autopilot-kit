@@ -6,7 +6,6 @@ import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { logEvent } from '../../../run/events.mjs';
 import { startJournal } from '../../../run/journal.mjs';
-import { connect } from '../../../service/api.mjs';
 import { openState } from '../../../service/state.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
@@ -59,7 +58,7 @@ export async function arrange({ change = () => {}, remote = false, script } = {}
   if (remote) raw.remote = { ...REMOTE };
   const previous = useConfig(validConfig(raw));
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }), queue: testQueue().queue };
+  const context = { ...mainFolder(), service: service.client(), queue: testQueue().queue };
   const github = fakeGitHub({ originMain: B, head: HEAD, trees: { [B]: T0, [M]: T1 } });
   const fake = remote ? chainAws(github, context, { script }) : null;
   const journal = startJournal(context.root);

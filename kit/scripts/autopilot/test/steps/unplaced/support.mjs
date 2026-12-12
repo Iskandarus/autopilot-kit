@@ -1,7 +1,6 @@
 // The fixture of the unplaced and place cases: a fake GitHub with a board and a fake service with a roadmap.
 
 import { mainFolder } from '../../support/sandbox.mjs';
-import { connect } from '../../../service/api.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
@@ -30,7 +29,7 @@ export async function setup({ rows, ...options }) {
   const journal = [];
   const service = await fakeService({ journal, rows: rowsOf(rows) });
   const github = fakeGitHub({ journal, ...options });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   return { service, github, journal, context };
 }
 

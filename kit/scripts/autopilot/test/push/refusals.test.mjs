@@ -4,7 +4,6 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { STATUS } from '../../parallel/project.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -20,7 +19,7 @@ beforeEach(async () => {
 
 afterEach(() => service.close());
 
-const contextOf = (repos) => ({ ...mainFolder(), root: repos.root, service: connect({ url: service.url, token: service.token }) });
+const contextOf = (repos) => ({ ...mainFolder(), root: repos.root, service: service.client() });
 const withText = (repos) => [String(ISSUE), '--title', 'Push demo', '--body-file', repos.bodyFile];
 const ran = (prefix) => github.commands.some((line) => line.startsWith(prefix));
 

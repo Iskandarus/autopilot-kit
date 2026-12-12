@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../../config/active.mjs';
 import { STATUS } from '../../../parallel/project.mjs';
-import { connect } from '../../../service/api.mjs';
 import { setMainFolderTask } from '../../../service/state.mjs';
 import { steps } from '../../../skill.mjs';
 import { startedRun } from '../../journal/support.mjs';
@@ -56,7 +55,7 @@ test('TC-rest-pull-reads-05 push 7455 sends no gh issue or gh pr command and the
   });
   fakeGitHub({ realGit: true, board: { [PUSHED]: STATUS.progress }, pulls: { 7206: { branch: 'ops/demo' } } });
   const repos = taskRepos();
-  const context = { ...mainFolder(), root: repos.root, service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), root: repos.root, service: service.client() };
   const record = recordGh();
 
   const result = await steps.push(context, [String(PUSHED)]);

@@ -2,7 +2,6 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -23,7 +22,7 @@ test('TC-batched-next-read-09 a card the testers move back to Ready for test is 
   const journal = [];
   service = await fakeService({ journal, rows: [{ issue: LEFT, title: `Task ${LEFT}`, status: 'test' }] });
   const github = fakeGitHub({ journal, realGit: true, issues: { [LEFT]: { state: 'OPEN', labels: [], body: '## Files / modules\n\n- `app/lib/task_8601.dart`\n' } }, board: { [LEFT]: 'In test' }, agents: { [LEFT]: 'qa-mobile' }, testOn: { [LEFT]: 'Mobile' } });
-  const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: connect({ url: service.url, token: service.token }) };
+  const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
 
   const lists = await steps.next(context);
 

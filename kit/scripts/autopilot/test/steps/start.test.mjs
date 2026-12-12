@@ -71,7 +71,7 @@ test('with the service healthy, start tells the owner and drops the stop request
   writeFileSync(join(stateDir, 'STOP'), 'old');
   fakeGitHub();
 
-  const result = await steps.start({ root, stateDir, service: connect({ url: service.url, token: service.token }) });
+  const result = await steps.start({ root, stateDir, service: service.client() });
 
   assert.deepEqual(result.warnings.filter((warning) => SERVICE_WORDS.test(warning)), []);
   assert.deepEqual(service.state.notices.map((notice) => notice.text), [text('startEditor')]);
@@ -96,7 +96,7 @@ test('under the relay start leaves the stop requests to the relay and words its 
   writeFileSync(join(stateDir, 'STOP'), 'from a session');
   fakeGitHub();
 
-  await steps.start({ root, stateDir, relay: '4242', service: connect({ url: service.url, token: service.token }) });
+  await steps.start({ root, stateDir, relay: '4242', service: service.client() });
 
   assert.deepEqual(service.state.notices.map((notice) => notice.text), [text('startRelay')]);
   assert.deepEqual(service.state.events.map((event) => [event.kind, event.acked]), [['stop', false]]);
@@ -112,7 +112,7 @@ test('start refuses while a live relay holds the lock, and takes over the lock o
   service = await fakeService();
   const { root, stateDir } = mainFolder();
   fakeGitHub();
-  const context = { root, stateDir, service: connect({ url: service.url, token: service.token }) };
+  const context = { root, stateDir, service: service.client() };
   relayLock(stateDir, process.pid);
   writeFileSync(join(stateDir, 'STOP'), 'for the relay');
 

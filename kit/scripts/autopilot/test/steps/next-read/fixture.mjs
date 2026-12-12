@@ -1,7 +1,6 @@
 // The roadmap of 20 rows the batched read tests share, and a run of next on it that keeps the gh calls with the requests sent on stdin.
 
 import { mainFolder } from '../../support/sandbox.mjs';
-import { connect } from '../../../service/api.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
@@ -56,7 +55,7 @@ export async function runNext({ rows, archived = [], ...github }) {
     if (command === 'gh' && args[0] === 'api' && args[1] === 'graphql' && args.includes('--input')) requests.push(JSON.parse(options.input).query);
     return fake(command, args, options);
   });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   const result = await steps.next(context);
   const calls = model.commands.filter((line) => line.startsWith('gh '));
   return { result, journal, model, calls, requests, rowsSent: journal.filter((line) => line.startsWith('row ')) };

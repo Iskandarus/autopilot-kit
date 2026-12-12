@@ -1,7 +1,6 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { connect } from '../../service/api.mjs';
 import { replacePause, run } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { answering, arrange, refusing } from '../gh-burst/support.mjs';
@@ -61,7 +60,7 @@ async function eventWorld(restFailures) {
   const github = fakeGitHub({ journal, issues: { [ISSUE]: { state: 'OPEN', labels: [] } }, board: { [ISSUE]: 'Waiting for owner' }, restFailures });
   const pauses = [];
   replacePause((ms) => pauses.push(ms));
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   return { journal, github, pauses, context };
 }
 

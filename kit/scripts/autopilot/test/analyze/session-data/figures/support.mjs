@@ -1,7 +1,6 @@
 // The run "R2" of two sessions and the helpers the session figures tests share: sending a session to the fake service and reading a period back from it.
 
 import { main as read } from '../../../../analyze/statistics/read.mjs';
-import { connect } from '../../../../service/api.mjs';
 import { OPUS, SONNET, at, at3, ready, sessionRun, start, taskJournal } from '../../sessions/support.mjs';
 import { sendRun } from '../support.mjs';
 
@@ -30,7 +29,7 @@ export async function sent(service, run, session, more = []) {
   return { printed, body: service.state.sessions.at(-1)?.body };
 }
 
-export const period = (service, ...args) => read(args, { service: connect({ url: service.url, token: service.token }), commonDir: undefined });
+export const period = (service, ...args) => read(args, { service: service.client(), commonDir: undefined });
 
 const HANDED = new Set(['7', '8']);
 export const R2_TASK_EVENTS = [

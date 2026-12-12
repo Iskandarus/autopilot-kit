@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { ledgerPath } from '../../../leftovers/ledger.mjs';
 import { logEvent } from '../../../run/events.mjs';
-import { connect } from '../../../service/api.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
@@ -22,7 +21,7 @@ beforeEach(async () => {
   fakeGitHub({ realGit: true });
   project = exampleProject([OLD]);
   const { root } = project.repos;
-  context = { root, stateDir: join(root, '.autopilot'), service: connect({ url: service.url, token: service.token }), statuses: () => new Map() };
+  context = { root, stateDir: join(root, '.autopilot'), service: service.client(), statuses: () => new Map() };
 });
 
 afterEach(async () => {

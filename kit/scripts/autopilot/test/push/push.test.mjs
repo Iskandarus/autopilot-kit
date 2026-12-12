@@ -4,7 +4,6 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { STATUS } from '../../parallel/project.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub, pullUrl } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -19,7 +18,7 @@ beforeEach(async () => {
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Push demo', status: 'progress' }] });
   github = fakeGitHub({ realGit: true, board: { [ISSUE]: STATUS.progress } });
   repos = taskRepos();
-  context = { ...mainFolder(), root: repos.root, service: connect({ url: service.url, token: service.token }) };
+  context = { ...mainFolder(), root: repos.root, service: service.client() };
 });
 
 afterEach(() => service.close());

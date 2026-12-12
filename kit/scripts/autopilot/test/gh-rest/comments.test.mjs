@@ -4,7 +4,6 @@ import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { afterEach, test } from 'node:test';
 import { questionMark } from '../../parallel/issues.mjs';
-import { connect } from '../../service/api.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub, issueUrl } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -27,7 +26,7 @@ async function arrange(count) {
     const body = id === 120 ? `note ${id}\n\n${MARKER}` : `note ${id}`;
     github.comments.push({ issue: ISSUE, id, node_id: `IC_kwtest${id}`, body, text: body });
   }
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }) };
+  const context = { ...mainFolder(), service: service.client() };
   return { journal, github, context };
 }
 

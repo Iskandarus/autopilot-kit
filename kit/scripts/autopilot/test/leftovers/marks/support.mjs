@@ -4,7 +4,6 @@ import { TEMP, mainFolder } from '../../support/sandbox.mjs';
 import { mkdirSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { projectName } from '../../../config/active.mjs';
-import { connect } from '../../../service/api.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
@@ -36,7 +35,7 @@ export const ledgerEntries = () => JSON.parse(ledgerText());
 export async function arrange() {
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Mark the leftovers', status: 'owner' }] });
   const github = fakeGitHub({ issues: { [ISSUE]: { state: 'OPEN', labels: [] } }, board: { [ISSUE]: 'Waiting for owner' }, pulls: { [PR]: { branch: 'core/marks', closes: [ISSUE] } } });
-  const context = { ...mainFolder(), service: connect({ url: service.url, token: service.token }), ledgerLock: {} };
+  const context = { ...mainFolder(), service: service.client(), ledgerLock: {} };
   process.env.CLAUDE_CODE_SESSION_ID = SESSION;
   return { service, github, context, close: () => service.close() };
 }

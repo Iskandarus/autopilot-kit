@@ -3,7 +3,6 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { heldFile } from '../../../parallel/fields/held-values.mjs';
-import { connect } from '../../../service/api.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
@@ -20,7 +19,7 @@ const OPTIONS = { Status: { statusOptions: OLD_STATUSES }, Agent: { agentOptions
 export async function arrange(field, { board = STATUSES, agents = field === 'Agent' ? AGENTS : {}, rows = [] } = {}) {
   service = await fakeService({ rows });
   const github = fakeGitHub({ board, agents, ...OPTIONS[field] });
-  return { github, service, context: { ...mainFolder(), service: connect({ url: service.url, token: service.token }) } };
+  return { github, service, context: { ...mainFolder(), service: service.client() } };
 }
 
 export function closeService() {

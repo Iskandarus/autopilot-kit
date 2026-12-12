@@ -1,5 +1,5 @@
 // A clock for tests: time starts at 0 and moves only when a sleep ends, a sleep ends on the next turn of the event loop, and a sleep cancelled before then moves no time.
-// With `stepped`, time moves only by `advance(ms)`, and a sleep ends once time reaches its end.
+// With `stepped`, time moves only by `advance(ms)` and `wait(ms)`, and a sleep ends once time reaches its end.
 
 const abortError = (signal) => signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
 
@@ -33,7 +33,7 @@ function steppedClock() {
       sleeper.resolve();
     }
   };
-  return { now: () => time, sleep, sleeps, advance };
+  return { now: () => time, sleep, sleeps, advance, wait: (ms) => { time += ms; } };
 }
 
 export function fakeClock({ stepped = false } = {}) {

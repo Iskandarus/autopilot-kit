@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { projectName } from '../../analyze/read/folders.mjs';
 import { replacePriority } from '../../process-tree/priority.mjs';
 import { runRelay } from '../../relay.mjs';
-import { connect } from '../../service/api.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { idleClock } from './idle/clock.mjs';
@@ -67,7 +66,7 @@ export async function relayHarness({ sessions, worktrees = {}, ids, journalText 
   process.env.AUTOPILOT_API_URL = service.url;
   process.env.AUTOPILOT_API_TOKEN = service.token;
   watching(() => `${service.state.requests.length}|${folderProgress(HOME, dirname(github.commonDir), dirname(root))}`);
-  const client = connect({ url: service.url, token: service.token });
+  const client = service.client();
   const counter = { polls: 0 };
   const pollWaiters = [];
   const polled = (count) => (counter.polls >= count ? Promise.resolve() : new Promise((resolve) => { pollWaiters.push({ count, resolve }); }));
