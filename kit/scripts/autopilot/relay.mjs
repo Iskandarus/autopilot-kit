@@ -199,19 +199,35 @@ export function optionsOf(argv) {
   };
 }
 
-async function main(argv) {
+async function main(argv, overrides) {
   const options = optionsOf(argv);
-  const root = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
+  const root = overrides.root ?? dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
   const project = openProject(root);
   const service = connect(settingsFromEnvironment());
   if (!service.configured) throw new Error(`${service.unset.join(' or ')} is not set.`);
   if (project.hooksPath) git(['config', 'core.hooksPath', project.hooksPath], root);
-  return runRelay({ root, service, ...options });
+  return runRelay({ root, service, ...options, ...overrides });
+}
+
+export const processHost = {
+  report: (message) => console.error(message),
+  setExitCode: (code) => { process.exitCode = code; },
+  exit: (code) => process.exit(code),
+};
+
+/** Runs the relay as its command line does; `overrides` replace what it would take from the machine, `host` takes the report and the end. */
+export async function start(argv, overrides = {}, host = processHost) {
+  let code;
+  try {
+    code = await main(argv, overrides);
+  } catch (error) {
+    host.report(error.message);
+    host.setExitCode(error instanceof ConfigError ? 2 : 1);
+    return;
+  }
+  host.exit(code);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2)).then((code) => process.exit(code), (error) => {
-    console.error(error.message);
-    process.exitCode = error instanceof ConfigError ? 2 : 1;
-  });
+  await start(process.argv.slice(2));
 }
