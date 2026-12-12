@@ -93,7 +93,7 @@ Nine of the 11 failures have one cause: the archive holds no `.git`, and the tes
 
 Three of the 11 failures are whole files that stopped while loading, so the tests in them never ran and are not in the 2201; how many they are was not counted.
 
-| File | Test | First error line | Proposed decision |
+| File | Test | First error line | Decision |
 |---|---|---|---|
 | kit/scripts/autopilot/test/release/hooks.test.mjs | TC-kit-to-autopilot-repo-03 the source tree records both hooks as executable | `fatal: not a git repository (or any of the parent directories): .git` | keep a Windows run on the PC (it reads the mode git records, which an archive does not say) |
 | kit/scripts/autopilot/test/release/hooks.test.mjs | TC-kit-to-autopilot-repo-03 the installed commit-msg hook rejects a co-author trailer and accepts a plain message | `fatal: not a git repository (or any of the parent directories): .git` | fix: `releaseSource` of `test/release/support.mjs` clones this repository; without a `.git` it can make its source repository from the files |
@@ -113,7 +113,7 @@ One change could answer all nine at once: make a repository of the unpacked file
 
 No error line is given; the reason is the one the test gives.
 
-| File | Test | Reason given | Proposed decision |
+| File | Test | Reason given | Decision |
 |---|---|---|---|
 | kit/scripts/autopilot/live/github/rest-reads.test.mjs | TC-rest-issue-calls-06 the REST reads of an open issue, a closed issue and the comments equal what gh issue view gives | set AUTOPILOT_LIVE_GITHUB=1 to read the real repository | nothing to do: a live check, skipped on the PC too unless asked for |
 | kit/scripts/autopilot/live/github/rest-reads.test.mjs | TC-rest-pull-reads-06 the REST reads of a merged pull request, its branch list and its closing issues equal what gh pr view gives | set AUTOPILOT_LIVE_GITHUB=1 to read the real repository | nothing to do: a live check, skipped on the PC too unless asked for |
