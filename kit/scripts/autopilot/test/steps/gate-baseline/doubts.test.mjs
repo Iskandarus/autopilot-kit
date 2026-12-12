@@ -57,7 +57,7 @@ test('a newer commit of main fetched while the gate runs does not take the green
   assert.ok(world.state().gates[T1]);
 });
 
-const TOOLS_WHEN_MARKED = { change: (raw) => { raw.checks.areas[1].baselineWhenExists = 'kinds/tools/'; } };
+const TOOLS_WHEN_MARKED = { change: (raw) => { raw.checks.areas[1].baselineWhenExists = 'app/kinds/tools/'; } };
 
 const skippedAreaDoubts = [
   {
@@ -80,6 +80,11 @@ const skippedAreaDoubts = [
     spoil: () => { world.github.changed = [...APP, 'tools/moved.mjs']; },
   },
   {
+    name: 'git shows a change of no area that the pull request does not list',
+    prepare: () => world.baseline(),
+    spoil: () => { world.github.changed = [...APP, 'package-lock.json']; },
+  },
+  {
     name: 'git cannot compare the base with the head',
     prepare: () => world.baseline(),
     spoil: () => world.github.failing.add('git diff-tree'),
@@ -89,8 +94,8 @@ const skippedAreaDoubts = [
     options: TOOLS_WHEN_MARKED,
     prepare: () => world.baseline(),
     spoil() {
-      writeFiles(world.worktree, { 'kinds/tools/on': '' });
-      world.github.changed = [...APP, 'kinds/tools/on'];
+      writeFiles(world.worktree, { 'app/kinds/tools/on': '' });
+      world.github.changed = [...APP, 'app/kinds/tools/on'];
     },
   },
 ];

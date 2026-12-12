@@ -42,22 +42,23 @@ function holds(marker, path) {
   return path === bare || path.startsWith(`${bare}/`);
 }
 
-/** True when no area of `skipped` changed between the commit `base` and `tree`, its marker file included. */
-function unchangedSince(folder, skipped, base, tree) {
+/** True when every path changed between the commit `base` and `tree` belongs to an area, none of them to one of `skipped` or its marker file. */
+function onlyRanAreasChanged(folder, skipped, base, tree) {
   const changed = gitAnswer(['diff-tree', '-r', '--name-only', '--no-renames', '-z', base, tree], folder);
   if (changed === null) return false;
   const paths = changed.split('\0').filter(Boolean);
+  if (paths.some((path) => touchedAreas([path]).length === 0)) return false;
   const touched = touchedAreas(paths);
   return !skipped.some((area) => touched.includes(area) || (area.baselineWhenExists && paths.some((path) => holds(area.baselineWhenExists, path))));
 }
 
-/** True when the checks run for `paths` are all a baseline would run, or what they skip is unchanged since a green `base`. */
+/** True when the checks run for `paths` are all a baseline would run, or only areas they cover changed since a green `base`. */
 function provesBaseline(context, folder, paths, { tree, base }) {
   const ran = touchedAreas(paths);
   const inBaseline = ({ baselineWhenExists: marker }) => !marker || [folder, context.root].some((place) => existsSync(join(place, marker)));
   const skipped = config().checks.areas.filter((area) => !ran.includes(area));
   if (!skipped.some(inBaseline)) return true;
-  return isObjectId(base) && isGreen(context, base) && unchangedSince(folder, skipped, base, tree);
+  return isObjectId(base) && isGreen(context, base) && onlyRanAreasChanged(folder, skipped, base, tree);
 }
 
 const ownConfigHash = (folder) => (existsSync(join(folder, CONFIG_FILE)) ? checksConfigHash(loadConfig(folder)) : checksConfigHash());

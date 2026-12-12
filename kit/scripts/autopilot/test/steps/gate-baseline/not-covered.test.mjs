@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { taskState } from '../../checks/remote/support.mjs';
-import { COVERED_BY, M, T1, T2, arrange, rawConfig } from './support.mjs';
+import { BOTH, CHECKS, COVERED_BY, M, T1, T2, arrange, rawConfig } from './support.mjs';
 
 const NEEDED = { baselineNeeded: true, sha: M };
 
@@ -44,6 +44,31 @@ for (const { name, options, spoil, reason } of unproved) {
     assert.deepEqual(await world.start(), NEEDED);
     world.merge(T2);
     assert.deepEqual(await world.start(), NEEDED);
+  });
+}
+
+const LOCK = 'package-lock.json';
+
+const beyondAreas = [
+  { name: 'alone and skipped both areas', files: [LOCK], skipped: ['flutter test', 'node --test'], expected: NEEDED },
+  { name: 'with a file of app and skipped tools', files: [LOCK, 'app/lib/a.dart'], skipped: ['node --test'], expected: NEEDED },
+  { name: 'with files of both areas and skipped nothing', files: [LOCK, ...BOTH], skipped: [], expected: { baselineNeeded: false, sha: M, coveredBy: COVERED_BY } },
+];
+
+for (const { name, files, skipped, expected } of beyondAreas) {
+  test(`TC-gate-counts-as-baseline-08 a gate on a green base that changed a root file of no area ${name} answers baselineNeeded ${expected.baselineNeeded}`, async () => {
+    world = await arrange();
+    assert.equal((await world.baseline()).result, 'pass');
+    world.begin({ files });
+    world.github.commands.length = 0;
+
+    const gated = await world.ready();
+
+    assert.equal(gated.ok, true, gated.reason);
+    assert.deepEqual(world.ran(), CHECKS.filter((line) => !skipped.includes(line)));
+    assert.equal(Boolean(world.state().gates?.[T1]), !expected.baselineNeeded);
+    world.merge();
+    assert.deepEqual(await world.start(), expected);
   });
 }
 
