@@ -71,7 +71,7 @@ test('TC-fake-clock-owner-wait-06 a request on the real clock leaves no timeout 
   service = await fakeService();
   const before = timeouts();
 
-  const health = await service.client().health();
+  const health = await connect({ url: service.url, token: service.token }).health();
 
   assert.equal(typeof health, 'object');
   assert.ok(timeouts() <= before, `${timeouts()} timeouts after the request, ${before} before`);
