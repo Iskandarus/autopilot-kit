@@ -15,8 +15,8 @@ export const recordPath = (root, issue) => join(recordsFolder(root), `${issue}.j
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 /** The hash of every field of the checks configuration that shapes a run; `priority` does not. */
-export function checksConfigHash() {
-  const { form, always, areas } = config().checks;
+export function checksConfigHash({ checks } = config()) {
+  const { form, always, areas } = checks;
   return sha256(JSON.stringify({ form, always, areas }));
 }
 
@@ -36,7 +36,7 @@ export function writeRecord(root, record) {
   return path;
 }
 
-const isText = (value) => typeof value === 'string' && value !== '';
+export const isText = (value) => typeof value === 'string' && value !== '';
 
 const isCheck = (check) => check !== null && typeof check === 'object' && isText(check.name) && isText(check.command) && isText(check.log)
   && (check.exitCode === null || Number.isInteger(check.exitCode)) && Number.isInteger(check.durationMs) && check.durationMs >= 0;

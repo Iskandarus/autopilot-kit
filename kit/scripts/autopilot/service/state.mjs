@@ -1,9 +1,10 @@
-// What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, the cards whose checks passed before the post, and the task a chat alone holds the main folder for.
+// What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, the cards whose checks passed before the post, the trees a gate of ready found green, and the task a chat alone holds the main folder for.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const STOP_FILES = { graceful: 'STOP', now: 'STOP_NOW' };
+const GATES_KEPT = 20;
 
 export function openState(stateDir) {
   const file = join(stateDir, 'service.json');
@@ -84,6 +85,20 @@ export function clearPostedOf(stateDir, issue) {
       if (key.split(' ')[1] === String(issue)) delete map[key];
     }
   }
+  state.save();
+}
+
+/** The gate of `ready` recorded for `tree`, or null. */
+export function gateEntry(stateDir, tree) {
+  const { gates } = openState(stateDir).data;
+  return isEntry(gates) && Object.hasOwn(gates, tree) && isEntry(gates[tree]) ? gates[tree] : null;
+}
+
+/** Records the gate that found `tree` green as the newest and forgets all but the last 20. */
+export function keepGate(stateDir, tree, entry) {
+  const state = openState(stateDir);
+  const older = Object.entries(isEntry(state.data.gates) ? state.data.gates : {}).filter(([key]) => key !== tree);
+  state.data.gates = Object.fromEntries([...older, [tree, entry]].slice(-GATES_KEPT));
   state.save();
 }
 

@@ -10,12 +10,14 @@ import { OBJECT_ID, checksConfigHash, logHeader, readRecord, sha256 } from './re
 
 const OUTCOMES = ['passed, ', 'failed with ', 'timed out after '];
 
-function gitAnswer(args, cwd) {
-  const answer = run('git', args, { cwd });
+/** What git prints for `args` in `folder`, trimmed, or null when it fails. */
+export function gitAnswer(args, folder) {
+  const answer = run('git', args, { cwd: folder });
   return answer.ok ? answer.stdout.trim() : null;
 }
 
-const treeOf = (folder, ref) => gitAnswer(['rev-parse', `${ref}^{tree}`], folder);
+/** The tree id of `ref` as git in `folder` knows it, or null. */
+export const treeOf = (folder, ref) => gitAnswer(['rev-parse', `${ref}^{tree}`], folder);
 
 /** The tree of `pull.head` when `folder` is clean and its HEAD holds that very tree, else null. */
 export function cleanHeadTree(folder, pull) {

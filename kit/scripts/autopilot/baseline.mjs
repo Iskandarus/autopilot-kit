@@ -1,5 +1,7 @@
 // The checks on origin/main in the main folder, run once per commit before any task is handed out.
 
+import { coveringGate } from './checks/covers.mjs';
+import { checksConfigHash } from './checks/record.mjs';
 import { cleanTree, logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
 import { logEvent } from './run/events.mjs';
@@ -15,7 +17,9 @@ export function baselineState({ root, stateDir }) {
   const head = run('git', ['rev-parse', 'origin/main'], { cwd: root });
   if (!head.ok) return { baselineNeeded: true, sha: null };
   const sha = head.stdout.trim();
-  return { baselineNeeded: openState(stateDir).data.baselineGreen !== sha, sha };
+  if (openState(stateDir).data.baselineGreen === sha) return { baselineNeeded: false, sha };
+  const coveredBy = coveringGate({ root, stateDir }, sha);
+  return coveredBy ? { baselineNeeded: false, sha, coveredBy } : { baselineNeeded: true, sha };
 }
 
 export async function baseline(context) {
@@ -27,6 +31,8 @@ export async function baseline(context) {
   if (!pulled.ok) return { ok: false, result: 'refused', reason: `The main folder could not be updated: ${pulled.stderr.trim() || 'git pull --ff-only failed'}.` };
   const sha = git(['rev-parse', 'origin/main'], root);
   if (openState(stateDir).data.baselineGreen === sha) return { ok: true, result: 'skipped', sha };
+  const coveredBy = coveringGate(context, sha);
+  if (coveredBy) return { ok: true, result: 'skipped', sha, coveredBy };
   const log = logPath(root, `baseline-${sha.slice(0, SHORT_SHA)}.log`);
   const { failures, timedOut, remote, refusal, stopped } = await runBaselineChecks(context, sha, log);
   const withRemote = remote ? { remote } : {};
@@ -42,6 +48,7 @@ export async function baseline(context) {
     return { ok: false, result: 'fail', sha, failures, timedOut, log, ...withRemote };
   }
   state.data.baselineGreen = sha;
+  state.data.baselineConfigHash = checksConfigHash();
   delete state.data.baselineRed;
   state.save();
   logEvent(root, 'baseline', { result: 'pass', sha });

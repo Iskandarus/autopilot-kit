@@ -1,0 +1,78 @@
+import '../../support/sandbox.mjs';
+import assert from 'node:assert/strict';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, test } from 'node:test';
+import { useConfig } from '../../../config/active.mjs';
+import { validConfig } from '../../../config/load.mjs';
+import { taskState } from '../../checks/remote/support.mjs';
+import { COVERED_BY, M, T1, T2, arrange, rawConfig } from './support.mjs';
+
+const NEEDED = { baselineNeeded: true, sha: M };
+
+let world = null;
+
+afterEach(async () => {
+  await world?.close();
+  world = null;
+});
+
+const interrupted = () => {
+  world.fake.signals.emit('SIGINT');
+  return taskState('RUNNING');
+};
+
+const unproved = [
+  { name: 'whose flutter test fails', spoil: ({ github }) => github.failing.add('flutter test'), reason: /^Failed on the branch head: flutter test\./ },
+  { name: 'whose flutter test times out', spoil: ({ github }) => github.timingOut.add('flutter test'), reason: /flutter test \(timed out\)/ },
+  { name: 'whose heavy part a signal stops', options: { remote: true, script: { 'ecs describe-tasks': interrupted } }, spoil: () => {}, reason: /stopped by a signal while flutter test ran remotely/ },
+  { name: 'on a dirty worktree', spoil: ({ github }) => { github.dirty = ' M app/lib/a.dart'; } },
+  { name: 'on a tree that is not that of the pull request head', spoil: ({ github }) => { github.head = 'c2'.repeat(20); github.trees[github.head] = T2; } },
+];
+
+for (const { name, options, spoil, reason } of unproved) {
+  test(`TC-gate-counts-as-baseline-04 a gate ${name} writes no entry and start asks for a baseline`, async () => {
+    world = await arrange(options);
+    spoil(world);
+
+    const gated = await world.ready();
+
+    if (reason) assert.match(gated.reason, reason);
+    else assert.equal(gated.ok, true, gated.reason);
+    assert.equal(world.state().gates, undefined);
+    world.merge();
+    assert.deepEqual(await world.start(), NEEDED);
+    world.merge(T2);
+    assert.deepEqual(await world.start(), NEEDED);
+  });
+}
+
+const changedConfig = () => {
+  const raw = rawConfig();
+  raw.checks.always.push({ run: ['node', 'scripts/new.mjs'] });
+  return validConfig(raw);
+};
+
+const stateFile = () => join(world.context.stateDir, 'service.json');
+
+const misfits = [
+  { name: 'origin/main has another tree', spoil: () => world.merge(T2) },
+  { name: 'checks.always changed after the gate', spoil: () => useConfig(changedConfig()) },
+  { name: 'the state file is not JSON', spoil: () => writeFileSync(stateFile(), '{"gates": {') },
+  { name: 'the entry is {}', spoil: () => world.setState({ gates: { [T1]: {} } }) },
+  { name: 'the entries are a string', spoil: () => world.setState({ gates: T1 }) },
+  { name: 'there is no state file', spoil: () => rmSync(stateFile()) },
+];
+
+for (const { name, spoil } of misfits) {
+  test(`TC-gate-counts-as-baseline-05 start asks for a baseline when ${name}`, async () => {
+    world = await arrange();
+    await world.ready();
+    world.merge();
+    assert.deepEqual((await world.start()).coveredBy, COVERED_BY);
+
+    spoil();
+
+    assert.deepEqual(await world.start(), NEEDED);
+  });
+}
