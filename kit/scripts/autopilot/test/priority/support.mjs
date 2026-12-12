@@ -12,7 +12,8 @@ export function twoChecks(priority) {
   const raw = sandboxConfig();
   raw.checks.areas = [];
   raw.checks.always = [{ name: 'first', run: ['first'] }];
-  if (priority !== undefined) raw.checks.priority = priority;
+  if (priority === undefined) delete raw.checks.priority;
+  else raw.checks.priority = priority;
   return raw;
 }
 
@@ -38,7 +39,7 @@ export function recorders({ refuse, current = 0, refuseCheck } = {}) {
   replaceRunner((command, args, options = {}) => {
     log.push(command);
     started.push({ command, priority: options.priority });
-    return { ok: true, status: 0, timedOut: false, stdout: '', stderr: '', ...(refuseCheck && options.priority ? { priorityRefused: refuseCheck } : {}) };
+    return { ok: true, status: 0, timedOut: false, stdout: '', stderr: '', ...(refuseCheck && options.priority === 'belowNormal' ? { priorityRefused: refuseCheck } : {}) };
   });
   return { log, stderr, started };
 }
