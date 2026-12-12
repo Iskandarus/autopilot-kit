@@ -59,6 +59,7 @@ test('TC-remote-gates-01 baseline runs the form check locally, then pytest remot
   assert.deepEqual([result.ok, result.result, result.sha], [true, 'pass', SHA]);
   assert.deepEqual(result.remote, { ran: [PYTEST], fellBack: [] });
   const firstAws = github.commands.findIndex((line) => line.startsWith('aws '));
+  assert.ok(github.commands.includes(FORM), 'the form check ran');
   assert.ok(github.commands.indexOf(FORM) < firstAws, 'the form check runs before the first aws call');
   assert.equal(archivedCommit(fake), SHA);
   assert.deepEqual(localRuns(), []);
