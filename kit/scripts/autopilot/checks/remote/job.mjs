@@ -83,6 +83,7 @@ async function oneRun(job, open, capacity, clock) {
   const log = await readLog(aws, job.family, entry.arn);
   write(log.lines.map((line) => `${line}\n`).join(''));
   if (log.reason) write(`(the log of the task could not be read: ${log.reason})\n`);
+  else if (log.lines.length === 0) write('(the log of the task is empty)\n');
   if (waited.lost) write(`(the task could not be seen after its stop: ${waited.lost})\n`);
   if (waited.neverRan) return { outcome: refused(`The task was still PENDING at the limit of ${span(job.check.limitMs, job.check.limitMs)}, so the check never ran.`) };
   if (waited.ranMs !== undefined) return { outcome: { result: 'timedOut', exitCode: null, ranMs: waited.ranMs } };

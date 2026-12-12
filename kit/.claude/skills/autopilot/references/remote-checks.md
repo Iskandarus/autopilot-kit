@@ -40,7 +40,7 @@ With a `remote` section, `baseline`, `checks N` and `ready` send their heavy che
 2. Uploads a `tar.gz` of the commit (`git archive`, so only committed files) to `s3://<bucket>/checks/autopilot-<project>/<commit>-<uuid>.tar.gz`; the key is removed at the end even when the copy failed, since an object can land before the copy reports a failure.
 3. Presigns a GET URL of the upload for the run's limit and runs the task on `FARGATE_SPOT` in the configured subnets with the security group and a public IP, `--started-by autopilot-<project>` and a client token of its own. A `run-task` whose answer is lost or not JSON is asked once more with the same token, so it never starts a second task; when the answer is still lost, the run answers `refused` with a reason that says a task may have started under `--started-by autopilot-<project>`.
 4. Polls `describe-tasks` every 10 seconds on its own clock until the task stops; three failed polls in a row give up and stop the task. Past the check's `timeoutMinutes` (30 by default), counted from `run-task` so an image pull counts, it stops the task once and answers `timedOut`, even when the polls after that stop fail; a task still `PENDING` at the limit never ran the check, so it is stopped too and answers `refused` (one still `PROVISIONING` then answers `timedOut`).
-5. Reads the task's log stream page by page into the log.
+5. Reads the task's log stream page by page into the log; a stream that is missing or has no event leaves the line `(the log of the task is empty)` there and changes no verdict.
 6. A Spot task stopped by an interruption, a Spot task stopped for want of capacity, or a `run-task` that finds no Spot capacity, runs once more on `FARGATE` with a fresh URL and a limit of its own; never a third time. A quota failure stays `refused`.
 7. Whatever the end, including SIGINT, SIGTERM, SIGBREAK and SIGHUP: stops every task it started that is not seen stopped (on `refused`, every task it started), removes the upload and its temp files. Each stop and the removal go on their own, so one that fails or throws never skips the rest, and a stop that fails puts its task in `taskLeft`. A signal takes effect only once the `aws` call in flight ends, which can take up to 2 minutes (20 for the upload), and a console that is closed leaves the process about ten seconds; when the process is gone before the clean-up is done, the task ends at its own limit and the upload at the bucket's expiry. A kill no handler sees (SIGKILL, or a forced end of the process tree, which is how one process ends another on some systems) cleans up nothing: the task then ends at the container's own limit and the upload at the bucket's expiry. JSON parameters go to the AWS CLI only as `file://` temp files, and the presigned URL is never printed to the JSON, the log or stderr.
 
@@ -60,7 +60,7 @@ What the entrypoint does:
 3. Passes both output streams of the command on unchanged and exits with its exit code.
 4. Ends the command with its process tree, and itself, once `AUTOPILOT_LIMIT_SECONDS` have passed since the entrypoint started, the download included. The step counts its own limit from `run-task`, so it ends first; the container's limit is the guard for a step that is gone.
 
-It prints nothing of its own while all goes well, and never the URL. When it fails itself, it writes one line `autopilot-entrypoint: <reason>` to stderr and exits with one of these codes:
+It prints nothing of its own while all goes well, and never the URL. When it fails itself, it writes one line `autopilot-entrypoint: <reason>` to stderr and exits with one of these codes, also when stderr does not take the line:
 
 | Code | The entrypoint failed because |
 | --- | --- |
@@ -71,7 +71,7 @@ It prints nothing of its own while all goes well, and never the URL. When it fai
 | 125 | the container was started without a command, a URL or a limit above 0, or the entrypoint met an error it does not know |
 | 127 | the command was not found or could not be started |
 
-A command that the signal n ended gives 128+n with no line (137 is SIGKILL, which is also what a container out of memory gives). Every other code is the command's own, and so is one of the codes above when the log holds no `autopilot-entrypoint:` line. The step reads any code but 0 as `fail`, so a `fail` with such a line in its log says nothing about the code under test.
+A command that the signal n ended gives 128+n with no line (137 is SIGKILL, which is also what a container out of memory gives). Every other code is the command's own, and so is one of the codes above when the log of the task was read, is not empty and holds no `autopilot-entrypoint:` line. A log with no event or no stream, which the log of the run marks with `(the log of the task is empty)`, and one that could not be read do not say whose such a code is. The step reads any code but 0 as `fail`, so a `fail` with an `autopilot-entrypoint:` line in its log says nothing about the code under test.
 
 The archive holds the committed files of one commit and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works. An image that needs more brings it itself.
 

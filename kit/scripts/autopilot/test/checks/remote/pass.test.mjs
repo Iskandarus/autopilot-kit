@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { KEY_ID, REMOTE, SIGNATURE, definitionArn, described, fakeAws, presignOf, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, tempLeft, twoCommits, untar } from './support.mjs';
+import { KEY_ID, REMOTE, SIGNATURE, definitionArn, described, failed, fakeAws, logPage, presignOf, remoteConfig, restoreRunner, runStep, stoppedTask, taskState, tempLeft, twoCommits, untar } from './support.mjs';
 
 let previous = null;
 
@@ -152,6 +152,32 @@ test('TC-remote-check-03 an exit of 1 answers fail with the exit code in the log
   assert.equal(code, 1);
   assert.deepEqual([json.ok, json.result, json.exitCode], [false, 'fail', 1]);
   assert.ok(readFileSync(json.log, 'utf8').trimEnd().endsWith('=> pytest -q failed with 1'));
+});
+
+const EMPTY_LOG = '(the log of the task is empty)';
+const NO_STREAM = failed(254, 'An error occurred (ResourceNotFoundException) when calling the GetLogEvents operation: The specified log stream does not exist.');
+
+for (const [name, page] of [['that is missing', NO_STREAM], ['with no event', logPage([], 'f/1')]]) {
+  for (const [exitCode, result, end] of [[0, 'pass', 'passed'], [124, 'fail', 'failed with 124']]) {
+    test(`TC-kit-check-image-10 a log stream ${name} is said to be empty and an exit of ${exitCode} stays ${result}`, async () => {
+      use();
+      const { root, a } = twoCommits();
+      fakeAws({ script: { 'ecs describe-tasks': [stoppedTask({ exitCode })], 'logs get-log-events': [page] } });
+      const { json } = await runStep(['pytest -q', a], { root });
+      assert.deepEqual([json.ok, json.result, json.exitCode], [exitCode === 0, result, exitCode]);
+      assert.equal(readFileSync(json.log, 'utf8'), `$ pytest -q\n${EMPTY_LOG}\n=> pytest -q ${end}\n\n`);
+    });
+  }
+}
+
+test('a log that could not be read, or that holds a line, is not said to be empty', async () => {
+  use();
+  const { root, a } = twoCommits();
+  for (const page of [failed(254, 'An error occurred (AccessDeniedException) when calling the GetLogEvents operation'), logPage(['1 passed'], 'f/1')]) {
+    fakeAws({ script: { 'ecs describe-tasks': [stoppedTask()], 'logs get-log-events': [page] } });
+    const { json } = await runStep(['pytest -q', a], { root });
+    assert.equal(readFileSync(json.log, 'utf8').includes(EMPTY_LOG), false);
+  }
 });
 
 test('TC-remote-check-03 an exit of 137 killed for memory answers fail and the log holds the reason', async () => {
