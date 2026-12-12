@@ -70,9 +70,18 @@ async function runInOrder(checks, { commit, summary, root, log, local, clock, si
   return ended;
 }
 
+const turnOfLoop = () => new Promise((resolve) => setImmediate(resolve));
+
+/** `result`, or a stop when a signal has come by now; two turns, as the first may end before the loop polls for a signal not yet delivered. */
+async function lastLook(signal, result) {
+  await turnOfLoop();
+  await turnOfLoop();
+  return signal.aborted && !result.stopped ? stoppedWhile('the heavy checks ended') : result;
+}
+
 /**
  * Runs `checks` one after another into `log`, stopping at the first that fails, or with `toEnd` running them all.
- * With a `choice` that holds a commit each goes through the runner until one gives no verdict (`refused`), which `local(check, signal)` then runs, and every one after it; a signal then ends the whole part, whatever the running check answers.
+ * With a `choice` that holds a commit each goes through the runner until one gives no verdict (`refused`), which `local(check, signal)` then runs, and every one after it; a signal then ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
  * Answers `{ failures, timedOut, runs, stopped?, remote? }`, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or what `local` answers when it refuses; `remote` is `{ ran, fellBack, left? }`, or `{ skipped }` when the choice is one.
  */
 export async function runHeavyChecks(checks, { choice, root, log, local, clock = {}, toEnd = false }) {
@@ -81,7 +90,8 @@ export async function runHeavyChecks(checks, { choice, root, log, local, clock =
   const summary = { ran: [], fellBack: [] };
   const watch = watchSignals(clock.signals);
   try {
-    return { ...await runInOrder(checks, { commit, summary, root, log, local, clock, signal: watch.signal, toEnd }), remote: summary };
+    const result = await runInOrder(checks, { commit, summary, root, log, local, clock, signal: watch.signal, toEnd });
+    return { ...await lastLook(watch.signal, result), remote: summary };
   } finally {
     watch.dispose();
   }
