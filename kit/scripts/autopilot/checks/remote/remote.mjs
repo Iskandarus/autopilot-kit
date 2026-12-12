@@ -33,14 +33,21 @@ function commitOf(root, name) {
   return found.ok ? found.stdout.trim() : null;
 }
 
-/** The job of `argv` at `root`, or `{ reason }` when nothing can run. */
-function jobOf(root, [name, commitName = 'HEAD', ...rest]) {
-  if (!name || rest.length > 0) return { reason: `Name the check and the commit: ${USAGE}.` };
+/** The one configured check called `name` as `{ check }`, or `{ reason }` when none or several are. */
+function checkNamed(name) {
+  const checks = configuredChecks();
+  const found = checks.filter((candidate) => candidate.name === name);
+  if (found.length === 0) return { reason: `No check is named "${name}"; the checks are: ${checks.map((known) => known.name).join(', ')}.` };
+  if (found.length > 1) return { reason: `${found.length} checks are named "${name}", in the folders ${found.map(({ folder }) => folder || '.').join(', ')}; give their areas a label to tell them apart.` };
+  return { check: found[0] };
+}
+
+/** The job of `check`, or of the configured check called `name`, at `root`, or `{ reason }` when nothing can run. */
+function jobOf(root, { check: given, name = given.name, commit: commitName }) {
   const { remote } = config();
   if (!remote) return { reason: 'autopilot.config.json names no remote section.', name };
-  const checks = configuredChecks();
-  const check = checks.find((candidate) => candidate.name === name);
-  if (!check) return { reason: `No check is named "${name}"; the checks are: ${checks.map((known) => known.name).join(', ')}.`, name };
+  const { check, reason } = given ? { check: given } : checkNamed(name);
+  if (!check) return { reason, name };
   const commit = commitOf(root, commitName);
   if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
   return { job: { root, remote, check, commit, family: familyOf(projectName()) } };
@@ -70,11 +77,11 @@ function ownLog(root, job) {
   return path;
 }
 
-/** Runs the check `argv` names at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file. */
-export async function runRemote(argv, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals = process } = {}) {
+/** Runs `{ check, commit }`, the check as `{ name, run, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file. */
+export async function runRemote(request, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals = process } = {}) {
   const started = now();
   const seconds = () => Math.round((now() - started) / 1000);
-  const { job, reason, name } = jobOf(root, argv);
+  const { job, reason, name } = jobOf(root, request);
   if (!job) return answerFields({ result: 'refused', reason, check: name ?? null, seconds: seconds() });
   job.log = log ?? ownLog(root, job);
   const stop = signalled(signals);
@@ -90,8 +97,9 @@ export async function runRemote(argv, { root, log = null, now = Date.now, sleep 
 }
 
 /** Runs the check `argv` names at `root` and writes its JSON line to `out`; answers the exit code. */
-export async function remoteCheck(argv, { out = (text) => process.stdout.write(text), ...options } = {}) {
-  const answer = await runRemote(argv, options);
+export async function remoteCheck([name, commit = 'HEAD', ...rest], { out = (text) => process.stdout.write(text), ...options } = {}) {
+  const usable = name && rest.length === 0;
+  const answer = usable ? await runRemote({ name, commit }, options) : answerFields({ result: 'refused', reason: `Name the check and the commit: ${USAGE}.`, check: null, seconds: 0 });
   out(line(answer));
   return answer.result === 'pass' ? 0 : 1;
 }

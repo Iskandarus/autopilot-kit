@@ -7,6 +7,7 @@ import { validConfig } from '../../../config/load.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
 import { SECOND_TASK, answered, failed, fakeAws, json, remoteConfig, restoreRunner, runStep, started, stoppedTask, taskState, twoCommits } from '../../checks/remote/support.mjs';
+import { gateConfig } from './support.mjs';
 
 const VCPU_LIMIT = "You've reached the limit on the number of vCPUs you can run concurrently";
 const SERVER_ERROR = 'An error occurred (ServerException) when calling the RunTask operation (reached max retries: 2): Server Error';
@@ -24,10 +25,10 @@ afterEach(() => {
 
 const present = (answer) => NEW_FIELDS.filter((name) => name in answer);
 
-async function answerOf({ raw = remoteConfig(), script, check = 'pytest -q', onCall, signals, clock }) {
-  previous = useConfig(validConfig(raw));
-  const { root, a } = twoCommits();
-  fakeAws({ clock, script, onCall });
+async function answerOf({ raw = remoteConfig(), configured = validConfig(raw), script, check = 'pytest -q', onCall, signals, clock }) {
+  previous = useConfig(configured);
+  const { root, a, commonDir } = twoCommits();
+  fakeAws({ clock, script, onCall: (call) => onCall?.(call, commonDir) });
   return (await runStep([check, a], { root, signals, clock })).json;
 }
 
@@ -74,6 +75,14 @@ for (const [when, at] of [['before', 'ecs register-task-definition'], ['during',
     assert.equal(answer.startedBy, undefined);
   });
 }
+
+test('TC-remote-gates-07 a check name two areas share is refused with both folders named and no aws call', async () => {
+  const calls = [];
+  const answer = await answerOf({ configured: gateConfig({ web: true }), onCall: ({ op }) => calls.push(op) });
+  assert.equal(answer.result, 'refused');
+  assert.equal(answer.reason, '2 checks are named "pytest -q", in the folders api, web; give their areas a label to tell them apart.');
+  assert.deepEqual(calls, []);
+});
 
 test('TC-remote-gates-05 the pass, fail and timedOut lines carry exactly the fields they did', async () => {
   const limited = remoteConfig();

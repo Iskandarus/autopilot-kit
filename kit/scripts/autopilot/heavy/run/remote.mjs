@@ -1,12 +1,15 @@
 // The choice between a remote and a local run of the heavy checks of a gate: each heavy check goes to the remote runner while it gives a verdict, and the first that gives none, and every one after it, runs locally.
 
 import { appendFileSync } from 'node:fs';
+import { relative, sep } from 'node:path';
 import { config } from '../../config/active.mjs';
 import { runRemote } from '../../checks/remote/remote.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
 import { git } from '../../shell.mjs';
 
 const VERDICTS = ['pass', 'fail', 'timedOut'];
+
+const forRunner = ({ name, command, args, cwd, timeoutMs }, root) => ({ name, run: [command, ...args], folder: relative(root, cwd).split(sep).join('/'), limitMs: timeoutMs });
 
 /** The commit `baseline` sends to the remote runner: `{ commit }` when the project names a runner, else null. */
 export const baselineChoice = (sha) => (config().remote ? { commit: sha } : null);
@@ -31,13 +34,13 @@ const ended = (name, answer, summary) => ({ failures: [name], timedOut: answer.r
  * A refused run a signal stopped ends the gate as a failure with `stopped: true` and starts nothing more.
  * Answers `{ failures, timedOut, remote? }`, or what `local` answers when it refuses; `remote` is `{ ran, fellBack }`, or `{ skipped }` when the choice is one.
  */
-export async function runHeavyChecks(checks, { choice, root, log, local, clock = {}, remote = runRemote }) {
+export async function runHeavyChecks(checks, { choice, root, log, local, clock = {} }) {
   const summary = choice ? (choice.commit ? { ran: [], fellBack: [] } : { skipped: choice.skipped }) : undefined;
   const withSummary = (fields) => (summary ? { ...fields, remote: summary } : fields);
   let remotely = Boolean(choice?.commit);
   for (const check of checks) {
     if (remotely) {
-      const answer = await remote([check.name, choice.commit], { root, log, ...clock });
+      const answer = await runRemote({ check: forRunner(check, root), commit: choice.commit }, { root, log, ...clock });
       if (VERDICTS.includes(answer.result)) {
         summary.ran.push(check.name);
         if (answer.result === 'pass') continue;

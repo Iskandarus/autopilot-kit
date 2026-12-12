@@ -106,3 +106,21 @@ test('TC-remote-gates-06 ready without a remote section calls no aws, answers no
   assert.deepEqual(world.localRuns(), [PYTEST, NODE_TEST]);
   assert.deepEqual(world.places().filter(({ event }) => event === 'joined').map(({ what }) => what), [`ready ${ISSUE} ${PR}: ${PYTEST}`, `ready ${ISSUE} ${PR}: ${NODE_TEST}`]);
 });
+
+const folderOf = (call) => call.parameters.flatMap(({ containerOverrides = [] }) => containerOverrides).flatMap(({ environment }) => environment).find(({ name }) => name === 'AUTOPILOT_CHECK_FOLDER').value;
+
+for (const [name, exitCode, expected] of [
+  ['one task in each folder', 0, { ok: true }],
+  ['a failure when only the second folder fails', 1, { ok: false, timedOut: [] }],
+]) {
+  test(`TC-remote-gates-07 two areas with a check of one name give ${name}`, async () => {
+    const { fake } = await begin({ config: { web: true }, paths: ['api/x.py', 'web/x.py'], script: { 'ecs describe-tasks': [stoppedTask(), stoppedTask({ exitCode })] } });
+
+    const { reason, ...result } = await world.ready();
+
+    assert.deepEqual(result, { ...expected, remote: { ran: [PYTEST, PYTEST], fellBack: [] } });
+    assert.deepEqual(fake.of('ecs run-task').map(folderOf), ['api', 'web']);
+    if (exitCode === 1) assert.match(reason, /^Failed on the branch head: pytest -q\. /);
+    assert.deepEqual(world.localRuns(), []);
+  });
+}
