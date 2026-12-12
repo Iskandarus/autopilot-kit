@@ -26,6 +26,23 @@ const refused = {
   'a hooks path in any letter case': ['git config core.hooksPath /dev/null', 'git config core.HOOKSPATH /dev/null', 'git config --local Core.HooksPath x', 'git -C D:/repo config CORE.HOOKSPATH x', 'git -c core.HOOKSPATH=/dev/null push origin ops/x', 'git -c core.hooksPATH=x commit -m Fix', 'git -C D:/wt -c core.HooksPath=x commit -m Fix', 'git --config-env=core.HooksPath=HOOKS commit -m Fix', 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.HOOKSPATH GIT_CONFIG_VALUE_0=x git push origin ops/x'],
 };
 
+const flagPairs = ['--delete --force', '--force --delete', '-d -f', '-f -d'];
+
+const respelled = {
+  'a recursive forced rm in its other spellings': ['rm -Rf build', 'rm -fR build', 'rm -f -r build', 'rm -R -f build', 'rm -f -R build', 'rm --recursive --force build', 'rm --force --recursive build'],
+  'a hard reset behind another option': ['git reset -q --hard origin/main', 'git -C D:/wt reset --hard origin/main'],
+  'a forced branch deletion by a pair of flags': flagPairs.map((flags) => `git branch ${flags} ops/x`),
+  'a forced checkout or switch': ['git checkout -f main', 'git checkout --force main', 'git switch -f main', 'git switch --force main', 'git switch --discard-changes main'],
+  'a dropped or cleared stash': ['git stash drop', 'git stash clear'],
+  'a forced worktree removal, the flag before or after the path': ['git worktree remove -f ../wt/x', 'git worktree remove --force ../wt/x', 'git worktree remove ../wt/x -f', 'git worktree remove ../wt/x --force'],
+};
+
+for (const [kind, commands] of Object.entries(respelled)) {
+  test(`TC-read-only-guard-06 the deny list refuses ${kind}`, () => {
+    for (const command of commands) assert.notDeepEqual(deniedBy(command), [], command);
+  });
+}
+
 for (const [kind, commands] of Object.entries(refused)) {
   test(`the deny list refuses ${kind}`, () => {
     for (const command of commands) assert.notDeepEqual(deniedBy(command), [], command);
@@ -48,4 +65,28 @@ const allowed = [
 
 test('the deny list lets through the pushes, commits and reads the Lead and the authors run', () => {
   for (const command of allowed) assert.deepEqual(deniedBy(command), [], command);
+});
+
+const authorsRun = [
+  'rm .scratch/notes.md',
+  'rm -r build',
+  'rm -f dir/perf.txt',
+  'git restore kit/x.mjs',
+  'git checkout -- kit/x.mjs',
+  'git checkout -b core/force-fix',
+  'git stash',
+  'git stash pop',
+  'git apply -R .scratch/fix.patch',
+  'git reset --soft HEAD~1',
+  'git branch -d ops/x',
+  'git worktree remove ../wt/core-fix',
+  'sed -i s/a/b/ x.mjs',
+  'npm install',
+  'node -e "1"',
+  'echo x > y.txt',
+  'git commit -m "Refuse git reset --hard"',
+];
+
+test('TC-read-only-guard-06 the deny list lets through the writes an author makes in a worktree', () => {
+  for (const command of [...authorsRun, ...allowed]) assert.deepEqual(deniedBy(command), [], command);
 });
