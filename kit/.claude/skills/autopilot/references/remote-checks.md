@@ -46,12 +46,51 @@ With a `remote` section, `baseline`, `checks N` and `ready` send their heavy che
 
 ## The container contract
 
-- The task definition names one container, `check`; the step overrides its command with the check's `run` array.
+What the step gives the container:
+
+- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments.
 - The image is the configured `image`, a full ECR URI with a tag or a digest.
-- The environment holds `AUTOPILOT_ARCHIVE_URL` (a presigned GET of the `tar.gz` of the commit), `AUTOPILOT_CHECK_FOLDER` (the folder of the check's area, empty for the root) and `AUTOPILOT_LIMIT_SECONDS` (the check's limit).
-- The entrypoint downloads and unpacks the archive, changes into the folder, runs the command, and exits with its exit code. It never echoes the URL, and it ends itself once `AUTOPILOT_LIMIT_SECONDS` have passed.
-- The archive holds no `.git` folder, no submodule and no Git LFS content; an image that needs them brings them itself.
+- `AUTOPILOT_ARCHIVE_URL` is a presigned GET of the `tar.gz` of the commit. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit.
 - Ephemeral storage is the Fargate default.
+
+What the entrypoint does:
+
+1. Downloads the archive and unpacks it into an empty folder.
+2. Runs the command in the check's folder as an argv array with no shell between: nothing expands a `*`, a `$NAME` or a quote, and a check that needs a shell names it in its `run` array. The command gets no `AUTOPILOT_ARCHIVE_URL` in its environment and nothing on its standard input.
+3. Passes both output streams of the command on unchanged and exits with its exit code.
+4. Ends the command with its process tree, and itself, once `AUTOPILOT_LIMIT_SECONDS` have passed since the entrypoint started, the download included. The step counts its own limit from `run-task`, so it ends first; the container's limit is the guard for a step that is gone.
+
+It prints nothing of its own while all goes well, and never the URL. When it fails itself, it writes one line `autopilot-entrypoint: <reason>` to stderr and exits with one of these codes:
+
+| Code | The entrypoint failed because |
+| --- | --- |
+| 120 | the archive could not be downloaded; the line names the HTTP status or the network error |
+| 121 | the archive could not be unpacked |
+| 122 | `AUTOPILOT_CHECK_FOLDER` is not a folder of the archive |
+| 124 | the limit was reached |
+| 125 | the container was started without a command, a URL or a limit above 0, or the entrypoint met an error it does not know |
+| 127 | the command was not found or could not be started |
+
+A command that the signal n ended gives 128+n with no line (137 is SIGKILL, which is also what a container out of memory gives). Every other code is the command's own, and so is one of the codes above when the log holds no `autopilot-entrypoint:` line. The step reads any code but 0 as `fail`, so a `fail` with such a line in its log says nothing about the code under test.
+
+The archive holds the committed files of one commit and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works. An image that needs more brings it itself.
+
+## The image
+
+A project runs its checks in an image of its own, with the tools they need. The kit ships one for a Node project with no dependency in `scripts/autopilot/checks/remote/image/`: a `Dockerfile` with Node 22 and git, and the entrypoint of the contract above, which imports only its own folder and the standard library of Node. Commands run in it as the user `node`, not root, git has a name and an email, and `tini` is the first process, so a process left without a parent is reaped.
+
+An image for other tools starts from their base, adds Node 22, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
+
+Build it and push it with a profile that may push to the repository; the profile of the step needs no such right:
+
+```
+docker build --platform linux/amd64 --provenance=false -t <account>.dkr.ecr.<region>.amazonaws.com/autopilot/<project>:<tag> scripts/autopilot/checks/remote/image
+aws ecr get-login-password --region <region> --profile <profile> | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
+docker push <account>.dkr.ecr.<region>.amazonaws.com/autopilot/<project>:<tag>
+docker logout <account>.dkr.ecr.<region>.amazonaws.com
+```
+
+A changed image gets a new tag and the `image` field names it, so each run says which image it ran in. To try it without the cloud, serve a `tar.gz` of `git archive` on the machine and run the container with the three variables and the command as its arguments.
 
 ## The configuration
 
