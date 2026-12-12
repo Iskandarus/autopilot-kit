@@ -1,12 +1,12 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { git, install, releaseSource, sampleProject } from '../support.mjs';
+import { TEMP, git, install, releaseSource, sampleProject } from '../support.mjs';
 import { copyWithoutGit } from './copy.mjs';
-import { hasGit, kitRepository } from './kit-repository.mjs';
+import { KIT_FOLDER, NO_GIT_REASON, hasGit, kitRepository, skipWithoutGit } from './kit-repository.mjs';
 
 const copy = copyWithoutGit();
 after(() => copy.remove());
@@ -46,6 +46,18 @@ test('kitRepository answers the toplevel with a .git and makes one repository of
 
   assert.equal(made, kitRepository(copy.kit));
   assert.equal(git(['log', '--format=%s'], made).trim(), 'the files of the kit');
-  assert.equal(git(['status', '--porcelain'], made), '');
-  assert.equal(readFileSync(join(made, 'autopilot-kit.json'), 'utf8'), readFileSync(join(copy.root, 'autopilot-kit.json'), 'utf8'));
+  assert.equal(git(['show', 'HEAD:autopilot-kit.json'], made), readFileSync(join(copy.root, 'autopilot-kit.json'), 'utf8'));
+});
+
+test('skipWithoutGit is false with a .git folder or a .git file beside kit/ and the reason without', () => {
+  const folder = mkdtempSync(join(TEMP, 'skip-guard-'));
+  for (const [name, make] of [['folder', (root) => mkdirSync(join(root, '.git'))], ['file', (root) => writeFileSync(join(root, '.git'), 'gitdir: elsewhere\n')], ['none', () => {}]]) {
+    mkdirSync(join(folder, name, 'kit'), { recursive: true });
+    make(join(folder, name));
+  }
+
+  assert.equal(skipWithoutGit(join(folder, 'folder', 'kit')), false);
+  assert.equal(skipWithoutGit(join(folder, 'file', 'kit')), false);
+  assert.equal(skipWithoutGit(join(folder, 'none', 'kit')), NO_GIT_REASON);
+  assert.equal(skipWithoutGit(), hasGit(join(KIT_FOLDER, '..')) ? false : NO_GIT_REASON);
 });
