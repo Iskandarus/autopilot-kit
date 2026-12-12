@@ -44,22 +44,28 @@ const OWN = [
   ['a limit of 0', 125, /AUTOPILOT_LIMIT_SECONDS/, serveCommit, { AUTOPILOT_LIMIT_SECONDS: '0' }],
 ];
 
-const named = (prefix) => ([name, ...rest]) => [`${prefix}${name}`, ...rest];
+async function refusesWithoutStarting(t, expected, reason, urlOf, fields) {
+  const marker = join(ownFolder(), 'started');
+  const url = await urlOf(t);
+  const command = [process.execPath, '-e', "require('node:fs').writeFileSync(process.argv[1], '')", marker];
+  const { code, stdout, stderr } = await entrypoint(command, environment(url, fields));
+  assert.equal(code, expected);
+  assert.equal(stdout, '');
+  assert.equal(ownLines(stderr).length, 1);
+  assert.equal(stderr, `${ownLines(stderr)[0]}\n`);
+  assert.match(stderr, reason);
+  assert.equal(stderr.includes('SECRETSIG') || stderr.includes(url), false);
+  assert.equal(existsSync(marker), false);
+}
 
-for (const [name, expected, reason, urlOf, fields] of [...AGREED.map(named('TC-kit-check-image-03 ')), ...OWN.map(named(''))]) {
-  test(`${name} gives ${expected} and one line without the URL, and the command never starts`, async (t) => {
-    const marker = join(ownFolder(), 'started');
-    const url = await urlOf(t);
-    const command = [process.execPath, '-e', "require('node:fs').writeFileSync(process.argv[1], '')", marker];
-    const { code, stdout, stderr } = await entrypoint(command, environment(url, fields));
-    assert.equal(code, expected);
-    assert.equal(stdout, '');
-    assert.equal(ownLines(stderr).length, 1);
-    assert.equal(stderr, `${ownLines(stderr)[0]}\n`);
-    assert.match(stderr, reason);
-    assert.equal(stderr.includes('SECRETSIG') || stderr.includes(url), false);
-    assert.equal(existsSync(marker), false);
-  });
+for (const [name, expected, reason, urlOf, fields] of AGREED) {
+  test(`TC-kit-check-image-03 ${name} gives ${expected} and one line without the URL, and the command never starts`, (t) =>
+    refusesWithoutStarting(t, expected, reason, urlOf, fields));
+}
+
+for (const [name, expected, reason, urlOf, fields] of OWN) {
+  test(`${name} gives ${expected} and one line without the URL, and the command never starts`, (t) =>
+    refusesWithoutStarting(t, expected, reason, urlOf, fields));
 }
 
 test('TC-kit-check-image-08 a failed download gives 120 when stderr takes no line', async (t) => {
