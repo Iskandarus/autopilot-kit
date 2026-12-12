@@ -5,7 +5,8 @@ import { sandboxConfig } from '../support.mjs';
 
 const withPriority = (priority) => {
   const raw = sandboxConfig();
-  if (priority !== undefined) raw.checks.priority = priority;
+  if (priority === undefined) delete raw.checks.priority;
+  else raw.checks.priority = priority;
   return raw;
 };
 

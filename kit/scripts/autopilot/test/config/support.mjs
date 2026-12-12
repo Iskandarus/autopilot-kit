@@ -14,6 +14,7 @@ export const sandboxConfig = () => ({
   service: { urlVariable: 'AUTOPILOT_SANDBOX_URL', tokenVariable: 'AUTOPILOT_SANDBOX_TOKEN' },
   roles: { backend: { folders: ['api/'], description: 'Works in api/ on the service' }, docs: { folders: ['docs/'], description: 'Works on the docs' } },
   checks: {
+    priority: 'normal',
     form: { name: 'check-repo-form', run: ['node', 'scripts/check-repo-form.mjs'] },
     areas: [{ folder: 'api', paths: ['api/'], checks: [{ run: ['ruff', 'check', '.'] }, { run: ['pytest', '-q'] }] }],
   },

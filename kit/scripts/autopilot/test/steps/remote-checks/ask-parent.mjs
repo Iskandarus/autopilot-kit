@@ -18,6 +18,6 @@ const queue = {
 };
 const check = { name: 'heavy', command: process.execPath, args: ['-e', '0'], cwd: resourcesDir(), timeoutMs: 60 * 1000 };
 
-useConfig({ repository: 'example-owner/example-sandbox' });
+useConfig({ repository: 'example-owner/example-sandbox', checks: { priority: 'belowNormal' } });
 const { refusal = null, runs = [] } = await runHeavy({ queue }, { step, what: step, joinsParent: step === 'checks' }, { heavy: [check], root: resourcesDir(), log: join(resourcesDir(), 'heavy.log'), history: null });
 process.stdout.write(JSON.stringify({ asked, refusal, passed: runs.map(({ failed }) => !failed), parent: process.ppid }));
