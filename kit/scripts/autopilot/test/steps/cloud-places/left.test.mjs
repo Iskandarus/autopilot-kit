@@ -1,7 +1,7 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { SECOND_TASK, TASK, answered, failed, started, stoppedTask, taskState } from '../../checks/remote/support.mjs';
+import { SECOND_TASK, TASK, answered, failed, json, started, stoppedTask, taskState } from '../../checks/remote/support.mjs';
 import { HOLDER, MINUTE } from '../ready/support.mjs';
 import { NODE_TEST } from '../remote-gates/support.mjs';
 import { cloudWorld, driveFromRun } from './support.mjs';
@@ -43,6 +43,18 @@ for (const { name, script, left, task, runs } of [
     assert.deepEqual([world.cloudLines().at(-1).event, world.cloudLines().at(-1).outcome], ['ended', 'stale']);
   });
 }
+
+test('a run whose starting answer was lost once gives its place back when the rerun on FARGATE passes', async () => {
+  const noCapacity = json({ tasks: [], failures: [{ reason: 'Capacity is unavailable at this time. Please try again later or in a different availability zone' }] });
+  world = await cloudWorld(MODE, { script: { 'ecs run-task': [answered(''), noCapacity, started(SECOND_TASK, 'FARGATE')] } });
+
+  const result = await world.checks();
+
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(world.atRun.length, 3);
+  assert.deepEqual(world.cloudPlaces(), []);
+  assert.equal(world.cloudLines().at(-1).outcome, 'done');
+});
 
 test('the run on FARGATE after a Spot interruption keeps the place and gives it a limit of its own', async () => {
   const interrupted = stoppedTask({ exitCode: 143, stopCode: 'SpotInterruption', stoppedReason: 'Your Spot Task was interrupted.' });
