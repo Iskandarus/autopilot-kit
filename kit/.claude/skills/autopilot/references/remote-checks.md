@@ -164,7 +164,7 @@ A public repository takes the short form; the complete section is for a private 
 "remote": { "account": "main", "image": "autopilot/example:1", "cpu": 4096, "memory": 8192 }
 ```
 
-The names of the account stand in `cloud-accounts.json`, one file of the machine beside `resources-in-use.json` (in `~/.claude/`, or in the folder `AUTOPILOT_RESOURCES_DIR` names), and every project of the machine names its entry in `remote.account`:
+The names of the account stand in `cloud-accounts.json`, one file of the machine beside `resources-in-use.json` (in `~/.claude/`, or in the folder `AUTOPILOT_RESOURCES_DIR` names), and every project of the machine names its entry in `remote.account`. The file is JSON saved as UTF-8, with or without a byte order mark:
 
 ```json
 {
@@ -184,7 +184,7 @@ The names of the account stand in `cloud-accounts.json`, one file of the machine
 Make the file yourself, or tell the Lead in the chat to make it; no step and no install writes it. Call the entry a plain word such as `main`, never the number of the account: the name is in git. To check the file, run one short check by its name: a fault of the file is answered at once, with the field and no value.
 
 - The fields of an entry have the forms of the complete section, and every one but `vcpuAtOnce` is needed. The configuration check refuses each of them beside `remote.account`; `vcpuAtOnce` is a limit of the account, so it stands in the entry only.
-- `image` is a repository and a tag or a digest with no registry, and one with a registry is refused. The kit builds the registry from the account of `executionRole` and the region. A repository in another account or region takes the complete section.
+- `image` is a repository and a tag or a digest with no registry, and one with a registry is refused. The repository and `account` are in git, so a run of exactly 12 digits, the form of an account number, is refused in both; a tag may hold one, as a date and a time do. The kit builds the registry from the account of `executionRole` and the region. A repository in another account or region takes the complete section.
 - Only a run of a check in the cloud reads the file, each run anew, before it takes a place and before any call of AWS. The configuration check and every other step work without it.
 - A file that is missing or broken, or an entry at fault, makes the check `refused`, which is no verdict: `hybrid` runs it on this machine and `cloud` ends the gate, each with a reason that begins with `cloud-accounts.json:`.
 - A change or a loss of the file keeps the green records and commits: it says where a check runs, not what it checks.
@@ -192,18 +192,23 @@ Make the file yourself, or tell the Lead in the chat to make it; no step and no 
 
 ### The names of the account
 
-With the short form no answer and no log of a run holds one of these names, whole or cut, the output of the container in the log included. With the complete section, whose names are in git, the texts stay as they are.
+With the short form every answer and log of a run, the output of the container included, is written with the names of the account hidden. With the complete section, whose names are in git, the texts stay as they are. The table stands in the order the names are hidden:
 
 | In the text | Shown as |
 | --- | --- |
 | the ARN of the execution role | `<executionRole>` |
-| the name of an IAM user or role in an ARN of the account | `<hidden>` |
-| the bucket, a subnet, the security group | `<bucket>`, `<subnet>`, `<securityGroup>` |
-| the number of the account | `<account>` |
-| the cluster after `cluster/`, `task/` or the word `cluster` | `<cluster>` |
+| in an `iam` or `sts` ARN of any account, its number and the name after `user/`, `role/`, `assumed-role/`, `policy/`, `mfa/` or another kind | `<account>`, `<hidden>` |
+| the cluster after `cluster`, `clusters`, `clusterName`, `task/`, `service/` or `container-instance/` | `<cluster>` |
 | the profile after the word `profile` | `<profile>` |
+| the bucket | `<bucket>` |
+| a subnet, the security group | `<subnet>`, `<securityGroup>` |
+| the number of the account | `<account>` |
 
-The profile and the cluster are ordinary words, so they are hidden only there. The region, `vcpuAtOnce` and the name of the entry are shown.
+- Hidden everywhere, whole or cut: the number of the account, the bucket, the subnets and the security group, and the execution role and every other IAM name wherever its ARN stands.
+- Hidden only where a text names them as such, in the places of the table: the cluster and the profile, which are ordinary words, so hiding them everywhere would change most lines of a log. Anywhere else they stay readable, and so does an IAM name with no ARN before it.
+- Shown: the region, `vcpuAtOnce` and the name of the entry. The last line of a log, `=> <check> ...`, holds the name of the check as the configuration has it, which is in git, and only its reason is hidden, so `ready` finds a check whose name holds the profile.
+
+So read a log before you copy it, or a part of it, anywhere public.
 
 To stop a task `taskLeft` names: `aws ecs stop-task --cluster <cluster> --task <task id> --profile <profile> --region <region>` with the values of the entry. Its whole ARN stands in `cloudTask` or `left` of its place in `resources.mjs list --json` until the task's limit has passed. The output of `list` names the account, so it is not copied into a pull request, an issue or a comment.
 
