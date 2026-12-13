@@ -6,7 +6,8 @@ import { handOverOrRetry } from '../parallel/tasks.mjs';
 import { relatedDecisions } from '../run/decisions/related.mjs';
 import { logEvent } from '../run/events.mjs';
 import { currentJournal, eventsPathOf } from '../run/journal.mjs';
-import { markPosted, wasPosted } from '../service/state.mjs';
+import { keep, markPosted, proveWritable, wasPosted } from '../service/state.mjs';
+import { retryBeforePost } from './before-post.mjs';
 import { splitFlags } from './flags.mjs';
 import { questionPlan } from './question.mjs';
 
@@ -22,8 +23,8 @@ export function askedQuestion(root, issue) {
   return asked.at(-1)?.question ?? null;
 }
 
-export async function askStep(context, args) {
-  const { root, service } = context;
+async function ask(context, args) {
+  const { root, service, stateDir, stateLock } = context;
   const split = splitFlags(args);
   if (split.error) return { ok: false, reason: split.error };
   const [number, question, ...options] = split.words;
@@ -33,18 +34,22 @@ export async function askStep(context, args) {
   if (decisions.length > 0 && !split.flags.decisionsRead) return { ok: false, decisions, reason: REPEAT };
   commentOnce(root, number, question, questionMark(question));
   const posted = `question ${number} ${questionMark(question)}`;
-  if (!wasPosted(context.stateDir, posted)) {
+  let marked = {};
+  if (!wasPosted(stateDir, posted, stateLock)) {
     const { url, title } = issueView(root, number);
+    proveWritable(stateDir, stateLock);
     try {
       await service.postQuestion({ issue: Number(number), title: plan.ruTitle ?? title, question: plan.question, options: plan.options, url });
     } catch (error) {
       return { ok: false, retry: true, reason: `The question is on the issue, but the service did not take it: ${error.message}. Call ask again once it answers; the comment is not repeated.` };
     }
-    markPosted(context.stateDir, posted);
+    marked = keep(() => markPosted(stateDir, posted, {}, stateLock));
   }
-  const refusal = await handOverOrRetry(context, number, 'ask', posted);
+  const { refusal, ...kept } = await handOverOrRetry(context, number, 'ask', posted, marked);
   if (refusal) return refusal;
   const oneLine = question.replace(/\s+/g, ' ').trim().slice(0, QUESTION_LENGTH);
   logEvent(root, 'ask', { issue: Number(number), question: oneLine, ...(decisions.length > 0 ? { decisions } : {}), ...sessionData() });
-  return { ok: true };
+  return { ok: true, ...kept };
 }
+
+export const askStep = (context, args) => retryBeforePost('ask', () => ask(context, args));

@@ -1,6 +1,6 @@
 // A task's status: the board is its source, and the task's roadmap row in the service carries a copy.
 
-import { clearPosted, setHandedOverFrom } from '../service/state.mjs';
+import { clearPosted, keep, setHandedOverFrom } from '../service/state.mjs';
 import { issueView } from './issues.mjs';
 import { NO_AGENT, roleOfBranch, trySetAgent } from './agent.mjs';
 import { STATUS, readCard, trySetStatus } from './project.mjs';
@@ -51,20 +51,34 @@ function boardStep(root, number) {
   return card ? stepOf(card.status) : null;
 }
 
-/** Moves the task to the owner, remembering the column it left. */
+/** Moves the task to the owner, remembering the column it left, with `stateNotKept` when that column could not be kept. */
 export async function handOver(context, number) {
   const from = boardStep(context.root, number);
-  if (from !== 'owner') setHandedOverFrom(context.stateDir, number, from, context.stateLock);
-  return moveTask(context, number, 'owner');
+  const kept = from === 'owner' ? {} : keep(() => setHandedOverFrom(context.stateDir, number, from, context.stateLock));
+  return { ...(await moveTask(context, number, 'owner')), ...kept };
 }
 
-export async function handOverOrRetry(context, number, again, posted) {
-  const moved = await handOver(context, number);
-  if (moved.board) {
-    clearPosted(context.stateDir, posted, context.stateLock);
-    return null;
+function notMovedAfterLostMark(number, again, { posted, stateNotKept, why }) {
+  const [kind] = posted.split(' ');
+  return { ok: false, stateNotKept, reason: `The owner already has the ${kind} in the bot, but the card of issue ${number} did not move to ${STATUS.owner}${why ? ` (${why})` : ''}. Do not call ${again} again: its mark was not kept, so the owner would get the ${kind} twice.` };
+}
+
+/** Hands the task over after the post `posted`, whose mark was lost when `stateNotKept` says why: `{refusal}` when the card did not move, to retry only while the mark is kept, else the `stateNotKept` of any mark. */
+export async function handOverOrRetry(context, number, again, posted, { stateNotKept } = {}) {
+  let moved;
+  try {
+    moved = await handOver(context, number);
+  } catch (error) {
+    if (!stateNotKept) throw error;
+    return { refusal: notMovedAfterLostMark(number, again, { posted, stateNotKept, why: error.message.replace(/\s+/g, ' ').slice(0, 300) }) };
   }
-  return { ok: false, retry: true, reason: `The card of issue ${number} did not move to ${STATUS.owner}, and the owner has been told already. Call ${again} again; nothing is posted twice.` };
+  if (moved.board) {
+    const cleared = keep(() => clearPosted(context.stateDir, posted, context.stateLock));
+    const reason = stateNotKept ?? moved.stateNotKept ?? cleared.stateNotKept;
+    return reason ? { stateNotKept: reason } : {};
+  }
+  if (stateNotKept) return { refusal: notMovedAfterLostMark(number, again, { posted, stateNotKept }) };
+  return { refusal: { ok: false, retry: true, reason: `The card of issue ${number} did not move to ${STATUS.owner}, and the owner has been told already. Call ${again} again; nothing is posted twice.` } };
 }
 
 export async function finishTask({ root, service }, number) {
