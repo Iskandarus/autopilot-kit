@@ -20,6 +20,18 @@ test('a broken state file that cannot be set aside while the lock is held is tol
   lock.release();
 });
 
+test('the reason names the path of the state file once, so a deep folder does not push its end out of a short report', () => {
+  const state = stateFolder();
+  const lock = heldLock(state);
+  lock.hold();
+
+  const { stateNotKept } = keep(() => updateState(state.stateDir, () => {}, lock.clock));
+
+  assert.equal(stateNotKept.split(state.stateDir).length - 1, 1);
+  assert.match(stateNotKept, LOCK_HELD);
+  lock.release();
+});
+
 test('an error that is none of the state file passes through a read and a write', () => {
   const state = stateFolder();
   const fail = () => { throw new TypeError('no'); };

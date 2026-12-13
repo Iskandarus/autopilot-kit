@@ -2,7 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { dropLock, takeLock } from '../../resources/store.mjs';
 
 const STATE_FILE = 'service.json';
@@ -18,10 +18,10 @@ class BrokenState extends Error {
   }
 }
 
-/** The state file or its lock could not be used: the message names the file, and `code` is the one the system gave. */
+/** The state file or its lock could not be used: the message names the file with its path once, and `code` is the one the system gave. */
 export class StateFileError extends Error {
   constructor(file, cause) {
-    super(`the state file ${file} could not be used: ${cause.message}`, { cause });
+    super(`the state file ${file} could not be used: ${cause.message.replaceAll(file, basename(file))}`, { cause });
     this.code = cause.code;
   }
 }
