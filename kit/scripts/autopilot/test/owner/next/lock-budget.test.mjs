@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { dropLock, resourcesDir, takeLock } from '../../../resources/store.mjs';
 import { openState } from '../../../service/state.mjs';
-import { steps } from '../../../skill.mjs';
+import { steps, withStop } from '../../../skill.mjs';
 import { LOCK_HELD, heldLock } from '../../service/state/held-lock.mjs';
+import { failure, replaceFs } from '../../service/state/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
@@ -39,7 +40,7 @@ afterEach(() => service.close());
 
 const waited = () => lock.clock.now() - started;
 const idsOf = (list) => list.map(({ id }) => id);
-const answerAll = () => ISSUES.map((issue) => service.addEvent('answer', { issue, data: { kind: 'option', option: 0, text: `Name ${issue}` } }));
+const answerAll = (issues = ISSUES) => issues.map((issue) => service.addEvent('answer', { issue, data: { kind: 'option', option: 0, text: `Name ${issue}` } }));
 const ackedIds = () => service.state.requests.flatMap((request) => request.match(/^POST \/api\/events\/(\d+)\/ack$/)?.[1] ?? []).map(Number);
 
 test('TC-next-keeps-events-03 seven answers under a held lock are answered within half of a step, and the next next takes them all once', async () => {
@@ -66,6 +67,46 @@ test('TC-next-keeps-events-03 seven answers under a held lock are answered withi
   assert.equal('notReached' in result, false);
   assert.deepEqual(ackedIds(), idsOf(events));
   assert.equal(github.comments.length, ISSUES.length);
+});
+
+test('TC-next-keeps-events-04 a stop sent after answers that wait for a held lock is carried out, and the answers are offered again', async () => {
+  const answered = ISSUES.slice(0, 3);
+  const answers = answerAll(answered);
+  const stop = service.addEvent('stop', { data: { mode: 'now' } });
+  lock.hold();
+
+  const result = withStop(context, await steps.next(context));
+
+  assert.equal(result.stop, 'now');
+  assert.deepEqual(['todo', 'reopened', 'backlog'].filter((list) => list in result), []);
+  assert.deepEqual(idsOf(result.failed), idsOf(answers));
+  assert.equal('notReached' in result, false);
+  assert.deepEqual(ackedIds(), [stop.id]);
+  assert.ok(openState(context.stateDir).data.lastSeen < answers[0].id);
+
+  lock.release();
+  const again = await steps.next(context);
+
+  assert.deepEqual(again.answered.map(({ issue }) => issue), answered);
+  assert.deepEqual(ackedIds(), [stop.id, ...idsOf(answers)]);
+});
+
+test('a stop behind events not reached that cannot be carried out is in failed and stays with the service', async (t) => {
+  const events = answerAll();
+  const stop = service.addEvent('stop', { data: { mode: 'now' } });
+  replaceFs(t, 'writeFileSync', (original) => (path, ...rest) => {
+    if (String(path).endsWith('STOP_NOW')) throw failure('EACCES');
+    return original(path, ...rest);
+  });
+  lock.hold();
+
+  const result = withStop(context, await steps.next(context));
+
+  assert.equal('stop' in result, false);
+  assert.deepEqual(idsOf(result.failed), [1, 2, 3, stop.id]);
+  assert.match(result.failed.at(-1).reason, /^EACCES/);
+  assert.deepEqual(idsOf(result.notReached), idsOf(events.slice(3)));
+  assert.deepEqual(ackedIds(), []);
 });
 
 test('a lock let go late in the budget keeps the answer it let through, and the last event seen stays before the ones not reached', async () => {
