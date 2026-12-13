@@ -4,6 +4,7 @@ import { isAnywhere, parsePattern } from './patterns.mjs';
 
 export const CONFIG_FILE = 'autopilot.config.json';
 
+/** A refusal of a configuration; one of a field holds its name in `field` and what is wrong with it in `problem`. */
 export class ConfigError extends Error {}
 
 export class ConfigMissing extends ConfigError {}
@@ -11,7 +12,7 @@ export class ConfigMissing extends ConfigError {}
 const SECRET_KEY = /token|secret|password|key$/i;
 
 export const refuse = (field, problem) => {
-  throw new ConfigError(`${CONFIG_FILE}: ${field} ${problem}.`);
+  throw Object.assign(new ConfigError(`${CONFIG_FILE}: ${field} ${problem}.`), { field, problem });
 };
 
 export function object(value, field, keys) {

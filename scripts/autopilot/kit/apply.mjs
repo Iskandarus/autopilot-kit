@@ -26,7 +26,15 @@ function removeFolder(fs, folder) {
   }
 }
 
-function writeOne(fs, root, { path, bytes, executable }, backup, undo) {
+function refuseChanged(fs, target, { path, planned }) {
+  if (planned === undefined) return;
+  const bytes = fs.existsSync(target) ? fs.readFileSync(target) : null;
+  const same = bytes === null || planned === null ? bytes === planned : bytes.equals(planned);
+  if (!same) throw new Error(`${path} changed while the kit ran: run the command again`);
+}
+
+/** Writes one file of the plan; an item with `planned`, the bytes the plan read or null for no file, is written only while the disk still holds them. */
+function writeOne(fs, root, { path, bytes, executable, planned }, backup, undo) {
   const target = join(root, path);
   const folders = missingFolders(fs, dirname(target));
   for (const folder of folders.toReversed()) undo.push({ name: `remove the folder ${relative(root, folder).split(sep).join('/')}`, run: () => removeFolder(fs, folder) });
@@ -36,6 +44,7 @@ function writeOne(fs, root, { path, bytes, executable }, backup, undo) {
   const staged = `${target}.kit-${process.pid}.tmp`;
   try {
     fs.writeFileSync(staged, bytes, { mode: executable ? 0o755 : 0o644 });
+    refuseChanged(fs, target, { path, planned });
     fs.renameSync(staged, target);
   } catch (error) {
     fs.rmSync(staged, { force: true });

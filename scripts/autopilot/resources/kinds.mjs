@@ -1,5 +1,7 @@
 // The kinds of a place on a shared resource: exclusive, shared, short (beside a heavy one for a few minutes) and alone (exclusive with no short one beside it).
 
+import { isCloud } from './cloud/rules.mjs';
+
 const MINUTE = 60 * 1000;
 
 export const SHAREABLE = ['cpu'];
@@ -7,8 +9,8 @@ export const SHORT_MINUTES = 3;
 export const SHORT_MS = SHORT_MINUTES * MINUTE;
 const SHORT_STALE_MS = SHORT_MS + MINUTE;
 
-/** Whether a place on `resource` is exclusive whatever it asked: every resource but the processor is. */
-export const exclusiveOn = (resource, asked) => !SHAREABLE.includes(resource) || asked !== false;
+/** Whether a place on `resource` is exclusive whatever it asked: every resource but the processor and a cloud is. */
+export const exclusiveOn = (resource, asked) => !isCloud(resource) && (!SHAREABLE.includes(resource) || asked !== false);
 
 export const isExclusive = (entry) => exclusiveOn(entry.resource, entry.exclusive === true);
 
