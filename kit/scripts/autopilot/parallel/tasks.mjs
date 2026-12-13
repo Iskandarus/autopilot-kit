@@ -63,7 +63,12 @@ function notMovedAfterLostMark(number, again, { posted, stateNotKept, why }) {
   return { ok: false, stateNotKept, reason: `The owner already has the ${kind} in the bot, but the card of issue ${number} did not move to ${STATUS.owner}${why ? ` (${why})` : ''}. Do not call ${again} again: its mark was not kept, so the owner would get the ${kind} twice.` };
 }
 
-/** Hands the task over after the post `posted`, whose mark was lost when `stateNotKept` says why: `{refusal}` when the card did not move, to retry only while the mark is kept, else the `stateNotKept` of any mark. */
+function notCleared(number, again, { posted, stateNotKept }) {
+  const [kind] = posted.split(' ');
+  return { ok: false, retry: true, stateNotKept, reason: `The owner has the ${kind} and the card of issue ${number} is in ${STATUS.owner}, but the mark of the ${kind} could not be cleared. Call ${again} again; nothing is posted twice.` };
+}
+
+/** Hands the task over after the post `posted`, whose mark was lost when `stateNotKept` says why: `{refusal}` when the card did not move or the kept mark was not cleared, to retry only while that mark is kept, else the `stateNotKept` of any mark. */
 export async function handOverOrRetry(context, number, again, posted, { stateNotKept } = {}) {
   let moved;
   try {
@@ -74,7 +79,8 @@ export async function handOverOrRetry(context, number, again, posted, { stateNot
   }
   if (moved.board) {
     const cleared = keep(() => clearPosted(context.stateDir, posted, context.stateLock));
-    const reason = stateNotKept ?? moved.stateNotKept ?? cleared.stateNotKept;
+    if (!stateNotKept && cleared.stateNotKept) return { refusal: notCleared(number, again, { posted, stateNotKept: cleared.stateNotKept }) };
+    const reason = stateNotKept ?? moved.stateNotKept;
     return reason ? { stateNotKept: reason } : {};
   }
   if (stateNotKept) return { refusal: notMovedAfterLostMark(number, again, { posted, stateNotKept }) };

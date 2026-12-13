@@ -71,6 +71,7 @@ async function answer(context, event, report) {
 }
 
 async function skip(context, event, report) {
+  if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   report.skipped.push({ issue: event.issue, pr: event.pr });
 }
 

@@ -1,6 +1,8 @@
 import { mainFolder, worktreeFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
+import { openState } from '../../service/state.mjs';
+import { replaceRunner } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { LOCK_HELD, busyState, heldLock } from '../service/state/held-lock.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -47,6 +49,20 @@ function lockAfter(post) {
   };
 }
 
+/** Lets another process take the lock when the card moves, so the mark of the post is kept and only its clearing fails. */
+function lockAtMove() {
+  let held = false;
+  const inner = replaceRunner((command, args, options) => {
+    if (!held && command === 'gh' && args[1] === 'item-edit') {
+      held = true;
+      lock.hold();
+    }
+    return inner(command, args, options);
+  });
+}
+
+const marks = () => openState(context.stateDir).data.posted;
+
 for (const { step, args, post, kind, posts, readsBeforeMove } of OWN_STEPS) {
   test(`TC-mark-not-kept-01 ${step} posts no ${kind} while the lock of the state is held, and exactly one once it is free`, async () => {
     lock.hold();
@@ -76,6 +92,34 @@ for (const { step, args, post, kind, posts, readsBeforeMove } of OWN_STEPS) {
     assert.equal(posts().length, 1);
     assert.equal(logged().filter(({ event }) => event === step).length, 1);
   });
+
+  for (const { name, between, column } of [
+    { name: 'at once', between: async () => {}, column: 'Waiting for owner' },
+    { name: 'after status todo by hand', between: () => steps.status(context, [String(ISSUE), 'todo']), column: 'Todo' },
+  ]) {
+    test(`${step} whose mark stays only because it could not be cleared asks for a repeat, which ${name} posts no second ${kind}`, async () => {
+      lockAtMove();
+
+      const result = await steps[step](context, args);
+
+      assert.equal(result.ok, false);
+      assert.equal(result.retry, true);
+      assert.match(result.stateNotKept, LOCK_HELD);
+      assert.match(result.reason, new RegExp(`The owner has the ${kind} .*Call ${step} again; nothing is posted twice`));
+      assert.equal(github.board.get(ISSUE), 'Waiting for owner');
+      assert.equal(Object.keys(marks()).length, 1);
+
+      lock.release();
+      await between();
+      assert.equal(github.board.get(ISSUE), column);
+
+      assert.deepEqual(await steps[step](context, args), { ok: true });
+      assert.equal(posts().length, 1);
+      assert.equal(github.board.get(ISSUE), 'Waiting for owner');
+      assert.deepEqual(marks(), {});
+      assert.equal(logged().filter(({ event }) => event === step).length, 1);
+    });
+  }
 
   for (const { name, refuse, says } of [
     { name: 'is refused', refuse: () => { github.writesRefused = true; }, says: /did not move to Waiting for owner\. / },
@@ -109,3 +153,19 @@ for (const { step, args, post, kind, posts, readsBeforeMove } of OWN_STEPS) {
     assert.deepEqual(posts(), []);
   });
 }
+
+test('a ready on the same head posts a new card once the owner skipped the one whose mark could not be cleared', async () => {
+  const ready = () => steps.ready(context, [String(ISSUE), String(PR), 'Adds pause.']);
+  lockAtMove();
+  await ready();
+  lock.release();
+  service.addEvent('skip', { issue: ISSUE, pr: PR });
+
+  const { skipped, failed } = await steps.next(context);
+
+  assert.deepEqual(skipped, [{ issue: ISSUE, pr: PR }]);
+  assert.deepEqual(failed, []);
+  assert.deepEqual(marks(), {});
+  assert.deepEqual(await ready(), { ok: true });
+  assert.equal(service.state.cards.length, 2);
+});

@@ -122,6 +122,7 @@ The steps keep what they must remember in `.autopilot/service.json`, written und
 | Step | What is missing | What you do |
 | --- | --- | --- |
 | `ready`, `ask` with `ok: true` | The mark of the post, of the column the card left or of the passed gate; the owner has the card or the question and the board is right | Go on, and do not call the step again: the owner would get a second one |
+| `ready`, `ask` with `ok: false` and `retry: true` | When the reason says the owner has the card or the question: only the clearing of the mark of the post, and the board is right. Otherwise the mark of the passed checks, and nothing was posted | Call the step again with the same words, also when the card was moved by hand since, but not once `next` has brought the owner's press. While the mark is there the repeat posts nothing: it moves the card, clears the mark and answers `ok: true` |
 | `ready`, `ask` with `ok: false` and no `retry` | The mark of the post, and the card did not move to Waiting for owner | Do not call the step again and start nothing on the task; the owner's press or answer comes with `next` from any column |
 | `ready --solo` | The passed gate | Go on; `start` asks for a baseline after the merge |
 | `next` | The last event seen, or the warning of low limits, which was then not sent | Act on the whole answer, whose events are acknowledged and do not come again; the next `next` writes both |
