@@ -43,7 +43,7 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 
 - `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, AWS refused a call, its task was still `PENDING` at the limit, the container could not run it and said so, the step was stopped, or its waiting place was given up), is no verdict, and carries `reason`, the last line of the error, at most 300 characters.
 - `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is the provider the last task ran on, `null` when none started; `seconds` covers the whole step but the wait for its place.
-- `taskLeft` appears only when a `stop-task` failed: it names the task ARN that may still run, to be stopped by hand.
+- `taskLeft` appears only when a `stop-task` failed: it names the task ARN that may still run, to be stopped by hand (how, when the names of the account are hidden in it, is under The names of the account below).
 - `taskMayHaveStarted: true` and `startedBy` (the `--started-by` value) appear only on a `refused` line, when a `run-task` answer was lost twice, or lost once and then answered with a service error or no capacity, on either provider: a task may run in the cloud, and it ends itself at its limit.
 - `stopped: true` appears only on a `refused` line a signal ended; a signal after the check's verdict, while its log is read or the upload removed, leaves that verdict as it is, except in a wait before the log is read again after a stop with 120, 121, 122 or 125, where no verdict is known yet and the line is refused.
 - `waiting: true` appears only on a `refused` line of a run that ended while it waited for its place in the cloud, so no task was started: by a signal, with `stopped: true` beside it, or because its place was given up (`resources.mjs leave` or `release`), with a reason that names the place.
@@ -83,7 +83,7 @@ In the modes `cloud` and `hybrid`, `baseline`, `checks N` and `ready` send their
 What the step gives the container:
 
 - The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments.
-- The image is the configured `image`, a full ECR URI with a tag or a digest.
+- The image is the configured `image`, a full ECR URI with a tag or a digest, or with `remote.account` that repository in the registry of the account.
 - `AUTOPILOT_ARCHIVE_URL` is a presigned GET of the `tar.gz` of the commit. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit.
 - Ephemeral storage is the Fargate default.
 
@@ -134,7 +134,7 @@ A changed image gets a new tag and the `image` field names it, so each run says 
 
 ## The configuration
 
-The modes and the mark `local` stand in `checks` (see the three modes above). The optional `remote` section of `autopilot.config.json`, refused by the configuration check when a field other than `vcpuAtOnce` is missing, or one is not of its form or not a field:
+The modes and the mark `local` stand in `checks` (see the three modes above). The optional `remote` section of `autopilot.config.json` has two forms, and the field `account` tells them apart: with it the section is the short form, without it the complete one. The complete section names the account itself and is refused by the configuration check when a field other than `vcpuAtOnce` is missing, or one is not of its form or not a field:
 
 ```json
 "remote": {
@@ -155,6 +155,57 @@ The modes and the mark `local` stand in `checks` (see the three modes above). Th
 `cpu` is in ECS units (256, 512, 1024, 2048, 4096, 8192 or 16384) and `memory` in MiB, one of the sizes Fargate offers with that cpu. `executionRole` and `image` hold the account id, which is no secret and names the cloud in the queue of the machine. No field holds a key: the access key lives only in the AWS CLI profile, which the kit names and never reads.
 
 `vcpuAtOnce` is optional: how many vCPU the cloud takes at once for the runs of this machine, at least those of one run (`cpu` / 1024). A run past that waits in order for its place instead of being refused by the cloud; without the field no run waits. Set the number that worked, not the quota: 24, for example, on an account with a quota of 32. Projects on one account each set their own, and the strictest among the runs that stand together holds. Runs another computer starts on the account are not counted.
+
+### The short form
+
+A public repository takes the short form; the complete section is for a private one, because a name that was committed once stays in the history. The project keeps only what it decides:
+
+```json
+"remote": { "account": "main", "image": "autopilot/example:1", "cpu": 4096, "memory": 8192 }
+```
+
+The names of the account stand in `cloud-accounts.json`, one file of the machine beside `resources-in-use.json` (in `~/.claude/`, or in the folder `AUTOPILOT_RESOURCES_DIR` names), and every project of the machine names its entry in `remote.account`:
+
+```json
+{
+  "main": {
+    "profile": "autopilot",
+    "region": "us-east-1",
+    "cluster": "autopilot-checks",
+    "bucket": "autopilot-checks-123456789012",
+    "subnets": ["subnet-0a1b2c3d4e5f60718"],
+    "securityGroup": "sg-0123456789abcdef0",
+    "executionRole": "arn:aws:iam::123456789012:role/autopilot-check-execution",
+    "vcpuAtOnce": 24
+  }
+}
+```
+
+Make the file yourself, or tell the Lead in the chat to make it; no step and no install writes it. Call the entry a plain word such as `main`, never the number of the account: the name is in git. To check the file, run one short check by its name: a fault of the file is answered at once, with the field and no value.
+
+- The fields of an entry have the forms of the complete section, and every one but `vcpuAtOnce` is needed. The configuration check refuses each of them beside `remote.account`; `vcpuAtOnce` is a limit of the account, so it stands in the entry only.
+- `image` is a repository and a tag or a digest with no registry, and one with a registry is refused. The kit builds the registry from the account of `executionRole` and the region. A repository in another account or region takes the complete section.
+- Only a run of a check in the cloud reads the file, each run anew, before it takes a place and before any call of AWS. The configuration check and every other step work without it.
+- A file that is missing or broken, or an entry at fault, makes the check `refused`, which is no verdict: `hybrid` runs it on this machine and `cloud` ends the gate, each with a reason that begins with `cloud-accounts.json:`.
+- A change or a loss of the file keeps the green records and commits: it says where a check runs, not what it checks.
+- A kit that does not know the short form refuses the whole configuration and runs no step, so install the kit that knows it first and change the section in a later pull request, and put the complete section back before a return to the older kit.
+
+### The names of the account
+
+With the short form no answer and no log of a run holds one of these names, whole or cut, the output of the container in the log included. With the complete section, whose names are in git, the texts stay as they are.
+
+| In the text | Shown as |
+| --- | --- |
+| the ARN of the execution role | `<executionRole>` |
+| the name of an IAM user or role in an ARN of the account | `<hidden>` |
+| the bucket, a subnet, the security group | `<bucket>`, `<subnet>`, `<securityGroup>` |
+| the number of the account | `<account>` |
+| the cluster after `cluster/`, `task/` or the word `cluster` | `<cluster>` |
+| the profile after the word `profile` | `<profile>` |
+
+The profile and the cluster are ordinary words, so they are hidden only there. The region, `vcpuAtOnce` and the name of the entry are shown.
+
+To stop a task `taskLeft` names: `aws ecs stop-task --cluster <cluster> --task <task id> --profile <profile> --region <region>` with the values of the entry. Its whole ARN stands in `cloudTask` or `left` of its place in `resources.mjs list --json` until the task's limit has passed. The output of `list` names the account, so it is not copied into a pull request, an issue or a comment.
 
 ## What the owner sets up
 

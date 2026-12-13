@@ -274,4 +274,4 @@ A `recover` session reads the journal and the `recover` output first and gives e
 - Edit or switch branches in the main folder.
 - Start an agent that is not a role of `.claude/agents/` or `Explore`: no `general-purpose`, no Agent call without a type.
 - Wait for an answer in this chat, or poll: no `wait` in the foreground, no `sleep` loop, no repeated status checks. Waiting is a background `wait` and the end of the turn.
-- Print a secret, `AUTOPILOT_API_TOKEN` or the contents of a file of `secretFiles`.
+- Print a secret, `AUTOPILOT_API_TOKEN`, the contents of a file of `secretFiles` or those of `cloud-accounts.json` (see [references/remote-checks.md](references/remote-checks.md)).
