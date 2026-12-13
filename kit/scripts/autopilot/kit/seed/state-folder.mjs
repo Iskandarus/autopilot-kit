@@ -37,6 +37,6 @@ export function ignoreStateFolder(root, plan, problems) {
   }
   const bytes = disk.bytes ?? Buffer.alloc(0);
   if (isIgnored(root, bytes)) return;
-  plan.writes.push({ path: IGNORE_FILE, bytes: withLine(bytes), executable: false });
+  plan.writes.push({ path: IGNORE_FILE, bytes: withLine(bytes), executable: false, planned: disk.bytes ?? null });
   plan.notes.push(`ignored ${STATE_FOLDER} in ${IGNORE_FILE}`, ...trackedNotes(root));
 }

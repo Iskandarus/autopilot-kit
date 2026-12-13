@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { applyPlan } from '../../../kit/apply.mjs';
+import { failureLines } from '../../../kit/kit.mjs';
 import { planInstall } from '../../../kit/plan.mjs';
 import { readTag } from '../../../kit/source.mjs';
 import { writeFiles } from '../../config/support.mjs';
@@ -170,6 +171,11 @@ test('TC-ignore-state-folder-05 install refuses a .gitignore that is a folder an
   assert.equal(existsSync(join(root, LOCK_FILE)), false);
 });
 
+function plannedInstall(root) {
+  const fetched = readTag(source.url, 'v1', mkdtempSync(join(TEMP, 'kit-fetched-')));
+  return planInstall(root, { source: source.url, tag: 'v1', fetched });
+}
+
 function diskFullAtLock(root) {
   const seen = {};
   const fs = {
@@ -194,14 +200,39 @@ for (const { name, files, written } of beforeTheFailure) {
   test(`TC-ignore-state-folder-05 a change that fails with ENOSPC at the lock puts .gitignore back: ${name}`, () => {
     const root = sampleProject(files);
     const before = snapshot(root);
-    const fetched = readTag(source.url, 'v1', mkdtempSync(join(TEMP, 'kit-fetched-')));
-    const plan = planInstall(root, { source: source.url, tag: 'v1', fetched });
+    const plan = plannedInstall(root);
     const { fs, seen } = diskFullAtLock(root);
 
     assert.throws(() => applyPlan(root, plan, mkdtempSync(join(TEMP, 'kit-backups-')), fs), { code: 'ENOSPC' });
 
     assert.equal(seen.ignoreFile, written);
     assert.deepEqual(snapshot(root), before);
+  });
+}
+
+const changedMeanwhile = [
+  { name: 'edited', files: { '.gitignore': 'build/\n' }, change: (file) => writeFileSync(file, 'build/\n*.so\n') },
+  { name: 'created', files: {}, change: (file) => writeFileSync(file, '*.so\n') },
+  { name: 'created empty', files: {}, change: (file) => writeFileSync(file, '') },
+  { name: 'removed', files: { '.gitignore': 'build/\n' }, change: (file) => rmSync(file) },
+];
+
+for (const { name, files, change } of changedMeanwhile) {
+  test(`a .gitignore ${name} between the plan and the write stays as it is, and the run fails and changes nothing`, () => {
+    const root = sampleProject(files);
+    const plan = plannedInstall(root);
+    change(join(root, '.gitignore'));
+    const before = snapshot(root);
+    let failure;
+
+    try {
+      applyPlan(root, plan, mkdtempSync(join(TEMP, 'kit-backups-')));
+    } catch (error) {
+      failure = error;
+    }
+
+    assert.deepEqual(snapshot(root), before);
+    assert.deepEqual(failureLines('install', failure), ['kit: install failed and changed nothing: .gitignore changed while the kit ran: run the command again']);
   });
 }
 
