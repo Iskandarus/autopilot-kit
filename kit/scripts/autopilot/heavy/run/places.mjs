@@ -1,4 +1,4 @@
-// A place in the machine's cpu queue for a gate's local run: whether a parent process holds one already, and one taken, kept alive by a heartbeat and given back.
+// A place in the machine's cpu queue for a gate's local run: whether a parent process holds one already, and one taken, kept alive by a heartbeat and given back, at once after a run made in it.
 
 import { HEARTBEAT_MS, PLACE_VARIABLE, keepAlive } from '../../resources/run.mjs';
 
@@ -24,4 +24,17 @@ export async function takePlace(queue, place, { signal } = {}) {
       } catch {}
     },
   };
+}
+
+/** Runs `run` in the `place` taken for it, or with null in the one a parent holds, and gives it back the moment the run ends: `done`, `failed`, or `stopped` when `signal` ended it. */
+export async function runWithin(place, run, signal) {
+  let outcome = 'failed';
+  try {
+    const ran = await run();
+    if (!ran.failed) outcome = 'done';
+    else if (signal?.aborted) outcome = 'stopped';
+    return ran;
+  } finally {
+    await place?.end(outcome);
+  }
 }

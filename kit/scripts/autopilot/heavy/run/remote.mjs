@@ -1,8 +1,8 @@
-// The choice between a remote and a local run of the heavy checks of a gate: each heavy check goes to the remote runner while it gives a verdict, and the first that gives none, and every one after it, runs locally.
+// The one choice between a remote and a local run of the heavy checks of a gate, by `checks.runOn`: `local` runs them all here, `cloud` all remotely and ends at the first with no verdict, and `hybrid` keeps those marked `local` here and sends the others out until one gives no verdict, which runs here with every one after it.
 
 import { appendFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
-import { config } from '../../config/active.mjs';
+import { runOn } from '../../config/active.mjs';
 import { runRemote, watchSignals } from '../../checks/remote/remote.mjs';
 import { commandLine } from '../../checks/run.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
@@ -12,14 +12,14 @@ const VERDICTS = ['pass', 'fail', 'timedOut'];
 
 const forRunner = ({ name, command, args, cwd, timeoutMs }, root) => ({ name, run: [command, ...args], folder: relative(root, cwd).split(sep).join('/'), limitMs: timeoutMs });
 
-/** The choice of a gate that checks the commit `sha` itself: `{ commit }` when the project names a runner, else null. */
-export const commitChoice = (sha) => (config().remote ? { commit: sha } : null);
+/** The choice of a gate that checks the commit `sha` itself: null in the mode `local`, else `{ commit, fallsBack }`, `fallsBack` saying whether a check with no verdict may run here. */
+export const commitChoice = (sha) => (runOn() === 'local' ? null : { commit: sha, fallsBack: runOn() === 'hybrid' });
 
-/** The choice of `ready` for `pull` in `folder`: null without a runner, `{ commit }` for a clean worktree at the pull request's tree, else `{ skipped }`. */
+/** The choice of `ready` for `pull` in `folder`: that of its commit for a clean worktree at the pull request's tree, else with `skipped`, the reason, in place of the commit. */
 export function readyChoice(folder, pull) {
-  if (!config().remote) return null;
-  if (cleanHeadTree(folder, pull) === null) return { skipped: "the worktree is not clean, or its tree is not the pull request head's" };
-  return { commit: git(['rev-parse', 'HEAD'], folder) };
+  if (runOn() === 'local') return null;
+  if (cleanHeadTree(folder, pull) === null) return { skipped: "the worktree is not clean, or its tree is not the pull request head's", fallsBack: runOn() === 'hybrid' };
+  return commitChoice(git(['rev-parse', 'HEAD'], folder));
 }
 
 const leftOf = ({ taskLeft, taskMayHaveStarted, startedBy }) => ({ ...(taskMayHaveStarted ? { taskMayHaveStarted: true, startedBy } : {}), ...(taskLeft ? { taskLeft } : {}) });
@@ -35,15 +35,28 @@ const remoteRun = (check, { result, exitCode, seconds }) => ({
   row: { name: check.name, command: commandLine(check), exitCode, durationMs: seconds * 1000, ...(result === 'timedOut' ? { timedOut: true } : {}), remote: true },
 });
 
+function mayStillRun({ taskLeft, taskMayHaveStarted, startedBy }) {
+  const named = [taskLeft, taskMayHaveStarted ? `--started-by ${startedBy}` : null].filter(Boolean);
+  return named.length > 0 ? ` A task may still run in the cloud: ${named.join(', ')}.` : '';
+}
+
+/** Ends the heavy part on `check`, which the cloud alone was to run and gave no verdict on: noted in `summary` and `log`, and answered as a refusal. */
+function noVerdictOn(check, answer, { summary, log }) {
+  const reason = String(answer.reason);
+  summary.noVerdict = { check, reason, ...leftOf(answer) };
+  appendFileSync(log, `(the remote run of ${check} gave no verdict: ${reason}; checks.runOn is "cloud", so it does not run here)\n\n`);
+  return `The cloud gave no verdict on ${check}: ${reason.replace(/\.$/, '')}. checks.runOn is "cloud", so nothing ran on this machine.${mayStillRun(answer)}`;
+}
+
 const stoppedWhile = (stopped) => ({ failures: [], timedOut: [], runs: [], stopped });
 
-async function runInOrder(checks, { commit, summary, root, log, local, clock, signal, toEnd }) {
+async function runInOrder(checks, { commit, fallsBack, summary, root, log, local, clock, signal, toEnd }) {
   const ended = { failures: [], timedOut: [], runs: [] };
-  let remotely = Boolean(commit);
+  let fellBack = false;
   for (const check of checks) {
     const { name } = check;
     let ran = null;
-    if (remotely) {
+    if (commit && !fellBack && !check.local) {
       const answer = await runRemote({ check: forRunner(check, root), commit }, { root, log, now: clock.now, sleep: clock.sleep, signal });
       const verdict = VERDICTS.includes(answer.result);
       if (verdict) summary.ran.push(name);
@@ -51,14 +64,16 @@ async function runInOrder(checks, { commit, summary, root, log, local, clock, si
       if (signal.aborted) return stoppedWhile(`${name} ran remotely`);
       if (verdict) {
         ran = remoteRun(check, answer);
+      } else if (!fallsBack) {
+        return { refusal: noVerdictOn(name, answer, { summary, log }), runs: ended.runs };
       } else {
         summary.fellBack.push({ check: name, reason: answer.reason, ...leftOf(answer) });
         appendFileSync(log, `(the remote run of ${name} gave no verdict: ${answer.reason}; it runs here)\n\n`);
-        remotely = false;
+        fellBack = true;
       }
     }
     if (!ran) {
-      ran = await local(check, signal);
+      ran = await local(check, signal, { fellBack });
       if (signal?.aborted) return stoppedWhile(ran.refusal ? `${name} waited for a place` : `${name} ran locally`);
       if (ran.refusal) return { ...ran, runs: ended.runs };
     }
@@ -81,16 +96,18 @@ async function lastLook(signal, result) {
 
 /**
  * Runs `checks` one after another into `log`, stopping at the first that fails, or with `toEnd` running them all.
- * With a `choice` that holds a commit each goes through the runner until one gives no verdict (`refused`), which `local(check, signal)` then runs, and every one after it; a signal then ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
- * Answers `{ failures, timedOut, runs, stopped?, remote? }`, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or what `local` answers when it refuses, with the `runs` before it; `remote` is `{ ran, fellBack, left? }`, or `{ skipped }` when the choice is one.
+ * With a `choice` that holds a commit each but those marked `local` goes through the runner until one gives no verdict (`refused`): when the choice `fallsBack`, `local(check, signal, { fellBack })` then runs it and every one after it, else the part ends there with nothing run here; a signal ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
+ * Answers `{ failures, timedOut, runs, stopped?, remote? }`, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or `{ refusal, runs }` when `local` refuses or there is no verdict to fall back from; `remote` is `{ ran, fellBack, left?, noVerdict? }`, or `{ skipped }` when a choice that falls back is one.
  */
 export async function runHeavyChecks(checks, { choice, root, log, local, clock = {}, toEnd = false }) {
-  const commit = choice?.commit;
-  if (!commit) return { ...await runInOrder(checks, { local, toEnd }), ...(choice ? { remote: { skipped: choice.skipped } } : {}) };
+  if (!choice) return runInOrder(checks, { local, toEnd });
+  const { commit, skipped, fallsBack } = choice;
+  if (skipped && fallsBack) return { ...await runInOrder(checks, { local, toEnd }), remote: { skipped } };
   const summary = { ran: [], fellBack: [] };
+  if (skipped) return { refusal: noVerdictOn(checks[0].name, { reason: skipped }, { summary, log }), runs: [], remote: summary };
   const watch = watchSignals(clock.signals);
   try {
-    const result = await runInOrder(checks, { commit, summary, root, log, local, clock, signal: watch.signal, toEnd });
+    const result = await runInOrder(checks, { commit, fallsBack, summary, root, log, local, clock, signal: watch.signal, toEnd });
     return { ...await lastLook(watch.signal, result), remote: summary };
   } finally {
     watch.dispose();
