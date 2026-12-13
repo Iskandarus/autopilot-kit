@@ -18,9 +18,18 @@ public class Windows {
 [Windows]::Visible() | ForEach-Object { $_ }
 `;
 
+const LIST_LIMIT_MS = 120000;
+
+export function countOwnedBy(listing, pid) {
+  const owners = listing.split(/\s+/).filter(Boolean);
+  if (owners.length === 0) throw new Error('the windows of this session cannot be listed: no visible window at all, so a count of 0 would prove nothing');
+  return owners.filter((owner) => Number(owner) === pid).length;
+}
+
 export function visibleWindowCount(pid) {
   const encoded = Buffer.from(LISTING, 'utf16le').toString('base64');
-  const listed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', windowsHide: true });
+  const listed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', windowsHide: true, timeout: LIST_LIMIT_MS });
+  if (listed.error) throw new Error(`listing the windows did not finish within ${LIST_LIMIT_MS} ms: ${listed.error.message}`);
   if (listed.status !== 0) throw new Error(`listing the windows failed: ${listed.stderr}`);
-  return listed.stdout.split(/\s+/).filter((owner) => Number(owner) === pid).length;
+  return countOwnedBy(listed.stdout, pid);
 }
