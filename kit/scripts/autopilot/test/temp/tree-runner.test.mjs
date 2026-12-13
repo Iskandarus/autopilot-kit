@@ -37,7 +37,7 @@ test('the runner keeps the last bytes of a stream past its cap, with a line sayi
 
 test('TC-load-proof-time-bounds-03 a supervisor that fails ends the tree of its check before it exits, and says why in stderr', () => {
   const folder = folderWith({
-    'tree.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit' });\n`,
+    'tree.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', windowsHide: true });\n`,
     'break.mjs': "import { existsSync } from 'node:fs';\nconst wait = setInterval(() => {\n  if (!existsSync('grandchild.pid')) return;\n  clearInterval(wait);\n  throw new Error('supervisor broke');\n}, 50);\n",
   });
   try {
