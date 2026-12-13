@@ -40,7 +40,7 @@ function watchState(dir, onChange) {
   }
 }
 
-const goneMessage = (key) => `the place ${key} is no longer in the queue`;
+export const goneMessage = (key) => `the place ${key} is no longer in the queue`;
 const abortError = (signal) => signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
 const minutesOf = (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_MINUTES);
 

@@ -76,7 +76,7 @@ Every place names its machine: this computer by its host name, or `aws/<account>
 - A cloud place has no `pid`: its process is `runnerPid`. When that process is gone before `cloudTask` is set, the place is dropped at once as `stale`. With `cloudTask` set a task may still run, so the place stays until its `until` has passed, whoever is gone.
 - A run that ends while its task may still run (it could not be stopped, or the answer that started it was lost) keeps its place, marked `left` with the ARN of the task or its `--started-by` value. It goes as `stale` after its `until`; once you have seen the task stopped, give it back with `release --key <key>`.
 - A waiting cloud place given up with `leave` or `release` ends its run before any task starts, as a waiting `cpu` place does: nothing runs on this computer in its stead.
-- A queue that cannot be read never stops a cloud run: it goes on without a place and says so in one line of its log.
+- A queue that cannot be read never stops a cloud run: it goes on without a place and says so in one line of its log. So does a run whose place is gone by the time its task starts, as after a sleep of the computer or a release by hand.
 - A command of an older kit on the same machine reads a cloud place as a place on a resource it does not know: it never counts it as a use of the processor, and keeps its keys.
 - The file holds what the sessions of this computer do. The runs another computer starts on the same account are not in it, so a place here is no promise of the cloud: its own answer is the last word.
 

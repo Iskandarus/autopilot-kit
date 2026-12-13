@@ -64,7 +64,8 @@ async function oneRun(job, open, capacity, clock) {
   if (!presigned.ok) return { outcome: refused(presigned.reason) };
   mask.hide(presigned.text);
   const { remote } = job;
-  job.held?.starting(job.check.limitMs);
+  const unmarked = job.held?.starting(job.check.limitMs);
+  if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
   const startedAt = clock.now();
   const started = await startTask(aws, {
     cluster: remote.cluster, definition: job.definition, capacity, startedBy: job.family,

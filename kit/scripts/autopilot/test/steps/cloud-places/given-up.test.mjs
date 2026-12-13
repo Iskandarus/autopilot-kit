@@ -2,7 +2,7 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { started } from '../../checks/remote/support.mjs';
+import { answered, started } from '../../checks/remote/support.mjs';
 import { CLOUD, cloudPlace } from '../../resources/cloud/support.mjs';
 import { readState, request, untilTrue } from '../../resources/support.mjs';
 import { HOLDER } from '../ready/support.mjs';
@@ -77,3 +77,23 @@ test('checks N in the mode hybrid keeps the verdict before the place that was gi
   assert.deepEqual(world.localRuns(), []);
   assert.deepEqual(placesOn(CLOUD).map((held) => held.key), [other.key]);
 });
+
+for (const { name, during, why, held } of [
+  { name: 'is gone', during: (key) => world.queued.queue.release(key, 'failed'), why: (key) => `the place ${key} is no longer in the queue`, held: 0 },
+  { name: 'cannot be marked', during: () => Object.assign(world.queued.queue, { mark: () => { throw new Error('the lock is held'); } }), why: () => 'the lock is held', held: 1 },
+]) {
+  test(`the task of a run whose place ${name} by the end of the upload starts with one line about it in the log`, async () => {
+    let key = null;
+    world = await cloudWorld({ runOn: 'cloud', cheap: [NODE_TEST] }, { script: { 's3 presign': () => {
+      [{ key }] = placesOn(CLOUD);
+      during(key);
+      return answered('https://example.test/upload');
+    } } });
+
+    const result = await world.checks();
+
+    assert.equal(result.ok, true, result.reason);
+    assert.deepEqual(world.atRun.map(({ places }) => places.length), [held]);
+    assert.deepEqual(world.recordLog().split('\n').filter((line) => line.includes('place')), [`(the run's place in the machine's queue could not be marked: ${why(key)}; its task starts all the same)`]);
+  });
+}
