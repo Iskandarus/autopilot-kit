@@ -1,13 +1,15 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { text } from '../../service/texts.mjs';
-import { markPosted, openState, wasPosted } from '../../service/state.mjs';
+import { markPosted, openState, updateState, wasPosted } from '../../service/state.mjs';
 import { replaceRunner } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
+import { otherWriter, stateClock } from '../service/state/support.mjs';
 
 const SHA = '5e1f00d0000000000000000000000000000000aa';
 const TOOLS = /^(flutter|dart|node)/;
@@ -61,9 +63,7 @@ test('TC-quality-gates-06 baseline passes when every check passes, and records t
 });
 
 test('TC-quality-gates-06 baseline skips a commit already recorded green and runs nothing', async () => {
-  const state = openState(context.stateDir);
-  state.data.baselineGreen = SHA;
-  state.save();
+  updateState(context.stateDir, (data) => Object.assign(data, { baselineGreen: SHA }));
 
   const result = await steps.baseline(context);
 
@@ -72,9 +72,7 @@ test('TC-quality-gates-06 baseline skips a commit already recorded green and run
 });
 
 test('baseline checks a new commit after an older one was green', async () => {
-  const state = openState(context.stateDir);
-  state.data.baselineGreen = 'older';
-  state.save();
+  updateState(context.stateDir, (data) => Object.assign(data, { baselineGreen: 'older' }));
 
   assert.equal((await steps.baseline(context)).result, 'pass');
 });
@@ -93,9 +91,7 @@ test('start says whether main still has to be checked, without running the check
 
   assert.equal(before.baselineNeeded, true);
   assert.equal(before.sha, SHA);
-  const state = openState(context.stateDir);
-  state.data.baselineGreen = SHA;
-  state.save();
+  updateState(context.stateDir, (data) => Object.assign(data, { baselineGreen: SHA }));
   assert.equal((await steps.start(context)).baselineNeeded, false);
   assert.deepEqual(ran(), []);
 });
@@ -126,9 +122,7 @@ test('baseline records the red commit, checks it again, and tells the owner only
 
 test('baseline tells the owner again for a new red commit and forgets the red one once green', async () => {
   github.failing.add('flutter test');
-  const state = openState(context.stateDir);
-  state.data.baselineRed = 'older';
-  state.save();
+  updateState(context.stateDir, (data) => Object.assign(data, { baselineRed: 'older' }));
 
   await steps.baseline(context);
   assert.equal(service.state.notices.length, 1);
@@ -174,3 +168,15 @@ for (const red of [false, true]) {
     assert.ok(wasPosted(context.stateDir, 'card 12 40 head'));
   });
 }
+
+test('a red baseline does not tell the owner of a commit another baseline records red while it waits for the state', async () => {
+  github.failing.add('flutter test');
+  const write = otherWriter({ stateDir: context.stateDir, file: join(context.stateDir, 'service.json') });
+  const stateLock = stateClock((waits) => {
+    if (waits === 1) write((data) => { data.baselineRed = SHA; });
+  });
+
+  assert.equal((await steps.baseline({ ...context, stateLock })).result, 'fail');
+
+  assert.deepEqual(service.state.notices, []);
+});

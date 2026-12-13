@@ -4,7 +4,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { connect } from '../../service/api.mjs';
-import { openState } from '../../service/state.mjs';
+import { updateState } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
 import { heldEvents } from '../support/clock/held-events.mjs';
@@ -134,9 +134,7 @@ test('wait returns as soon as the owner does something new', async () => {
 
 test('wait does not wake for an event the last read already saw', async () => {
   const seen = service.addEvent('mystery');
-  const state = openState(context.stateDir);
-  state.data.lastSeen = seen.id;
-  state.save();
+  updateState(context.stateDir, (data) => Object.assign(data, { lastSeen: seen.id }));
 
   const result = await steps.wait(context, ['0.02']);
 

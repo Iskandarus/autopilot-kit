@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { ServiceError } from '../../service/api.mjs';
-import { openState } from '../../service/state.mjs';
+import { updateState } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
 import { heldEvents } from '../support/clock/held-events.mjs';
@@ -32,9 +32,7 @@ const timeouts = () => process.getActiveResourcesInfo().filter((kind) => kind ==
 
 test('TC-fake-clock-owner-wait-01 TC-token-economy-05 under a graceful stop wait still returns when the owner acts', async () => {
   writeFileSync(join(folder.stateDir, 'STOP'), 'now');
-  const state = openState(folder.stateDir);
-  state.data.lastSeen = 41;
-  state.save();
+  updateState(folder.stateDir, (data) => Object.assign(data, { lastSeen: 41 }));
   const { clock, service, context } = onFakeClock((poll) => (poll === 3 ? [{ id: 42, kind: 'note' }] : undefined));
 
   const result = await steps.wait(context, [WINDOW_MINUTES]);

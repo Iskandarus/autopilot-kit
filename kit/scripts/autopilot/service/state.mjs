@@ -1,54 +1,43 @@
 // What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, the cards whose checks passed before the post, the trees a gate of ready found green, and the task a chat alone holds the main folder for.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readState, updateState } from './state/file.mjs';
+
+export { updateState };
 
 const STOP_FILES = { graceful: 'STOP', now: 'STOP_NOW' };
 const GATES_KEPT = 20;
 
-export function openState(stateDir) {
-  const file = join(stateDir, 'service.json');
-  const data = { lastSeen: 0, limitsWarned: {}, handedOver: {}, posted: {}, checked: {} };
-  if (existsSync(file)) {
-    try {
-      Object.assign(data, JSON.parse(readFileSync(file, 'utf8')));
-    } catch {
-      rmSync(file, { force: true });
-    }
-  }
-  const save = () => {
-    mkdirSync(stateDir, { recursive: true });
-    writeFileSync(file, JSON.stringify(data, null, 2));
-  };
-  return { data, save };
+/** The state as it is now; `clock` (`{now, wait}`), here and below, is the one the waits for the file and its lock run on. */
+export const openState = (stateDir, clock) => ({ data: readState(stateDir, clock) });
+
+export function handedOverFrom(stateDir, issue, clock) {
+  return openState(stateDir, clock).data.handedOver[issue] ?? null;
 }
 
-export function handedOverFrom(stateDir, issue) {
-  return openState(stateDir).data.handedOver[issue] ?? null;
-}
-
-export function setHandedOverFrom(stateDir, issue, step) {
-  const state = openState(stateDir);
-  if (step) state.data.handedOver[issue] = step;
-  else delete state.data.handedOver[issue];
-  state.save();
+export function setHandedOverFrom(stateDir, issue, step, clock) {
+  updateState(stateDir, (data) => {
+    if (step) data.handedOver[issue] = step;
+    else delete data.handedOver[issue];
+  }, clock);
 }
 
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** What was kept with a post whose move to the owner is still to do: `{}` when nothing was, null when there is no such post. */
-export function postedEntry(stateDir, key) {
-  const value = openState(stateDir).data.posted[key];
+export function postedEntry(stateDir, key, clock) {
+  const value = openState(stateDir, clock).data.posted[key];
   if (value === true) return {};
   return isEntry(value) ? value : null;
 }
 
-export const wasPosted = (stateDir, key) => postedEntry(stateDir, key) !== null;
+export const wasPosted = (stateDir, key, clock) => postedEntry(stateDir, key, clock) !== null;
 
-export function markPosted(stateDir, key, entry = {}) {
-  const state = openState(stateDir);
-  state.data.posted[key] = Object.keys(entry).length > 0 ? entry : true;
-  state.save();
+export function markPosted(stateDir, key, entry = {}, clock = undefined) {
+  updateState(stateDir, (data) => {
+    data.posted[key] = Object.keys(entry).length > 0 ? entry : true;
+  }, clock);
 }
 
 const checkMarks = (data) => {
@@ -57,60 +46,58 @@ const checkMarks = (data) => {
 };
 
 /** What was kept with a card whose checks passed before it was posted, or null when there is no such mark. */
-export function checkedEntry(stateDir, key) {
-  const value = checkMarks(openState(stateDir).data)[key];
+export function checkedEntry(stateDir, key, clock) {
+  const value = checkMarks(openState(stateDir, clock).data)[key];
   return isEntry(value) ? value : null;
 }
 
-export function markChecked(stateDir, key, entry) {
-  const state = openState(stateDir);
-  checkMarks(state.data)[key] = entry;
-  state.save();
+export function markChecked(stateDir, key, entry, clock) {
+  updateState(stateDir, (data) => {
+    checkMarks(data)[key] = entry;
+  }, clock);
 }
 
 /** Forgets the post and the checks mark of `key`. */
-export function clearPosted(stateDir, key) {
-  const state = openState(stateDir);
-  delete state.data.posted[key];
-  delete checkMarks(state.data)[key];
-  state.save();
+export function clearPosted(stateDir, key, clock) {
+  updateState(stateDir, (data) => {
+    delete data.posted[key];
+    delete checkMarks(data)[key];
+  }, clock);
 }
 
 /** Forgets the posts and the checks marks of every card of `issue`. */
-export function clearPostedOf(stateDir, issue) {
-  const state = openState(stateDir);
-  const marks = checkMarks(state.data);
-  for (const map of [state.data.posted, marks]) {
-    for (const key of Object.keys(map)) {
-      if (key.split(' ')[1] === String(issue)) delete map[key];
+export function clearPostedOf(stateDir, issue, clock) {
+  updateState(stateDir, (data) => {
+    for (const map of [data.posted, checkMarks(data)]) {
+      for (const key of Object.keys(map)) {
+        if (key.split(' ')[1] === String(issue)) delete map[key];
+      }
     }
-  }
-  state.save();
+  }, clock);
 }
 
-/** The gate of `ready` recorded for `tree`, or null. */
-export function gateEntry(stateDir, tree) {
-  const { gates } = openState(stateDir).data;
+/** The gate of `ready` the state `data` holds for `tree`, or null. */
+export function gateIn({ gates }, tree) {
   return isEntry(gates) && Object.hasOwn(gates, tree) && isEntry(gates[tree]) ? gates[tree] : null;
 }
 
 /** Records the gate that found `tree` green as the newest and forgets all but the last 20. */
-export function keepGate(stateDir, tree, entry) {
-  const state = openState(stateDir);
-  const older = Object.entries(isEntry(state.data.gates) ? state.data.gates : {}).filter(([key]) => key !== tree);
-  state.data.gates = Object.fromEntries([...older, [tree, entry]].slice(-GATES_KEPT));
-  state.save();
+export function keepGate(stateDir, tree, entry, clock) {
+  updateState(stateDir, (data) => {
+    const older = Object.entries(isEntry(data.gates) ? data.gates : {}).filter(([key]) => key !== tree);
+    data.gates = Object.fromEntries([...older, [tree, entry]].slice(-GATES_KEPT));
+  }, clock);
 }
 
-export function mainFolderTask(stateDir) {
-  return openState(stateDir).data.mainFolderTask ?? null;
+export function mainFolderTask(stateDir, clock) {
+  return openState(stateDir, clock).data.mainFolderTask ?? null;
 }
 
-export function setMainFolderTask(stateDir, task) {
-  const state = openState(stateDir);
-  if (task) state.data.mainFolderTask = task;
-  else delete state.data.mainFolderTask;
-  state.save();
+export function setMainFolderTask(stateDir, task, clock) {
+  updateState(stateDir, (data) => {
+    if (task) data.mainFolderTask = task;
+    else delete data.mainFolderTask;
+  }, clock);
 }
 
 export function requestStop(stateDir, mode) {

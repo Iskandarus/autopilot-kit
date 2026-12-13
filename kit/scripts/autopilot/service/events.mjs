@@ -9,7 +9,7 @@ import { closeWorktree } from '../parallel/worktrees.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { run } from '../shell.mjs';
-import { clearPostedOf, handedOverFrom, openState, requestStop, setHandedOverFrom } from './state.mjs';
+import { clearPostedOf, handedOverFrom, requestStop, setHandedOverFrom, updateState } from './state.mjs';
 
 export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
 
@@ -21,7 +21,7 @@ export function pullMain(root) {
 }
 
 async function keepOpen(context, event, issue) {
-  const step = handedOverFrom(context.stateDir, issue) === 'blocked' ? 'blocked' : 'todo';
+  const step = handedOverFrom(context.stateDir, issue, context.stateLock) === 'blocked' ? 'blocked' : 'todo';
   await moveTaskOrFail(context, issue, step);
   commentOnce(context.root, issue, `PR #${event.pr} is merged, and the issue stays open for the rest of its work.`, `event ${event.id}`);
   return { stillOpen: true, status: step };
@@ -30,14 +30,14 @@ async function keepOpen(context, event, issue) {
 async function settle(context, event, issue, pull) {
   if (!pull.issues.includes(issue) && issueState(context.root, issue).open) return keepOpen(context, event, issue);
   const { agent } = await finishTask(context, issue);
-  setHandedOverFrom(context.stateDir, issue, null);
+  setHandedOverFrom(context.stateDir, issue, null, context.stateLock);
   const ledger = markTask(issue, { lock: context.ledgerLock });
   return agent.ok ? { ledger } : { agent, ledger };
 }
 
 async function merge(context, event, report) {
   const { ok, refusal, reason, sha } = event.data;
-  if (event.issue) clearPostedOf(context.stateDir, event.issue);
+  if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   if (!ok && refusal !== 'merged') {
     report.notMerged.push({ pr: event.pr, issue: event.issue, refusal, reason });
     return;
@@ -52,7 +52,7 @@ async function merge(context, event, report) {
 }
 
 async function sendBack(context, event) {
-  clearPostedOf(context.stateDir, event.issue);
+  clearPostedOf(context.stateDir, event.issue, context.stateLock);
   addLabel(context.root, event.issue, REOPENED_LABEL);
   await moveTaskOrFail(context, event.issue, 'todo');
   commentOnce(context.root, event.issue, `Owner: send back (in Russian):\n\n${event.data.text}`, `event ${event.id}`);
@@ -60,7 +60,7 @@ async function sendBack(context, event) {
 }
 
 async function answer(context, event, report) {
-  clearPostedOf(context.stateDir, event.issue);
+  clearPostedOf(context.stateDir, event.issue, context.stateLock);
   await moveTaskOrFail(context, event.issue, 'todo');
   const typed = event.data.kind ? event.data.kind === 'text' : (event.data.option ?? null) === null;
   const heading = typed ? "Owner's answer (in Russian):" : "Owner's answer:";
@@ -103,9 +103,9 @@ export async function handleEvents(context) {
     }
     lastSeen = Math.max(lastSeen, event.id);
   }
-  const state = openState(context.stateDir);
-  state.data.lastSeen = Math.max(state.data.lastSeen, lastSeen);
-  state.save();
+  updateState(context.stateDir, (data) => {
+    data.lastSeen = Math.max(data.lastSeen, lastSeen);
+  }, context.stateLock);
   return report;
 }
 
