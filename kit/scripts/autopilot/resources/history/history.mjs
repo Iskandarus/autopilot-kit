@@ -1,0 +1,66 @@
+// The history of the machine's shared resources: written one file per month, the single file drained and the oldest months swept at the first write of a UTC day.
+
+import { mkdirSync } from 'node:fs';
+import { appendToMonth, monthOf, monthsFolder, monthsIn, readMonth, sweepMonths } from './months.mjs';
+import { drain, owed, parsed, readSplit, undrained } from './split.mjs';
+
+const LOOKED_UP_MONTHS = 2;
+
+/** What `action` answers, or false when it fails: the housekeeping of the history never stops a place of the queue, and the next due write tries it again. */
+function quietly(action) {
+  try {
+    return action();
+  } catch {
+    return false;
+  }
+}
+
+/** The newest month and the one before it, on the disk and up to `monthNow`, so a month a wrong clock made hides none. */
+function lookedUp(months, monthNow) {
+  const upToNow = months.filter((month) => month <= monthNow);
+  const recent = new Set([...months.slice(-LOOKED_UP_MONTHS), ...upToNow.slice(-LOOKED_UP_MONTHS)]);
+  return months.filter((month) => recent.has(month));
+}
+
+/** The lines by their time, one without a time staying behind the line before it. */
+function inOrder(lines) {
+  let at = 0;
+  return lines
+    .map((line) => {
+      const time = Date.parse(line.at);
+      at = Number.isFinite(time) ? time : at;
+      return { line, at };
+    })
+    .sort((a, b) => a.at - b.at)
+    .map(({ line }) => line);
+}
+
+/** The history in `dir` on the given clock; `append` is called under the lock of the state. */
+export function openHistory(dir, { now }) {
+  const today = () => new Date(now()).toISOString().slice(0, 10);
+
+  function startDay(day) {
+    if (readSplit(dir).day === day) return false;
+    drain(dir, day);
+    return true;
+  }
+
+  return {
+    /** The lines of the newest month, the one before it and the undrained part of the single file that parse, oldest first and each once. */
+    recent() {
+      const monthNow = monthOf(today());
+      const tail = undrained(dir, monthNow);
+      const held = lookedUp(monthsIn(dir), monthNow).flatMap((month) => readMonth(dir, month));
+      return inOrder([...held, ...owed(dir, tail, held)].map((row) => parsed(row.text)).filter(Boolean));
+    },
+    append(lines) {
+      const day = today();
+      mkdirSync(monthsFolder(dir), { recursive: true });
+      const started = quietly(() => startDay(day));
+      for (const [month, own] of Map.groupBy(lines, (line) => monthOf(line.at) ?? monthOf(day))) {
+        appendToMonth(dir, month, own.map((line) => Buffer.from(JSON.stringify(line))));
+      }
+      if (started) quietly(() => sweepMonths(dir));
+    },
+  };
+}

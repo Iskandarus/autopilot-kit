@@ -40,6 +40,6 @@ test('TC-resource-queue-05 two processes that join at the same moment both hold 
     assert.deepEqual(places.map((place) => place.state), ['holding', 'holding']);
     const joined = readHistory(dir).filter((line) => line.event === 'joined');
     assert.deepEqual(joined.map((line) => line.holder).sort(), ['first', 'second'], `round ${round}`);
-    assert.deepEqual(readdirSync(dir).sort(), ['resources-history.jsonl', 'resources-in-use.json'], `round ${round}`);
+    assert.deepEqual(readdirSync(dir).sort(), ['resources-history', 'resources-in-use.json'], `round ${round}`);
   }
 });

@@ -14,5 +14,5 @@ test('a lock left by a process that is gone is taken over', () => {
   const place = queue.enqueue(request('A', { exclusive: false }));
   assert.equal(place.state, 'holding');
   assert.deepEqual(readState(dir).map((entry) => entry.holder), ['A']);
-  assert.deepEqual(readdirSync(dir).sort(), ['resources-history.jsonl', 'resources-in-use.json']);
+  assert.deepEqual(readdirSync(dir).sort(), ['resources-history', 'resources-in-use.json']);
 });

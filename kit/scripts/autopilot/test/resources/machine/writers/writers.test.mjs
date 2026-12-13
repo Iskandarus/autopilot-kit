@@ -52,6 +52,6 @@ test('TC-machine-resources-command-05 two writers started together, one through 
     }
     assert.deepEqual(history.filter((line) => line.event === 'joined').map((line) => line.holder).sort(), ['w1', 'w2']);
     assert.deepEqual(readState(dir), []);
-    assert.deepEqual(readdirSync(dir).sort(), ['resources-history.jsonl', 'resources-in-use.json'], `round ${round}`);
+    assert.deepEqual(readdirSync(dir).sort(), ['resources-history', 'resources-in-use.json'], `round ${round}`);
   }
 });
