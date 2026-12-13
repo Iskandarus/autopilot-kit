@@ -1,6 +1,6 @@
 # A Flutter project's full test run on Fargate Spot
 
-The full `flutter test` of tg-resource-manager (folder `app`, `flutter test --concurrency=8 -x left-out`) ran as a remote step on Fargate Spot on 2026-12-13. On 8 vCPU and 16 GB the step took 910 s, of which 822 s were the tests in the container, and one run cost 0.0323 USD all in. On 16 vCPU and 32 GB (`--concurrency=16`) the step took 682 s and one run cost 0.0446 USD, so the smaller size is cheaper per run and the larger one 228 s faster. Both runs ended with the same 6 failures of 6316 tests, all of them cases the container cannot run as the tests are written; none is a fault of the image. The image is 519,513,293 bytes compressed in ECR (measured), against 120,965,955 for the kit's.
+The full `flutter test` of tg-resource-manager (folder `app`, `flutter test --concurrency=8 -x left-out`) ran as a remote step on Fargate Spot on 2026-12-13. On 8 vCPU and 16 GB the step took 910 s, of which 822 s were the command in the container, and one run cost 0.0323 USD all in. On 16 vCPU and 32 GB (`--concurrency=16`) the step took 682 s and one run cost 0.0446 USD, so the smaller size is cheaper per run and the larger one 228 s faster. Both runs ended with the same 6 failures of 6316 tests: four point to the missing `.git` or to a path in the Windows form, the causes of the clipboard test and the storage test were not traced here, and none is known to be a fault of the image. The image is 519,513,293 bytes compressed in ECR (measured), against 120,965,955 for the kit's.
 
 A kit run of the same size costs 0.0087 USD, a Flutter run 3.7 times that: the command runs 4.2 times as long (822 against 195 s). Side by side, at the kit's present number of runs a month (815), the kit would cost about 7.1 USD and the Flutter project about 26.3 USD on 8 vCPU, see "The monthly cost".
 
@@ -25,7 +25,7 @@ A kit run of the same size costs 0.0087 USD, a Flutter run 3.7 times that: the c
 - Memory: no run ended out of memory (both exits were 1, with the tests' own summary), but the peak memory was not measured, so whether 8 GB would do is not known.
 - The PC: the run was not repeated on the PC here. The project's team measured 11 min 16 s on Docker Desktop with 16 threads and no limit, 6206 passed, 24 skipped, 6 failed, on an earlier commit; that figure is theirs and is not repeated here as measured.
 
-Every run installs the packages again: the archive holds no `.dart_tool`, so `flutter test` runs `pub get` and the build hook of sqlite3 fetches its library from the network. The log of each full run shows it in its first 67 lines. Its time is inside the figures above and was not split out.
+Every run installs the packages again: the archive holds no `.dart_tool`, so `flutter test` runs `pub get` first (the first 67 lines of each log). Whether a native library is fetched too was not checked. The time is inside the figures above and was not split out.
 
 ## Times
 
@@ -74,7 +74,7 @@ The kit and a Flutter project side by side, on Spot, all in (computed from the f
 | Full runs in 200 hours of container time | about 3,186 | about 832 | about 1,173 |
 | 200 hours a month (the task and the address) | 26.14 USD | 26.14 USD | 51.28 USD |
 | 815 full runs a month | 7.1 USD | 26.3 USD | 36.3 USD |
-| The image in ECR, a month | 0.011 USD | 0.052 USD | 0.052 USD |
+| The image in ECR, a month (by the GiB) | 0.011 USD | 0.048 USD | 0.048 USD |
 
 - The 815 runs a month is the kit's own number: the machine's shared resources file showed 125 exclusive `cpu` places of the kit from 2026-12-07 21:55 to 2026-12-12 12:00 UTC, about 27 a day, and each stood for one full run. It was a busy spell, so an upper guess for the kit. The Flutter project's own number of full runs a month was not measured; the 815 is shown only to put the two on one scale.
 - The 200 hours is the container time the kit's note priced: it costs the same for both projects at one size, since the price is by the hour. What differs is how many runs it holds: about 832 Flutter runs, against about 3,186 of the kit.
