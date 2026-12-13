@@ -131,7 +131,7 @@ The steps keep what they must remember in `.autopilot/service.json`, written und
 | `begin --here` | Which issue the main folder is on | Call the same `begin N <branch> --here` again before `checks N`, which finds the task by this mark |
 | `done-here` | That the main folder is free of the task | Nothing: the branch is gone, and the next `begin --here` writes over the mark |
 
-A step that could not use the file before it did anything answers `ok: false` with a `reason` that names the file, and `ready` and `ask` add `retry: true`: nothing was sent to the owner, so call the step again. `start` with such a reason has started the session all the same when its answer carries `journal`: do not call it again, run `baseline`. When the file stays unusable over several calls, look at who holds it (the lock names the `pid`), tell the owner in the chat and hand out no new task.
+A step that could not use the file before it did anything answers `ok: false` with a `reason` that names the file, and `ready` and `ask` add `retry: true`: this call sent nothing to the owner, so call the step again. `start` with such a reason has started the session all the same when its answer carries `journal`: do not call it again, run `baseline`. When the file stays unusable over several calls, look at who holds it (the lock names the `pid`), tell the owner in the chat and hand out no new task.
 
 ## Questions for the owner
 
