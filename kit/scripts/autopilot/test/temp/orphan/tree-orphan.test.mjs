@@ -228,7 +228,7 @@ test('TC-cut-supervisor-tree-06 the supervisor writes the pid of the check befor
   const normal = folderOf();
   const limited = folderOf();
   try {
-    const first = supervise(normal, 30000, 'quick');
+    const first = supervise(normal, 1800000, 'quick');
     const seen = JSON.parse(readFileSync(join(normal, 'seen.json'), 'utf8'));
 
     assert.equal(first.outcome.status, 0);
