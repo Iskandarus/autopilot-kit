@@ -33,37 +33,66 @@ function priority(value = PRIORITIES[0]) {
   return value;
 }
 
+const RUN_ON = ['local', 'cloud', 'hybrid'];
+
+function runOn(value, hasRemote) {
+  if (value === undefined) return null;
+  if (!RUN_ON.includes(value)) refuse('checks.runOn', 'must be "local", "cloud" or "hybrid"');
+  if (value !== 'local' && !hasRemote) refuse('checks.runOn', 'must be "local" without a remote section');
+  return value;
+}
+
 function flag(value, field) {
   if (typeof value !== 'boolean') refuse(field, 'must be true or false');
   return value;
 }
 
-function cheapMark(value, field) {
-  if (value === undefined) return {};
-  return flag(value, field) ? { cheap: true } : {};
+const marked = (value, field, key) => value[key] !== undefined && flag(value[key], `${field}.${key}`);
+
+/** The marks of a heavy or cheap check: `cheap`, or `local` for one that stays on this machine. */
+function marksOf(value, field, mode) {
+  const cheap = marked(value, field, 'cheap');
+  const local = marked(value, field, 'local');
+  if (local && mode === 'cloud') refuse(`${field}.local`, 'is not used with checks.runOn "cloud"');
+  if (local && cheap) refuse(`${field}.local`, 'is not used with cheap');
+  return { ...(cheap ? { cheap } : {}), ...(local ? { local } : {}) };
 }
 
-/** A check of `checks`; the form check is always cheap, so only the others take `cheap`. */
-function check(value, field, { cheapKey = true } = {}) {
-  object(value, field, ['name', 'run', 'ownTemp', 'timeoutMinutes', ...(cheapKey ? ['cheap'] : [])]);
+const MARKS = ['cheap', 'local'];
+
+/** A check of `checks` under the mode `checks.runOn` names; the form check is always cheap, so only the others take marks. */
+function check(value, field, mode, { marks = true } = {}) {
+  object(value, field, ['name', 'run', 'ownTemp', 'timeoutMinutes', ...(marks ? MARKS : [])]);
   const run = command(value.run, `${field}.run`);
   return {
     name: value.name === undefined ? run.join(' ') : text(value.name, `${field}.name`),
     run,
     ownTemp: value.ownTemp === true,
     timeoutMinutes: value.timeoutMinutes === undefined ? CHECK_TIMEOUT_MINUTES : minutes(value.timeoutMinutes, `${field}.timeoutMinutes`),
-    ...(cheapKey ? cheapMark(value.cheap, `${field}.cheap`) : {}),
+    ...(marks ? marksOf(value, field, mode) : {}),
   };
 }
 
-function area(value, field) {
+function area(value, field, mode) {
   object(value, field, ['label', 'folder', 'paths', 'baselineWhenExists', 'checks']);
   return {
     label: value.label === undefined ? '' : text(value.label, `${field}.label`),
     folder: folder(value.folder, `${field}.folder`),
     paths: list(value.paths, `${field}.paths`, pattern),
     baselineWhenExists: value.baselineWhenExists === undefined ? null : folder(value.baselineWhenExists, `${field}.baselineWhenExists`),
-    checks: list(value.checks, `${field}.checks`, check),
+    checks: list(value.checks, `${field}.checks`, (item, at) => check(item, at, mode)),
+  };
+}
+
+function checksSection(value, hasRemote) {
+  object(value, 'checks', ['form', 'always', 'areas', 'priority', 'runOn']);
+  const mode = runOn(value.runOn, hasRemote);
+  return {
+    form: check(value.form, 'checks.form', mode, { marks: false }),
+    always: list(value.always ?? [], 'checks.always', (item, at) => check(item, at, mode), { empty: true }),
+    areas: list(value.areas ?? [], 'checks.areas', (item, at) => area(item, at, mode), { empty: true }),
+    priority: priority(value.priority),
+    runOn: mode,
   };
 }
 
@@ -124,7 +153,7 @@ export function validConfig(raw) {
   const project = object(raw.project, 'project', ['owner', 'number']);
   if (!Number.isInteger(project.number) || project.number < 1) refuse('project.number', 'must be a whole number above 0');
   const service = object(raw.service, 'service', ['urlVariable', 'tokenVariable']);
-  const checks = object(raw.checks, 'checks', ['form', 'always', 'areas', 'priority']);
+  const checks = object(raw.checks, 'checks');
   const testCases = object(raw.testCases, 'testCases', ['folders', 'desktopPaths']);
   const worktrees = object(raw.worktrees, 'worktrees', ['folder', 'copy']);
   const qa = object(raw.qa ?? {}, 'qa', ['desktop', 'mobile', 'browser']);
@@ -144,7 +173,7 @@ export function validConfig(raw) {
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),
-    checks: { form: check(checks.form, 'checks.form', { cheapKey: false }), always: list(checks.always ?? [], 'checks.always', check, { empty: true }), areas: list(checks.areas ?? [], 'checks.areas', area, { empty: true }), priority: priority(checks.priority) },
+    checks: checksSection(checks, raw.remote !== undefined),
     dependencies: list(raw.dependencies ?? [], 'dependencies', (item, field) => ({ ...step(item, field, ['files']), files: list(item.files, `${field}.files`, folder) }), { empty: true }),
     testCases: { folders: list(testCases.folders, 'testCases.folders', pattern), desktopPaths: list(testCases.desktopPaths ?? [], 'testCases.desktopPaths', pattern, { empty: true }) },
     deviceCheck: device,
