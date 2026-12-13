@@ -1,0 +1,212 @@
+// The command every session and agent on the machine uses to take its turn on a shared resource; the reference of the autopilot skill, references/resources.md, says how.
+//   join <resource> [place options]   waits for the turn and prints the place as JSON
+//   run <resource> [place options] [--below-normal] [--cwd <folder>] -- <command> [args...]
+//   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main]   the command, args and priority come from the catalogue of runs
+//   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
+//   list [--json] [--resource <resource>]
+// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone.
+// On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it.
+
+import { dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { config as activeConfig } from '../config/active.mjs';
+import { ConfigMissing } from '../config/load.mjs';
+import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
+import { recorderOf, seenCheck } from '../heavy/run/record.mjs';
+import { storesOf } from '../heavy/run/stores.mjs';
+import { git } from '../shell.mjs';
+import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
+import { openQueue } from './queue.mjs';
+import { OUTCOMES } from './rules.mjs';
+import { STOPPED_CODE, oneAttemptMessage, runQueued } from './run.mjs';
+import { resourcesDir } from './store.mjs';
+
+const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run'];
+const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main'];
+const USAGE = 2;
+const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
+
+class UsageError extends Error {}
+
+function parse(argv) {
+  const dash = argv.indexOf('--');
+  const own = dash === -1 ? argv : argv.slice(0, dash);
+  const options = { positional: [], tail: dash === -1 ? null : argv.slice(dash + 1) };
+  for (let index = 0; index < own.length; index += 1) {
+    const word = own[index];
+    if (!word.startsWith('--')) options.positional.push(word);
+    else if (word === '--then') {
+      options.then = own.slice(index + 1);
+      break;
+    } else if (FLAGS.includes(word.slice(2))) options[word.slice(2)] = true;
+    else if (VALUED.includes(word.slice(2)) && index + 1 < own.length) options[word.slice(2)] = own[(index += 1)];
+    else throw new UsageError(`unknown option or missing value: ${word}`);
+  }
+  return options;
+}
+
+function number(value, name) {
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) throw new UsageError(`--${name} takes a positive number, not ${value}`);
+  return parsed;
+}
+
+/** The kind and the minutes of the place the options ask for on `resource`. */
+function kindOf({ exclusive, shared, short, alone, minutes: expected }, resource) {
+  const minutes = number(expected, 'minutes');
+  const shareable = SHAREABLE.includes(resource);
+  const only = `only ${SHAREABLE.join(', ')} has`;
+  if (short) {
+    if (exclusive || shared || alone) throw new UsageError('a short place is not --exclusive, --shared or --alone');
+    if (!shareable) throw new UsageError(`${only} short places, not ${resource}`);
+    if (minutes > SHORT_MINUTES) throw new UsageError(`a short place is for at most ${SHORT_MINUTES} minutes, not ${minutes}`);
+    return { exclusive: false, short: true, minutes: minutes ?? SHORT_MINUTES };
+  }
+  if (alone && shared) throw new UsageError('a place is --alone or --shared, not both');
+  if (exclusive && shared) throw new UsageError('a place is --exclusive or --shared, not both');
+  if (alone && !shareable) throw new UsageError(`${only} places that stand alone, not ${resource}`);
+  return { exclusive: !shared, alone, minutes };
+}
+
+function placeOf(options, resource, env) {
+  if (!resource) throw new UsageError('name the resource, for example cpu, emulator-5554, port:8080 or mouse-keyboard');
+  const place = {
+    resource,
+    ...kindOf(options, resource),
+    holder: options.holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed',
+    agent: options.agent,
+    project: options.project,
+    what: options.what,
+    pid: number(options.pid, 'pid'),
+  };
+  return Object.fromEntries(Object.entries(place).filter(([, value]) => value !== undefined));
+}
+
+function keysOf(queue, options) {
+  if (options.key) return [options.key];
+  if (!options.holder || !options.resource) throw new UsageError('name the place with --key, or with --holder and --resource');
+  return queue.list().filter((row) => row.key && row.holder === options.holder && row.resource === options.resource).map((row) => row.key);
+}
+
+const pad = (value) => String(value).padStart(2, '0');
+const clock = (iso) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '?' : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+function listLines(rows) {
+  if (rows.length === 0) return ['No resource is held or waited for.'];
+  return rows.map((row) => {
+    const who = `${row.holder}${row.agent ? ` / ${row.agent}` : ''}${row.project ? ` (${row.project})` : ''}`;
+    const wait = row.waitMs === null ? '' : `  wait ~${Math.ceil(row.waitMs / 60000)} min`;
+    return `${row.resource}  ${row.position}  ${row.state}  ${kindName(row)}  ${who}  since ${clock(row.since)}  until ${clock(row.until)}${wait}  ${row.what ?? ''}${row.key ? `  key ${row.key}` : ''}`;
+  });
+}
+
+function queueOptions(deps, env) {
+  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, oneAttempt: deps.oneAttempt };
+  return Object.fromEntries(Object.entries(picked).filter(([name, value]) => value !== undefined || (name === 'watch' && 'watch' in deps)));
+}
+
+function refuseRetry(command, options, queue, resource, env) {
+  const asked = ['retry', 'then'].filter((name) => options[name] !== undefined);
+  if (asked.length === 0) return;
+  if (command !== 'run' || !resource || !queue.oneAttempt(placeOf(options, resource, env))) throw new UsageError(`unknown option or missing value: --${asked[0]}`);
+  throw new UsageError(oneAttemptMessage(resource, `--${asked[0]} is refused`));
+}
+
+function catalogueConfig(deps) {
+  if (deps.config) return deps.config;
+  try {
+    return activeConfig();
+  } catch (error) {
+    if (error instanceof ConfigMissing) throw new UsageError(`--run names a check of a project's catalogue, and this command has no project configuration (${error.message.replace(/\.$/, '')}): give the command after --`);
+    throw error;
+  }
+}
+
+function namedFrom(options, deps, env) {
+  if (options.tail?.length) throw new UsageError('--run and a command after -- cannot be given together');
+  const config = catalogueConfig(deps);
+  const processFolder = deps.cwd ?? process.cwd();
+  const mainRoot = deps.mainRoot ?? dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], processFolder));
+  try {
+    return namedRun(
+      { name: options.run, folder: options.cwd, main: Boolean(options.main) },
+      { config, mainRoot, processFolder, ...storesOf(deps, mainRoot, env) },
+    );
+  } catch (error) {
+    throw error instanceof NamedRunError ? new UsageError(error.message) : error;
+  }
+}
+
+async function dispatch(command, options, queue, { env, out, err, signal, launch, lower, deps }) {
+  const [resource] = options.positional;
+  refuseRetry(command, options, queue, resource, env);
+  if (command === 'join') {
+    try {
+      out(JSON.stringify(await queue.join(placeOf(options, resource, env), { signal })));
+      return 0;
+    } catch (error) {
+      if (signal?.aborted) return STOPPED_CODE;
+      throw error;
+    }
+  }
+  if (command === 'run') {
+    if (options.short && options.run !== undefined) throw new UsageError('--short and --run cannot be given together');
+    if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
+    const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}), ...(deps.endTree ? { endTree: deps.endTree } : {}), err };
+    if (options.run !== undefined) {
+      const named = namedFrom(options, deps, env);
+      const place = { ...placeOf(options, resource, env), what: options.what ?? named.name };
+      const { history, lessons } = storesOf(deps, named.cwd, env);
+      return runQueued({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, onEnd: recorderOf({ check: named.check, history, lessons, limitMs: named.limitMs }) }, extra);
+    }
+    if (!options.tail?.length) throw new UsageError('run takes the command after --');
+    const [program, ...args] = options.tail;
+    const check = seenCheck(program, args);
+    const { history, lessons } = storesOf(deps, options.cwd ?? deps.cwd ?? process.cwd(), env);
+    const record = recorderOf({ check, history, lessons });
+    const onEnd = (end) => {
+      if (!(options.short && end.timedOut)) record(end);
+    };
+    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, onEnd }, extra);
+  }
+  if (command === 'list') {
+    const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);
+    out(options.json ? JSON.stringify(rows) : listLines(rows).join('\n'));
+    return 0;
+  }
+  if (command === 'leave' || command === 'release' || command === 'heartbeat') {
+    const outcome = options.outcome ?? 'done';
+    if (command === 'release' && !RELEASED.includes(outcome)) throw new UsageError(`--outcome is one of ${RELEASED.join(', ')}`);
+    const keys = keysOf(queue, options);
+    const minutes = number(options.minutes, 'minutes');
+    const done = keys.filter((key) => (command === 'leave' ? queue.leave(key) : command === 'release' ? queue.release(key, outcome) : queue.heartbeat(key, { minutes })));
+    out(JSON.stringify({ [command === 'heartbeat' ? 'kept' : 'ended']: done }));
+    return done.length > 0 ? 0 : 1;
+  }
+  throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat or list`);
+}
+
+/** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests. */
+export async function main(argv, deps = {}) {
+  const env = deps.env ?? process.env;
+  const out = deps.out ?? ((text) => process.stdout.write(`${text}\n`));
+  const err = deps.err ?? ((text) => process.stderr.write(`${text}\n`));
+  const [command, ...rest] = argv;
+  try {
+    const queue = openQueue(queueOptions(deps, env));
+    return await dispatch(command, parse(rest), queue, { env, out, err, signal: deps.signal, launch: deps.launch, lower: deps.lower, deps });
+  } catch (error) {
+    err(`resources ${command ?? ''}: ${error.message}`);
+    return error instanceof UsageError ? USAGE : 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const stopping = new AbortController();
+  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(name, () => stopping.abort());
+  process.exitCode = await main(process.argv.slice(2), { signal: stopping.signal });
+}

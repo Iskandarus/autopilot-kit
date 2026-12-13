@@ -1,0 +1,74 @@
+// Lists the open issues of this repository on the project board that have no roadmap row, with what is needed to place them.
+
+import { config } from '../../config/active.mjs';
+import { boardReadReason } from '../graphql-limit/reason.mjs';
+import { issueBody, issueState, issueView } from '../issues.mjs';
+import { relativesOf } from '../links/children.mjs';
+import { STATUS, boardItems } from '../project.mjs';
+import { stepOf } from '../tasks.mjs';
+import { filesOf, openBlockers } from './conflicts.mjs';
+import { isPlainParent } from './parent.mjs';
+
+const FINISHED = [STATUS.done, STATUS.cancelled];
+const PLACED = 'placed';
+export const firstLine = (error) => error.message.trim().replace(/\s+/g, ' ').slice(0, 300);
+
+export const rowStatusOf = (status) => stepOf(status) ?? 'backlog';
+
+function skipReason(item, placed) {
+  const content = item.content ?? {};
+  if (content.type === 'DraftIssue') return 'draft';
+  if (content.type !== 'Issue') return 'not-issue';
+  if (content.repository && content.repository !== config().repository) return 'other-repository';
+  if (placed.has(content.number)) return PLACED;
+  return FINISHED.includes(item.status) ? 'finished' : null;
+}
+
+function listed(root, item, warnings) {
+  const { number } = item.content;
+  const status = item.status ?? '';
+  const state = issueState(root, number);
+  if (!state.open) return { skip: 'closed' };
+  const body = item.content.body ?? issueBody(root, number);
+  let relatives = { parent: null, openChildren: [] };
+  try {
+    relatives = relativesOf(root, number);
+  } catch (error) {
+    warnings.push(`sub-issues of issue ${number} not readable: ${firstLine(error)}`);
+  }
+  if (isPlainParent(body, relatives.openChildren)) return { skip: 'parent' };
+  const blockedBy = openBlockers(root, number);
+  if (blockedBy === null) warnings.push(`dependencies of issue ${number} not readable`);
+  const title = item.content.title ?? issueView(root, number).title;
+  return { missing: { issue: number, title, body, status, rowStatus: rowStatusOf(status), labels: state.labels, parent: relatives.parent, blockedBy, files: filesOf(body) ?? [] } };
+}
+
+export async function unplacedStep({ root, service }) {
+  let rows;
+  try {
+    rows = await service.roadmap();
+  } catch (error) {
+    return { ok: false, reason: `The roadmap is not readable: ${firstLine(error)}` };
+  }
+  let items;
+  try {
+    items = boardItems(root);
+  } catch (error) {
+    return { ok: false, reason: boardReadReason(root, `The project board is not readable: ${firstLine(error)}`) };
+  }
+  const placed = new Set(rows.map((row) => row.issue));
+  const missing = [];
+  const skipped = [];
+  const warnings = [];
+  try {
+    for (const item of items) {
+      const reason = skipReason(item, placed);
+      const found = reason ? { skip: reason } : listed(root, item, warnings);
+      if (found.missing) missing.push(found.missing);
+      else if (found.skip !== PLACED) skipped.push({ issue: item.content?.number ?? null, title: item.content?.title ?? '', reason: found.skip });
+    }
+  } catch (error) {
+    return { ok: false, reason: boardReadReason(root, `An issue of the board is not readable: ${firstLine(error)}`) };
+  }
+  return { ok: true, missing, rows: rows.map(({ issue, position, title, status }) => ({ issue, position, title, status })), skipped, warnings };
+}

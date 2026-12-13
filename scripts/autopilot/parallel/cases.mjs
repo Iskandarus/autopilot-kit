@@ -9,6 +9,7 @@ const NEXT_HEADING = /^##\s/m;
 const NONE_LINE = /^None \(/m;
 const CASE_ID = /^TC-[A-Za-z0-9-]+$/;
 const CHECKED_LEVELS = new Set(['unit', 'integration']);
+const CASE_RUN_TOKEN = 'TC-[A-Za-z0-9-]+';
 const DECLARING_CALL = '(?:\\w*[tT]ests?|test\\w*|group)\\s*(?:<[^>()]*>)?\\s*\\(\\s*';
 
 export function readCases(body) {
@@ -31,7 +32,7 @@ export function readCases(body) {
 function patterns(id) {
   const python = id.toLowerCase().replace(/-/g, '_');
   return [
-    { needle: id, test: new RegExp(`(?:\\b${DECLARING_CALL}|^\\s*)(['"\`])${id}(?![0-9])`) },
+    { needle: id, test: new RegExp(`(?:\\b${DECLARING_CALL}|^\\s*)(['"\`])(?:${CASE_RUN_TOKEN}\\s+)*${id}(?![0-9])`) },
     { needle: python, test: new RegExp(`\\bdef\\s+test_${python}(?![0-9])`, 'i') },
   ];
 }

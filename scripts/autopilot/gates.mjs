@@ -1,11 +1,17 @@
 // What the autopilot checks itself before it hands a pull request to the owner, and on main before it hands out a task.
 
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { commandLine, runOne } from './checks/run.mjs';
 import { config } from './config/active.mjs';
 import { matchesPattern } from './config/patterns.mjs';
-import { gh, git, run } from './shell.mjs';
+import { pullPaths, pullRead } from './gh-rest/pulls.mjs';
+import { historyOf } from './heavy/history/store.mjs';
+import { limitOf } from './heavy/lessons/apply.mjs';
+import { lessonsOf } from './heavy/lessons/store.mjs';
+import { git, run } from './shell.mjs';
+
+export { commandLine };
 
 const MINUTE_MS = 60 * 1000;
 const UNTICKED = /^[ \t]*[-*][ \t]+\[ \][ \t]*(.*)$/gm;
@@ -14,19 +20,10 @@ export function cleanTree(root) {
   return git(['status', '--porcelain'], root) === '';
 }
 
+/** The pull request as ready gates it: `{number, open, branch, head, mergeable, paths, body, url}` from its REST read and its file pages. */
 export function pullRequest(number, root) {
-  const raw = gh(['pr', 'view', String(number), '--json', 'state,headRefName,headRefOid,mergeable,files,body,url'], root);
-  const data = JSON.parse(raw);
-  return {
-    number: Number(number),
-    open: data.state === 'OPEN',
-    branch: data.headRefName,
-    head: data.headRefOid,
-    mergeable: data.mergeable !== 'CONFLICTING',
-    paths: data.files.map((file) => file.path),
-    body: data.body ?? '',
-    url: data.url,
-  };
+  const { open, branch, head, mergeable, body, url } = pullRead(root, number);
+  return { number: Number(number), open, branch, head, mergeable, paths: pullPaths(root, number), body, url };
 }
 
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
@@ -71,25 +68,29 @@ export function shortHead(folder) {
   return git(['rev-parse', '--short', 'HEAD'], folder);
 }
 
-const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes }) => ({
+export const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes, cheap, local }) => ({
   name: `${name}${suffix}`,
   command,
   args,
   cwd,
   timeoutMs: Math.round(timeoutMinutes * MINUTE_MS),
   ...(ownTemp ? { ownTemp } : {}),
+  ...(cheap ? { cheap } : {}),
+  ...(local ? { local } : {}),
 });
 
-export const formCheck = (folder) => checkIn(folder)(config().checks.form);
+export const formCheck = (folder) => ({ ...checkIn(folder)(config().checks.form), cheap: true });
 
 export const scriptChecks = (folder) => config().checks.always.map(checkIn(folder));
 
-const areaChecks = (folder, area) => area.checks.map(checkIn(join(folder, area.folder), area.label ? ` (${area.label})` : ''));
+export const areaChecks = (folder, area) => area.checks.map(checkIn(join(folder, area.folder), area.label ? ` (${area.label})` : ''));
+
+/** The areas of the configuration with a file among `paths`. */
+export const touchedAreas = (paths) => config().checks.areas.filter((area) => paths.some((path) => area.paths.some((pattern) => matchesPattern(pattern, path))));
 
 /** The checks of `ready` for a pull request that changes `paths`: the form check, those of every area it touches, then the ones that always run. */
 export function readyChecks(folder, paths) {
-  const touched = config().checks.areas.filter((area) => paths.some((path) => area.paths.some((pattern) => matchesPattern(pattern, path))));
-  return [formCheck(folder), ...touched.flatMap((area) => areaChecks(folder, area)), ...scriptChecks(folder)];
+  return [formCheck(folder), ...touchedAreas(paths).flatMap((area) => areaChecks(folder, area)), ...scriptChecks(folder)];
 }
 
 /** The checks of `baseline` on main: every area whose marker file is there, the ones that always run, then the form check. */
@@ -98,48 +99,47 @@ export function baselineChecks(root) {
   return [...present.flatMap((area) => areaChecks(root, area)), ...scriptChecks(root), formCheck(root)];
 }
 
-const runCheck = (command, args, options) => run(command, args, { ...options, endTree: true });
-
-function runInOwnTemp(command, args, options) {
-  const temp = mkdtempSync(join(tmpdir(), 'autopilot-check-'));
-  const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
-  const result = runCheck(command, args, { ...options, env });
-  const leftovers = readdirSync(temp);
-  try {
-    rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
-  } catch (error) {
-    leftovers.push(`${temp} itself, still held (${error.code})`);
-  }
-  return { result, leftovers };
-}
-
-const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
-
-function outcomeOf(result, timeoutMs, ranMs) {
-  if (result.ok) return 'passed';
-  if (result.timedOut) return `timed out after ${span(ranMs, timeoutMs)} (limit ${span(timeoutMs, timeoutMs)})`;
-  return `failed with ${result.status}`;
-}
-
-/** Runs the checks one after another into `log`, each to its own limit, and names those that failed and, of them, those that timed out. */
-export function runGate(checks, log) {
-  writeFileSync(log, '');
+/** Runs the checks not named in `skip` one after another into `log` under `header`, or after what it holds with `append`, each to the limit its `history` allows; records every run in it, records a lesson from a run that failed by its method, and names those that failed and, of them, those that timed out, with `runs`, what runOne answered for each in order. */
+export function runChecks(checks, log, { skip = new Set(), header = '', append = false, runner = run, now = Date.now, history = null, lessons = null } = {}) {
+  if (!append) writeFileSync(log, header);
   const failures = [];
   const timedOut = [];
-  for (const { name, command, args, cwd, ownTemp, timeoutMs } of checks) {
-    const started = Date.now();
-    const { result, leftovers } = ownTemp ? runInOwnTemp(command, args, { cwd, timeoutMs }) : { result: runCheck(command, args, { cwd, timeoutMs }), leftovers: [] };
-    const ranMs = result.durationMs ?? Date.now() - started;
-    const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
-    appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
-    if (!result.ok || leftovers.length > 0) failures.push(name);
-    if (!result.ok && result.timedOut) timedOut.push(name);
+  const runs = [];
+  for (const check of checks.filter((candidate) => !skip.has(candidate.name))) {
+    const ran = runOne(check, log, { runner, now, history, lessons });
+    if (ran.failed) failures.push(check.name);
+    if (ran.timedOut) timedOut.push(check.name);
+    runs.push(ran);
   }
+  return { failures, timedOut, runs };
+}
+
+/** Runs the checks as runChecks does and names only those that failed and those that timed out. */
+export function runGate(checks, log, options) {
+  const { failures, timedOut } = runChecks(checks, log, options);
   return { failures, timedOut };
 }
 
-export function checksPass(folder, pr, issue) {
+export function checksPass(folder, pr, issue, skip = new Set()) {
   const checks = readyChecks(folder, pr.paths);
   const log = logPath(folder, `ready-${issue}-${shortHead(folder)}.log`);
-  return { ...runGate(checks, log), log };
+  return { ...runGate(checks, log, { skip, history: historyOf(folder), lessons: lessonsOf(folder) }), log };
+}
+
+/** The checks of `ready` for `pr` in `folder` but those named in `skip`, cheap and heavy apart in run order, with the one log they share and the stores of their runs. */
+export function readyPlan(folder, pr, issue, skip = new Set()) {
+  const checks = readyChecks(folder, pr.paths).filter(({ name }) => !skip.has(name));
+  return {
+    cheap: checks.filter(({ cheap }) => cheap),
+    heavy: checks.filter(({ cheap }) => !cheap),
+    log: logPath(folder, `ready-${issue}-${shortHead(folder)}.log`),
+    history: historyOf(folder),
+    lessons: lessonsOf(folder),
+  };
+}
+
+/** The minutes a place for `check` claims: what its passing runs in `stores` say it takes, never above the limit its run gets, and that limit with no passing run. */
+export function claimMinutes(check, stores) {
+  const limitMs = limitOf(check, stores);
+  return stores.history ? stores.history.claim(check, limitMs) : limitMs / MINUTE_MS;
 }

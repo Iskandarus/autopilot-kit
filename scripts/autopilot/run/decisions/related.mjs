@@ -1,6 +1,7 @@
-// The decisions that already answer a question: entries sharing enough words with it, from every file.
+// The decisions that already answer a question: entries sharing enough words with it, from every file and every archive.
 
 import { entriesOf, nameOf } from './entries.mjs';
+import { archiveTexts } from './archive.mjs';
 import { allDecisionTexts } from './files.mjs';
 
 export const SHARED_WORDS = 3;
@@ -21,5 +22,5 @@ function covers(asked, entry) {
 
 export function relatedDecisions(root, question) {
   const asked = wordsOf(question);
-  return allDecisionTexts(root).flatMap(entriesOf).filter((entry) => covers(asked, entry)).map(nameOf);
+  return [...allDecisionTexts(root), ...archiveTexts(root)].flatMap(entriesOf).filter((entry) => covers(asked, entry)).map(nameOf);
 }

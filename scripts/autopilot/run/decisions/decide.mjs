@@ -1,28 +1,25 @@
-// The decide step: an entry goes into the files of the named roles, all or none, within the limits of each file.
+// The decide step: an entry goes into the files of the named roles, all or none; entries that no longer fit move to the archive of their role.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { basename } from 'node:path';
-import { bytesOf, entriesOf, nameOf } from './entries.mjs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendToArchive, cutOldest } from './archive.mjs';
+import { entriesOf, nameOf } from './entries.mjs';
 import { decisionRoles, decisionsFolderOf, decisionsPathOf } from './files.mjs';
 
 export const MAX_ENTRIES = 40;
 export const MAX_BYTES = 4096;
 
-function oldestToRemove(entries, bytes) {
-  let freed = 0;
-  for (let count = 1; count <= entries.length; count += 1) {
-    freed += bytesOf(entries[count - 1]);
-    if (entries.length - count + 1 <= MAX_ENTRIES && bytes - freed <= MAX_BYTES) return entries.slice(0, count).map(nameOf);
+function planFor(role, path, entry) {
+  const old = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const total = entriesOf(old).length;
+  for (let count = 0; count <= total; count += 1) {
+    const { moved, rest } = cutOldest(old, count);
+    const added = rest === '' || rest.endsWith('\n') ? entry : `\n${entry}`;
+    const bytes = Buffer.byteLength(rest) + Buffer.byteLength(added);
+    if (total - count + 1 <= MAX_ENTRIES && bytes <= MAX_BYTES) {
+      return { role, path, moved, rest, added, moves: entriesOf(moved).map(nameOf), entries: total - count + 1, bytes };
+    }
   }
-  return [];
-}
-
-function fullRefusal(plan, text) {
-  const file = basename(plan.path);
-  const reason = plan.entries > MAX_ENTRIES
-    ? `${file} already holds ${MAX_ENTRIES} entries.`
-    : `The entry takes ${file} to ${plan.bytes} bytes; the limit is ${MAX_BYTES}.`;
-  return { ok: false, reason: `${reason} Keep the new entry in the journal and ask the owner to merge or drop the oldest ones named here, then decide it again.`, file, oldest: oldestToRemove(entriesOf(plan.old), plan.bytes), entry: text, path: plan.path };
+  return null;
 }
 
 function splitFor(args) {
@@ -43,15 +40,15 @@ export function decideStep({ root }, args) {
   if (text === '') return { ok: false, reason: 'Say the decision: decide <text> [--for <role,...>].' };
   const entry = `- ${text.split(/\r?\n/).map((line, index) => (index === 0 ? line : `  ${line}`)).join('\n')}\n`;
   if (Buffer.byteLength(entry) > MAX_BYTES) return { ok: false, reason: `The entry alone is ${Buffer.byteLength(entry)} bytes; the limit of a decisions file is ${MAX_BYTES}: shorten it.` };
-  const plans = split.roles.map((role) => {
-    const path = decisionsPathOf(root, role);
-    const old = existsSync(path) ? readFileSync(path, 'utf8') : '';
-    const added = old === '' || old.endsWith('\n') ? entry : `\n${entry}`;
-    return { role, path, old, added, entries: entriesOf(old).length + 1, bytes: Buffer.byteLength(old) + Buffer.byteLength(added) };
-  });
-  const full = plans.find((plan) => plan.entries > MAX_ENTRIES || plan.bytes > MAX_BYTES);
-  if (full) return fullRefusal(full, text);
+  const plans = split.roles.map((role) => planFor(role, decisionsPathOf(root, role), entry));
   mkdirSync(decisionsFolderOf(root), { recursive: true });
-  for (const plan of plans) appendFileSync(plan.path, plan.added);
-  return { ok: true, paths: plans.map((plan) => plan.path), files: plans.map(({ role, entries, bytes }) => ({ role, entries, bytes })) };
+  const archived = [];
+  for (const plan of plans.filter((each) => each.moved !== '')) {
+    archived.push({ role: plan.role, path: appendToArchive(root, plan.role, plan.moved), entries: plan.moves });
+  }
+  for (const plan of plans) {
+    if (plan.moved === '') appendFileSync(plan.path, plan.added);
+    else writeFileSync(plan.path, plan.rest + plan.added);
+  }
+  return { ok: true, paths: plans.map((plan) => plan.path), files: plans.map(({ role, entries, bytes }) => ({ role, entries, bytes })), ...(archived.length > 0 ? { archived } : {}) };
 }
