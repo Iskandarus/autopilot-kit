@@ -189,7 +189,7 @@ async function next(context) {
   }
   await reportLimits(context.service);
   logLimits(context.root);
-  await warnOfLowLimits(context);
+  owner = { ...(await warnOfLowLimits(context)), ...owner };
   if (withStop(context, {}).stop) return owner;
   const board = finishWaiting(context.root);
   const valuesLeft = board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {};
