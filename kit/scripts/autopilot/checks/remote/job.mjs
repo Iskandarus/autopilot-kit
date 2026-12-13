@@ -10,7 +10,7 @@ import { takeCloudPlace } from '../../resources/cloud/place.mjs';
 import { PlaceGone } from '../../resources/queue.mjs';
 import { run } from '../../shell.mjs';
 import { span } from '../run.mjs';
-import { awsCaller, masker } from './aws.mjs';
+import { awsCaller } from './aws.mjs';
 import { CONTAINER, taskDefinition } from './definition.mjs';
 import { awaitStop, checkContainer, interrupted, isEntrypointCode, readTaskLog, startTask, stopTask } from './task.mjs';
 
@@ -19,14 +19,18 @@ const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 
-const refused = (reason) => ({ result: 'refused', exitCode: null, reason: String(reason).split('\n').at(-1).slice(0, 300) });
-
 class Stopped extends Error {}
 
 function opened(job) {
   const temp = mkdtempSync(join(tmpdir(), 'autopilot-remote-'));
-  const mask = masker();
-  return { temp, mask, aws: awsCaller(job.remote, temp, mask), write: (text) => appendFileSync(job.log, mask.clean(text)) };
+  const { mask } = job;
+  return {
+    temp,
+    mask,
+    aws: awsCaller(job.remote, temp, mask),
+    write: (text) => appendFileSync(job.log, mask.clean(text)),
+    refused: (reason) => ({ result: 'refused', exitCode: null, reason: mask.cut(reason) }),
+  };
 }
 
 async function archive(job, temp) {
@@ -43,7 +47,7 @@ function overridesOf(job, url) {
   return { containerOverrides: [{ name: CONTAINER, command: job.check.run, environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
 }
 
-function outcomeOf(job, task, write, { line, whole }) {
+function outcomeOf(task, { write, refused }, { line, whole }) {
   const container = checkContainer(task);
   const exitCode = container?.exitCode;
   const reasons = [container?.reason, task.stoppedReason].filter(Boolean);
@@ -58,7 +62,7 @@ function outcomeOf(job, task, write, { line, whole }) {
 
 /** One run on `capacity`: `{ again: why }` when a Spot run is to go again on FARGATE, else `{ outcome }`. */
 async function oneRun(job, open, capacity, clock) {
-  const { aws, mask, write } = open;
+  const { aws, mask, write, refused } = open;
   if (clock.signal.aborted) throw new Stopped();
   const presigned = await aws(['s3', 'presign', job.object, '--expires-in', String(Math.min(MAX_PRESIGN_SECONDS, Math.max(60, Math.ceil(job.check.limitMs / 1000))))]);
   if (!presigned.ok) return { outcome: refused(presigned.reason) };
@@ -71,6 +75,7 @@ async function oneRun(job, open, capacity, clock) {
     cluster: remote.cluster, definition: job.definition, capacity, startedBy: job.family,
     network: { awsvpcConfiguration: { subnets: remote.subnets, securityGroups: [remote.securityGroup], assignPublicIp: 'ENABLED' } },
     overrides: overridesOf(job, presigned.text),
+    cut: mask.cut,
   });
   if (started.taskMayHaveStarted) job.taskMayHaveStarted = true;
   if (started.noCapacity && capacity === SPOT) return { again: started.noCapacity };
@@ -98,7 +103,7 @@ async function oneRun(job, open, capacity, clock) {
   if (waited.neverRan) return { outcome: refused(`The task was still PENDING at the limit of ${span(job.check.limitMs, job.check.limitMs)}, so the check never ran.`) };
   if (waited.ranMs !== undefined) return { outcome: { result: 'timedOut', exitCode: null, ranMs: waited.ranMs } };
   if (capacity === SPOT && interrupted(waited.task)) return { again: waited.task.stoppedReason || waited.task.stopCode };
-  return { outcome: outcomeOf(job, waited.task, write, { line, whole }) };
+  return { outcome: outcomeOf(waited.task, open, { line, whole }) };
 }
 
 /** Waits for the run's place in the queue, `job.waitedMs` being how long; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
@@ -117,6 +122,7 @@ async function waitForPlace(job, open, clock) {
 }
 
 async function runs(job, open, clock) {
+  const { refused } = open;
   await waitForPlace(job, open, clock);
   const definition = await taskDefinition(open.aws, job.remote, job.family);
   if (!definition.ok) return refused(definition.reason);
@@ -175,7 +181,7 @@ const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : resul
 export async function runJob(job, clock) {
   Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, uploadStarted: false, held: null, waitedMs: 0, endedWaiting: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);
-  job.mask = open.mask;
+  const { refused, mask } = open;
   let outcome = refused('The run ended before its outcome.');
   try {
     open.write(`$ ${job.check.run.join(' ')}\n`);
@@ -191,7 +197,7 @@ export async function runJob(job, clock) {
     }
   }
   if (clock.signal.aborted && outcome.result === 'refused') outcome = { ...refused(`Stopped by ${clock.signal.reason} before the check ended.`), stopped: true };
-  outcome = { ...outcome, reason: outcome.reason === undefined ? undefined : open.mask.clean(outcome.reason) };
+  outcome = { ...outcome, reason: outcome.reason === undefined ? undefined : mask.clean(outcome.reason) };
   open.write(`=> ${endLine(job.check.name, outcome, job.check.limitMs)}\n\n`);
   return outcome;
 }

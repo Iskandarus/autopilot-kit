@@ -1,0 +1,96 @@
+import '../../../support/sandbox.mjs';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { afterEach, test } from 'node:test';
+import { useConfig } from '../../../../config/active.mjs';
+import { validConfig } from '../../../../config/load.mjs';
+import { openQueue } from '../../../../resources/queue.mjs';
+import { CLOUD, cloudPlace } from '../../../resources/cloud/support.mjs';
+import { readState, untilTrue } from '../../../resources/support.mjs';
+import { REMOTE, SHORT, TASK, failed, fakeAws, logPage, remoteConfig, removeAccounts, restoreRunner, runStep, stoppedTask, taskState, twoCommits } from '../support.mjs';
+import { CUT, HIDDEN } from './hidden.mjs';
+import { namesIn, writeBoth } from './support.mjs';
+
+const dir = process.env.AUTOPILOT_RESOURCES_DIR;
+
+let previous = null;
+
+afterEach(() => {
+  restoreRunner();
+  useConfig(previous);
+  removeAccounts();
+});
+
+async function stepWith(script, fields, remote = SHORT) {
+  previous = useConfig(validConfig(remoteConfig(remote)));
+  writeBoth(fields);
+  fakeAws({ script });
+  const { stdout, stderr, json } = await runStep(['pytest -q'], { root: twoCommits().root });
+  return { json, log: readFileSync(json.log, 'utf8'), printed: stdout + stderr };
+}
+
+for (const { name, script, reason } of HIDDEN) {
+  test(`TC-cloud-names-outside-git-04 the step hides the names in ${name}`, async () => {
+    const { json, log, printed } = await stepWith(script);
+
+    assert.equal(json.reason, reason);
+    assert.deepEqual([namesIn(printed), namesIn(log)], [[], []]);
+    assert.ok(log.includes(`=> pytest -q refused: ${reason}`), log);
+  });
+}
+
+for (const { name, script } of CUT) {
+  test(`TC-cloud-names-outside-git-04 the step leaves no part of an account number that the cut to 300 characters meets in ${name}`, async () => {
+    const { json, log, printed } = await stepWith(script);
+
+    assert.equal(json.result, 'refused');
+    assert.ok(json.reason.length <= 300 && json.reason.length >= 294, `${json.reason.length} characters`);
+    assert.ok(![printed, log].join('').includes('123456'));
+  });
+}
+
+const OUTPUT = [
+  ['arn:aws:sts::123456789012:assumed-role/autopilot-check-execution/autopilot-runner is here.', 'arn:aws:sts::<account>:assumed-role/<hidden> is here.'],
+  ['arn:aws:iam::123456789012:role/autopilot-check-execution-2', 'arn:aws:iam::<account>:role/<hidden>'],
+  ['subnet-0a1b2c3d4e5f60718 subnet-0f1e2d3c4b5a69788 sg-0123456789abcdef0', '<subnet> <subnet> <securityGroup>'],
+  ['https://autopilot-checks-123456789012.s3.amazonaws.com/checks/x.tar.gz', 'https://<bucket>.s3.amazonaws.com/checks/x.tar.gz'],
+  ["task/autopilot-checks/1 AWS_PROFILE=autopilot profile 'autopilot'", "task/<cluster>/1 AWS_PROFILE=<profile> profile '<profile>'"],
+  ['aws/123456789012/us-east-1 11234567890123', 'aws/<account>/us-east-1 11234567890123'],
+  ['scripts/autopilot/x.mjs of the autopilot', 'scripts/autopilot/x.mjs of the autopilot'],
+];
+
+test('TC-cloud-names-outside-git-04 the output of the container is hidden in the log and the verdict kept', async () => {
+  const { json, log } = await stepWith({ 'logs get-log-events': [logPage(OUTPUT.map(([line]) => line), 'f/1')], 'ecs describe-tasks': [stoppedTask({ exitCode: 1 })] });
+
+  assert.deepEqual([json.result, json.exitCode], ['fail', 1]);
+  assert.deepEqual(log.split('\n').slice(1, 1 + OUTPUT.length), OUTPUT.map(([, line]) => line));
+});
+
+test('TC-cloud-names-outside-git-04 the step hides the account in the name of its place once that was given up', async () => {
+  const queue = openQueue();
+  const other = queue.enqueue(cloudPlace('another', { vcpu: 4, capacity: 4, runnerPid: process.pid }));
+  const running = stepWith({}, { vcpuAtOnce: 4 });
+  await untilTrue(() => readState(dir).length === 2, 'joining the queue of the cloud');
+  const { key } = readState(dir).find(({ state }) => state === 'waiting');
+
+  queue.leave(key);
+  const { json, log, printed } = await running;
+  queue.release(other.key, 'done');
+
+  assert.equal(json.reason, `the place ${key.replace(CLOUD, 'cloud:aws/<account>/us-east-1')} is no longer in the queue`);
+  assert.deepEqual([namesIn(printed), namesIn(log)], [[], []]);
+});
+
+for (const { name, script, text } of [...HIDDEN, ...CUT]) {
+  test(`TC-cloud-names-outside-git-05 a complete section leaves the reason of ${name} as AWS gave it`, async () => {
+    const { json } = await stepWith(script, {}, REMOTE);
+
+    assert.equal(json.reason, text.slice(0, 300));
+  });
+}
+
+test('TC-cloud-names-outside-git-05 a complete section names its left task by the whole ARN', async () => {
+  const { json } = await stepWith({ 'ecs describe-tasks': [taskState('RUNNING'), failed(255, 'x')], 'ecs stop-task': [failed(254, 'x')] }, {}, REMOTE);
+
+  assert.equal(json.taskLeft, TASK);
+});

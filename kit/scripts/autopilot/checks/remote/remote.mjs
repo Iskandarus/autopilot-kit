@@ -14,6 +14,7 @@ import { logPath } from '../../gates.mjs';
 import { placeFields } from '../../heavy/run/places.mjs';
 import { git, run } from '../../shell.mjs';
 import { wholeSection } from './account/entry.mjs';
+import { namesHider } from './account/names.mjs';
 import { masker } from './aws.mjs';
 import { familyOf } from './definition.mjs';
 import { runJob } from './job.mjs';
@@ -53,9 +54,9 @@ function jobOf(root, { check: given, name = given.name, commit: commitName }) {
   if (!check) return { reason, name };
   const commit = commitOf(root, commitName);
   if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
-  const { remote, reason: fault } = wholeSection(section);
+  const { remote, fromFile, reason: fault } = wholeSection(section);
   if (!remote) return { reason: fault, name };
-  return { job: { root, remote, check, commit, family: familyOf(projectName()) } };
+  return { job: { root, remote, mask: masker(fromFile ? namesHider(remote) : null), check, commit, family: familyOf(projectName()) } };
 }
 
 const line = (fields) => `${JSON.stringify(fields)}\n`;
@@ -95,14 +96,15 @@ export async function runRemote(request, { root, log = null, now = Date.now, sle
   if (!job) return answerFields({ result: 'refused', reason, check: name ?? null, seconds: seconds() });
   job.log = log ?? ownLog(root, job);
   job.place = place ?? ownPlace(job);
+  const taskLeft = () => job.taskLeft?.map((arn) => job.mask.clean(arn));
   const watch = signal ? null : watchSignals(signals);
   const stop = signal ?? watch.signal;
   try {
     const outcome = await runJob(job, { now, sleep, signal: stop });
     const { result, exitCode } = outcome;
-    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped, waiting: job.endedWaiting });
+    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: taskLeft(), taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped, waiting: job.endedWaiting });
   } catch (error) {
-    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted, waiting: job.endedWaiting });
+    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: taskLeft(), taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted, waiting: job.endedWaiting });
   } finally {
     watch?.dispose();
   }
