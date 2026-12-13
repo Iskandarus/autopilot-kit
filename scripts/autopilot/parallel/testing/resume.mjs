@@ -4,7 +4,7 @@ import { AGENT_FIELD } from '../agent.mjs';
 import { isHeld } from '../fields/held-values.mjs';
 import { TEST_ON_FIELD } from '../fields/test-on.mjs';
 import { STATUS, STATUS_FIELD } from '../project.mjs';
-import { setCard, testCards, toReview } from './cards.mjs';
+import { setCard, testCardsOfRows, toReview } from './cards.mjs';
 import { testOnOf } from './groups.mjs';
 import { groupsToStart } from './picker.mjs';
 import { allEvents, latestTake, sessionStartOf, standingOf } from './verdicts.mjs';
@@ -28,16 +28,12 @@ async function putBack(context, card, events) {
 
 const TESTING_ROWS = ['readytest', 'test'];
 
-/** The testers' part of next, from the roadmap rows given; no row in Ready for test or In test reads no board. */
-export async function testersOfNext(context, rows) {
+/** The testers' part of next, from the roadmap rows given and the batched read of their issues; nothing when no row is in Ready for test or In test or the read was refused. */
+export async function testersOfNext(context, rows, read) {
   if (!rows.some((row) => TESTING_ROWS.includes(row.status))) return {};
   if (FIELDS.some((field) => isHeld(context.root, field))) return {};
-  let cards;
-  try {
-    cards = testCards(context.root);
-  } catch {
-    return {};
-  }
+  if (!read.issues) return {};
+  const cards = testCardsOfRows(read, rows);
   const events = allEvents(context.root);
   const start = sessionStartOf(events);
   const requeued = [];

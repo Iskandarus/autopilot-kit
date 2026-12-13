@@ -2,21 +2,19 @@
 
 import { isHeld } from '../fields/held-values.mjs';
 import { boardReadReason } from '../graphql-limit/reason.mjs';
-import { HOLD_LABEL, REOPENED_LABEL, issueState } from '../issues.mjs';
-import { STATUS, STATUS_FIELD, statusByIssue } from '../project.mjs';
+import { HOLD_LABEL, REOPENED_LABEL } from '../issues.mjs';
+import { STATUS, STATUS_FIELD } from '../project.mjs';
 import { stepOf } from '../tasks.mjs';
+import { readRows, rowIssue } from './read.mjs';
 
 const TODO_SHOWN = 5;
 const WORKED_ON = [STATUS.progress, STATUS.review, STATUS.readytest, STATUS.test];
 const NOT_TAKEN = [STATUS.done, STATUS.cancelled];
 
-function projectStatuses(root) {
-  if (isHeld(root, STATUS_FIELD)) return { statuses: null, warning: "Some cards have lost their status until the restore puts it back, so the roadmap rows' copies of the statuses are used." };
-  try {
-    return { statuses: statusByIssue(root), warning: null };
-  } catch (error) {
-    return { statuses: null, warning: boardReadReason(root, `The project board is not readable, so the roadmap rows' copies of the statuses are used: ${error.message.split('\n')[0]}`) };
-  }
+function boardWarning(root, read) {
+  if (isHeld(root, STATUS_FIELD)) return "Some cards have lost their status until the restore puts it back, so the roadmap rows' copies of the statuses are used.";
+  if (read.refusal) return boardReadReason(root, `The project board is not readable, so the roadmap rows' copies of the statuses are used: ${read.refusal.message.split('\n')[0]}`);
+  return null;
 }
 
 function listFor(status, labels) {
@@ -29,20 +27,22 @@ function listFor(status, labels) {
   return 'todo';
 }
 
-export function queue(root, rows) {
-  const { statuses, warning } = projectStatuses(root);
+/** Sorts the rows by the read of their issues, made here when none is given; throws when an issue is not readable. */
+export function queue(root, rows, read = readRows(root, rows)) {
+  const warning = boardWarning(root, read);
+  const byBoard = warning === null;
   const result = { reopened: [], todo: [], backlog: [], blocked: [], noCard: [], inFlight: [], waiting: [], removed: [], warning };
   const changes = [];
   for (const row of rows) {
-    const state = issueState(root, row.issue);
-    if (!state.open) {
+    const issue = rowIssue(root, read, row.issue);
+    if (!issue.open) {
       result.removed.push({ issue: row.issue, title: row.title });
       continue;
     }
-    const status = statuses ? statuses.get(row.issue)?.status ?? '' : STATUS[row.status] ?? '';
-    const step = statuses ? stepOf(status) : null;
+    const status = byBoard ? issue.card?.status ?? '' : STATUS[row.status] ?? '';
+    const step = byBoard ? stepOf(status) : null;
     if (step && step !== row.status) changes.push({ issue: row.issue, status: step });
-    const list = statuses && !statuses.has(row.issue) ? 'noCard' : listFor(status, state.labels);
+    const list = byBoard && !issue.card ? 'noCard' : listFor(status, issue.labels);
     if (!list || (list === 'todo' && result.todo.length >= TODO_SHOWN)) continue;
     result[list].push({ issue: row.issue, title: row.title, status });
   }

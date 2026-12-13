@@ -5,9 +5,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { lockedKit } from '../resources/machine/place.mjs';
+import { installLines } from '../resources/machine/placement.mjs';
 import { UndoFailed, applyPlan } from './apply.mjs';
 import { Refusal, git, refuse } from './git.mjs';
-import { lockProblems, planInstall, planUpdate } from './plan.mjs';
+import { isKitFileChanged, lockProblems, planInstall, planUpdate } from './plan.mjs';
 import { LOCK_FILE, readLock } from './project.mjs';
 import { checkNames, readTag } from './source.mjs';
 
@@ -15,6 +17,8 @@ const USAGE = [
   'usage: node scripts/autopilot/kit/kit.mjs install --from <source> --ref <tag> [--project <folder>]',
   '       node scripts/autopilot/kit/kit.mjs update --ref <tag> [--from <source>] [--project <folder>]',
 ].join('\n');
+
+const KIT_FILE_WAYS = "a kit file is changed only in the kit: either make it a kit task, the same for every project, that reaches this project with a kit tag, or move the behaviour into the project's own files and put the kit file back as the kit ships it (see .claude/rules/autopilot-kit.md)";
 
 class UsageError extends Error {}
 
@@ -39,6 +43,15 @@ function projectRoot(folder) {
 
 const listed = (label, paths) => paths.map((path) => `${label} ${path}`);
 
+/** The line of the machine's copy of the queue command, placed from `kit()`; a placement never fails the kit command. */
+function machineLines(tag, kit) {
+  try {
+    return installLines(tag, kit());
+  } catch (error) {
+    return [`machine command not placed: ${error.message}`];
+  }
+}
+
 function summary(mode, lock, tag, report) {
   if (mode === 'install') {
     return [`installed ${tag}: ${report.written.length + report.replaced.length} kit files written, ${report.seeded.length} seeds written, ${report.kept.length} kept as the project's`, ...listed('replaced', report.replaced), ...listed('seeded', report.seeded)];
@@ -49,7 +62,7 @@ function summary(mode, lock, tag, report) {
 
 /** The lines that say why a kit command stopped and whether it left the project as it was. */
 export function failureLines(mode, error) {
-  if (error instanceof Refusal) return [`kit: ${mode} refused, nothing changed:`, ...error.causes.map((cause) => `- ${cause}`)];
+  if (error instanceof Refusal) return [`kit: ${mode} refused, nothing changed:`, ...error.causes.map((cause) => `- ${cause}`), ...(error.causes.some(isKitFileChanged) ? [KIT_FILE_WAYS] : [])];
   if (error instanceof UndoFailed) return [`kit: ${mode} failed and could not put everything back: ${error.cause.message}`, ...error.failed.map((step) => `- could not ${step}`)];
   return [`kit: ${mode} failed and changed nothing: ${error.message}`];
 }
@@ -76,7 +89,7 @@ export function runKit(argv, cwd = process.cwd()) {
     if (lock && lock.tag === command.ref && lock.source === source) {
       const problems = lockProblems(root, lock);
       if (problems.length > 0) throw new Refusal(problems);
-      return { code: 0, out: [`already at ${command.ref}`], err: [] };
+      return { code: 0, out: [`already at ${command.ref}`, ...machineLines(command.ref, () => lockedKit(root, lock))], err: [] };
     }
     staging = mkdtempSync(join(tmpdir(), 'autopilot-kit-'));
     const fetched = readTag(source, command.ref, staging);
@@ -84,7 +97,8 @@ export function runKit(argv, cwd = process.cwd()) {
     const backups = join(staging, 'backups');
     mkdirSync(backups);
     applyPlan(root, plan, backups);
-    return { code: 0, out: summary(command.mode, lock, command.ref, plan.report), err: [] };
+    const placed = machineLines(command.ref, () => new Map([...fetched.kit].map(([path, entry]) => [path, entry.bytes])));
+    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report), ...placed], err: [] };
   } catch (error) {
     return { code: 1, out: [], err: failureLines(command.mode, error) };
   } finally {

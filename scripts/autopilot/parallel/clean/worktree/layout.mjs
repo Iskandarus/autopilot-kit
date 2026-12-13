@@ -2,12 +2,12 @@
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { config } from '../../config/active.mjs';
-import { qaFolderPath, qaGroups } from '../qa/folder.mjs';
-import { pathKey, worktreesDir } from '../worktrees/folder.mjs';
-import { worktreeRecords } from '../worktrees/records.mjs';
+import { config } from '../../../config/active.mjs';
+import { qaFolderPath, qaGroups } from '../../qa/folder.mjs';
+import { pathKey, worktreesDir } from '../../worktrees/folder.mjs';
+import { worktreeRecords } from '../../worktrees/records.mjs';
 
-export { insideKey, pathKey } from '../worktrees/folder.mjs';
+export { insideKey, pathKey } from '../../worktrees/folder.mjs';
 
 export function cleanLayout(root) {
   const registered = worktreeRecords(root);

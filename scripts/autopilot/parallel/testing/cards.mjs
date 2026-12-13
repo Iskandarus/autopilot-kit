@@ -23,6 +23,14 @@ export function testCards(root) {
   return [...statusByIssue(root)].filter(([, card]) => TESTING.includes(card.status)).map(([issue, card]) => withFields(root, issue, card));
 }
 
+/** The cards of the rows in Ready for test or In test with their fields, from the batched read of the rows' issues. */
+export function testCardsOfRows(read, rows) {
+  return [...new Set(rows.map((row) => Number(row.issue)))].flatMap((issue) => {
+    const card = read.issues.get(issue)?.card;
+    return card && TESTING.includes(card.status) ? [{ issue, status: card.status, agent: card.agent, testOn: card.testOn }] : [];
+  });
+}
+
 export function cardOf(root, issue) {
   const card = readCard(root, issue);
   return card ? withFields(root, Number(issue), card) : null;

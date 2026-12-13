@@ -2,6 +2,8 @@
 // The steps the /autopilot skill runs from the main chat, which manages several tasks at once, each in its own worktree.
 //   node scripts/autopilot/skill.mjs start
 //   node scripts/autopilot/skill.mjs next
+//   node scripts/autopilot/skill.mjs unplaced
+//   node scripts/autopilot/skill.mjs place <issue> <position> "<reason>"
 //   node scripts/autopilot/skill.mjs baseline
 //   node scripts/autopilot/skill.mjs begin <issue> <branch> [--here]
 //   node scripts/autopilot/skill.mjs qa-folder <desktop|mobile> <commit>
@@ -15,11 +17,14 @@
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
+//   node scripts/autopilot/skill.mjs checks <issue>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs log <event> [json]
 //   node scripts/autopilot/skill.mjs decide <text> [--for <role,...>]
+//   node scripts/autopilot/skill.mjs promotions
+//   node scripts/autopilot/skill.mjs promoted <role> <entry name> (--to <file> --pr <number> | --drop)
 //   node scripts/autopilot/skill.mjs wait [minutes]
 //   node scripts/autopilot/skill.mjs limit [5h|7d] [<percent 1 to 90>|reset]
 //   node scripts/autopilot/skill.mjs rate-limit
@@ -28,6 +33,9 @@
 //   node scripts/autopilot/skill.mjs cleanup <session id>
 //   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
 //   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
+//   node scripts/autopilot/skill.mjs issue <issue>
+//   node scripts/autopilot/skill.mjs comment <issue> --body-file <file>
+//   node scripts/autopilot/skill.mjs edit-body <issue> --body-file <file>
 //   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
 //   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
 //   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
@@ -38,14 +46,17 @@
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { baseline, baselineState } from './baseline.mjs';
+import { checksStep } from './checks/step.mjs';
 import { cleanTree } from './gates.mjs';
 import { askStep } from './owner/ask.mjs';
 import { readyStep } from './owner/ready.mjs';
 import { waitStep } from './owner/wait.mjs';
-import { lowerPriority } from './process-tree/priority.mjs';
+import { raiseToNormal } from './process-tree/priority.mjs';
 import { pushStep } from './push/step.mjs';
 import { markRows } from './parallel/rows/conflicts.mjs';
 import { commentOnce, setDependency } from './parallel/issues.mjs';
+import { issueStep } from './issues/read.mjs';
+import { commentStep, editBodyStep } from './issues/write.mjs';
 import { hideCommentStep } from './parallel/links/hide-comment.mjs';
 import { subissueStep } from './parallel/links/subissue.mjs';
 import { rateLimitStep } from './parallel/graphql-limit/read.mjs';
@@ -56,7 +67,11 @@ import { NO_AGENT, agentOptions } from './parallel/agent.mjs';
 import { ensureBoard, finishWaiting } from './parallel/fields/board.mjs';
 import { assignTestOn, testOnFlag, testOnStep } from './parallel/fields/test-on.mjs';
 import { STATUS } from './parallel/project.mjs';
+import { placeStep } from './parallel/rows/place.mjs';
 import { queue } from './parallel/rows/queue.mjs';
+import { readRows } from './parallel/rows/read.mjs';
+import { parentsDone } from './parallel/links/parents-done.mjs';
+import { unplacedStep } from './parallel/rows/unplaced.mjs';
 import { assignAgent, assignBranchRole, moveTask, syncRows } from './parallel/tasks.mjs';
 import { roundStep } from './shift/rounds.mjs';
 import { settledStep } from './shift/settled.mjs';
@@ -70,6 +85,7 @@ import { testersOfNext } from './parallel/testing/resume.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
 import { cleanupStep } from './relay/clear/cleanup.mjs';
 import { RELAY_ENV } from './relay/session/run.mjs';
+import { markCutSessions, markTask } from './leftovers/marks.mjs';
 import { handoffMissing } from './relay/handoff.mjs';
 import { recoverStep } from './relay/recover.mjs';
 import { stalledStep } from './relay/stalled.mjs';
@@ -77,6 +93,8 @@ import { continueStep } from './run/continue.mjs';
 import { logEvent, logLimits, logStep } from './run/events.mjs';
 import { decideStep } from './run/decisions/decide.mjs';
 import { prepareDecisions } from './run/decisions/files.mjs';
+import { promotedStep } from './run/decisions/promoted.mjs';
+import { promotionsStep } from './run/decisions/promotions.mjs';
 import { currentJournal, eventsPathOf, startJournal, writeTaskLines } from './run/journal.mjs';
 import { kitUpdate, kitUpdateText } from './newer-kit/notice.mjs';
 import { config, openProject } from './config/active.mjs';
@@ -93,8 +111,8 @@ import { mainFolderRefusal } from './solo/guard.mjs';
 import { beginHere, doneHere } from './solo/here.mjs';
 
 const ARCHIVED_REASON = 'The card of this issue is archived, so nothing was changed. Bring it back with gh project item-archive --undo, or tell the owner.';
+const KEEPS_PRIORITY = 'qa-folder';
 const FAILS_WITH_EXIT = new Set(['rate-limit']);
-export const STEPS_WITH_CHECKS = new Set(['baseline', 'ready']);
 const STEP_STATUS = ['backlog', 'todo', 'progress', 'review', 'readytest', 'test', 'blocked', 'cancelled'];
 
 export function withStop({ stateDir }, value) {
@@ -110,7 +128,7 @@ async function reportLimits(service) {
 
 async function start(context) {
   const { root, stateDir, service, relay } = context;
-  const held = mainFolderRefusal(root, stateDir);
+  const held = mainFolderRefusal(root, stateDir, context.stateLock);
   if (held) return { ok: false, reason: held };
   if (!relay) {
     const locked = takeLock(stateDir, CHAT);
@@ -139,6 +157,7 @@ async function start(context) {
   const decisions = prepareDecisions(root);
   const journal = startJournal(root);
   const missing = handoffMissing(journal);
+  const ledger = markCutSessions(missing, { lock: context.ledgerLock });
   const before = sessionBefore(journal);
   logEvent(root, 'session_start', process.env.CLAUDE_CODE_SESSION_ID ? { session: process.env.CLAUDE_CODE_SESSION_ID } : {}, journal);
   logLimits(root, journal);
@@ -146,19 +165,19 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...cleaning, events: eventsPathOf(journal), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
-function queueOrReason(root, rows) {
+function queueOrReason(root, rows, read) {
   try {
-    return { listed: queue(root, rows) };
+    return { listed: queue(root, rows, read) };
   } catch (error) {
     return { reason: `The issues of the roadmap rows are not readable: ${error.message.trim().split('\n').at(-1)}` };
   }
 }
 
 async function next(context) {
-  const held = mainFolderRefusal(context.root, context.stateDir);
+  const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
   if (held) return { ok: false, stop: 'now', reason: held };
   const taken = relayTookOver(context);
   if (taken) return taken;
@@ -170,17 +189,20 @@ async function next(context) {
   }
   await reportLimits(context.service);
   logLimits(context.root);
-  await warnOfLowLimits(context);
+  owner = { ...(await warnOfLowLimits(context)), ...owner };
   if (withStop(context, {}).stop) return owner;
   const board = finishWaiting(context.root);
   const valuesLeft = board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {};
   const rows = await context.service.roadmap();
-  const testers = await testersOfNext(context, rows);
-  const { listed, reason } = queueOrReason(context.root, testers.requeued ? await context.service.roadmap() : rows);
+  const read = readRows(context.root, rows);
+  const testers = await testersOfNext(context, rows, read);
+  const current = testers.requeued ? await context.service.roadmap() : rows;
+  const currentRead = testers.requeued ? readRows(context.root, current) : read;
+  const { listed, reason } = queueOrReason(context.root, current, currentRead);
   if (!listed) return { ...owner, ok: false, reason, ...valuesLeft };
   const { changes, ...lists } = listed;
   await syncRows(context.service, changes, lists.removed);
-  const warnings = [...board.warnings, lists.warning, ...markRows(context.root, lists)].filter(Boolean);
+  const warnings = [...board.warnings, lists.warning, ...markRows(context.root, lists, currentRead)].filter(Boolean);
   return { ...lists, warning: warnings.length > 0 ? warnings.join(' ') : null, ...valuesLeft, ...testers, ...owner };
 }
 
@@ -224,7 +246,8 @@ async function status(context, [number, name, ...flags]) {
   if (testOn.reason) return { ok: false, reason: testOn.reason };
   if (name === 'readytest') return queueForTest(context, number, testOn.value);
   const moved = await moveTask(context, number, name);
-  return { ok: moved.board, row: moved.row, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value) } : {}) };
+  const ledger = name === 'cancelled' && moved.board ? { ledger: markTask(number, { lock: context.ledgerLock }) } : {};
+  return { ok: moved.board, row: moved.row, ...ledger, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value) } : {}) };
 }
 
 async function depend(context, [issue, blocker]) {
@@ -246,6 +269,8 @@ async function limit(context, args) {
 export const steps = {
   start,
   next,
+  unplaced: async (context) => unplacedStep(context),
+  place: async (context, args) => placeStep(context, args),
   baseline,
   begin,
   'qa-folder': async (context, args) => qaFolderStep(context, args),
@@ -259,10 +284,13 @@ export const steps = {
   reopen: async (context, args) => reopenStep(context, args),
   round: async (context, args) => roundStep(context, args),
   push: async (context, args) => pushStep(context, args),
+  checks: async (context, args) => checksStep(context, args),
   ready: async (context, args) => readyStep(context, args),
   ask: async (context, args) => askStep(context, args),
   log: async (context, args) => logStep(context, args),
   decide: async (context, args) => decideStep(context, args),
+  promotions: async (context) => promotionsStep(context),
+  promoted: async (context, args) => promotedStep(context, args),
   wait: async (context, args) => waitStep(context, args),
   limit,
   'rate-limit': async (context) => rateLimitStep(context),
@@ -271,14 +299,17 @@ export const steps = {
   cleanup: async (context, args) => cleanupStep(context, args),
   depend,
   subissue: async (context, args) => subissueStep(context, args),
+  issue: async (context, args) => issueStep(context, args),
+  comment: async (context, args) => commentStep(context, args),
+  'edit-body': async (context, args) => editBodyStep(context, args),
   'hide-comment': async (context, args) => hideCommentStep(context, args),
   settled: async (context, args) => settledStep(context, args),
   continue: async (context, args) => continueStep(context, args),
 };
 
-/** Runs one step, lowering the priority of this process first when the step runs checks. */
+/** Runs one step at normal priority, except `qa-folder`, whose builds keep the priority of the session; only the checks a step starts run lower. */
 export async function runStep(step, context, args, table = steps) {
-  if (STEPS_WITH_CHECKS.has(step)) lowerPriority(config().checks.priority);
+  if (step !== KEEPS_PRIORITY) raiseToNormal();
   return table[step](context, args);
 }
 
