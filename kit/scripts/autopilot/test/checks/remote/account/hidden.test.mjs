@@ -8,7 +8,7 @@ import { openQueue } from '../../../../resources/queue.mjs';
 import { CLOUD, cloudPlace } from '../../../resources/cloud/support.mjs';
 import { readState, untilTrue } from '../../../resources/support.mjs';
 import { REMOTE, SHORT, TASK, failed, fakeAws, logPage, remoteConfig, removeAccounts, restoreRunner, runStep, stoppedTask, taskState, twoCommits } from '../support.mjs';
-import { CUT, HIDDEN } from './hidden.mjs';
+import { CUT, HIDDEN, hiddenWith } from './hidden.mjs';
 import { namesIn, writeBoth } from './support.mjs';
 
 const dir = process.env.AUTOPILOT_RESOURCES_DIR;
@@ -37,6 +37,23 @@ for (const { name, script, reason } of HIDDEN) {
     assert.deepEqual([namesIn(printed), namesIn(log)], [[], []]);
     assert.ok(log.includes(`=> pytest -q refused: ${reason}`), log);
   });
+}
+
+const ALIKE = [
+  { alike: 'a profile and a cluster that hold the account number', fields: { profile: 'AdministratorAccess-123456789012', cluster: 'checks-123456789012' }, parts: ['AdministratorAccess', 'checks-'] },
+  { alike: 'a profile and a cluster that begin with the name of the bucket', fields: { profile: 'autopilot-checks-me', cluster: 'autopilot-checks-prod', bucket: 'autopilot-checks' }, parts: ['-me', '-prod'] },
+];
+
+for (const { alike, fields, parts } of ALIKE) {
+  for (const { name, script, reason } of hiddenWith(fields)) {
+    test(`TC-cloud-names-outside-git-04 the step hides ${alike} whole in ${name}`, async () => {
+      const { json, log, printed } = await stepWith(script, fields);
+
+      assert.equal(json.reason, reason);
+      assert.deepEqual([namesIn(printed), namesIn(log)], [[], []]);
+      for (const part of parts) assert.ok(!json.reason.includes(part), json.reason);
+    });
+  }
 }
 
 for (const { name, script } of CUT) {

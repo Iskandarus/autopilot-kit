@@ -14,12 +14,12 @@ export function namesHider({ executionRole, bucket, subnets, securityGroup, clus
   const rules = [
     [all(`${exactly(executionRole)}${IAM_NAME_ENDS}`), '<executionRole>'],
     [all(String.raw`(arn:[\w-]+:(?:iam|sts)::${account}:(?:[a-z]+-)?(?:user|role)/)${IAM_NAME}`), '$1<hidden>'],
+    [all(`(task/|cluster${BETWEEN})${exactly(cluster)}${NAME_ENDS}`), '$1<cluster>'],
+    [all(`(profiles?${BETWEEN})${exactly(profile)}${NAME_ENDS}`), '$1<profile>'],
     [all(exactly(bucket)), '<bucket>'],
     ...subnets.map((subnet) => [all(subnet), '<subnet>']),
     [all(securityGroup), '<securityGroup>'],
     [all(String.raw`(?<!\d)${account}(?!\d)`), '<account>'],
-    [all(`(task/|cluster${BETWEEN})${exactly(cluster)}${NAME_ENDS}`), '$1<cluster>'],
-    [all(`(profiles?${BETWEEN})${exactly(profile)}${NAME_ENDS}`), '$1<profile>'],
   ];
   return (text) => rules.reduce((value, [pattern, name]) => value.replace(pattern, name), text);
 }
