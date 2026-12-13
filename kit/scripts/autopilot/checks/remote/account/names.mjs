@@ -3,23 +3,28 @@
 const exactly = (name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 const all = (pattern) => new RegExp(pattern, 'gi');
 
-const IAM_NAME = String.raw`[\w+=,.@/-]*[\w+=@/-]`;
-const IAM_NAME_ENDS = String.raw`(?![\w+=@/-]|[,.][\w+=@/-])`;
+const SLASH = String.raw`(?:\\?/|%2F)`;
+const COLON = '(?::|%3A)';
+const IAM_ARN = `arn${COLON}aws[a-z-]*${COLON}(?:iam|sts)${COLON}{2}`;
+const IAM_PART = String.raw`(?:[\w+=@-]|${SLASH}|%(?:2B|2C|3D|40))`;
+const IAM_NAME = `(?:${IAM_PART}|[,.](?=[,.]*${IAM_PART}))+`;
+const IAM_NAME_ENDS = `(?![,.]*${IAM_PART})`;
 const NAME_ENDS = String.raw`(?![\w@-]|[.+]\w)`;
-const BETWEEN = String.raw`[^\w\n]{1,5}`;
+const BETWEEN = String.raw`(?:[^\w\n]|%[0-9a-f]{2}){1,8}`;
 
 /** What hides the names of the complete section `remote` in a text; the profile and the cluster, which are ordinary words, only where a text names them as such. */
 export function namesHider({ executionRole, bucket, subnets, securityGroup, cluster, profile }) {
   const account = executionRole.split(':')[4];
   const rules = [
-    [all(`${exactly(executionRole)}${IAM_NAME_ENDS}`), '<executionRole>'],
-    [all(String.raw`(arn:[\w-]+:(?:iam|sts)::${account}:(?:[a-z]+-)?(?:user|role)/)${IAM_NAME}`), '$1<hidden>'],
-    [all(`(task/|cluster${BETWEEN})${exactly(cluster)}${NAME_ENDS}`), '$1<cluster>'],
-    [all(`(profiles?${BETWEEN})${exactly(profile)}${NAME_ENDS}`), '$1<profile>'],
-    [all(exactly(bucket)), '<bucket>'],
-    ...subnets.map((subnet) => [all(subnet), '<subnet>']),
-    [all(securityGroup), '<securityGroup>'],
-    [all(String.raw`(?<!\d)${account}(?!\d)`), '<account>'],
-  ];
+    [`${exactly(executionRole)}${IAM_NAME_ENDS}`, '<executionRole>'],
+    [String.raw`(${IAM_ARN}\d{12}${COLON}[a-z-]+${SLASH})${IAM_NAME}`, '$1<hidden>'],
+    [String.raw`(${IAM_ARN})\d{12}`, '$1<account>'],
+    [`((?:task|service|container-instance)${SLASH}|cluster(?:s|Name)?${BETWEEN})${exactly(cluster)}${NAME_ENDS}`, '$1<cluster>'],
+    [`(profiles?${BETWEEN})${exactly(profile)}${NAME_ENDS}`, '$1<profile>'],
+    [exactly(bucket), '<bucket>'],
+    ...subnets.map((subnet) => [subnet, '<subnet>']),
+    [securityGroup, '<securityGroup>'],
+    [account, '<account>'],
+  ].map(([pattern, name]) => [all(pattern), name]);
   return (text) => rules.reduce((value, [pattern, name]) => value.replace(pattern, name), text);
 }

@@ -72,7 +72,13 @@ const OUTPUT = [
   ['subnet-0a1b2c3d4e5f60718 subnet-0f1e2d3c4b5a69788 sg-0123456789abcdef0', '<subnet> <subnet> <securityGroup>'],
   ['https://autopilot-checks-123456789012.s3.amazonaws.com/checks/x.tar.gz', 'https://<bucket>.s3.amazonaws.com/checks/x.tar.gz'],
   ["task/autopilot-checks/1 AWS_PROFILE=autopilot profile 'autopilot'", "task/<cluster>/1 AWS_PROFILE=<profile> profile '<profile>'"],
-  ['aws/123456789012/us-east-1 11234567890123', 'aws/<account>/us-east-1 11234567890123'],
+  ['aws/123456789012/us-east-1 %22123456789012%22 \\u0022123456789012\\u0022 11234567890123', 'aws/<account>/us-east-1 %22<account>%22 \\u0022<account>\\u0022 1<account>3'],
+  ['clusters/autopilot-checks/tasks service/autopilot-checks/web container-instance/autopilot-checks/1', 'clusters/<cluster>/tasks service/<cluster>/web container-instance/<cluster>/1'],
+  ['cluster%2Fautopilot-checks task%2Fautopilot-checks%2F1 task\\/autopilot-checks\\/1', 'cluster%2F<cluster> task%2F<cluster>%2F1 task\\/<cluster>\\/1'],
+  ['{"clusterName": "autopilot-checks"} {\\"cluster\\": \\"autopilot-checks\\"}', '{"clusterName": "<cluster>"} {\\"cluster\\": \\"<cluster>\\"}'],
+  ['arn:aws:iam::111122223333:user/other-user, arn:aws:iam::111122223333:root', 'arn:aws:iam::<account>:user/<hidden>, arn:aws:iam::<account>:root'],
+  ['arn:aws:iam::123456789012:policy/other-policy arn:aws:iam::123456789012:mfa/other-user', 'arn:aws:iam::<account>:policy/<hidden> arn:aws:iam::<account>:mfa/<hidden>'],
+  ['arn:aws:iam::123456789012:role\\/team\\/other-role arn%3Aaws%3Aiam%3A%3A111122223333%3Auser%2Fother-user%22', 'arn:aws:iam::<account>:role\\/<hidden> arn%3Aaws%3Aiam%3A%3A<account>%3Auser%2F<hidden>%22'],
   ['scripts/autopilot/x.mjs of the autopilot', 'scripts/autopilot/x.mjs of the autopilot'],
 ];
 
