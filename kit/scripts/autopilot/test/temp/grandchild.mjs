@@ -24,7 +24,7 @@ export function grandchildPid(folder) {
   return existsSync(file) ? Number(readFileSync(file, 'utf8')) : null;
 }
 
-/** A clock that moves 25 ms per sleep whatever the wall time, so a slow machine lengthens a wait and never changes how many polls it makes; `fast` skips the real sleep. */
+/** A clock that moves by what each sleep asks for; `fast` skips the real sleep. */
 export function countedClock({ fast = false } = {}) {
   let time = 0;
   const sleeps = [];
