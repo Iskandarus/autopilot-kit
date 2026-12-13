@@ -1,9 +1,10 @@
-// The fake `aws` of the remote check tests, a repository with two commits of api/app.py, the step run with its output caught, and a reader of the uploaded archive.
+// The fake `aws` of the remote check tests, the two forms of the section with the machine's accounts file, a repository with two commits of api/app.py, the step run with its output caught, and a reader of the uploaded archive.
 
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { remoteCheck } from '../../../checks/remote/remote.mjs';
 import { replaceRunner, systemRun } from '../../../shell.mjs';
@@ -23,6 +24,23 @@ export const REMOTE = {
   cpu: 4096,
   memory: 8192,
 };
+
+const { image, cpu, memory, ...account } = REMOTE;
+
+/** The section that names the entry `main` of the machine's file, whose fields are those of `ENTRY`. */
+export const SHORT = { account: 'main', image: 'autopilot/example-sandbox:1', cpu, memory };
+export const ENTRY = account;
+
+const accountsFile = () => join(process.env.AUTOPILOT_RESOURCES_DIR, 'cloud-accounts.json');
+
+export const removeAccounts = () => rmSync(accountsFile(), { recursive: true, force: true });
+
+/** Writes the machine's accounts file: `value` as JSON, or as it stands when it is a text. */
+export function writeAccounts(value) {
+  removeAccounts();
+  mkdirSync(dirname(accountsFile()), { recursive: true });
+  writeFileSync(accountsFile(), typeof value === 'string' ? value : JSON.stringify(value));
+}
 
 export const remoteConfig = (remote = REMOTE) => ({ ...sandboxConfig(), remote: { ...remote } });
 
