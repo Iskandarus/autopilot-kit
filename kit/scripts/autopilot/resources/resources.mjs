@@ -15,6 +15,7 @@ import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
 import { recorderOf, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
+import { isCloud } from './cloud/rules.mjs';
 import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
 import { openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
@@ -71,6 +72,7 @@ function kindOf({ exclusive, shared, short, alone, minutes: expected }, resource
 
 function placeOf(options, resource, env) {
   if (!resource) throw new UsageError('name the resource, for example cpu, emulator-5554, port:8080 or mouse-keyboard');
+  if (isCloud(resource)) throw new UsageError(`a place on ${resource} is taken by the step that runs a check there, not by join or run`);
   const place = {
     resource,
     ...kindOf(options, resource),
@@ -100,12 +102,12 @@ function listLines(rows) {
   return rows.map((row) => {
     const who = `${row.holder}${row.agent ? ` / ${row.agent}` : ''}${row.project ? ` (${row.project})` : ''}`;
     const wait = row.waitMs === null ? '' : `  wait ~${Math.ceil(row.waitMs / 60000)} min`;
-    return `${row.resource}  ${row.position}  ${row.state}  ${kindName(row)}  ${who}  since ${clock(row.since)}  until ${clock(row.until)}${wait}  ${row.what ?? ''}${row.key ? `  key ${row.key}` : ''}`;
+    return `${row.resource}  ${row.position}  ${row.state}  ${kindName(row)}  ${who}  since ${clock(row.since)}  until ${clock(row.until)}${wait}  on ${row.machine}  ${row.what ?? ''}${row.key ? `  key ${row.key}` : ''}`;
   });
 }
 
 function queueOptions(deps, env) {
-  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, oneAttempt: deps.oneAttempt };
+  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, machine: deps.machine, oneAttempt: deps.oneAttempt };
   return Object.fromEntries(Object.entries(picked).filter(([name, value]) => value !== undefined || (name === 'watch' && 'watch' in deps)));
 }
 
