@@ -1,6 +1,6 @@
 # Where the heavy checks run
 
-The heavy checks of this repository (`baseline`, `checks N` and `ready`) run in the mode `hybrid`: the suite goes to the cloud and this computer runs only what needs Windows or a `.git`. How the modes, the `remote` section and the names of the account work is the kit's reference, [remote-checks.md](../../kit/.claude/skills/autopilot/references/remote-checks.md); this file says what that means here. The `remote` section holds the entry `main` of the machine's names file and no name of the account, and none is written in this repository.
+The heavy checks of this repository (`baseline`, `checks N` and `ready`) run in the mode `hybrid`: the suite goes to the cloud and this computer runs only what needs Windows or a `.git`. How the modes, the `remote` section and the names of the account work is the kit's reference, [remote-checks.md](../../kit/.claude/skills/autopilot/references/remote-checks.md); this file says what that means here. The `remote` section holds the entry `main` of the machine's names file and no name of the account, and none is written in this repository. On a computer where that file or its entry is missing or broken the cloud gives no verdict, so the suite runs on that computer, and the answer of the gate says why in `remote.fellBack`.
 
 ## What runs where
 
