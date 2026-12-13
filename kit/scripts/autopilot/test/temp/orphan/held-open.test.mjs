@@ -12,7 +12,7 @@ import { endGrandchild, grandchildPid, realSleep } from '../grandchild.mjs';
 
 const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 120000);";
 
-const HOLD = `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nprocess.exit(0);\n`;
+const HOLD = `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32', windowsHide: true }).unref();\nprocess.exit(0);\n`;
 
 const POLL_MS = 25;
 const GONE_BOUND_MS = 10000;
