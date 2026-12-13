@@ -4,6 +4,8 @@ The kit is the part of the Claude Code autopilot that a project commits into its
 
 The kit is code and files only. The autopilot loop reads a roadmap and asks its owner questions through an autopilot service, a separate project that this repository does not hold; the kit names the service's address and token variables in the project's `autopilot.config.json`.
 
+A project chooses in `checks.runOn` of its `autopilot.config.json` where its heavy checks run: `local` runs them all on the machine, in its queue, and is the default without a `remote` section; `cloud` runs every heavy check on AWS Fargate and nothing heavy on the machine; `hybrid` runs the checks on AWS except those marked `"local": true`, which stay on the machine, and is the default with a `remote` section. The [remote checks reference](kit/.claude/skills/autopilot/references/remote-checks.md) says what each mode does with a check the cloud gives no verdict on.
+
 ## Requirements
 
 - Node 22 or newer and git on the PATH.
