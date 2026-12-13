@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { visibleWindowCount } from '../../support/desktop/visible-windows.mjs';
 import { runEndingTree } from '../../../process-tree/run.mjs';
 import { endGrandchild, grandchildPid, realSleep, waitForFile, waitUntilGone } from '../grandchild.mjs';
 
@@ -19,7 +20,7 @@ if (process.argv[3] === 'slow') await new Promise((resolve) => setTimeout(resolv
 writeFileSync('own.pid', String(process.pid));
 if (process.argv[2]) writeFileSync('seen.json', readFileSync(process.argv[2], 'utf8'));
 console.log('first output');
-if (process.argv[3] !== 'alone' && process.argv[3] !== 'quick' && process.argv[3] !== 'slow') spawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'ignore' });
+if (process.argv[3] !== 'alone' && process.argv[3] !== 'quick' && process.argv[3] !== 'slow') spawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'ignore', windowsHide: true });
 if (process.argv[3] !== 'quick') setTimeout(() => process.exit(), 120000);
 `;
 
@@ -109,6 +110,17 @@ test('TC-cut-supervisor-tree-01 a supervisor cut before it answers has the tree 
     assertTreeGone(folder);
     assert.ok(clock.sleeps.length >= 1, 'the runner waited for the pid to go');
     assert.equal(existsSync(pidFolder), false);
+  } finally {
+    endAll(folder);
+  }
+});
+
+test('TC-hidden-test-windows-01 the grandchild of a detached check with no console has no visible window', { skip: process.platform !== 'win32' && 'windows are listed on Windows only' }, () => {
+  const folder = folderOf();
+  try {
+    startTree(folder);
+
+    assert.equal(visibleWindowCount(grandchildPid(folder)), 0);
   } finally {
     endAll(folder);
   }
