@@ -176,9 +176,13 @@ async function next(context) {
   } catch (error) {
     return { ok: false, notes: [], reason: `The owner's events are not readable: ${error.message}` };
   }
-  await reportLimits(context.service);
-  logLimits(context.root);
-  owner = { ...(await warnOfLowLimits(context)), ...owner };
+  try {
+    await reportLimits(context.service);
+    logLimits(context.root);
+    owner = { ...(await warnOfLowLimits(context)), ...owner };
+  } catch (error) {
+    return { ...owner, ok: false, reason: `The plan limits could not be reported: ${error.message.replace(/\s+/g, ' ').slice(0, 500)}` };
+  }
   if (withStop(context, {}).stop) return owner;
   return { ...(await gatherRows(context)), ...owner };
 }

@@ -29,9 +29,14 @@ async function listRows(context, boardWarnings) {
   return { ...lists, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
 }
 
-/** The lists of rows, or `ok: false` with the `reason` when the issues are not readable; both with the `valuesLeft` on disk. */
+/** The lists of rows, or `ok: false` with the `reason` and no list when any read or write on the way fails; both with the `valuesLeft` on disk. */
 export async function gatherRows(context) {
-  const board = finishWaiting(context.root);
-  const valuesLeft = board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {};
-  return { ...(await listRows(context, board.warnings)), ...valuesLeft };
+  let valuesLeft = {};
+  try {
+    const board = finishWaiting(context.root);
+    if (board.valuesLeft.length > 0) valuesLeft = { valuesLeft: board.valuesLeft };
+    return { ...(await listRows(context, board.warnings)), ...valuesLeft };
+  } catch (error) {
+    return { ok: false, reason: `The rows of the roadmap could not be gathered: ${error.message.replace(/\s+/g, ' ').slice(0, 500)}`, ...valuesLeft };
+  }
 }
