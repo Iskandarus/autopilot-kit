@@ -1,0 +1,113 @@
+// The autopilot's state file service.json: read again while another process replaces it, changed only under its lock and replaced whole through a temporary file.
+
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dropLock, takeLock } from '../../resources/store.mjs';
+
+const STATE_FILE = 'service.json';
+const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
+const NOT_JSON = 'NOT_JSON';
+const RETRY_MS = 3000;
+const PAUSE_MS = 20;
+
+class BrokenState extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const emptyState = () => ({ lastSeen: 0, limitsWarned: {}, handedOver: {}, posted: {}, checked: {} });
+
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function retried(action, codes, { now = Date.now, wait = pause } = {}) {
+  const deadline = now() + RETRY_MS;
+  for (;;) {
+    try {
+      return action();
+    } catch (error) {
+      if (!codes.includes(error.code) || now() > deadline) throw error;
+      wait(PAUSE_MS);
+    }
+  }
+}
+
+function parsed(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new BrokenState(error.message, NOT_JSON);
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new BrokenState('it holds no JSON object');
+  return value;
+}
+
+/** The state in `file`, the empty one when there is no file; throws `BrokenState` when the file holds no state. */
+function load(file, clock) {
+  try {
+    return Object.assign(emptyState(), retried(() => parsed(readFileSync(file, 'utf8')), [...BUSY, NOT_JSON], clock));
+  } catch (error) {
+    if (error.code === 'ENOENT') return emptyState();
+    throw error;
+  }
+}
+
+function loadOrSetAside(file, clock) {
+  try {
+    return load(file, clock);
+  } catch (error) {
+    if (!(error instanceof BrokenState)) throw error;
+    const aside = `${file}.broken`;
+    retried(() => renameSync(file, aside), BUSY, clock);
+    console.warn(`The state file of the autopilot could not be used (${error.message}) and is set aside as ${aside}. The autopilot goes on with an empty state, so a card that waits for its repeat can be posted twice.`);
+    return emptyState();
+  }
+}
+
+function replace(file, data, clock) {
+  const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    writeFileSync(temp, JSON.stringify(data, null, 2));
+    retried(() => renameSync(temp, file), BUSY, clock);
+  } finally {
+    try {
+      unlinkSync(temp);
+    } catch {}
+  }
+}
+
+function underLock(stateDir, clock, action) {
+  mkdirSync(stateDir, { recursive: true });
+  const lock = join(stateDir, `${STATE_FILE}.lock`);
+  const nonce = takeLock(lock, clock);
+  try {
+    return action();
+  } finally {
+    dropLock(lock, nonce);
+  }
+}
+
+/** The state in `stateDir`; a file that stays broken is set aside under the lock. `clock` is `{now, wait}`. */
+export function readState(stateDir, clock) {
+  const file = join(stateDir, STATE_FILE);
+  try {
+    return load(file, clock);
+  } catch (error) {
+    if (!(error instanceof BrokenState)) throw error;
+    return underLock(stateDir, clock, () => loadOrSetAside(file, clock));
+  }
+}
+
+/** Reads the state, applies the synchronous `change(data)` and writes it as one step under the lock, and returns what `change` returned; `change` calls no other function of the state. */
+export function updateState(stateDir, change, clock) {
+  const file = join(stateDir, STATE_FILE);
+  return underLock(stateDir, clock, () => {
+    const data = loadOrSetAside(file, clock);
+    const result = change(data);
+    replace(file, data, clock);
+    return result;
+  });
+}

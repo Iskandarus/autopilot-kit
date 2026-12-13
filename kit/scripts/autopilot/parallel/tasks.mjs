@@ -54,14 +54,14 @@ function boardStep(root, number) {
 /** Moves the task to the owner, remembering the column it left. */
 export async function handOver(context, number) {
   const from = boardStep(context.root, number);
-  if (from !== 'owner') setHandedOverFrom(context.stateDir, number, from);
+  if (from !== 'owner') setHandedOverFrom(context.stateDir, number, from, context.stateLock);
   return moveTask(context, number, 'owner');
 }
 
 export async function handOverOrRetry(context, number, again, posted) {
   const moved = await handOver(context, number);
   if (moved.board) {
-    clearPosted(context.stateDir, posted);
+    clearPosted(context.stateDir, posted, context.stateLock);
     return null;
   }
   return { ok: false, retry: true, reason: `The card of issue ${number} did not move to ${STATUS.owner}, and the owner has been told already. Call ${again} again; nothing is posted twice.` };

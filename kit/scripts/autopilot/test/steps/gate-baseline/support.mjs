@@ -6,13 +6,14 @@ import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { logEvent } from '../../../run/events.mjs';
 import { startJournal } from '../../../run/journal.mjs';
-import { openState } from '../../../service/state.mjs';
+import { openState, updateState } from '../../../service/state.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
 import { REMOTE, restoreRunner } from '../../checks/remote/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
+import { stateClock } from '../../service/state/support.mjs';
 import { testQueue } from '../ready/support.mjs';
 import { chainAws } from '../remote-gates/support.mjs';
 
@@ -58,7 +59,7 @@ export async function arrange({ change = () => {}, remote = false, script } = {}
   if (remote) raw.remote = { ...REMOTE };
   const previous = useConfig(validConfig(raw));
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] });
-  const context = { ...mainFolder(), service: service.client(), queue: testQueue().queue };
+  const context = { ...mainFolder(), service: service.client(), queue: testQueue().queue, stateLock: stateClock() };
   const github = fakeGitHub({ originMain: B, head: HEAD, trees: { [B]: T0, [M]: T1 } });
   const fake = remote ? chainAws(github, context, { script }) : null;
   const journal = startJournal(context.root);
@@ -89,11 +90,7 @@ export async function arrange({ change = () => {}, remote = false, script } = {}
     checks: () => steps.checks(context, [String(ISSUE)]),
     baseline: () => steps.baseline(context),
     state: () => openState(context.stateDir).data,
-    setState(fields) {
-      const state = openState(context.stateDir);
-      Object.assign(state.data, fields);
-      state.save();
-    },
+    setState: (fields) => updateState(context.stateDir, (data) => Object.assign(data, fields), context.stateLock),
     merge(tree = T1) {
       github.originMain = M;
       github.trees[M] = tree;

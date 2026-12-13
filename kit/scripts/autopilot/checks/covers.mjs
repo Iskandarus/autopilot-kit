@@ -5,7 +5,7 @@ import { join, posix } from 'node:path';
 import { config } from '../config/active.mjs';
 import { CONFIG_FILE, loadConfig } from '../config/load.mjs';
 import { readyChecks, touchedAreas } from '../gates.mjs';
-import { gateEntry, keepGate, openState } from '../service/state.mjs';
+import { gateIn, keepGate, openState } from '../service/state.mjs';
 import { OBJECT_ID, checksConfigHash, isText } from './record.mjs';
 import { commandLine } from './run.mjs';
 import { cleanHeadTree, gitAnswer, treeOf } from './reuse.mjs';
@@ -16,11 +16,12 @@ const isGate = ({ issue, pr, head, checks }) => Number.isInteger(issue) && Numbe
   && Array.isArray(checks) && checks.length > 0 && checks.every((check) => isText(check?.name) && isText(check?.command));
 
 /** The gate of `ready` that covers the commit `sha` of main as `{gate, issue, pr, head}`, or null when none does for certain; never throws. */
-export function coveringGate({ root, stateDir }, sha) {
+export function coveringGate({ root, stateDir, stateLock }, sha) {
   try {
-    if (openState(stateDir).data.baselineRed === sha) return null;
+    const { data } = openState(stateDir, stateLock);
+    if (data.baselineRed === sha) return null;
     const tree = treeOf(root, sha);
-    const entry = isObjectId(tree) ? gateEntry(stateDir, tree) : null;
+    const entry = isObjectId(tree) ? gateIn(data, tree) : null;
     if (!entry || !isGate(entry) || entry.configHash !== checksConfigHash()) return null;
     const { issue, pr, head } = entry;
     return { gate: 'ready', issue, pr, head };
@@ -33,7 +34,7 @@ export function coveringGate({ root, stateDir }, sha) {
 export const beginGate = (folder, pull) => ({ tree: cleanHeadTree(folder, pull), base: gitAnswer(['merge-base', 'origin/main', 'HEAD'], folder) });
 
 function isGreen(context, sha) {
-  const { baselineGreen, baselineConfigHash } = openState(context.stateDir).data;
+  const { baselineGreen, baselineConfigHash } = openState(context.stateDir, context.stateLock).data;
   return (baselineGreen === sha && baselineConfigHash === checksConfigHash()) || coveringGate(context, sha) !== null;
 }
 
@@ -71,7 +72,7 @@ export function recordGate(context, number, { pull, path: folder, begun }) {
     const configHash = checksConfigHash();
     if (ownConfigHash(folder) !== configHash || !provesBaseline(context, folder, pull.paths, begun)) return;
     const checks = readyChecks(folder, pull.paths).map((check) => ({ name: check.name, command: commandLine(check) }));
-    keepGate(context.stateDir, tree, { configHash, issue: Number(number), pr: pull.number, head: pull.head, checks });
+    keepGate(context.stateDir, tree, { configHash, issue: Number(number), pr: pull.number, head: pull.head, checks }, context.stateLock);
   } catch {
     return;
   }
