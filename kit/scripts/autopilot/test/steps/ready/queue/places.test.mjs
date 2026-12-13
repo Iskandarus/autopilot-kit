@@ -175,7 +175,7 @@ test('TC-ready-check-places-06 a queue that breaks between checks refuses naming
   const result = await world.ready();
 
   assert.equal(result.ok, false);
-  assert.match(result.reason, /The processor queue gave ready no place for flutter test: .*resources-in-use\.json is not JSON/);
+  assert.match(result.reason, /The queue gave ready no place for flutter test: .*resources-in-use\.json is not JSON/);
   assert.ok(!result.reason.includes('No heavy check ran'), result.reason);
   assert.ok(world.ran().includes(ANALYZE));
   assert.deepEqual(heavyRan(), []);

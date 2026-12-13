@@ -28,7 +28,7 @@ const waitingFor = async (what) => {
 const another = { cpu: request('another'), [CLOUD]: cloudPlace('another', { vcpu: 4, capacity: 4 }) };
 const refusalOf = (gate, check, key) => {
   const step = gate.split(' ')[0];
-  return `The processor queue gave ${step} no place for ${check}: the place ${key} is no longer in the queue. Call ${step} again.`;
+  return `The queue gave ${step} no place for ${check}: the place ${key} is no longer in the queue. Call ${step} again.`;
 };
 
 for (const { gate, call, place } of GATES) {

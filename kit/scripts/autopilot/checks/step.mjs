@@ -47,8 +47,8 @@ const namesOf = (runs) => runs.map(({ timedOut, row }) => (timedOut ? `${row.nam
 
 /** Why a run ended with the checks `notRun` left, as the queue gave none of them a place for the reason `why`: with the checks of `failed` named when some had failed by then. */
 function noPlace({ failed, notRun, why, log }) {
-  if (failed.length === 0) return `The processor queue gave checks no place for ${notRun[0].name}: ${why}. Call checks again.`;
-  return `Failed on the worktree head: ${namesOf(failed)}. Not run: ${notRun.map(({ name }) => name).join(', ')}, as the processor queue gave checks no place: ${why}. No record was written. The output is in ${log}. Fix on the branch, commit and run checks again.`;
+  if (failed.length === 0) return `The queue gave checks no place for ${notRun[0].name}: ${why}. Call checks again.`;
+  return `Failed on the worktree head: ${namesOf(failed)}. Not run: ${notRun.map(({ name }) => name).join(', ')}, as the queue gave checks no place: ${why}. No record was written. The output is in ${log}. Fix on the branch, commit and run checks again.`;
 }
 
 /** Why a run ended with a check the cloud gave no verdict on, with those that had failed by then. */
