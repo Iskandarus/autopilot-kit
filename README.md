@@ -23,6 +23,8 @@ node autopilot-kit/kit/scripts/autopilot/kit/kit.mjs install --from https://gith
 
 Install writes the kit files and `autopilot-kit.lock.json`, which holds the source, the tag, the commit and the hash of every kit file it wrote. Commit the lock with the files. A second run at the same tag compares every kit file with its hash in the lock and prints `already at v6`.
 
+`.autopilot/` is the kit's run state: the run lock `lock.json`, the stop marks, the relay's state and the board values held during a change. Git ignores it: install and update add the line `.autopilot/` to the project's root `.gitignore` when no rule there ignores the folder yet, and print `ignored .autopilot/ in .gitignore`. That line is the one edit the kit makes to a file the project owns; the file stays the project's and is not in `autopilot-kit.lock.json`. When the run adds the line and git already tracks files in the folder, it names them and the command that untracks them, `git rm -r --cached .autopilot`. A `.gitignore` that is a symlink is refused, because git does not read it.
+
 ## Update
 
 From inside the project, after a clean checkout of its own changes:
@@ -32,6 +34,8 @@ node scripts/autopilot/kit/kit.mjs update --ref <tag>
 ```
 
 After an update from v10 or older, run `node scripts/autopilot/resources/machine/place.mjs` once from the project: the older `kit.mjs` that carried out the update does not place the machine's copy of the queue command in `~/.claude/resources/`.
+
+The update to the first tag that carries the `.autopilot/` line is carried out by the older `kit.mjs`, which adds no line, so run `node scripts/autopilot/kit/kit.mjs update --ref <tag>` once more at the same tag: it prints `already at <tag>` and then `ignored .autopilot/ in .gitignore`. Commit `.gitignore` after it.
 
 An update refuses, and changes nothing, when a kit file was edited or removed in the project: a kit file belongs to the kit, and a change to it goes into this repository. The refusal ends with a line naming the two ways out: a kit task, made in this repository the same for every project and reaching the project with a tag; or the project's task, which moves the behaviour into the project's own files and puts the kit file back as the kit ships it. The kit ships this rule to every project as the kit file `.claude/rules/autopilot-kit.md`, which Claude Code loads for the session and every subagent of the project, except a subagent started with `omitClaudeMd`. A project sees the new refusal line only once it runs a tag that carries it.
 
