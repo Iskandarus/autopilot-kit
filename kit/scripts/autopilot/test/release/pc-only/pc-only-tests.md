@@ -23,6 +23,7 @@ The tests that skip on a platform, without a `.git` or without a live variable, 
 | `kit/scripts/autopilot/test/temp/gate.test.mjs` | `a held folder that outlasts the window` | off Windows | only Windows refuses to remove a folder a process works in |
 | `kit/scripts/autopilot/test/temp/orphan/executable.test.mjs` | `findExecutable takes a command with a backslash` | off Windows | a backslash separates a path only on Windows |
 | `kit/scripts/autopilot/test/temp/orphan/held-open.test.mjs` | `TC-held-open-tree-01` | off Windows | the detached grandchild that holds a stdout is the Windows case |
+| `kit/scripts/autopilot/test/temp/orphan/tree-orphan.test.mjs` | `TC-hidden-test-windows-01` | off Windows | console windows exist only on Windows |
 
 ## POSIX only
 
