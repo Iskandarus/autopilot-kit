@@ -54,13 +54,13 @@ export const readLog = (path) => readFileSync(path, 'utf8');
 
 export const noVerdictLines = (text) => text.split('\n').filter((line) => line.includes('gave no verdict'));
 
-/** Opens a world where `ready` finds a pull request that changes `paths`, under `gateConfig(config)` with the fake `aws` on `script`, and answers it with its readers; `close()` puts everything back. */
-export async function readyWorld({ config = {}, world: options = {}, paths = ['api/x.py'], script } = {}) {
+/** Opens a world where `ready` finds a pull request that changes `paths`, under `gateConfig(config)` with the fake `aws` on `script`, on the clock of the queue with `oneClock`, and answers it with its readers; `close()` puts everything back. */
+export async function readyWorld({ config = {}, world: options = {}, paths = ['api/x.py'], script, oneClock = false } = {}) {
   const previous = useConfig(gateConfig(config));
   const world = await arrange({ pulls: { [PR]: { branch: BRANCH, head: C1, files: paths } }, changed: paths, ...options });
   const queued = testQueue({ stepped: true });
   world.context.queue = queued.queue;
-  const fake = chainAws(world.github, world.context, { script });
+  const fake = chainAws(world.github, world.context, { script, ...(oneClock ? { clock: queued.clock } : {}) });
   return {
     ...world,
     fake,

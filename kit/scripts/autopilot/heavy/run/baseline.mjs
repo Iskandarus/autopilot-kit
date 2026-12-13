@@ -1,27 +1,16 @@
 // The checks of baseline on main: all in order and locally without a remote section, else the cheap ones first and then the heavy ones where `checks.runOn` and the mark of each send them, a local one in a cpu place of its own and those after a remote run with no verdict in one place.
 
 import { runOneAsync } from '../../checks/run.mjs';
-import { config, projectName } from '../../config/active.mjs';
+import { config } from '../../config/active.mjs';
 import { baselineChecks, claimMinutes, runChecks, runGate } from '../../gates.mjs';
 import { openQueue } from '../../resources/queue.mjs';
 import { historyOf } from '../history/store.mjs';
-import { heldByParent, runWithin, takePlace } from './places.mjs';
+import { cpuPlace, heldByParent, placeFields, runWithin, takePlace } from './places.mjs';
 import { commitChoice, runHeavyChecks } from './remote.mjs';
 
 const SHORT_SHA = 7;
 
-function placeOf(sha, what, minutes) {
-  return {
-    resource: 'cpu',
-    exclusive: true,
-    holder: process.env.AUTOPILOT_RESOURCES_HOLDER || projectName(),
-    agent: 'baseline',
-    project: projectName(),
-    what: `baseline ${sha.slice(0, SHORT_SHA)}: ${what}`,
-    minutes,
-    pid: process.pid,
-  };
-}
+const named = (sha, what, minutes) => ({ step: 'baseline', what: `baseline ${sha.slice(0, SHORT_SHA)}: ${what}`, minutes });
 
 /** The local run of the heavy checks that need one, in a place of its own; after a fallback in one place claimed for all that are left, which `end(outcome)` gives back. No place is taken when a parent process holds one. */
 function localRuns(context, sha, heavy, { log, history }) {
@@ -30,7 +19,7 @@ function localRuns(context, sha, heavy, { log, history }) {
     try {
       const queue = context.queue ?? openQueue();
       const minutes = checks.reduce((sum, each) => sum + claimMinutes(each, { history }), 0);
-      return { place: heldByParent(queue) ? null : await takePlace(queue, placeOf(sha, what, minutes), { signal }) };
+      return { place: heldByParent(queue) ? null : await takePlace(queue, cpuPlace(named(sha, what, minutes)), { signal }) };
     } catch (error) {
       return { refusal: `The processor queue gave baseline no place for ${checks[0].name}: ${error.message}. Call baseline again.` };
     }
@@ -59,9 +48,10 @@ export async function runBaselineChecks(context, sha, log) {
   const heavy = checks.filter(({ cheap: isCheap }) => !isCheap);
   if (cheap.failures.length > 0 || heavy.length === 0) return { failures: cheap.failures, timedOut: cheap.timedOut, ...withRemote };
   const local = localRuns(context, sha, heavy, { log, history });
+  const cloud = (check) => ({ queue: context.queue, ...placeFields(named(sha, check.name, claimMinutes(check, { history }))) });
   let outcome = 'failed';
   try {
-    const result = await runHeavyChecks(heavy, { choice, root, log, local: local.run, clock: context.remoteClock });
+    const result = await runHeavyChecks(heavy, { choice, root, log, local: local.run, cloud, clock: context.remoteClock });
     if (result.stopped) outcome = 'stopped';
     else if (!result.refusal && result.failures.length === 0) outcome = 'done';
     return result;

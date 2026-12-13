@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { config, openProject, projectName } from '../../config/active.mjs';
 import { ConfigError } from '../../config/load.mjs';
 import { logPath } from '../../gates.mjs';
+import { placeFields } from '../../heavy/run/places.mjs';
 import { git, run } from '../../shell.mjs';
 import { masker } from './aws.mjs';
 import { familyOf } from './definition.mjs';
@@ -18,6 +19,7 @@ import { runJob } from './job.mjs';
 
 const USAGE = 'remote.mjs <check> [<commit>]';
 const MINUTE_MS = 60 * 1000;
+const SHORT_SHA = 7;
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'];
 
 /** Every configured check as `{ name, run, folder, limitMs }`, named as the gates name them. */
@@ -55,12 +57,13 @@ function jobOf(root, { check: given, name = given.name, commit: commitName }) {
 
 const line = (fields) => `${JSON.stringify(fields)}\n`;
 
-function answerFields({ ok = false, result, reason, check, commit = null, exitCode = null, log = null, capacity = null, seconds, taskLeft = [], taskMayHaveStarted = false, startedBy, stopped = false }) {
+function answerFields({ ok = false, result, reason, check, commit = null, exitCode = null, log = null, capacity = null, seconds, taskLeft = [], taskMayHaveStarted = false, startedBy, stopped = false, waiting = false }) {
   return {
     ok, result, ...(reason === undefined ? {} : { reason }), check, commit, exitCode, log, capacity, seconds,
     ...(taskLeft.length > 0 ? { taskLeft: taskLeft.join(', ') } : {}),
     ...(taskMayHaveStarted ? { taskMayHaveStarted: true, startedBy } : {}),
     ...(stopped ? { stopped: true } : {}),
+    ...(waiting ? { waiting: true } : {}),
   };
 }
 
@@ -73,26 +76,30 @@ export function watchSignals(signals = process) {
 }
 
 function ownLog(root, job) {
-  const path = logPath(root, `remote-${job.check.name.split(/[^\w.]+/).filter(Boolean).join('-')}-${job.commit.slice(0, 7)}-${randomUUID().slice(0, 8)}.log`);
+  const path = logPath(root, `remote-${job.check.name.split(/[^\w.]+/).filter(Boolean).join('-')}-${job.commit.slice(0, SHORT_SHA)}-${randomUUID().slice(0, 8)}.log`);
   writeFileSync(path, '');
   return path;
 }
 
-/** Runs `{ check, commit }`, the check as `{ name, run, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `signal` that ends it in place of the watch of `signals`. */
-export async function runRemote(request, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null } = {}) {
+/** How the step names its own place in the machine's queue, for the limit of its check. */
+const ownPlace = ({ check, commit }) => placeFields({ step: 'remote', what: `remote ${commit.slice(0, SHORT_SHA)}: ${check.name}`, minutes: check.limitMs / MINUTE_MS });
+
+/** Runs `{ check, commit }`, the check as `{ name, run, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`; the wait for it is in no `seconds`. */
+export async function runRemote(request, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null } = {}) {
   const started = now();
-  const seconds = () => Math.round((now() - started) / 1000);
+  const seconds = (waitedMs = 0) => Math.round((now() - started - waitedMs) / 1000);
   const { job, reason, name } = jobOf(root, request);
   if (!job) return answerFields({ result: 'refused', reason, check: name ?? null, seconds: seconds() });
   job.log = log ?? ownLog(root, job);
+  job.place = place ?? ownPlace(job);
   const watch = signal ? null : watchSignals(signals);
   const stop = signal ?? watch.signal;
   try {
     const outcome = await runJob(job, { now, sleep, signal: stop });
     const { result, exitCode } = outcome;
-    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft, taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped });
+    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped, waiting: job.stoppedWaiting });
   } catch (error) {
-    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(), taskLeft: job.taskLeft, taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted });
+    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted, waiting: job.stoppedWaiting });
   } finally {
     watch?.dispose();
   }

@@ -1,8 +1,15 @@
-// A place in the machine's cpu queue for a gate's local run: whether a parent process holds one already, and one taken, kept alive by a heartbeat and given back, at once after a run made in it.
+// The places of a gate in the machine's queue: the fields that name one, and for a local run in the cpu queue whether a parent process holds one already, and one taken, kept alive by a heartbeat and given back, at once after a run made in it.
 
+import { projectName } from '../../config/active.mjs';
 import { HEARTBEAT_MS, PLACE_VARIABLE, keepAlive } from '../../resources/run.mjs';
 
 const MINUTE_MS = 60 * 1000;
+
+/** The fields that say whose place it is, of which `step`, for `what` and for how many `minutes`. */
+export const placeFields = ({ step, what, minutes }) => ({ holder: process.env.AUTOPILOT_RESOURCES_HOLDER || projectName(), agent: step, project: projectName(), what, minutes });
+
+/** The exclusive place on the processor this process asks for a local run. */
+export const cpuPlace = (named) => ({ resource: 'cpu', exclusive: true, ...placeFields(named), pid: process.pid });
 
 /** True when a process above this one holds a cpu place of `queue`, as its parent or as the `resources run` whose key `env` carries, so a place of its own would wait behind it forever. */
 export function heldByParent(queue, env = process.env) {

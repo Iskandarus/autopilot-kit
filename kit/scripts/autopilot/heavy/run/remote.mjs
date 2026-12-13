@@ -50,18 +50,18 @@ function noVerdictOn(check, answer, { summary, log }) {
 
 const stoppedWhile = (stopped) => ({ failures: [], timedOut: [], runs: [], stopped });
 
-async function runInOrder(checks, { commit, fallsBack, summary, root, log, local, clock, signal, toEnd }) {
+async function runInOrder(checks, { commit, fallsBack, summary, root, log, local, cloud, clock, signal, toEnd }) {
   const ended = { failures: [], timedOut: [], runs: [] };
   let fellBack = false;
   for (const check of checks) {
     const { name } = check;
     let ran = null;
     if (commit && !fellBack && !check.local) {
-      const answer = await runRemote({ check: forRunner(check, root), commit }, { root, log, now: clock.now, sleep: clock.sleep, signal });
+      const answer = await runRemote({ check: forRunner(check, root), commit }, { root, log, place: cloud(check), now: clock.now, sleep: clock.sleep, signal });
       const verdict = VERDICTS.includes(answer.result);
       if (verdict) summary.ran.push(name);
       if (verdict || signal.aborted) noteLeft(summary, name, answer);
-      if (signal.aborted) return stoppedWhile(`${name} ran remotely`);
+      if (signal.aborted) return stoppedWhile(answer.waiting ? `${name} waited for a place in the cloud` : `${name} ran remotely`);
       if (verdict) {
         ran = remoteRun(check, answer);
       } else if (!fallsBack) {
@@ -96,10 +96,10 @@ async function lastLook(signal, result) {
 
 /**
  * Runs `checks` one after another into `log`, stopping at the first that fails, or with `toEnd` running them all.
- * With a `choice` that holds a commit each but those marked `local` goes through the runner until one gives no verdict (`refused`): when the choice `fallsBack`, `local(check, signal, { fellBack })` then runs it and every one after it, else the part ends there with nothing run here; a signal ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
+ * With a `choice` that holds a commit each but those marked `local` goes through the runner, in the queue place `cloud(check)` names, until one gives no verdict (`refused`): when the choice `fallsBack`, `local(check, signal, { fellBack })` then runs it and every one after it, else the part ends there with nothing run here; a signal ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
  * Answers `{ failures, timedOut, runs, stopped?, remote? }`, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or `{ refusal, runs }` when `local` refuses or there is no verdict to fall back from; `remote` is `{ ran, fellBack, left?, noVerdict? }`, or `{ skipped }` when a choice that falls back is one.
  */
-export async function runHeavyChecks(checks, { choice, root, log, local, clock = {}, toEnd = false }) {
+export async function runHeavyChecks(checks, { choice, root, log, local, cloud, clock = {}, toEnd = false }) {
   if (!choice) return runInOrder(checks, { local, toEnd });
   const { commit, skipped, fallsBack } = choice;
   if (skipped && fallsBack) return { ...await runInOrder(checks, { local, toEnd }), remote: { skipped } };
@@ -107,7 +107,7 @@ export async function runHeavyChecks(checks, { choice, root, log, local, clock =
   if (skipped) return { refusal: noVerdictOn(checks[0].name, { reason: skipped }, { summary, log }), runs: [], remote: summary };
   const watch = watchSignals(clock.signals);
   try {
-    const result = await runInOrder(checks, { commit, fallsBack, summary, root, log, local, clock, signal: watch.signal, toEnd });
+    const result = await runInOrder(checks, { commit, fallsBack, summary, root, log, local, cloud, clock, signal: watch.signal, toEnd });
     return { ...await lastLook(watch.signal, result), remote: summary };
   } finally {
     watch.dispose();
