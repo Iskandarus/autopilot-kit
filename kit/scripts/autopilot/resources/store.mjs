@@ -5,38 +5,21 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSyn
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { alive as pidAlive } from '../process-tree/end.mjs';
+import { BUSY, jitter, pause, readText, retried } from './history/files.mjs';
 
 export const STATE_FILE = 'resources-in-use.json';
 export const HISTORY_FILE = 'resources-history.jsonl';
 const LOCK_SUFFIX = '.lock';
-const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 const LOCK_WAIT_MS = 75000;
 const LOCK_STALE_MS = 10000;
 const LIVE_LOCK_STALE_MS = 60000;
 const NONCE = /^[0-9a-f]{16}$/;
-const RETRY_MS = 3000;
 const EMPTY_ATTEMPTS = 5;
 const EMPTY_PAUSE_MS = 50;
 const BROKEN_WINDOW_MS = LOCK_WAIT_MS;
 const BROKEN_PAUSE_MS = 250;
 
 export const resourcesDir = (env = process.env) => env.AUTOPILOT_RESOURCES_DIR || join(homedir(), '.claude');
-
-const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const jitter = () => 5 + Math.floor(Math.random() * 15);
-
-/** Runs `action` again while the file system answers busy, up to a few seconds. */
-function retried(action, codes = BUSY) {
-  const deadline = Date.now() + RETRY_MS;
-  for (;;) {
-    try {
-      return action();
-    } catch (error) {
-      if (!codes.includes(error.code) || Date.now() > deadline) throw error;
-      pause(jitter());
-    }
-  }
-}
 
 const listeners = new Map();
 
@@ -150,15 +133,6 @@ export function dropLock(lock, nonce) {
       if (error.code !== 'ENOENT') throw error;
     }
   });
-}
-
-function readText(file) {
-  try {
-    return retried(() => readFileSync(file, 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }
 }
 
 /** The entries of the state, read again while a writer outside the lock leaves it empty or half written; an absent file is an empty state, one that stays not JSON for the whole window is an error. */
