@@ -63,7 +63,7 @@ The Russian texts of the autopilot are in `scripts/autopilot/strings.ru.json`, t
 }
 ```
 
-Releases are the tags `v1`, `v2` and on; a tag marks a kit release and nothing else. The workflow docs that the skills link to (`docs/workflow/autopilot.md`, `team.md` and the notes under `docs/workflow/autopilot/`) are the project's own and do not ship.
+Releases are the tags `v1`, `v2` and on, and from `v12` also `v12.1` and `v12.0.1`; a tag marks a kit release and nothing else. The workflow docs that the skills link to (`docs/workflow/autopilot.md`, `team.md` and the notes under `docs/workflow/autopilot/`) are the project's own and do not ship.
 
 ## Layout
 
@@ -84,4 +84,4 @@ The tests are offline: fake services stand in for GitHub and the autopilot servi
 
 ## Contributing
 
-Read [CLAUDE.md](CLAUDE.md) for the rules of the work. A change comes with its test, on a branch of its own and through a pull request; a release is a new `v<n>` tag.
+Read [CLAUDE.md](CLAUDE.md) for the rules of the work. A change comes with its test, on a branch of its own and through a pull request; a release is a new `v<major>`, `v<major>.<minor>` or `v<major>.<minor>.<patch>` tag.

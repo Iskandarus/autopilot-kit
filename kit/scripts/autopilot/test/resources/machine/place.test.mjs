@@ -1,10 +1,10 @@
-import { checkoutSource, installed, machine, node, placedLine, sampleProject, stampOf } from './support.mjs';
+import { checkoutSource, checkoutTree, installed, machine, node, placedLine, sampleProject, stampOf } from './support.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { lockedKit } from '../../../resources/machine/place.mjs';
-import { standing } from '../../../resources/machine/placement.mjs';
+import { placeCopy, standing } from '../../../resources/machine/placement.mjs';
 
 const source = checkoutSource();
 const project = installed(machine(), source).root;
@@ -70,7 +70,39 @@ test('a project\'s own queue command answers --run with exit 1 and the reason wh
   }
 });
 
-test('a newer v<n> tag replaces the copy, an older one does not, and a tag that is not v<n> replaces none', () => {
+test('a newer release tag replaces the copy, an older one does not, and a tag that is not v<n> replaces none', () => {
   const cases = [['v11', 'v11', 'same'], ['v11', 'v12', 'newer'], ['v12', 'v11', 'older'], ['v9', 'v10', 'newer'], ['v11', 'v11-rc', 'unordered'], ['v11-rc', 'v3', 'newer']];
   for (const [placed, next, expected] of cases) assert.equal(standing(placed, next), expected, `${placed} -> ${next}`);
+});
+
+for (const [placed, next, expected] of [['v12', 'v12.0.1', 'newer'], ['v12.1', 'v12.0.9', 'older'], ['v12.9', 'v12.10', 'newer'], ['v12.1.1', 'v13', 'newer'], ['v12', 'v12.0.0', 'same'], ['v12.1', 'v12.1-rc', 'unordered'], ['v12-rc', 'v12.1', 'newer'], ['v12.0', 'v12', 'same'], ['v12.10.3', 'v12.9.20', 'older']]) {
+  test(`TC-dotted-releases-03 ${placed} -> ${next} is ${expected}`, () => {
+    assert.equal(standing(placed, next), expected);
+  });
+}
+
+test('TC-dotted-releases-03 a copy at v12.1 is kept when v12.0.9 is placed, and v12.10 replaces v12.9', () => {
+  const kit = new Map(Object.entries(checkoutTree()));
+  const { dir } = machine();
+  assert.equal(placeCopy('v12.1', kit, { dir }).status, 'placed');
+
+  const older = placeCopy('v12.0.9', kit, { dir });
+  assert.deepEqual([older.status, older.line], ['kept', 'machine command kept at v12.1, newer than v12.0.9']);
+
+  assert.equal(placeCopy('v12.9', kit, { dir }).status, 'placed');
+  const newer = placeCopy('v12.10', kit, { dir });
+  assert.equal(newer.status, 'placed');
+  assert.equal(stampOf({ stamp: join(dir, 'autopilot-kit', 'stamp.json') }).tag, 'v12.10');
+});
+
+test('TC-dotted-releases-04 a whole copy at v12 is current when v12.0.0 with the same files is placed, and no file changes', () => {
+  const kit = new Map(Object.entries(checkoutTree()));
+  const { dir, stamp } = machine();
+  assert.equal(placeCopy('v12', kit, { dir }).status, 'placed');
+  const before = readFileSync(stamp, 'utf8');
+
+  const again = placeCopy('v12.0.0', kit, { dir });
+
+  assert.equal(again.status, 'current');
+  assert.equal(readFileSync(stamp, 'utf8'), before);
 });

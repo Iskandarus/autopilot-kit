@@ -1,15 +1,15 @@
-// Places the queue command of a kit tag as the machine's copy: a newer v<n> tag replaces an older copy, and a path the kit did not place is never written over.
+// Places the queue command of a kit tag as the machine's copy: a newer release tag replaces an older copy, and a path the kit did not place is never written over.
 
 import { randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { compareReleases, parseRelease } from '../../newer-kit/release.mjs';
 import { dropLock, takeLock } from '../store.mjs';
 import { inspectCopy, sha256 } from './copy.mjs';
 import { ENTRY, ENTRY_BYTES, LOCK, QUEUE_COMMAND, STAMP, TREE, inTree, machineFolder } from './layout.mjs';
 
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 const RETRY_MS = 3000;
-const RELEASE = /^v(\d+)$/;
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const LEFTOVER = new RegExp(`^(?:${literal(TREE)}\\.\\d+-[0-9a-f]{8}\\.(?:new|old)|${literal(ENTRY)}\\.\\d+\\.[0-9a-f]{8}\\.tmp)$`);
 
@@ -30,10 +30,10 @@ function retried(action) {
 /** How the tag `next` stands to the copy's tag `placed`: 'same', 'newer', 'older' or 'unordered'. */
 export function standing(placed, next) {
   if (placed === next) return 'same';
-  const [was, will] = [RELEASE.exec(placed), RELEASE.exec(next)];
-  if (!will) return 'unordered';
-  if (!was) return 'newer';
-  return Number(will[1]) > Number(was[1]) ? 'newer' : 'older';
+  if (!parseRelease(next)) return 'unordered';
+  if (!parseRelease(placed)) return 'newer';
+  const order = compareReleases(placed, next);
+  return order === 0 ? 'same' : order < 0 ? 'newer' : 'older';
 }
 
 const local = (dir, path) => join(dir, ...path.split('/'));
