@@ -4,7 +4,8 @@ import { config } from '../config/active.mjs';
 import { readLock } from '../kit/project.mjs';
 import { run } from '../shell.mjs';
 import { text } from '../service/texts.mjs';
-import { latestTag, releaseNumber } from './latest.mjs';
+import { latestTag } from './latest.mjs';
+import { compareReleases } from './release.mjs';
 
 export const updateTitle = (latest) => `Move the installed autopilot kit to ${latest}`;
 
@@ -26,7 +27,7 @@ export function kitUpdate(context) {
     const lock = readLock(context.root);
     if (!lock) return null;
     const latest = latestTag(context, lock.source);
-    const behind = latest && releaseNumber(lock.tag) !== null && releaseNumber(lock.tag) < releaseNumber(latest);
+    const behind = latest && compareReleases(lock.tag, latest) < 0;
     return behind ? { current: lock.tag, latest, task: openTask(context.root, latest) } : null;
   } catch {
     return null;
