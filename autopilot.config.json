@@ -94,7 +94,33 @@
         "kit/scripts/check-repo-form.mjs"
       ]
     },
+    "runOn": "hybrid",
+    "priority": "normal",
     "always": [
+      {
+        "name": "node --test (this computer only)",
+        "run": [
+          "node",
+          "--test",
+          "kit/scripts/autopilot/test/clean/ledger/guard.test.mjs",
+          "kit/scripts/autopilot/test/clean/ledger/nest.test.mjs",
+          "kit/scripts/autopilot/test/process-tree/arguments.test.mjs",
+          "kit/scripts/autopilot/test/process-tree/refused.test.mjs",
+          "kit/scripts/autopilot/test/resources/run/launch.test.mjs",
+          "kit/scripts/autopilot/test/steps/ready/reuse/guards.test.mjs",
+          "kit/scripts/autopilot/test/support/temp-root/temp-casing.test.mjs",
+          "kit/scripts/autopilot/test/temp/gate.test.mjs",
+          "kit/scripts/autopilot/test/temp/orphan/executable.test.mjs",
+          "kit/scripts/autopilot/test/temp/orphan/held-open.test.mjs",
+          "kit/scripts/autopilot/test/temp/orphan/tree-orphan.test.mjs",
+          "kit/scripts/autopilot/test/release/hooks.test.mjs",
+          "kit/scripts/autopilot/test/release/install-seeds.test.mjs",
+          "kit/scripts/form/rules/form-rules.test.mjs"
+        ],
+        "local": true,
+        "ownTemp": true,
+        "timeoutMinutes": 15
+      },
       {
         "name": "node --test",
         "run": [
@@ -106,6 +132,12 @@
       }
     ],
     "areas": []
+  },
+  "remote": {
+    "account": "main",
+    "image": "autopilot/autopilot-kit:2",
+    "cpu": 8192,
+    "memory": 16384
   },
   "dependencies": [],
   "testCases": {
