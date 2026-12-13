@@ -80,6 +80,11 @@ const OUTPUT = [
   ['arn:aws:iam::123456789012:policy/other-policy arn:aws:iam::123456789012:mfa/other-user', 'arn:aws:iam::<account>:policy/<hidden> arn:aws:iam::<account>:mfa/<hidden>'],
   ['arn:aws:iam::123456789012:role\\/team\\/other-role arn%3Aaws%3Aiam%3A%3A111122223333%3Auser%2Fother-user%22', 'arn:aws:iam::<account>:role\\/<hidden> arn%3Aaws%3Aiam%3A%3A<account>%3Auser%2F<hidden>%22'],
   ['scripts/autopilot/x.mjs of the autopilot', 'scripts/autopilot/x.mjs of the autopilot'],
+  ['arn:aws:iam::111122223333:user/one,arn:aws:iam::111122223333:user/two', 'arn:aws:iam::<account>:user/<hidden>,arn:aws:iam::<account>:user/<hidden>'],
+  ['arn:aws:iam::111122223333:user/a,arn:aws:iam::123456789012:role/b,arn:aws:sts::111122223333:assumed-role/c/d,', 'arn:aws:iam::<account>:user/<hidden>,arn:aws:iam::<account>:role/<hidden>,arn:aws:sts::<account>:assumed-role/<hidden>,'],
+  ['arn:aws:iam::123456789012:role/autopilot-check-execution,arn:aws:iam::111122223333:user/two', '<executionRole>,arn:aws:iam::<account>:user/<hidden>'],
+  ['arn%3Aaws%3Aiam%3A%3A111122223333%3Auser%2Fone%2Carn%3Aaws%3Aiam%3A%3A111122223333%3Auser%2Ftwo', 'arn%3Aaws%3Aiam%3A%3A<account>%3Auser%2F<hidden>%2Carn%3Aaws%3Aiam%3A%3A<account>%3Auser%2F<hidden>'],
+  ['arn:aws:iam::111122223333:user/last,first.arn, arn:aws:iam::111122223333:user/last%2Cfirst.', 'arn:aws:iam::<account>:user/<hidden>, arn:aws:iam::<account>:user/<hidden>.'],
 ];
 
 test('TC-cloud-names-outside-git-04 the output of the container is hidden in the log and the verdict kept', async () => {

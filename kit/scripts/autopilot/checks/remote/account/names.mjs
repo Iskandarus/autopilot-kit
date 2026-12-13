@@ -6,9 +6,9 @@ const all = (pattern) => new RegExp(pattern, 'gi');
 const SLASH = String.raw`(?:\\?/|%2F)`;
 const COLON = '(?::|%3A)';
 const IAM_ARN = `arn${COLON}aws[a-z-]*${COLON}(?:iam|sts)${COLON}{2}`;
-const IAM_PART = String.raw`(?:[\w+=@-]|${SLASH}|%(?:2B|2C|3D|40))`;
-const IAM_NAME = `(?:${IAM_PART}|[,.](?=[,.]*${IAM_PART}))+`;
-const IAM_NAME_ENDS = `(?![,.]*${IAM_PART})`;
+const IAM_PART = String.raw`(?:[\w+=@-]|${SLASH}|%(?:2B|3D|40))`;
+const SEPARATOR = '(?:[,.]|%2C)';
+const IN_IAM_NAME = `(?!${SEPARATOR}*arn${COLON}aws)(?:${IAM_PART}|${SEPARATOR}+(?=${IAM_PART}))`;
 const NAME_ENDS = String.raw`(?![\w@-]|[.+]\w)`;
 const BETWEEN = String.raw`(?:[^\w\n]|%[0-9a-f]{2}){1,8}`;
 
@@ -16,8 +16,8 @@ const BETWEEN = String.raw`(?:[^\w\n]|%[0-9a-f]{2}){1,8}`;
 export function namesHider({ executionRole, bucket, subnets, securityGroup, cluster, profile }) {
   const account = executionRole.split(':')[4];
   const rules = [
-    [`${exactly(executionRole)}${IAM_NAME_ENDS}`, '<executionRole>'],
-    [String.raw`(${IAM_ARN}\d{12}${COLON}[a-z-]+${SLASH})${IAM_NAME}`, '$1<hidden>'],
+    [`${exactly(executionRole)}(?!${IN_IAM_NAME})`, '<executionRole>'],
+    [String.raw`(${IAM_ARN}\d{12}${COLON}[a-z-]+${SLASH})(?:${IN_IAM_NAME})+`, '$1<hidden>'],
     [String.raw`(${IAM_ARN})\d{12}`, '$1<account>'],
     [`((?:task|service|container-instance)${SLASH}|cluster(?:s|Name)?${BETWEEN})${exactly(cluster)}${NAME_ENDS}`, '$1<cluster>'],
     [`(profiles?${BETWEEN})${exactly(profile)}${NAME_ENDS}`, '$1<profile>'],
