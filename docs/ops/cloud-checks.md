@@ -7,6 +7,7 @@ The heavy checks of this repository (`baseline`, `checks N` and `ready`) run in 
 - The first check of `checks.always` is marked `"local": true`. It runs on this computer, in a cpu place of its own, the test files that skip on the cloud's Linux or without a `.git` in its archive: the files of the sections "Windows only" and "Needs .git" of [pc-only-tests.md](../../kit/scripts/autopilot/test/release/pc-only/pc-only-tests.md).
 - The other check is the whole suite, `node --test "kit/scripts/**/*.test.mjs"`. It runs in the cloud, where the tests of the list skip, so every test runs at least once where it can run.
 - A test fails when the local check and the list part: a listed file the local check does not run, a file that is not in the tree, a file whose rows are only `on Windows` or `no live variable`, no check marked local, or a local check with no `ownTemp`.
+- The checks that stay here run at normal priority (`checks.priority`). At the lowered priority the kit gives them by default, Windows kept the suite on the slow cores of this computer, and on 2026-12-14 it was cut at 30 minutes while the processor was half used.
 
 ## Turning the cloud off
 

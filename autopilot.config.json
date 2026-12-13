@@ -95,6 +95,7 @@
       ]
     },
     "runOn": "hybrid",
+    "priority": "normal",
     "always": [
       {
         "name": "node --test (this computer only)",
