@@ -1,4 +1,4 @@
-// The state file as other processes spoil it for a step: a lock held past the wait of any writer on a fake clock, and a file no read gets through to.
+// The state file as other processes spoil it for a step: a lock held past the wait of any writer on a fake clock, a lock that cannot be removed, and a file no read gets through to.
 
 import fs from 'node:fs';
 import { join } from 'node:path';
@@ -35,6 +35,18 @@ export function heldLock({ stateDir }) {
       nonce = null;
     },
   };
+}
+
+/** Makes the next removal of the lock of `stateDir` fail, with the test `t`'s console.warn muted; every later removal works. */
+export function undroppedLock(t, { stateDir }) {
+  const lock = join(stateDir, 'service.json.lock');
+  let failed = false;
+  t.mock.method(console, 'warn', () => {});
+  replaceFs(t, 'unlinkSync', (original) => (path, ...rest) => {
+    if (path !== lock || failed) return original(path, ...rest);
+    failed = true;
+    throw failure('EIO');
+  });
 }
 
 /** Makes every read of the state file in `stateDir` answer EBUSY until the test `t` ends. */

@@ -95,7 +95,12 @@ function replace(file, data, clock) {
   }
 }
 
-function underLock(file, clock, action) {
+const tellUndropped = (error, lock) => {
+  console.warn(`The lock ${lock} could not be removed: ${error.message}. What was written holds, and a later step takes the lock over.`);
+};
+
+/** Runs `action` under the lock of `file`; a failed drop of the lock goes to `onUndropped(error, lock)` and leaves the result of `action` as it is. */
+function underLock(file, clock, action, onUndropped = tellUndropped) {
   const lock = `${file}.lock`;
   const nonce = using(file, () => {
     mkdirSync(dirname(file), { recursive: true });
@@ -104,7 +109,11 @@ function underLock(file, clock, action) {
   try {
     return action();
   } finally {
-    using(file, () => dropLock(lock, nonce));
+    try {
+      dropLock(lock, nonce);
+    } catch (error) {
+      onUndropped(error, lock);
+    }
   }
 }
 
@@ -121,16 +130,21 @@ export function readState(stateDir, clock) {
   });
 }
 
-/** Reads the state, applies the synchronous `change(data)` and writes it as one step under the lock, and returns what `change` returned; `change` calls no other function of the state. */
-export function updateState(stateDir, change, clock) {
+/** Reads the state, applies the synchronous `change(data)` and writes it as one step under the lock, and returns what `change` returned, also when the lock could not be dropped (see `underLock`); `change` calls no other function of the state. */
+export function updateState(stateDir, change, clock, onUndropped = undefined) {
   const file = join(stateDir, STATE_FILE);
   return underLock(file, clock, () => {
     const data = using(file, () => loadOrSetAside(file, clock));
     const result = change(data);
     using(file, () => replace(file, data, clock));
     return result;
-  });
+  }, onUndropped);
 }
 
-/** Takes the lock, writes the state back as it is and drops the lock; throws `StateFileError` when a mark could not be kept now. */
-export const proveWritable = (stateDir, clock) => updateState(stateDir, () => {}, clock);
+/** Takes the lock, writes the state back as it is and drops the lock; throws `StateFileError` when any of the three fails, as the mark of a post would then be at risk. */
+export function proveWritable(stateDir, clock) {
+  const file = join(stateDir, STATE_FILE);
+  updateState(stateDir, () => {}, clock, (error) => {
+    throw new StateFileError(file, error);
+  });
+}

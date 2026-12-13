@@ -1,9 +1,10 @@
 import { stateFolder } from './support.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keep, openState, proveWritable, tryRead, updateState } from '../../../service/state.mjs';
-import { LOCK_HELD, heldLock } from './held-lock.mjs';
+import { keep, markPosted, openState, proveWritable, tryRead, updateState } from '../../../service/state.mjs';
+import { LOCK_HELD, heldLock, undroppedLock } from './held-lock.mjs';
 
+const QUESTION = 'question 7012 abc';
 const HALF = '{"posted": {';
 const KEPT = { lastSeen: 41, posted: { 'card 7012 7205 head': true } };
 
@@ -35,4 +36,24 @@ test('the proof that a mark can be kept changes nothing in the state and leaves 
   const { lastSeen, posted } = state.json();
   assert.deepEqual({ lastSeen, posted }, KEPT);
   assert.deepEqual(state.names(), ['service.json']);
+});
+
+test('a mark that is written counts as kept when only its lock cannot be removed', (t) => {
+  const state = stateFolder(JSON.stringify(KEPT));
+  undroppedLock(t, state);
+
+  const kept = keep(() => markPosted(state.stateDir, QUESTION));
+
+  assert.deepEqual(kept, {});
+  assert.deepEqual(state.json().posted, { ...KEPT.posted, [QUESTION]: true });
+  assert.deepEqual(console.warn.mock.calls.map((call) => /service\.json\.lock could not be removed: EIO/.test(call.arguments[0])), [true]);
+});
+
+test('the proof that a mark can be kept fails when its lock cannot be removed', (t) => {
+  const state = stateFolder(JSON.stringify(KEPT));
+  undroppedLock(t, state);
+
+  const { stateNotKept } = keep(() => proveWritable(state.stateDir));
+
+  assert.match(stateNotKept, /service\.json could not be used: EIO/);
 });

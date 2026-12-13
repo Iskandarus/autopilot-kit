@@ -8,7 +8,7 @@ import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { limitsWarning, maskResets } from '../support/notices.mjs';
-import { LOCK_HELD, heldLock } from './state/held-lock.mjs';
+import { LOCK_HELD, heldLock, undroppedLock } from './state/held-lock.mjs';
 
 const ISSUE = 7012;
 
@@ -68,6 +68,18 @@ test('next keeps its report when only the limits warning cannot be kept, and war
   assert.equal('stateNotKept' in again, false);
   assert.deepEqual(service.state.notices.map(({ text }) => maskResets(text)), [limitsWarning('5h', 12)]);
   assert.equal(acksOf(event), 1);
+});
+
+test('next warns the owner of low limits once though the lock of the kept warning could not be removed', async (t) => {
+  saveLimits({ five_hour: { used_percentage: 88, resets_at: Math.floor(Date.now() / 1000) + 3600 } });
+  const client = context.service;
+  const spoiling = { ...client, reportLimits: (report) => client.reportLimits(report).finally(() => undroppedLock(t, context)) };
+
+  const result = await steps.next({ ...context, service: spoiling });
+  await steps.next(context);
+
+  assert.equal('stateNotKept' in result, false);
+  assert.deepEqual(service.state.notices.map(({ text }) => maskResets(text)), [limitsWarning('5h', 12)]);
 });
 
 test("an answer whose card marks cannot be cleared stays unacknowledged in failed, and the next next brings it", async () => {
