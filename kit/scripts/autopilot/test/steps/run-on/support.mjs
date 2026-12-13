@@ -19,8 +19,8 @@ export const GATES = [
   { gate: 'ready', call: (world) => world.ready(), place: (name) => `ready ${ISSUE} ${PR}: ${name}` },
 ];
 
-/** The sandbox project with `ruff check .` cheap, `pytest -q` and `node --test`: in the mode `runOn` when given, with room in the cloud for `vcpuAtOnce`, with the checks of `local` and `cheap` marked so. */
-export function modeConfig({ runOn, remote = true, local = [], cheap = [], vcpuAtOnce } = {}) {
+/** The sandbox project with `ruff check .` cheap, `pytest -q` and `node --test`: in the mode `runOn` when given, with room in the cloud for `vcpuAtOnce`, with the checks of `local` and `cheap` marked so, and then changed by `change`. */
+export function modeConfig({ runOn, remote = true, local = [], cheap = [], vcpuAtOnce, change = () => {} } = {}) {
   const raw = remote ? remoteConfig() : sandboxConfig();
   const { checks } = raw.checks.areas[0];
   checks.push({ run: ['node', '--test'] });
@@ -33,6 +33,7 @@ export function modeConfig({ runOn, remote = true, local = [], cheap = [], vcpuA
   if (vcpuAtOnce) raw.remote.vcpuAtOnce = vcpuAtOnce;
   if (runOn) raw.checks.runOn = runOn;
   raw.worktrees.folder = '../example-wt';
+  change(raw);
   return validConfig(raw);
 }
 

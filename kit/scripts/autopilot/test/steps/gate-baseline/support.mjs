@@ -52,11 +52,11 @@ export function during(expected, act) {
   });
 }
 
-/** Opens the world of a case under `rawConfig()` changed by `change`, with the heavy checks in the fake cloud on `script` when `remote`. */
+/** Opens the world of a case under `rawConfig()` changed by `change`, with the heavy checks in the fake cloud on `script` when `remote`, by the section `change` gave or the complete one. */
 export async function arrange({ change = () => {}, remote = false, script } = {}) {
   const raw = rawConfig();
   change(raw);
-  if (remote) raw.remote = { ...REMOTE };
+  if (remote) raw.remote ??= { ...REMOTE };
   const previous = useConfig(validConfig(raw));
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] });
   const context = { ...mainFolder(), service: service.client(), queue: testQueue().queue, stateLock: stateClock() };

@@ -13,6 +13,7 @@ import { ConfigError } from '../../config/load.mjs';
 import { logPath } from '../../gates.mjs';
 import { placeFields } from '../../heavy/run/places.mjs';
 import { git, run } from '../../shell.mjs';
+import { wholeSection } from './account/entry.mjs';
 import { masker } from './aws.mjs';
 import { familyOf } from './definition.mjs';
 import { runJob } from './job.mjs';
@@ -46,12 +47,14 @@ function checkNamed(name) {
 
 /** The job of `check`, or of the configured check called `name`, at `root`, or `{ reason }` when nothing can run. */
 function jobOf(root, { check: given, name = given.name, commit: commitName }) {
-  const { remote } = config();
-  if (!remote) return { reason: 'autopilot.config.json names no remote section.', name };
+  const { remote: section } = config();
+  if (!section) return { reason: 'autopilot.config.json names no remote section.', name };
   const { check, reason } = given ? { check: given } : checkNamed(name);
   if (!check) return { reason, name };
   const commit = commitOf(root, commitName);
   if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
+  const { remote, reason: fault } = wholeSection(section);
+  if (!remote) return { reason: fault, name };
   return { job: { root, remote, check, commit, family: familyOf(projectName()) } };
 }
 
