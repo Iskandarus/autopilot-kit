@@ -128,7 +128,7 @@ async function reportLimits(service) {
 
 async function start(context) {
   const { root, stateDir, service, relay } = context;
-  const held = mainFolderRefusal(root, stateDir);
+  const held = mainFolderRefusal(root, stateDir, context.stateLock);
   if (held) return { ok: false, reason: held };
   if (!relay) {
     const locked = takeLock(stateDir, CHAT);
@@ -177,7 +177,7 @@ function queueOrReason(root, rows, read) {
 }
 
 async function next(context) {
-  const held = mainFolderRefusal(context.root, context.stateDir);
+  const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
   if (held) return { ok: false, stop: 'now', reason: held };
   const taken = relayTookOver(context);
   if (taken) return taken;

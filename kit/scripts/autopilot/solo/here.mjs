@@ -8,7 +8,7 @@ import { STATUS, readCard } from '../parallel/project.mjs';
 import { assignBranchRole, moveTask } from '../parallel/tasks.mjs';
 import { refExists, runStep } from '../parallel/worktrees.mjs';
 import { lockHeld, lockText, readLock } from '../service/lock.mjs';
-import { mainFolderTask, setMainFolderTask } from '../service/state.mjs';
+import { keep, mainFolderTask, setMainFolderTask, tryRead } from '../service/state.mjs';
 import { git, run } from '../shell.mjs';
 import { MAIN, awayFromMain, currentBranch } from './guard.mjs';
 
@@ -24,36 +24,31 @@ function switchTo(root, branch) {
   else git(['switch', '--no-track', '-c', branch, 'origin/main'], root);
 }
 
-function beginRefusal(root, stateDir, branch) {
+function beginRefusal({ root, stateDir, stateLock }, branch) {
   const lock = readLock(stateDir);
   if (lockHeld(lock)) return `Not opened here: ${lockText(lock)}. Let that run finish, or open the task in a worktree with begin without --here.`;
   if (!cleanTree(root)) return 'Not opened here: the main folder has uncommitted changes. Commit them on their branch first.';
-  const away = currentBranch(root) === branch ? null : awayFromMain(root, stateDir);
+  const away = currentBranch(root) === branch ? null : awayFromMain(root, stateDir, stateLock);
   return away ? `Not opened here: the main folder is on ${away}. Bring it back to main with done-here first.` : null;
 }
 
 export async function beginHere(context, number, branch) {
-  const { root, stateDir } = context;
-  const refusal = beginRefusal(root, stateDir, branch);
+  const { root, stateDir, stateLock } = context;
+  const refusal = beginRefusal(context, branch);
   if (refusal) return { ok: false, reason: refusal };
   git(['fetch', 'origin'], root);
   const before = git(['rev-parse', 'HEAD'], root);
   if (currentBranch(root) !== branch) switchTo(root, branch);
-  setMainFolderTask(stateDir, { issue: Number(number), branch });
+  const kept = keep(() => setMainFolderTask(stateDir, { issue: Number(number), branch }, stateLock));
   const pubGet = pubGetSince(root, before);
   await moveTask(context, number, 'progress');
   const agent = assignBranchRole(context, number, branch);
-  return { ok: true, path: root, here: true, pubGet, ...(agent ? { agent } : {}) };
+  return { ok: true, path: root, here: true, pubGet, ...(agent ? { agent } : {}), ...kept };
 }
 
 function pullRequestOf(root, branch) {
   const pull = pickedPull(branchPulls(root, branch) ?? []);
   return pull ? { number: pull.number, open: pull.state === 'open', merged: Boolean(pull.merged_at), head: pull.head.sha } : null;
-}
-
-function issueOf(root, stateDir, branch, pull) {
-  const task = mainFolderTask(stateDir);
-  return task?.branch === branch ? task.issue : closingPullRequest(root, pull.number).issues[0] ?? null;
 }
 
 function leaving(root, branch) {
@@ -103,16 +98,18 @@ async function closeTask(context, issue, pull) {
 }
 
 export async function doneHere(context) {
-  const { root, stateDir } = context;
+  const { root, stateDir, stateLock } = context;
   const branch = currentBranch(root);
   const { refusal, pull } = leaving(root, branch);
   if (refusal) return { ok: false, reason: refusal };
-  const issue = issueOf(root, stateDir, branch, pull);
+  const { value: task, unread } = tryRead(() => mainFolderTask(stateDir, stateLock));
+  if (unread) return { ok: false, reason: `Not brought back: ${unread}. Call done-here again.` };
+  const issue = task?.branch === branch ? task.issue : closingPullRequest(root, pull.number).issues[0] ?? null;
   const left = git(['rev-parse', 'HEAD'], root);
   git(['switch', MAIN], root);
   const pulled = run('git', ['pull', '--ff-only'], { cwd: root }).ok;
   const deleted = run('git', ['branch', '-D', branch], { cwd: root }).ok;
-  setMainFolderTask(stateDir, null);
+  const kept = keep(() => setMainFolderTask(stateDir, null, stateLock));
   const pubGet = pubGetSince(root, left);
-  return { ok: true, branch, pr: pull.number, issue, pulled, deleted, pubGet, ...(await closeTask(context, issue, pull)) };
+  return { ok: true, branch, pr: pull.number, issue, pulled, deleted, pubGet, ...(await closeTask(context, issue, pull)), ...kept };
 }
