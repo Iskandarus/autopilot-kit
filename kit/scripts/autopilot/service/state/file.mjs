@@ -95,24 +95,27 @@ function replace(file, data, clock) {
   }
 }
 
-const tellUndropped = (error, lock) => {
-  console.warn(`The lock ${lock} could not be removed: ${error.message}. What was written holds, and a later step takes the lock over.`);
+const tellUndropped = (error, lock, finished) => {
+  console.warn(`The lock ${lock} could not be removed: ${error.message}. ${finished ? 'What was written holds, and a' : 'A'} later step takes the lock over.`);
 };
 
-/** Runs `action` under the lock of `file`; a failed drop of the lock goes to `onUndropped(error, lock)` and leaves the result of `action` as it is. */
+/** Runs `action` under the lock of `file`; a failed drop of the lock goes to `onUndropped(error, lock, finished)`, `finished` false when `action` threw, and leaves the outcome of `action` as it is. */
 function underLock(file, clock, action, onUndropped = tellUndropped) {
   const lock = `${file}.lock`;
   const nonce = using(file, () => {
     mkdirSync(dirname(file), { recursive: true });
     return takeLock(lock, clock);
   });
+  let finished = false;
   try {
-    return action();
+    const result = action();
+    finished = true;
+    return result;
   } finally {
     try {
       dropLock(lock, nonce);
     } catch (error) {
-      onUndropped(error, lock);
+      onUndropped(error, lock, finished);
     }
   }
 }

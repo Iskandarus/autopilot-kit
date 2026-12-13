@@ -1,4 +1,4 @@
-import { stateFolder } from './support.mjs';
+import { failure, replaceFs, stateFolder } from './support.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { keep, markPosted, openState, proveWritable, tryRead, updateState } from '../../../service/state.mjs';
@@ -46,7 +46,25 @@ test('a mark that is written counts as kept when only its lock cannot be removed
 
   assert.deepEqual(kept, {});
   assert.deepEqual(state.json().posted, { ...KEPT.posted, [QUESTION]: true });
-  assert.deepEqual(console.warn.mock.calls.map((call) => /service\.json\.lock could not be removed: EIO/.test(call.arguments[0])), [true]);
+  assert.equal(console.warn.mock.calls.length, 1);
+  assert.match(console.warn.mock.calls[0].arguments[0], /service\.json\.lock could not be removed: EIO.*What was written holds/);
+});
+
+test('a mark that could not be written is not told as written when its lock cannot be removed either', (t) => {
+  const state = stateFolder(JSON.stringify(KEPT));
+  undroppedLock(t, state);
+  replaceFs(t, 'renameSync', (original) => (from, to) => {
+    if (to === state.file) throw failure('EIO');
+    return original(from, to);
+  });
+
+  const { stateNotKept } = keep(() => markPosted(state.stateDir, QUESTION));
+
+  assert.match(stateNotKept, /service\.json could not be used: EIO/);
+  assert.deepEqual(state.json(), KEPT);
+  assert.equal(console.warn.mock.calls.length, 1);
+  assert.match(console.warn.mock.calls[0].arguments[0], /service\.json\.lock could not be removed: EIO/);
+  assert.doesNotMatch(console.warn.mock.calls[0].arguments[0], /What was written holds/);
 });
 
 test('the proof that a mark can be kept fails when its lock cannot be removed', (t) => {
