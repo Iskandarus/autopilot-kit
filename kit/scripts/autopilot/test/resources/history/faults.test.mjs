@@ -1,5 +1,5 @@
 import { request } from '../support.mjs';
-import { fillMonths, line, text, world } from './support.mjs';
+import { fillMonths, line, monthsOnDisk, text, world } from './support.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -153,3 +153,16 @@ for (const code of ['EACCES', 'EIO']) {
     assert.deepEqual([pauses, errors], [[], []]);
   });
 }
+
+test('a clock years behind keeps the month it writes and the six newest', () => {
+  const place = world('2020-01-15T08:00:00.000Z');
+  const months = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+  const filled = fillMonths(place, months);
+  const lines = ['15', '16'].map((day) => line(`2020-01-${day}T08:00:00.000Z`));
+  for (const row of lines) {
+    place.set(row.at);
+    place.store.log([row]);
+  }
+  assert.equal(place.month('2020-01'), text(...lines));
+  assert.deepEqual(monthsOnDisk(place, months), filled);
+});

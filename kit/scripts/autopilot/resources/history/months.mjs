@@ -61,7 +61,8 @@ export function appendToMonth(dir, month, lines, { flush = false, attempt = retr
   appendOnce(file, bytes, { flush, attempt });
 }
 
-/** Deletes the month files past the newest `KEPT_MONTHS`, counted on the disk and not from the clock. */
-export function sweepMonths(dir) {
-  for (const month of monthsIn(dir, once).slice(0, -KEPT_MONTHS)) unlinkSync(monthFile(dir, month));
+/** Deletes the month files past the newest `KEPT_MONTHS`, counted on the disk and not from the clock, and never `monthNow`, the clock's own. */
+export function sweepMonths(dir, monthNow) {
+  const past = monthsIn(dir, once).slice(0, -KEPT_MONTHS);
+  for (const month of past.filter((name) => name !== monthNow)) unlinkSync(monthFile(dir, month));
 }

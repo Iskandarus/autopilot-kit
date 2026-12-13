@@ -62,7 +62,7 @@ export function openHistory(dir, { now }) {
       for (const [month, own] of Map.groupBy(lines, (line) => monthOf(line.at) ?? monthOf(day))) {
         appendToMonth(dir, month, own.map((line) => Buffer.from(JSON.stringify(line))));
       }
-      if (started) housekeeping('sweep', () => sweepMonths(dir));
+      if (started) housekeeping('sweep', () => sweepMonths(dir, monthOf(day)));
     },
   };
 }
