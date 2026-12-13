@@ -1,6 +1,33 @@
 # Remote checks on AWS Fargate
 
-A heavy check of a commit can run in a one-off container on AWS Fargate Spot instead of the machine's processor: the kit creates a task for the run with the cores the project names, waits for it to stop, reads its exit code and its log, and removes what it made. Runs never share a processor, so they take no place in the machine queue. This file is the contract between that step and the container image a project builds for it, and the list of what the AWS account must allow.
+A heavy check of a commit can run in a one-off container on AWS Fargate Spot instead of the machine's processor: the kit creates a task for the run with the cores the project names, waits for it to stop, reads its exit code and its log, and removes what it made. Runs never share a processor, so they take no place in the machine queue. This file says how a project chooses where its heavy checks run, and is the contract between that step and the container image a project builds for it, and the list of what the AWS account must allow.
+
+## The three modes
+
+`checks.runOn` in `autopilot.config.json` says where `baseline`, `checks N` and `ready` run the heavy checks, those not marked `cheap`. The form check and the `cheap` checks run on this machine in every mode.
+
+| Mode | The heavy checks | A check the cloud gives no verdict on | For |
+| --- | --- | --- | --- |
+| `local` | all on this machine, nothing goes to the cloud | does not occur | a machine that can carry the suite, or a project with no cloud; with a `remote` section it switches the cloud off for a while and keeps the section |
+| `cloud` | all in the cloud | ends the gate with the reason; no heavy check runs on this machine | a machine that must not or cannot run the suite |
+| `hybrid` | those marked `"local": true` on this machine, every other one in the cloud | runs on this machine, with every check after it | a project some of whose checks need this machine: its operating system, native libraries, golden images |
+
+```json
+"checks": {
+  "runOn": "hybrid",
+  "areas": [{ "folder": "api", "paths": ["api/"], "checks": [
+    { "run": ["ruff", "check", "."], "cheap": true },
+    { "run": ["pytest", "-q", "native"], "local": true },
+    { "run": ["pytest", "-q", "unit"] }
+  ] }]
+}
+```
+
+- With no `runOn` the mode is `hybrid` with a `remote` section and `local` without one. The configuration check refuses `cloud` and `hybrid` without the section.
+- In `local` each heavy check runs in a cpu place of its own; only `baseline` of a project with no `remote` section takes none.
+- `"local": true` goes on a check of `checks.always` or of an area's `checks`. It is refused beside `"cheap": true`, since a cheap check stays on this machine anyway, in the mode `cloud`, and on `checks.form`.
+- A change of `runOn` keeps the records of `checks N` and the green commits; a change of a `local` mark changes the checks configuration, so an older record is not reused.
+- The mode rules the three gates. The step below, called by its name, runs its check in the cloud in every mode that has a `remote` section.
 
 ## The step
 
@@ -26,12 +53,15 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 
 ## The gates
 
-With a `remote` section, `baseline`, `checks N` and `ready` send their heavy checks (those not marked `cheap`) to this step in the same process, the check itself and not its name, so areas may share a name there; each is one container, one after another in the order of the configuration, stopping at the first failure (`checks N` runs them all); the form check and the `cheap` checks run locally first. `baseline` sends the commit of `origin/main`; `checks N` sends `HEAD` of the task's worktree, which it refuses with uncommitted changes; `ready` sends `HEAD` of the pull request's worktree, only when that worktree is clean and its tree is the pull request head's, else it runs locally and answers `remote: {skipped: <reason>}`. The step writes into the log of the gate with the same lines a local run writes.
+In the modes `cloud` and `hybrid`, `baseline`, `checks N` and `ready` send their heavy checks, in `hybrid` but those marked `local`, to this step in the same process, the check itself and not its name, so areas may share a name there; each is one container, one after another in the order of the configuration, stopping at the first failure (`checks N` runs them all); the form check and the `cheap` checks run locally first. `baseline` sends the commit of `origin/main`; `checks N` sends `HEAD` of the task's worktree, which it refuses with uncommitted changes; `ready` sends `HEAD` of the pull request's worktree, only when that worktree is clean and its tree is the pull request head's, else in `hybrid` it runs locally and answers `remote: {skipped: <reason>}`, and in `cloud` that reason is a missing verdict. The step writes into the log of the gate with the same lines a local run writes.
 
 - `pass`, `fail` and `timedOut` are verdicts and count as a local run does, within the configured `timeoutMinutes`; the remote run writes nothing into the history and lessons that set the local limits.
-- Any `refused` is no verdict: the gate runs that check locally, in a cpu place as it did before (one place for the rest of `baseline`, one for each check of `ready` and of `checks N`, none when `baseline` or `checks N` was started by `resources.mjs run cpu`, directly or through any shell between: it then runs in that place; a place taken with `join` is no such place and is released before the call), and every heavy check after it runs locally with no further cloud attempt. The gate reads `result`, never the reason.
+- In `hybrid` a check marked `local` runs on this machine in a cpu place of its own, released before the next check starts, so no place is held during a remote run; the checks after it still go to the cloud.
+- Any `refused` is no verdict. The gate reads `result`, never the reason.
+- In `cloud` a check with no verdict ends the heavy part there: no local run, no place, no later heavy check. The answer is `ok: false` with the reason `The cloud gave no verdict on <check>: <reason>. checks.runOn is "cloud", so nothing ran on this machine.` and `remote.noVerdict: {check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}`; when a task may still run, the reason names its `--started-by` value or its ARN. `checks N` writes no record and names the checks that had failed by then, `ready` hands nothing over and `baseline` records no commit, green or red. Call the gate again once the cloud answers, or set another mode.
+- In `hybrid` the gate runs a check with no verdict locally, in a cpu place (one place for the rest of `baseline`, one for each check of `ready` and of `checks N`, none when `baseline` or `checks N` was started by `resources.mjs run cpu`, directly or through any shell between: it then runs in that place; a place taken with `join` is no such place and is released before the call), and every heavy check after it runs locally with no further cloud attempt.
 - SIGINT, SIGTERM, SIGBREAK or SIGHUP during the heavy part of a gate that uses the cloud ends the gate whatever the running check answers, a remote one, a local one after a fallback or the wait for its place: the local run is ended with its process tree, no further check starts, nothing is handed over, no commit is recorded green or red, `checks N` writes no record, and the answer is `ok: false` with a reason that says what ran when the signal came; a signal that comes just as the last check ends does the same. Call the step again.
-- The answer of the gate carries `remote: {ran: [<check>], fellBack: [{check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}], left?: [{check, taskLeft?, taskMayHaveStarted?, startedBy?}]}`, and its log one line for each fallback. `left` is there only when a check that did not fall back (it passed its limit or a signal ended it) left a task that may still run: stop the task `taskLeft` names by hand, or leave it to end at its own limit. Without a `remote` section the answer has no `remote` key.
+- The answer of the gate carries `remote: {ran: [<check>], fellBack: [{check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}], left?: [{check, taskLeft?, taskMayHaveStarted?, startedBy?}]}, noVerdict?: {check, reason, taskLeft?, taskMayHaveStarted?, startedBy?}}`, and its log one line for each fallback or missing verdict. `left` is there only when a check that did not fall back (it passed its limit or a signal ended it) left a task that may still run: stop the task `taskLeft` names by hand, or leave it to end at its own limit. In the mode `local` the answer has no `remote` key.
 - The record of `checks N` holds a remote check as it holds a local one, with `remote: true` besides, its `exitCode` the container's and its `durationMs` the whole step, and `ready` reuses a green one for the same tree under the same checks configuration with no second run.
 
 ## What a run does
@@ -73,11 +103,11 @@ It prints nothing of its own while all goes well, and never the URL. When it fai
 
 A command that the signal n ended gives 128+n with no line (137 is SIGKILL, which is also what a container out of memory gives). The step tells whose a code is from the log of the task:
 
-- 120, 121, 122 and 125 are `refused` (`exitCode` `null`, `reason` the entrypoint's own line with its prefix, masked, at most 300 characters) when the last non-empty message of the log starts with `autopilot-entrypoint: ` (a CR at its end is trimmed). The gate then runs the check locally like for every other `refused`. All four happen before the command starts, so the line is always the last message: a line in the middle of the log, or one followed by more output, is the command's.
+- 120, 121, 122 and 125 are `refused` (`exitCode` `null`, `reason` the entrypoint's own line with its prefix, masked, at most 300 characters) when the last non-empty message of the log starts with `autopilot-entrypoint: ` (a CR at its end is trimmed). The gate then goes on as for every other `refused`. All four happen before the command starts, so the line is always the last message: a line in the middle of the log, or one followed by more output, is the command's.
 - 124 and 127 are `fail` with their code, also with the line in the log, and so is every code of the command's own, 128+n and 137 included.
-- When the container stopped with 120, 121, 122 or 125 and the log does not show the line, the log is read again up to twice more, after waits of 5 and 10 seconds. A log that was read and still ends with something else is the command's: `fail` with its code, and the log of the run notes `(the code <n> is taken as the command's: the log holds no autopilot-entrypoint: line)`. A log that is still empty or could not be read (the log of the run marks them with `(the log of the task is empty)` or `(the log of the task could not be read: ...)`) says nothing of whose the code is, so the answer is `refused` with the reason `the container ended with <n> and its log could not be read`; a wrong `refused` costs one local run, a wrong `fail` would make a gate red on code that never ran.
+- When the container stopped with 120, 121, 122 or 125 and the log does not show the line, the log is read again up to twice more, after waits of 5 and 10 seconds. A log that was read and still ends with something else is the command's: `fail` with its code, and the log of the run notes `(the code <n> is taken as the command's: the log holds no autopilot-entrypoint: line)`. A log that is still empty or could not be read (the log of the run marks them with `(the log of the task is empty)` or `(the log of the task could not be read: ...)`) says nothing of whose the code is, so the answer is `refused` with the reason `the container ended with <n> and its log could not be read`; a wrong `refused` costs one more run, a wrong `fail` would make a gate red on code that never ran.
 
-A known limit: a command that prints exactly such a line last and exits with 120, 121, 122 or 125 is taken as the entrypoint's, which costs one local run and never a wrong verdict.
+A known limit: a command that prints exactly such a line last and exits with 120, 121, 122 or 125 is taken as the entrypoint's, which costs one more run and never a wrong verdict.
 
 The archive holds the committed files of one commit and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works. An image that needs more brings it itself.
 
@@ -100,7 +130,7 @@ A changed image gets a new tag and the `image` field names it, so each run says 
 
 ## The configuration
 
-The optional `remote` section of `autopilot.config.json`, refused by the configuration check when a field is missing, not of its form or not a field:
+The modes and the mark `local` stand in `checks` (see the three modes above). The optional `remote` section of `autopilot.config.json`, refused by the configuration check when a field is missing, not of its form or not a field:
 
 ```json
 "remote": {
