@@ -95,15 +95,20 @@ export function committedClean(root) {
   return clean;
 }
 
+/** The rules in the answer of `git check-ignore --verbose -z`, each with the path it decides. */
+export function ignoreRules(stdout) {
+  const fields = String(stdout).split('\0');
+  const rules = [];
+  for (let index = 0; index + 3 < fields.length; index += 4) {
+    const [source, line, pattern, path] = fields.slice(index, index + 4);
+    rules.push({ source, line, pattern, path });
+  }
+  return rules;
+}
+
 /** The paths of `paths` that git ignores in the project, each with the rule that ignores it as `source:line:pattern`. */
 export function ignoredByGit(root, paths) {
   if (paths.length === 0) return [];
   const result = git(['check-ignore', '--verbose', '-z', '--stdin'], { cwd: root, input: paths.map((path) => `${path}\0`).join('') });
-  const fields = String(result.stdout).split('\0');
-  const ignored = [];
-  for (let index = 0; index + 3 < fields.length; index += 4) {
-    const [source, line, pattern, path] = fields.slice(index, index + 4);
-    if (!pattern.startsWith('!')) ignored.push({ path, rule: `${source}:${line}:${pattern}` });
-  }
-  return ignored;
+  return ignoreRules(result.stdout).filter(({ pattern }) => !pattern.startsWith('!')).map(({ source, line, pattern, path }) => ({ path, rule: `${source}:${line}:${pattern}` }));
 }

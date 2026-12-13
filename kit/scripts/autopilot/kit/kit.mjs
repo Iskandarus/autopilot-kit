@@ -9,7 +9,7 @@ import { lockedKit } from '../resources/machine/place.mjs';
 import { installLines } from '../resources/machine/placement.mjs';
 import { UndoFailed, applyPlan } from './apply.mjs';
 import { Refusal, git, refuse } from './git.mjs';
-import { isKitFileChanged, lockProblems, planInstall, planUpdate } from './plan.mjs';
+import { isKitFileChanged, planInstall, planSameTag, planUpdate } from './plan.mjs';
 import { LOCK_FILE, readLock } from './project.mjs';
 import { checkNames, readTag } from './source.mjs';
 
@@ -86,19 +86,19 @@ export function runKit(argv, cwd = process.cwd()) {
     const source = command.from ?? lock?.source;
     checkNames(source, command.ref);
     if (command.mode === 'install' && lock && (lock.tag !== command.ref || lock.source !== source)) refuse(`the kit is already installed at ${lock.tag} from ${lock.source}: run update`);
-    if (lock && lock.tag === command.ref && lock.source === source) {
-      const problems = lockProblems(root, lock);
-      if (problems.length > 0) throw new Refusal(problems);
-      return { code: 0, out: [`already at ${command.ref}`, ...machineLines(command.ref, () => lockedKit(root, lock))], err: [] };
-    }
     staging = mkdtempSync(join(tmpdir(), 'autopilot-kit-'));
-    const fetched = readTag(source, command.ref, staging);
-    const plan = (command.mode === 'install' ? planInstall : planUpdate)(root, { source, tag: command.ref, fetched, lock });
     const backups = join(staging, 'backups');
     mkdirSync(backups);
+    if (lock && lock.tag === command.ref && lock.source === source) {
+      const plan = planSameTag(root, lock);
+      applyPlan(root, plan, backups);
+      return { code: 0, out: [`already at ${command.ref}`, ...plan.notes, ...machineLines(command.ref, () => lockedKit(root, lock))], err: [] };
+    }
+    const fetched = readTag(source, command.ref, staging);
+    const plan = (command.mode === 'install' ? planInstall : planUpdate)(root, { source, tag: command.ref, fetched, lock });
     applyPlan(root, plan, backups);
     const placed = machineLines(command.ref, () => new Map([...fetched.kit].map(([path, entry]) => [path, entry.bytes])));
-    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report), ...placed], err: [] };
+    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report), ...plan.notes, ...placed], err: [] };
   } catch (error) {
     return { code: 1, out: [], err: failureLines(command.mode, error) };
   } finally {
