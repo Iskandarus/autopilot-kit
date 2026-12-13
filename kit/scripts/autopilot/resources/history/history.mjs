@@ -6,11 +6,13 @@ import { drain, owed, parsed, readSplit, undrained } from './split.mjs';
 
 const LOOKED_UP_MONTHS = 2;
 
-/** What `action` answers, or false when it fails: the housekeeping of the history never stops a place of the queue, and the next due write tries it again. */
-function quietly(action) {
+/** What `action`, the `step` of the housekeeping, answers, or false and one line on stderr when it fails: it never stops a place of the queue. */
+function housekeeping(step, action) {
   try {
     return action();
-  } catch {
+  } catch (error) {
+    const what = error.code ? `${error.code} at ${error.dest ?? error.path}` : error.message;
+    process.stderr.write(`resources history: the ${step} failed: ${what}\n`);
     return false;
   }
 }
@@ -56,11 +58,11 @@ export function openHistory(dir, { now }) {
     append(lines) {
       const day = today();
       mkdirSync(monthsFolder(dir), { recursive: true });
-      const started = quietly(() => startDay(day));
+      const started = housekeeping('drain', () => startDay(day));
       for (const [month, own] of Map.groupBy(lines, (line) => monthOf(line.at) ?? monthOf(day))) {
         appendToMonth(dir, month, own.map((line) => Buffer.from(JSON.stringify(line))));
       }
-      if (started) quietly(() => sweepMonths(dir));
+      if (started) housekeeping('sweep', () => sweepMonths(dir));
     },
   };
 }

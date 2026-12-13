@@ -1,8 +1,8 @@
 // The month files of the machine's history, `resources-history/<YYYY-MM>.jsonl`, and the sweep that keeps the six newest.
 
-import { appendFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { readFrom, retried } from './files.mjs';
+import { appendOnce, once, readFrom, retried } from './files.mjs';
 
 export const MONTHS_FOLDER = 'resources-history';
 export const KEPT_MONTHS = 6;
@@ -21,10 +21,10 @@ export function monthOf(at) {
 }
 
 /** The months that have a file, oldest first. */
-export function monthsIn(dir) {
+export function monthsIn(dir, attempt = retried) {
   let found;
   try {
-    found = retried(() => readdirSync(monthsFolder(dir), { withFileTypes: true }));
+    found = attempt(() => readdirSync(monthsFolder(dir), { withFileTypes: true }));
   } catch (error) {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -49,19 +49,19 @@ export function rowsOf(bytes) {
   return rows;
 }
 
-export const readMonth = (dir, month) => rowsOf(readFrom(monthFile(dir, month)) ?? Buffer.alloc(0));
+export const readMonth = (dir, month, attempt = retried) => rowsOf(readFrom(monthFile(dir, month), 0, attempt) ?? Buffer.alloc(0));
 
 /** Appends whole lines to the file of `month`, on a line of their own when a stopped writer left the last one half written. */
-export function appendToMonth(dir, month, lines, { flush = false } = {}) {
+export function appendToMonth(dir, month, lines, { flush = false, attempt = retried } = {}) {
   const file = monthFile(dir, month);
-  const last = readFrom(file, -1);
+  const last = readFrom(file, -1, attempt);
   const halfWritten = last !== null && last.length > 0 && last[0] !== LINE_END;
   const lineEnd = Buffer.from('\n');
   const bytes = Buffer.concat([...(halfWritten ? [lineEnd] : []), ...lines.flatMap((line) => [line, lineEnd])]);
-  retried(() => appendFileSync(file, bytes, { flush }));
+  appendOnce(file, bytes, { flush, attempt });
 }
 
 /** Deletes the month files past the newest `KEPT_MONTHS`, counted on the disk and not from the clock. */
 export function sweepMonths(dir) {
-  for (const month of monthsIn(dir).slice(0, -KEPT_MONTHS)) retried(() => unlinkSync(monthFile(dir, month)));
+  for (const month of monthsIn(dir, once).slice(0, -KEPT_MONTHS)) unlinkSync(monthFile(dir, month));
 }
