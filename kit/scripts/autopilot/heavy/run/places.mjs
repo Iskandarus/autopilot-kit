@@ -17,6 +17,9 @@ export function heldByParent(queue, env = process.env) {
   return queue.list().some((row) => row.resource === 'cpu' && row.state === 'holding' && (row.pid === process.ppid || (Boolean(key) && row.key === key)));
 }
 
+/** What `step` answers when the queue gave it no place for `check`, `why` being the reason. */
+export const noPlaceFor = (step, check, why) => `The processor queue gave ${step} no place for ${check}: ${why}. Call ${step} again.`;
+
 /** Joins the queue with `place` and keeps it alive; answers `{ end(outcome) }` that gives it back as `done`, `failed` or `stopped`. Throws when the queue gives no place or `signal` aborts the wait for it. */
 export async function takePlace(queue, place, { signal } = {}) {
   const held = await queue.join(place, { signal });

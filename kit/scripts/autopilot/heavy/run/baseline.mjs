@@ -5,7 +5,7 @@ import { config } from '../../config/active.mjs';
 import { baselineChecks, claimMinutes, runChecks, runGate } from '../../gates.mjs';
 import { openQueue } from '../../resources/queue.mjs';
 import { historyOf } from '../history/store.mjs';
-import { cpuPlace, heldByParent, placeFields, runWithin, takePlace } from './places.mjs';
+import { cpuPlace, heldByParent, noPlaceFor, placeFields, runWithin, takePlace } from './places.mjs';
 import { commitChoice, runHeavyChecks } from './remote.mjs';
 
 const SHORT_SHA = 7;
@@ -21,7 +21,7 @@ function localRuns(context, sha, heavy, { log, history }) {
       const minutes = checks.reduce((sum, each) => sum + claimMinutes(each, { history }), 0);
       return { place: heldByParent(queue) ? null : await takePlace(queue, cpuPlace(named(sha, what, minutes)), { signal }) };
     } catch (error) {
-      return { refusal: `The processor queue gave baseline no place for ${checks[0].name}: ${error.message}. Call baseline again.` };
+      return { refusal: noPlaceFor('baseline', checks[0].name, error.message) };
     }
   };
   const run = async (check, signal, { fellBack }) => {

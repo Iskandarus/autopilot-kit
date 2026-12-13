@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { takeCloudPlace } from '../../resources/cloud/place.mjs';
+import { PlaceGone } from '../../resources/queue.mjs';
 import { run } from '../../shell.mjs';
 import { span } from '../run.mjs';
 import { awsCaller, masker } from './aws.mjs';
@@ -99,16 +100,15 @@ async function oneRun(job, open, capacity, clock) {
   return { outcome: outcomeOf(job, waited.task, write, { line, whole }) };
 }
 
-/** Waits for the run's place in the queue, `job.waitedMs` being how long; a queue that gives none leaves the run without one. */
+/** Waits for the run's place in the queue, `job.waitedMs` being how long; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
 async function waitForPlace(job, open, clock) {
   const from = clock.now();
   try {
     job.held = await takeCloudPlace(job.remote, job.place, { signal: clock.signal });
   } catch (error) {
-    if (clock.signal.aborted) {
-      job.stoppedWaiting = true;
-      throw new Stopped();
-    }
+    job.endedWaiting = clock.signal.aborted || error instanceof PlaceGone;
+    if (clock.signal.aborted) throw new Stopped();
+    if (job.endedWaiting) throw error;
     open.write(`(the machine's queue gave the run no place: ${error.message}; it goes on without one)\n`);
   } finally {
     job.waitedMs = clock.now() - from;
@@ -172,7 +172,7 @@ const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : resul
 
 /** Runs `job` and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding the tasks it left and whether one may have started unseen; stops, removes and cleans whatever the end. */
 export async function runJob(job, clock) {
-  Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, uploadStarted: false, held: null, waitedMs: 0, stoppedWaiting: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
+  Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, uploadStarted: false, held: null, waitedMs: 0, endedWaiting: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);
   job.mask = open.mask;
   let outcome = refused('The run ended before its outcome.');

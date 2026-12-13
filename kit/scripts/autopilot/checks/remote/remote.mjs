@@ -97,9 +97,9 @@ export async function runRemote(request, { root, log = null, now = Date.now, sle
   try {
     const outcome = await runJob(job, { now, sleep, signal: stop });
     const { result, exitCode } = outcome;
-    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped, waiting: job.stoppedWaiting });
+    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped, waiting: job.endedWaiting });
   } catch (error) {
-    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted, waiting: job.stoppedWaiting });
+    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: job.taskLeft, taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted, waiting: job.endedWaiting });
   } finally {
     watch?.dispose();
   }

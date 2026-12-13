@@ -2,7 +2,7 @@
 
 import { runOneAsync } from '../checks/run.mjs';
 import { claimMinutes } from '../gates.mjs';
-import { cpuPlace, heldByParent, placeFields, runWithin, takePlace } from '../heavy/run/places.mjs';
+import { cpuPlace, heldByParent, noPlaceFor, placeFields, runWithin, takePlace } from '../heavy/run/places.mjs';
 import { runHeavyChecks } from '../heavy/run/remote.mjs';
 import { openQueue } from '../resources/queue.mjs';
 
@@ -30,7 +30,7 @@ async function runInPlace(queue, task, check, plan, signal) {
   try {
     place = await takePlace(queue, cpuPlace(named(task, check, plan)), { signal });
   } catch (error) {
-    return { refusal: `The processor queue gave ${task.step} no place for ${check.name}: ${error.message}. Call ${task.step} again.`, why: error.message };
+    return { refusal: noPlaceFor(task.step, check.name, error.message), why: error.message };
   }
   return runWithin(place, run, signal);
 }
