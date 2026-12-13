@@ -88,9 +88,10 @@ function removeGoneLock(lock, identity, now) {
   return removed;
 }
 
-/** Takes the lock, waiting while another holds it; a gone owner's lock is removed by one taker only. */
+/** Takes the lock, calling `wait(ms, since)` with the start of this wait while another holds it; a gone owner's lock is removed by one taker only. */
 export function takeLock(lock, { now = Date.now, wait = pause, onGone = () => {} } = {}) {
-  const deadline = now() + LOCK_WAIT_MS;
+  const since = now();
+  const deadline = since + LOCK_WAIT_MS;
   const nonce = randomBytes(8).toString('hex');
   for (;;) {
     try {
@@ -105,7 +106,7 @@ export function takeLock(lock, { now = Date.now, wait = pause, onGone = () => {}
       if (removeGoneLock(lock, seen.identity, now)) continue;
     }
     if (now() > deadline) throw new Error(`the lock ${lock} was still held after ${LOCK_WAIT_MS / 1000} s`);
-    wait(jitter());
+    wait(jitter(), since);
   }
 }
 

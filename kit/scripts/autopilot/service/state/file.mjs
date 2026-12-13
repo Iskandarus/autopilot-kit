@@ -39,13 +39,14 @@ const emptyState = () => ({ lastSeen: 0, limitsWarned: {}, handedOver: {}, poste
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 function retried(action, codes, { now = Date.now, wait = pause } = {}) {
-  const deadline = now() + RETRY_MS;
+  const since = now();
+  const deadline = since + RETRY_MS;
   for (;;) {
     try {
       return action();
     } catch (error) {
       if (!codes.includes(error.code) || now() > deadline) throw error;
-      wait(PAUSE_MS);
+      wait(PAUSE_MS, since);
     }
   }
 }
