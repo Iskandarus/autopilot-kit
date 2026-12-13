@@ -17,6 +17,7 @@ const FAULTS = [
   { name: 'no file', reason: "the file is missing in the folder of the machine's shared files." },
   { name: 'a folder of its name', prepare: () => mkdirSync(join(dir, 'cloud-accounts.json'), { recursive: true }), reason: 'the file could not be read (EISDIR).' },
   { name: 'a text cut short', file: '{"main": {', reason: 'the file is not valid JSON.' },
+  { name: 'a text cut short after a byte order mark', file: '\uFEFF{"main": {', reason: 'the file is not valid JSON.' },
   { name: 'a list', file: '[]', reason: 'the file must be an object.' },
   { name: 'no entry main', file: { other: OTHER }, reason: 'it has no entry main, which remote.account names.' },
   { name: 'no own entry constructor', account: 'constructor', file: { other: OTHER }, reason: 'it has no entry constructor, which remote.account names.' },
@@ -53,3 +54,13 @@ for (const { name, file, prepare, account = 'main', reason, value } of FAULTS) {
     for (const held of [value, HOME, TEMP]) if (held) assert.ok(!json.reason.includes(held));
   });
 }
+
+test('TC-cloud-names-outside-git-03 the step runs the check with a file that begins with a byte order mark', async () => {
+  previous = useConfig(validConfig(remoteConfig(SHORT)));
+  writeAccounts(`\uFEFF${JSON.stringify(withMain({}))}`);
+  fakeAws();
+
+  const { code, json } = await runStep(['pytest -q'], { root: twoCommits().root });
+
+  assert.deepEqual([code, json.result, json.reason], [0, 'pass', undefined]);
+});

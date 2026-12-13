@@ -8,6 +8,7 @@ import { ACCOUNT_KEYS, accountFields, capacityField } from '../section.mjs';
 
 export const ACCOUNTS_FILE = 'cloud-accounts.json';
 const THE_FILE = 'the file';
+const BYTE_ORDER_MARK = /^\uFEFF/;
 
 function fileText() {
   try {
@@ -21,7 +22,7 @@ function entries() {
   const text = fileText();
   if (text === null) refuse(THE_FILE, "is missing in the folder of the machine's shared files");
   try {
-    return JSON.parse(text);
+    return JSON.parse(text.replace(BYTE_ORDER_MARK, ''));
   } catch {
     return refuse(THE_FILE, 'is not valid JSON');
   }
