@@ -3,25 +3,23 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../shell.mjs';
+import { compareReleases, parseRelease } from './release.mjs';
 
 export const CACHE_FILE = 'kit-release.json';
 export const LOOKUP_TIMEOUT_MS = 10 * 1000;
 export const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-export const RELEASE_TAG = /^v(\d+)$/;
 
-export const releaseNumber = (tag) => (RELEASE_TAG.test(tag ?? '') ? Number(RELEASE_TAG.exec(tag)[1]) : null);
-
-/** The newest `v<digits>` tag in the output of `git ls-remote --tags`, or null. */
+/** The newest release tag in the output of `git ls-remote --tags`, as written, or null. */
 export function newestTag(listing) {
-  const numbers = listing.split('\n').map((line) => /\trefs\/tags\/(v\d+)(?:\^\{\})?$/.exec(line.trimEnd())?.[1]).filter(Boolean).map(releaseNumber);
-  return numbers.length > 0 ? `v${Math.max(...numbers)}` : null;
+  const tags = listing.split('\n').map((line) => /\trefs\/tags\/(.+?)(?:\^\{\})?$/.exec(line.trimEnd())?.[1]).filter((tag) => parseRelease(tag));
+  return tags.reduce((newest, tag) => (newest === null || compareReleases(tag, newest) > 0 ? tag : newest), null);
 }
 
 function cachedLatest(stateDir, source) {
   try {
     const cache = JSON.parse(readFileSync(join(stateDir, CACHE_FILE), 'utf8'));
     const age = Date.now() - cache.checkedAt;
-    const fresh = cache.source === source && releaseNumber(cache.latest) !== null && Number.isFinite(age) && age >= 0 && age < CACHE_MAX_AGE_MS;
+    const fresh = cache.source === source && parseRelease(cache.latest) !== null && Number.isFinite(age) && age >= 0 && age < CACHE_MAX_AGE_MS;
     return fresh ? cache.latest : null;
   } catch {
     return null;

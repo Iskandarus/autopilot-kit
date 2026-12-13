@@ -15,7 +15,7 @@ export const refuse = (cause) => {
 
 export function git(args, { cwd, input } = {}) {
   const result = spawnSync('git', args, { cwd, input, maxBuffer: 1 << 30, windowsHide: true });
-  return { ok: !result.error && result.status === 0, stdout: result.stdout ?? Buffer.alloc(0), stderr: String(result.stderr ?? '').trim() };
+  return { ok: !result.error && result.status === 0, status: result.status, stdout: result.stdout ?? Buffer.alloc(0), stderr: String(result.stderr ?? '').trim() };
 }
 
 export function mustGit(args, options) {
