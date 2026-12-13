@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { kitRepository } from './source/kit-repository.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const KIT_FOLDER = join(HERE, '..', '..', '..', '..');
@@ -33,10 +34,10 @@ export const PROJECT_FILES = {
   }, null, 2)}\n`,
 };
 
-/** A bare clone of the kit repository's committed HEAD, tagged `tag`, and its file URL. */
-export function releaseSource(tag = TAG) {
+/** A bare clone of the kit repository's committed HEAD, tagged `tag`, and its file URL; `kitFolder` names another kit folder. */
+export function releaseSource(tag = TAG, kitFolder = KIT_FOLDER) {
   const bare = join(mkdtempSync(join(TEMP, 'release-source-')), 'kit.git');
-  git(['clone', '-q', '--bare', '--no-local', '--no-tags', pathToFileURL(git(['rev-parse', '--show-toplevel'], KIT_FOLDER).trim()).href, bare], TEMP);
+  git(['clone', '-q', '--bare', '--no-local', '--no-tags', pathToFileURL(kitRepository(kitFolder)).href, bare], TEMP);
   git(['tag', tag, 'HEAD'], bare);
   return { bare, url: pathToFileURL(bare).href };
 }

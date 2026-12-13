@@ -79,7 +79,7 @@ test('an argument cmd would read differently still starts the exe directly with 
   });
 });
 
-test('findExecutable takes a command with a backslash as a path and does not search PATH for it', () => {
+test('findExecutable takes a command with a backslash as a path and does not search PATH for it', { skip: process.platform !== 'win32' && 'a backslash separates a path only on Windows' }, () => {
   inFolder((folder) => {
     mkdirSync(join(folder, 'sub'));
     touch(join(folder, 'sub'), 'tool.exe');
