@@ -44,7 +44,7 @@ test('TC-kit-checks-in-cloud-04 with the checks unchanged the record is reused, 
   await world.checks();
   world.forget();
 
-  const result = await underConfig((changed) => { changed.checks.runOn = ROOT_CHECKS.runOn; changed.remote = null; }, () => world.ready());
+  const result = await underConfig((changed) => { changed.checks.runOn = ROOT_CHECKS.runOn; changed.remote = remoteConfig().remote; }, () => world.ready());
 
   assert.deepEqual(result.reused.map(({ name }) => name), SIX);
   assert.deepEqual(world.ran(), []);
