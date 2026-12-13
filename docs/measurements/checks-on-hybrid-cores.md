@@ -1,6 +1,6 @@
 # The kit's checks on a hybrid processor
 
-On the measured machine, `powercfg /powerthrottling disable` for `node.exe` gave a below-normal node process a core of its own again, but the measurements here do not show that it makes a whole run of the kit's tests faster. What was seen in whole runs was dominated by the load of the machine, and the one repeated comparison on a set of test files has a single round only, so it shows a direction and no more.
+On the measured machine, `powercfg /powerthrottling disable` for `node.exe` gave a below-normal node process a core of its own again, but the measurements here do not show that it makes the kit's tests faster. Whole runs of the suite were dominated by the load of the machine. On a fixed set of 22 test files, three rounds with the three arms in changing order gave a run time for one arm that moved by a factor of two to four from round to round; in the first round the setting looked 27 % shorter than off, in the second the two were level, in the third it was slower. Normal priority was the fastest or level with the fastest arm in all three rounds. The measurements give no support to a gain from the setting and no cause for the spread was measured.
 
 ## What Windows does
 
@@ -38,21 +38,32 @@ What else used the processor, from samples of the top processes: Defender (`MsMp
 
 ## A fixed set of test files
 
-To get a shorter comparison, 22 test files were taken once from the 396: 8 that start processes (`heavy/lessons/common`, `process-tree/refused`, `process-tree/start`, `relay/window/host`, `resources/concurrent`, `steps/ready/queue/places`, `temp/temp`, `kit/install-update`) and 14 that mostly compute (`analyze/session-data/send/refusals`, `analyze/statistics/refusals`, `board/rewrite/api-surprises`, `checks/remote/entrypoint/reread`, `clean/guards`, `config/checks/priority`, `decisions/promotions`, `heavy/catalogue/entries`, `heavy/run/seen`, `leftovers/removal-guard`, `relay/stalled`, `run/merged`, `solo/done`, `testing/done`, all under `kit/scripts/autopilot/test/`). Three arms ran in turn inside one exclusive place: below normal with the setting on, below normal with it off, and normal priority with the setting on, which shows what the priority itself costs.
+To get a shorter comparison, 22 test files were taken once from the 396: 8 that start processes (`heavy/lessons/common`, `process-tree/refused`, `process-tree/start`, `relay/window/host`, `resources/concurrent`, `steps/ready/queue/places`, `temp/temp`, `kit/install-update`) and 14 that mostly compute (`analyze/session-data/send/refusals`, `analyze/statistics/refusals`, `board/rewrite/api-surprises`, `checks/remote/entrypoint/reread`, `clean/guards`, `config/checks/priority`, `decisions/promotions`, `heavy/catalogue/entries`, `heavy/run/seen`, `leftovers/removal-guard`, `relay/stalled`, `run/merged`, `solo/done`, `testing/done`, all under `kit/scripts/autopilot/test/`). Three arms ran in turn inside one exclusive place: below normal with the setting on, below normal with it off, and normal priority with the setting on, which shows what the priority itself costs. Three rounds were run: the first in the order on, off, normal; the second and third, which ran in one exclusive place, in the orders off, normal, on and normal, on, off.
 
 | Round | Arm | Seconds | Result |
 |---|---|---|---|
 | 1 | below normal, setting on | 66.7 | all passed (measured) |
 | 1 | below normal, setting off | 91.1 | all passed (measured) |
 | 1 | normal priority, setting on | 39.6 | all passed (measured) |
+| 2 | below normal, setting off | 30.7 | all passed (measured) |
+| 2 | normal priority, setting on | 21.1 | all passed (measured) |
+| 2 | below normal, setting on | 30.6 | all passed (measured) |
+| 3 | normal priority, setting on | 21.0 | all passed (measured) |
+| 3 | below normal, setting on | 24.1 | all passed (measured) |
+| 3 | below normal, setting off | 21.1 | all passed (measured) |
 
-Only this one round was run. The next rounds, with the arms in another order, were queued behind the other sessions' runs with a wait of about 80 minutes and were given up, so there is no repeat and no noise figure. The per-core use of the three arms was alike: the four slow cores at 96 to 100 % in each, and the fast threads at 0 to 34 % in each; normal priority did not move the load onto the fast cores any more than the setting did. The top processes in the three arms were the same few: `MsMpEng` 0.2 to 1.7 cores, `svchost` up to 1.5, `agent_office` 0.3 to 1.0, `WmiPrvSE` 1.9 at the start of the first arm.
+The same arm differs between rounds by far more than the arms differ within rounds 2 and 3. Below normal with the setting on took 66.7, 30.6 and 24.1 s; with it off 91.1, 30.7 and 21.1 s; normal priority 39.6, 21.1 and 21.0 s. Within round 3 the three arms lie within 3.1 s of each other, within round 2 the two below-normal arms differ by 0.1 s and normal priority is 9.6 s ahead of both. The order of the arms was different in each round, and what made the first round so much slower than the others was not measured.
+
+The per-core use differs between the rounds as well. In round 1 the fast threads averaged 7 to 14 % over the arms, each between 0 and 34 %, and the four slow cores were at 96 to 100 %. In rounds 2 and 3 the fast threads took much more work in every arm: their average over the twelve was 32 to 51 %, each between 7 and 82 %. The slow cores stayed at 96 to 100 % with the setting off in round 2 and with normal priority in both rounds, but were at 92 to 95 % with the setting on in round 2 and at 82 to 91 % with it on and 84 to 89 % with it off in round 3. The mean of the fast threads over the three rounds was 14, 50 and 51 % at normal priority, 7, 40 and 32 % with the setting off and 10, 39 and 36 % with it on, so in rounds 2 and 3 normal priority used them most, though in every arm they were busy.
+
+The top other processes were the same few in all rounds: `MsMpEng` 0.05 to 1.7 cores, `svchost` up to 1.5, `agent_office` 0.06 to 1.0, `WmiPrvSE` 1.9 at the start of the first arm of round 1.
 
 ## Reading it
 
-- Does the setting help a whole run: not shown. Run 1 with it on took 1441 s, a time the machine had also shown with it off; the cut run 2 gives no time. In the one round of the subset, on was 27 % shorter than off (66.7 against 91.1 s), but one round of three arms cannot tell that from the noise of a machine whose other programs moved the same suite by a factor of two or more.
-- What the below-normal priority costs on an otherwise quiet machine: in the one round, the same files took 39.6 s at normal priority and 66.7 s at below normal with the setting on, so about 1.7 times as long. This is one measurement, and the machine was not quiet; Defender and the owner's programs were seen in every sample.
-- The setting on its own does not unlock the fast cores for the whole run: the slow cores stayed full with it on. Two reasons seen earlier still stand: the setting covers `node.exe` only, so `git`, `powershell` and the other children of the tests stay on the slow cores, and Defender takes cores of its own.
+- Does the setting help a whole run: not shown. Run 1 with it on took 1441 s, a time the machine had also shown with it off; the cut run 2 gives no time. On the set of files, on against off was 66.7 against 91.1 s in round 1, 30.6 against 30.7 s in round 2 and 24.1 against 21.1 s in round 3, so the first round's 27 % shorter does not repeat and the third is slower. The set shows no gain from the setting.
+- What the below-normal priority costs: normal priority was the fastest arm in rounds 1 and 2 (39.6 and 21.1 s) and level with the fastest in round 3 (21.0 s against 21.1 s with the setting off). Against below normal with the setting on it was 1.7, 1.45 and 1.15 times as fast, so the cost is not one figure; the machine was not quiet, and Defender and the owner's programs were seen in every sample.
+- The spread between rounds is larger than any gap between arms inside rounds 2 and 3, so what the set can show is limited: a difference of a few seconds between two arms is inside it. Three rounds of three arms are also too few to say what the spread is made of.
+- The setting on its own does not unlock the fast cores for a whole run: the slow cores stayed full with it on. On the set of files in rounds 2 and 3 the fast threads were busy in every arm, and the slow cores were less full than at normal priority with the setting on in both rounds and with it off in round 3; no cause for this was measured. Two reasons seen earlier still stand as possible: the setting covers `node.exe` only, so `git`, `powershell` and the other children of the tests stay on the slow cores, and Defender takes cores of its own.
 - Whether the priority should change is the owner's decision; this note gives only the figures.
 
 ## Other programs
