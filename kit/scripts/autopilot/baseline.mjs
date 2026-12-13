@@ -6,12 +6,14 @@ import { cleanTree, logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
 import { logEvent } from './run/events.mjs';
 import { pullMain } from './service/events.mjs';
-import { openState, updateState } from './service/state.mjs';
+import { keep, openState, tryRead, updateState } from './service/state.mjs';
 import { text } from './service/texts.mjs';
 import { git, run } from './shell.mjs';
 import { mainFolderRefusal } from './solo/guard.mjs';
 
 const SHORT_SHA = 7;
+
+const greenRecorded = ({ stateDir, stateLock }, sha) => tryRead(() => openState(stateDir, stateLock).data.baselineGreen === sha);
 
 function broughtToMain(root) {
   try {
@@ -21,27 +23,32 @@ function broughtToMain(root) {
   }
 }
 
-/** Whether `origin/main` still needs a baseline; a commit a gate covers is brought into the main folder, with `pulled: false` when that is refused. */
-export function baselineState({ root, stateDir, stateLock }) {
+/** Whether `origin/main` still needs a baseline; a commit a gate covers is brought into the main folder, with `pulled: false` when that is refused. A state that cannot be read answers `ok: false` with the reason and `baselineNeeded: true`. */
+export function baselineState(context) {
+  const { root } = context;
   run('git', ['fetch', 'origin'], { cwd: root });
   const head = run('git', ['rev-parse', 'origin/main'], { cwd: root });
   if (!head.ok) return { baselineNeeded: true, sha: null };
   const sha = head.stdout.trim();
-  if (openState(stateDir, stateLock).data.baselineGreen === sha) return { baselineNeeded: false, sha };
-  const coveredBy = coveringGate({ root, stateDir, stateLock }, sha);
+  const { value: green, unread } = greenRecorded(context, sha);
+  if (unread) return { ok: false, reason: `The session has started, but whether origin/main was found green is not known: ${unread}. Run baseline.`, baselineNeeded: true, sha };
+  if (green) return { baselineNeeded: false, sha };
+  const coveredBy = coveringGate(context, sha);
   if (!coveredBy) return { baselineNeeded: true, sha };
   return { baselineNeeded: false, sha, coveredBy, ...(broughtToMain(root) ? {} : { pulled: false }) };
 }
 
 export async function baseline(context) {
   const { root, stateDir, service, stateLock } = context;
-  const held = mainFolderRefusal(root, stateDir);
+  const held = mainFolderRefusal(root, stateDir, stateLock);
   if (held) return { ok: false, result: 'refused', reason: held };
   if (!cleanTree(root)) return { ok: false, result: 'refused', reason: 'The main folder must be clean to check main.' };
   const pulled = run('git', ['pull', '--ff-only'], { cwd: root });
   if (!pulled.ok) return { ok: false, result: 'refused', reason: `The main folder could not be updated: ${pulled.stderr.trim() || 'git pull --ff-only failed'}.` };
   const sha = git(['rev-parse', 'origin/main'], root);
-  if (openState(stateDir, stateLock).data.baselineGreen === sha) return { ok: true, result: 'skipped', sha };
+  const { value: green, unread } = greenRecorded(context, sha);
+  if (unread) return { ok: false, result: 'refused', reason: `Not checked: ${unread}. Call baseline again.` };
+  if (green) return { ok: true, result: 'skipped', sha };
   const coveredBy = coveringGate(context, sha);
   if (coveredBy) return { ok: true, result: 'skipped', sha, coveredBy };
   const log = logPath(root, `baseline-${sha.slice(0, SHORT_SHA)}.log`);
@@ -50,20 +57,23 @@ export async function baseline(context) {
   if (refusal) return { ok: false, result: 'refused', reason: refusal, ...withRemote };
   if (stopped) return { ok: false, result: 'refused', reason: `baseline was stopped by a signal while ${stopped}, and started nothing more. The output is in ${log}. Call baseline again.`, ...withRemote };
   if (failures.length > 0) {
-    const told = updateState(stateDir, (data) => {
-      const before = data.baselineRed;
-      data.baselineRed = sha;
-      return before === sha;
-    }, stateLock);
-    if (!told) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
+    let newlyRed = false;
+    const kept = keep(() => {
+      newlyRed = updateState(stateDir, (data) => {
+        const before = data.baselineRed;
+        data.baselineRed = sha;
+        return before !== sha;
+      }, stateLock);
+    });
+    if (newlyRed) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
     logEvent(root, 'baseline', { result: 'fail', sha });
-    return { ok: false, result: 'fail', sha, failures, timedOut, log, ...withRemote };
+    return { ok: false, result: 'fail', sha, failures, timedOut, log, ...withRemote, ...kept };
   }
   const baselineConfigHash = checksConfigHash();
-  updateState(stateDir, (data) => {
+  const kept = keep(() => updateState(stateDir, (data) => {
     Object.assign(data, { baselineGreen: sha, baselineConfigHash });
     delete data.baselineRed;
-  }, stateLock);
+  }, stateLock));
   logEvent(root, 'baseline', { result: 'pass', sha });
-  return { ok: true, result: 'pass', sha, log, ...withRemote };
+  return { ok: true, result: 'pass', sha, log, ...withRemote, ...kept };
 }

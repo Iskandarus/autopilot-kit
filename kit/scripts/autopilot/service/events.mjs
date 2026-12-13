@@ -9,7 +9,7 @@ import { closeWorktree } from '../parallel/worktrees.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { run } from '../shell.mjs';
-import { clearPostedOf, handedOverFrom, requestStop, setHandedOverFrom, updateState } from './state.mjs';
+import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, updateState } from './state.mjs';
 
 export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
 
@@ -71,6 +71,7 @@ async function answer(context, event, report) {
 }
 
 async function skip(context, event, report) {
+  if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   report.skipped.push({ issue: event.issue, pr: event.pr });
 }
 
@@ -89,6 +90,7 @@ async function limit(context, event) {
 
 const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
 
+/** Carries out and acknowledges the owner's events; the report of them comes back even when the last one seen could not be kept, with `stateNotKept` then. */
 export async function handleEvents(context) {
   const report = { notes: [], merged: [], notMerged: [], answered: [], skipped: [], failed: [] };
   let lastSeen = 0;
@@ -103,10 +105,10 @@ export async function handleEvents(context) {
     }
     lastSeen = Math.max(lastSeen, event.id);
   }
-  updateState(context.stateDir, (data) => {
+  const kept = keep(() => updateState(context.stateDir, (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
-  }, context.stateLock);
-  return report;
+  }, context.stateLock));
+  return { ...report, ...kept };
 }
 
 export async function dropOldStops(context) {

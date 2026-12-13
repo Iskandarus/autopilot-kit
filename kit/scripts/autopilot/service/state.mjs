@@ -2,9 +2,10 @@
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readState, updateState } from './state/file.mjs';
+import { proveWritable, readState, updateState } from './state/file.mjs';
+import { keep, stateReason, tryRead } from './state/kept.mjs';
 
-export { updateState };
+export { keep, proveWritable, stateReason, tryRead, updateState };
 
 const STOP_FILES = { graceful: 'STOP', now: 'STOP_NOW' };
 const GATES_KEPT = 20;

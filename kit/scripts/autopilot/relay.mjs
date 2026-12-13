@@ -90,7 +90,7 @@ export async function runRelay(options) {
     ...options,
   };
   context.stateDir ??= join(context.root, '.autopilot');
-  const held = mainFolderRefusal(context.root, context.stateDir);
+  const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
   if (held) {
     context.log({ event: 'refused', reason: held });
     return 0;

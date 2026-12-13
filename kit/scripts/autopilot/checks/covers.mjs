@@ -6,6 +6,7 @@ import { config } from '../config/active.mjs';
 import { CONFIG_FILE, loadConfig } from '../config/load.mjs';
 import { readyChecks, touchedAreas } from '../gates.mjs';
 import { gateIn, keepGate, openState } from '../service/state.mjs';
+import { StateFileError } from '../service/state/file.mjs';
 import { OBJECT_ID, checksConfigHash, isText } from './record.mjs';
 import { commandLine } from './run.mjs';
 import { cleanHeadTree, gitAnswer, treeOf } from './reuse.mjs';
@@ -64,16 +65,17 @@ function provesBaseline(context, folder, paths, { tree, base }) {
 
 const ownConfigHash = (folder) => (existsSync(join(folder, CONFIG_FILE)) ? checksConfigHash(loadConfig(folder)) : checksConfigHash());
 
-/** Records a gate whose every check has passed, when the worktree still holds the tree it began on and the gate proves what a baseline would; never throws. */
+/** Records a gate whose every check has passed, when the worktree still holds the tree it began on and the gate proves what a baseline would; answers `{stateNotKept}` when the state file did not let it and `{}` otherwise, and never throws. */
 export function recordGate(context, number, { pull, path: folder, begun }) {
   try {
     const { tree } = begun;
-    if (!isObjectId(tree) || cleanHeadTree(folder, pull) !== tree) return;
+    if (!isObjectId(tree) || cleanHeadTree(folder, pull) !== tree) return {};
     const configHash = checksConfigHash();
-    if (ownConfigHash(folder) !== configHash || !provesBaseline(context, folder, pull.paths, begun)) return;
+    if (ownConfigHash(folder) !== configHash || !provesBaseline(context, folder, pull.paths, begun)) return {};
     const checks = readyChecks(folder, pull.paths).map((check) => ({ name: check.name, command: commandLine(check) }));
     keepGate(context.stateDir, tree, { configHash, issue: Number(number), pr: pull.number, head: pull.head, checks }, context.stateLock);
-  } catch {
-    return;
+    return {};
+  } catch (error) {
+    return error instanceof StateFileError ? { stateNotKept: error.message } : {};
   }
 }

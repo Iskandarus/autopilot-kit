@@ -8,18 +8,19 @@ import { sessionData } from '../owner/ask.mjs';
 import { runHeavy } from '../owner/heavy.mjs';
 import { begunTask } from '../push/task.mjs';
 import { logEvent } from '../run/events.mjs';
-import { mainFolderTask } from '../service/state.mjs';
+import { mainFolderTask, tryRead } from '../service/state.mjs';
 import { git } from '../shell.mjs';
 import { currentBranch } from '../solo/guard.mjs';
 import { checksConfigHash, logHeader, sha256, writeRecord } from './record.mjs';
 
 const USAGE = 'checks <issue>';
 
-function taskOf({ root, stateDir }, issue) {
+/** The task begun for `issue` as `{task}`, null when there is none, or `{unread}` when the state that may hold it could not be read. */
+function taskOf({ root, stateDir, stateLock }, issue) {
   const begun = begunTask(root, issue);
-  if (begun) return begun;
-  const alone = stateDir ? mainFolderTask(stateDir) : null;
-  return alone?.issue === issue ? { branch: alone.branch, worktree: root } : null;
+  if (begun || !stateDir) return { task: begun };
+  const { value: alone, unread } = tryRead(() => mainFolderTask(stateDir, stateLock));
+  return { unread, task: alone?.issue === issue ? { branch: alone.branch, worktree: root } : null };
 }
 
 function taskRefusal(issue, task) {
@@ -73,7 +74,8 @@ async function runAll(context, { issue, worktree, commit, log, header }) {
 export async function checksStep(context, [number, ...rest]) {
   if (!/^[1-9]\d*$/.test(number ?? '') || rest.length > 0) return { ok: false, reason: `Name the issue by its number: ${USAGE}.` };
   const issue = Number(number);
-  const task = taskOf(context, issue);
+  const { task, unread } = taskOf(context, issue);
+  if (unread) return { ok: false, reason: `Nothing was run: ${unread}. Call checks again.` };
   const refusal = taskRefusal(issue, task);
   if (refusal) return { ok: false, reason: refusal };
   const { branch, worktree } = task;
