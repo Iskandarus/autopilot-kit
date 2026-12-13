@@ -24,9 +24,17 @@ export function parsed(text) {
   }
 }
 
-/** How far the single file is drained: the byte `offset`, the `month` of the last line taken and the UTC `day` of the last drain. */
+function splitText(dir) {
+  try {
+    return readText(splitFile(dir), once) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** How far the single file is drained: the byte `offset`, the `month` of the last line taken and the UTC `day` of the last drain; one that cannot be read counts as none, at offset 0. */
 export function readSplit(dir) {
-  const { offset, month, day } = parsed(readText(splitFile(dir)) ?? '') ?? {};
+  const { offset, month, day } = parsed(splitText(dir)) ?? {};
   return { offset: Number.isSafeInteger(offset) && offset > 0 ? offset : 0, month: monthOf(month), day: day ?? null };
 }
 

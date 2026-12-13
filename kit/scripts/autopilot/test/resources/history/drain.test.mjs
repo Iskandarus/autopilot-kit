@@ -141,10 +141,12 @@ test('a drain that fails keeps no line of the queue back, and the next write dra
   const { place, drainOn } = sixLines();
   mkdirSync(place.splitFile, { recursive: true });
   drainOn('13');
-  assert.equal(place.month('2026-11'), null);
-  assert.equal(place.month('2026-12'), text(own('13')));
+  assert.equal(place.month('2026-12'), text(...december, own('13')));
+  const late = line('2026-12-13T09:00:00.000Z', 'late');
+  place.append(text(late));
   rmdirSync(place.splitFile);
   drainOn('13');
   assert.equal(place.month('2026-11'), text(...november));
-  assert.equal(place.month('2026-12'), text(own('13'), ...december, own('13')));
+  assert.equal(place.month('2026-12'), text(...december, own('13'), late, own('13')));
+  assert.equal(JSON.parse(readFileSync(place.splitFile, 'utf8')).day, '2026-12-13');
 });

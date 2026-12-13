@@ -1,9 +1,11 @@
+import { request } from '../support.mjs';
 import { fillMonths, line, text, world } from './support.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { openQueue } from '../../../resources/queue.mjs';
 
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 const drained = [line('2026-11-30T10:00:00.000Z', 'twin'), line('2026-11-30T10:00:00.000Z', 'twin'), line('2026-12-01T10:00:00.000Z', 'd1')];
@@ -131,3 +133,23 @@ test('a month that cannot be deleted is said in one line and waits for nothing',
   assert.equal(place.month('2026-06'), null);
   assert.equal(errors.length, 1);
 });
+
+for (const code of ['EACCES', 'EIO']) {
+  test(`an offset that cannot be read for ${code} counts as 0: a place joins and no line is doubled`, (t) => {
+    const { place, pauses, errors, logOn } = watched(t);
+    logOn('13');
+    inject(t, 'readFileSync', (read, file, ...rest) => {
+      if (file === place.splitFile) throw failure(code, file);
+      return read(file, ...rest);
+    });
+    const queue = openQueue({ dir: place.dir, store: place.store, now: place.now, alive: () => true, watch: null });
+    const { key } = queue.enqueue(request('A'));
+    logOn('14');
+    assert.deepEqual(place.store.history().map((row) => [row.event, row.key]), [
+      ...drained.map((row) => ['probe', row.key]), ['probe', 'own 13'], ['joined', key], ['admitted', key], ['probe', 'own 14'],
+    ]);
+    assert.equal(place.month('2026-11'), text(...drained.slice(0, 2)));
+    assert.equal(place.month('2026-12').split('\n').filter((row) => row.includes('"d1"')).length, 1);
+    assert.deepEqual([pauses, errors], [[], []]);
+  });
+}
