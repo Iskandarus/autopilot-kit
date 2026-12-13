@@ -14,9 +14,9 @@ const { image, ...noImage } = SHORT;
 const FAULTS = [
   ...Object.entries({ ...ENTRY, vcpuAtOnce: 24 }).map(([field, value]) => ({ remote: { ...SHORT, [field]: value }, line: `autopilot.config.json: remote.${field} is not used with remote.account.`, value })),
   ...[`${REGISTRY}:1`, REGISTRY, 'registry.example.test/autopilot/example-sandbox:1'].map((value) => ({ remote: { ...SHORT, image: value }, line: REGISTRY_LINE, value })),
-  ...['autopilot/example-sandbox', 'localhost:5000/example:1', ''].map((value) => ({ remote: { ...SHORT, image: value }, line: formLine('image'), value })),
+  ...['autopilot/example-sandbox', 'localhost:5000/example:1', '', '123456789012/example:1', 'autopilot/123456789012:1', '123456789012.dkr.ecr.us-east-1.amazonaws.com:1'].map((value) => ({ remote: { ...SHORT, image: value }, line: formLine('image'), value })),
   { remote: noImage, line: formLine('image') },
-  ...['123456789012', 'Main', '', null].map((value) => ({ remote: { ...SHORT, account: value }, line: formLine('account'), value })),
+  ...['123456789012', 'my-123456789012', 'Main', '', null].map((value) => ({ remote: { ...SHORT, account: value }, line: formLine('account'), value })),
   { remote: { ...SHORT, vpc: 'vpc-0123456789abcdef0' }, line: 'autopilot.config.json: remote.vpc is not a field.', value: 'vpc-0123456789abcdef0' },
   { remote: { ...SHORT, accessKey: 'AKIAFAKEKEYID0000000' }, line: 'autopilot.config.json: remote.accessKey holds a secret: name its environment variable instead.', value: 'AKIAFAKEKEYID0000000' },
   { remote: { ...SHORT, cpu: 3072 }, line: 'autopilot.config.json: remote.cpu must be 256, 512, 1024, 2048, 4096, 8192 or 16384.' },
@@ -32,8 +32,10 @@ test('TC-cloud-names-outside-git-02 the short form is read as it stands with no 
   } finally {
     useConfig(previous);
   }
-  const digest = { ...SHORT, image: `autopilot/example-sandbox@sha256:${'a'.repeat(64)}` };
-  assert.deepEqual(validConfig(remoteConfig(digest)).remote, digest);
+  for (const image of [`autopilot/example-sandbox@sha256:${'a'.repeat(64)}`, 'autopilot/example:202612131200']) {
+    const other = { ...SHORT, image };
+    assert.deepEqual(validConfig(remoteConfig(other)).remote, other);
+  }
 });
 
 test('TC-cloud-names-outside-git-02 the complete section reads as before, with and without vcpuAtOnce', () => {

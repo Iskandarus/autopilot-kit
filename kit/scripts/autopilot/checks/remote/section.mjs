@@ -6,7 +6,8 @@ import { list, object, refuse, text } from '../../config/fields.mjs';
 export const ACCOUNT_KEYS = ['profile', 'region', 'cluster', 'bucket', 'subnets', 'securityGroup', 'executionRole', 'vcpuAtOnce'];
 const PROJECT_KEYS = ['image', 'cpu', 'memory'];
 
-const ENTRY_NAME = /^[a-z][a-z0-9-]*$/;
+const ACCOUNT_NUMBER = String.raw`(?<!\d)\d{12}(?!\d)`;
+const ENTRY_NAME = new RegExp(`^(?!.*${ACCOUNT_NUMBER})[a-z][a-z0-9-]*$`);
 const PROFILE = /^[\w.+@-]+$/;
 const REGION = /^[a-z]{2}(-[a-z]+)+-\d$/;
 const CLUSTER = /^[\w-]{1,255}$/;
@@ -15,7 +16,7 @@ const SUBNET = /^subnet-[0-9a-f]{8,17}$/;
 const SECURITY_GROUP = /^sg-[0-9a-f]{8,17}$/;
 const ROLE_ARN = /^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]+$/;
 const REPOSITORY = String.raw`[a-z0-9][a-z0-9._/-]*(:\w[\w.-]{0,127}|@sha256:[0-9a-f]{64})`;
-const OWN_IMAGE = new RegExp(`^${REPOSITORY}$`);
+const OWN_IMAGE = new RegExp(`^(?![^:@]*${ACCOUNT_NUMBER})${REPOSITORY}$`);
 const REGISTRY_IMAGE = new RegExp(String.raw`^\d{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com(\.cn)?/${REPOSITORY}$`);
 
 const GIB = 1024;
