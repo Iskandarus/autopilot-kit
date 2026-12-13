@@ -29,6 +29,7 @@ function opened(job) {
     mask,
     aws: awsCaller(job.remote, temp, mask),
     write: (text) => appendFileSync(job.log, mask.clean(text)),
+    end: (outcome) => appendFileSync(job.log, `=> ${endLine(job.check, outcome)}\n\n`),
     refused: (reason) => ({ result: 'refused', exitCode: null, reason: mask.cut(reason) }),
   };
 }
@@ -140,7 +141,8 @@ async function runs(job, open, clock) {
   return refused('No run was left.');
 }
 
-const endLine = (name, outcome, limitMs) => ({
+/** The last line of a log: the check by its name as configured, which `ready` looks for, and `outcome`, whose reason is masked. */
+const endLine = ({ name, limitMs }, outcome) => ({
   pass: `${name} passed`,
   fail: `${name} failed with ${outcome.exitCode}`,
   timedOut: `${name} timed out after ${span(outcome.ranMs ?? limitMs, limitMs)} (limit ${span(limitMs, limitMs)})`,
@@ -198,6 +200,6 @@ export async function runJob(job, clock) {
   }
   if (clock.signal.aborted && outcome.result === 'refused') outcome = { ...refused(`Stopped by ${clock.signal.reason} before the check ended.`), stopped: true };
   outcome = { ...outcome, reason: outcome.reason === undefined ? undefined : mask.clean(outcome.reason) };
-  open.write(`=> ${endLine(job.check.name, outcome, job.check.limitMs)}\n\n`);
+  open.end(outcome);
   return outcome;
 }

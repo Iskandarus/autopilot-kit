@@ -15,7 +15,7 @@ process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
 const LEFT = 'arn:aws:ecs:us-east-1:<account>:task/<cluster>/0123456789abcdef0123456789abcdef';
 const STARTED_BY = 'autopilot-example-sandbox';
-const KIT_CHECK = 'node scripts/autopilot/x.mjs';
+const LIKE_THE_PROFILE = ['node scripts/autopilot/x.mjs', 'flutter drive --profile autopilot'];
 
 let world = null;
 
@@ -95,23 +95,37 @@ test('TC-cloud-names-outside-git-05 a check past its limit names its left task i
   assert.deepEqual(remote.left, [{ check: PYTEST, taskLeft: LEFT }]);
 });
 
-test('TC-cloud-names-outside-git-05 a passed check with the name of the profile in it keeps its line in the log and is reused by ready', async () => {
-  writeBoth();
-  world = await accountWorld({ runOn: 'cloud', change: (raw) => {
+for (const check of LIKE_THE_PROFILE) {
+  const withCheck = (raw) => {
     shortForm(raw);
-    raw.checks.areas[0].checks = [{ run: KIT_CHECK.split(' ') }];
-  } });
-  const checked = await world.checks();
-  assert.equal(checked.ok, true, checked.reason);
-  assert.ok(world.recordLog().endsWith(`=> ${KIT_CHECK} passed\n\n`));
-  const calls = world.fake.calls.length;
+    raw.checks.areas[0].checks = [{ run: check.split(' ') }];
+  };
 
-  const result = await world.ready();
+  test(`TC-cloud-names-outside-git-05 the passed check ${check} keeps its line in the log and is reused by ready`, async () => {
+    writeBoth();
+    world = await accountWorld({ runOn: 'cloud', change: withCheck });
+    const checked = await world.checks();
+    assert.equal(checked.ok, true, checked.reason);
+    assert.ok(world.recordLog().endsWith(`=> ${check} passed\n\n`));
+    const calls = world.fake.calls.length;
 
-  assert.equal(result.ok, true, result.reason);
-  assert.ok(result.reused.some(({ name }) => name === KIT_CHECK));
-  assert.equal(world.fake.calls.length, calls);
-});
+    const result = await world.ready();
+
+    assert.equal(result.ok, true, result.reason);
+    assert.ok(result.reused.some(({ name }) => name === check));
+    assert.equal(world.fake.calls.length, calls);
+  });
+
+  test(`TC-cloud-names-outside-git-04 the last line of the check ${check} holds its name as configured and the names of the reason hidden`, async () => {
+    writeBoth();
+    const [{ script, reason }] = HIDDEN;
+    world = await accountWorld({ runOn: 'cloud', change: withCheck }, { script });
+
+    await world.checks();
+
+    assert.ok(world.logs().includes(`=> ${check} refused: ${reason}\n`), world.logs());
+  });
+}
 
 test('TC-cloud-names-outside-git-05 a run-task answer that was lost keeps its --started-by value', async () => {
   const result = await checksWith({ runOn: 'cloud' }, { 'ecs run-task': [answered(''), answered('')] });
