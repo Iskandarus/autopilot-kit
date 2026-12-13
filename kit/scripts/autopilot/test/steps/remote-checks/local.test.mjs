@@ -110,7 +110,7 @@ test('a queue that gives checks no place is a refusal that names checks and writ
 
   const result = await world.checks();
 
-  assert.deepEqual(result, { ok: false, reason: 'The processor queue gave checks no place for pytest -q: the lock is held. Call checks again.' });
+  assert.deepEqual(result, { ok: false, reason: 'The queue gave checks no place for pytest -q: the lock is held. Call checks again.' });
   assert.deepEqual(world.localRuns(), []);
   assert.equal(existsSync(world.recordFile()), false);
 });
@@ -123,7 +123,7 @@ for (const [how, queue, why] of NO_PLACE) {
     const result = await world.checks();
 
     assert.equal(result.ok, false);
-    assert.ok(result.reason.startsWith(`Failed on the worktree head: ${PYTEST}. Not run: ${NODE_TEST}, as the processor queue gave checks no place: ${why}. `), result.reason);
+    assert.ok(result.reason.startsWith(`Failed on the worktree head: ${PYTEST}. Not run: ${NODE_TEST}, as the queue gave checks no place: ${why}. `), result.reason);
     assert.doesNotMatch(result.reason, /No heavy check ran/);
     assert.deepEqual(result.remote, { ran: [PYTEST], fellBack: [{ check: NODE_TEST, reason: 'x' }] });
     assert.deepEqual(world.localRuns(), []);
@@ -138,7 +138,7 @@ test('a queue that cannot be read after a green remote check leaves a reason tha
 
   const result = await world.checks();
 
-  assert.equal(result.reason, 'The processor queue gave checks no place for node --test: the state is not JSON. Call checks again.');
+  assert.equal(result.reason, 'The queue gave checks no place for node --test: the state is not JSON. Call checks again.');
 });
 
 test('a cheap check that failed is named too when the queue gives the first heavy one no place', async () => {
@@ -148,5 +148,5 @@ test('a cheap check that failed is named too when the queue gives the first heav
 
   const result = await world.checks();
 
-  assert.match(result.reason, /^Failed on the worktree head: check-repo-form\. Not run: pytest -q, node --test, as the processor queue gave checks no place: the lock is held\. /);
+  assert.match(result.reason, /^Failed on the worktree head: check-repo-form\. Not run: pytest -q, node --test, as the queue gave checks no place: the lock is held\. /);
 });

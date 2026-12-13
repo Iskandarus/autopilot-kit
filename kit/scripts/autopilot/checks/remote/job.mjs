@@ -1,4 +1,4 @@
-// The run of one check of a commit on Fargate: the task definition, the archive upload, a run on FARGATE_SPOT and at most one more on FARGATE, and the clean-up of every task, upload and temp file.
+// The run of one check of a commit on Fargate: the task definition, the archive upload, a run on FARGATE_SPOT and at most one more on FARGATE, the clean-up of every task, upload and temp file, and the run's place in the machine's queue.
 
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, createReadStream, createWriteStream, mkdtempSync, rmSync } from 'node:fs';
@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
+import { takeCloudPlace } from '../../resources/cloud/place.mjs';
+import { PlaceGone } from '../../resources/queue.mjs';
 import { run } from '../../shell.mjs';
 import { span } from '../run.mjs';
 import { awsCaller, masker } from './aws.mjs';
@@ -62,6 +64,8 @@ async function oneRun(job, open, capacity, clock) {
   if (!presigned.ok) return { outcome: refused(presigned.reason) };
   mask.hide(presigned.text);
   const { remote } = job;
+  const unmarked = job.held?.starting(job.check.limitMs);
+  if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
   const startedAt = clock.now();
   const started = await startTask(aws, {
     cluster: remote.cluster, definition: job.definition, capacity, startedBy: job.family,
@@ -73,6 +77,7 @@ async function oneRun(job, open, capacity, clock) {
   if (!started.arn) return { outcome: refused(started.noCapacity ?? started.refused) };
   const entry = { arn: started.arn, stopSent: false, stopped: false };
   job.tasks.push(entry);
+  job.held?.started(entry.arn);
   job.capacity = capacity;
   const onStopSent = (ok) => {
     entry.stopSent = true;
@@ -96,7 +101,23 @@ async function oneRun(job, open, capacity, clock) {
   return { outcome: outcomeOf(job, waited.task, write, { line, whole }) };
 }
 
+/** Waits for the run's place in the queue, `job.waitedMs` being how long; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
+async function waitForPlace(job, open, clock) {
+  const from = clock.now();
+  try {
+    job.held = await takeCloudPlace(job.remote, job.place, { signal: clock.signal });
+  } catch (error) {
+    job.endedWaiting = clock.signal.aborted || error instanceof PlaceGone;
+    if (clock.signal.aborted) throw new Stopped();
+    if (job.endedWaiting) throw error;
+    open.write(`(the machine's queue gave the run no place: ${error.message}; it goes on without one)\n`);
+  } finally {
+    job.waitedMs = clock.now() - from;
+  }
+}
+
 async function runs(job, open, clock) {
+  await waitForPlace(job, open, clock);
   const definition = await taskDefinition(open.aws, job.remote, job.family);
   if (!definition.ok) return refused(definition.reason);
   job.definition = definition.arn;
@@ -145,9 +166,14 @@ async function cleanUp(job, open, outcome) {
   }
 }
 
+/** The task of `job` that may still run after its end, as its answer names it, or an empty text. */
+const leftOf = (job, outcome) => [...job.taskLeft, ...(outcome.result === 'refused' && job.taskMayHaveStarted ? [`--started-by ${job.family}`] : [])].join(', ');
+
+const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : result === 'refused' && signal.aborted ? 'stopped' : 'failed');
+
 /** Runs `job` and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding the tasks it left and whether one may have started unseen; stops, removes and cleans whatever the end. */
 export async function runJob(job, clock) {
-  Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, uploadStarted: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
+  Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, uploadStarted: false, held: null, waitedMs: 0, endedWaiting: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);
   job.mask = open.mask;
   let outcome = refused('The run ended before its outcome.');
@@ -160,6 +186,7 @@ export async function runJob(job, clock) {
     try {
       await cleanUp(job, open, outcome);
     } finally {
+      await job.held?.end(placeOutcome(outcome, clock.signal), leftOf(job, outcome));
       rmSync(open.temp, { recursive: true, force: true, maxRetries: 3 });
     }
   }

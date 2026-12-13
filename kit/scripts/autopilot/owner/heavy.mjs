@@ -1,26 +1,15 @@
 // The heavy part of ready and of checks: each check that needs the processor runs, in configuration order and only after every cheap gate passed, where `checks.runOn` and the mark of the check send it: remotely, or in an exclusive cpu place of its own in the machine's queue, given back the moment the check ends.
 
 import { runOneAsync } from '../checks/run.mjs';
-import { projectName } from '../config/active.mjs';
 import { claimMinutes } from '../gates.mjs';
-import { heldByParent, runWithin, takePlace } from '../heavy/run/places.mjs';
+import { cpuPlace, heldByParent, noPlaceFor, placeFields, runWithin, takePlace } from '../heavy/run/places.mjs';
 import { runHeavyChecks } from '../heavy/run/remote.mjs';
 import { openQueue } from '../resources/queue.mjs';
 
 export const WRAPPED_REFUSAL = 'ready queues its heavy checks itself and must be called without resources run: its parent process holds a cpu place, so its own place would wait behind it forever. Call ready again on its own, in the background.';
 
-function placeOf({ step, what }, check, minutes) {
-  return {
-    resource: 'cpu',
-    exclusive: true,
-    holder: process.env.AUTOPILOT_RESOURCES_HOLDER || projectName(),
-    agent: step,
-    project: projectName(),
-    what: `${what}: ${check.name}`,
-    minutes,
-    pid: process.pid,
-  };
-}
+/** How the place of `check` in `task` is named, for what its history says it takes. */
+const named = ({ step, what }, check, plan) => ({ step, what: `${what}: ${check.name}`, minutes: claimMinutes(check, plan) });
 
 /** The queue `step` takes its places in, or a refusal when it cannot be read; when the parent process holds a cpu place, `{ queue: null }` for a step that `joinsParent`, else a refusal. */
 function openPlaces(context, { step, joinsParent = false }) {
@@ -37,12 +26,11 @@ function openPlaces(context, { step, joinsParent = false }) {
 async function runInPlace(queue, task, check, plan, signal) {
   const run = () => runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons, signal });
   if (!queue) return run();
-  const minutes = claimMinutes(check, plan);
   let place;
   try {
-    place = await takePlace(queue, placeOf(task, check, minutes), { signal });
+    place = await takePlace(queue, cpuPlace(named(task, check, plan)), { signal });
   } catch (error) {
-    return { refusal: `The processor queue gave ${task.step} no place for ${check.name}: ${error.message}. Call ${task.step} again.`, why: error.message };
+    return { refusal: noPlaceFor(task.step, check.name, error.message), why: error.message };
   }
   return runWithin(place, run, signal);
 }
@@ -55,5 +43,6 @@ export async function runHeavy(context, task, plan) {
     opened ??= openPlaces(context, task);
     return opened.refusal ? opened : runInPlace(opened.queue, task, check, plan, signal);
   };
-  return runHeavyChecks(plan.heavy, { choice: plan.remote ?? null, root: plan.root, log: plan.log, local, clock: context.remoteClock, toEnd: plan.toEnd });
+  const cloud = (check) => ({ queue: context.queue, ...placeFields(named(task, check, plan)) });
+  return runHeavyChecks(plan.heavy, { choice: plan.remote ?? null, root: plan.root, log: plan.log, local, cloud, clock: context.remoteClock, toEnd: plan.toEnd });
 }

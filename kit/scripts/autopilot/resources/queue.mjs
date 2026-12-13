@@ -2,7 +2,9 @@
 
 import { randomBytes } from 'node:crypto';
 import { watch as watchFolder } from 'node:fs';
+import { hostname } from 'node:os';
 import { alive as pidAlive } from '../process-tree/end.mjs';
+import { isCloud } from './cloud/rules.mjs';
 import { endOf, exclusiveOn } from './kinds.mjs';
 import { ONE_ATTEMPT, OUTCOMES, admissible, holding, isStale, keyOf, oneAttemptPlace, retryOf, standings } from './rules.mjs';
 import { STATE_FILE, onWrite, openStore, resourcesDir } from './store.mjs';
@@ -38,17 +40,19 @@ function watchState(dir, onChange) {
   }
 }
 
-const goneMessage = (key) => `the place ${key} is no longer in the queue`;
+export const goneMessage = (key) => `the place ${key} is no longer in the queue`;
 const abortError = (signal) => signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
 const minutesOf = (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_MINUTES);
 
-/** The queue on the state and history files of `dir`, on the given clock and pid probe, on `store` when given, `wait(ms)` being the synchronous pause between reads of a broken state; `watch(dir, onChange)` returns a closable watch, or is null for none. */
-export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, oneAttempt = ONE_ATTEMPT, wait: pauseBetweenReads, store = openStore(dir, pauseBetweenReads ? { now, wait: pauseBetweenReads } : {}) } = {}) {
+/** The queue on the state and history files of `dir`, on the given clock and pid probe, on this computer by the name `machine`, on `store` when given, `wait(ms)` being the synchronous pause between reads of a broken state; `watch(dir, onChange)` returns a closable watch, or is null for none. */
+export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, machine = hostname(), oneAttempt = ONE_ATTEMPT, wait: pauseBetweenReads, store = openStore(dir, pauseBetweenReads ? { now, wait: pauseBetweenReads } : {}) } = {}) {
   const iso = (ms) => new Date(ms).toISOString();
 
+  const machineOf = (entry) => entry.machine ?? machine;
+
   const line = (event, entry, extra = {}) => {
-    const { resource, holder, agent, project, what, exclusive, short, alone, since, until } = entry;
-    return { at: iso(now()), event, key: keyOf(entry), resource, holder, agent, project, what, pid: entry.pid, exclusive, short, alone, since, until, ...extra };
+    const { resource, holder, agent, project, what, exclusive, short, alone, vcpu, since, until } = entry;
+    return { at: iso(now()), event, key: keyOf(entry), resource, machine: machineOf(entry), vcpu, holder, agent, project, what, pid: entry.pid, exclusive, short, alone, since, until, ...extra };
   };
 
   function admit(entry, at) {
@@ -95,6 +99,7 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     const nonce = randomBytes(3).toString('hex');
     const place = {
       ...request,
+      machine: machineOf(request),
       exclusive: exclusiveOn(request.resource, request.exclusive),
       since: joinedAt,
       until: iso(at + minutes * MINUTE),
@@ -117,9 +122,15 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     const after = transact((entries) => {
       if (!find(entries, key)) return null;
       const at = now();
-      const expectedEnd = (entry) => (minutes ? { until: iso(endOf(entry, at, minutes, holding(entry) && !Number.isNaN(Date.parse(entry.since)) ? Date.parse(entry.since) : at)) } : {});
+      const expectedEnd = (entry) => (minutes && !isCloud(entry.resource) ? { until: iso(endOf(entry, at, minutes, holding(entry) && !Number.isNaN(Date.parse(entry.since)) ? Date.parse(entry.since) : at)) } : {});
       return entries.map((entry) => (entry.key === key ? { ...entry, heartbeatAt: iso(at), ...expectedEnd(entry) } : entry));
     });
+    return find(after, key);
+  }
+
+  /** Writes `fields` over those of the place of `key`; the place after, or null when it is gone. */
+  function mark(key, fields) {
+    const after = transact((entries) => (find(entries, key) ? entries.map((entry) => (entry.key === key ? { ...entry, ...fields } : entry)) : null));
     return find(after, key);
   }
 
@@ -220,9 +231,11 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     wait,
     join: (request, options) => wait(enqueue(request).key, options),
     heartbeat,
+    mark,
     leave: (key) => end(key, 'stopped'),
     release: (key, outcome = 'done') => end(key, outcome),
     evaluate,
-    list: () => standings(evaluate(), now()),
+    /** The standing of every place, each with the name of its machine. */
+    list: () => standings(evaluate(), now()).map((row) => ({ ...row, machine: machineOf(row) })),
   };
 }

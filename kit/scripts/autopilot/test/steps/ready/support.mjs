@@ -7,7 +7,7 @@ import { validConfig } from '../../../config/load.mjs';
 import { openQueue } from '../../../resources/queue.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { historyLines } from '../../resources/history/lines.mjs';
+import { historyLines as allLines } from '../../resources/history/lines.mjs';
 import { OWN_ROOT } from '../../config/support.mjs';
 import { readEvents } from '../../../analyze/read/journal.mjs';
 import { logEvent } from '../../../run/events.mjs';
@@ -87,11 +87,15 @@ export async function arrange({ head = C1, prHead = C1, begun = true, ...options
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value));
 
-export { historyLines };
+const onProcessor = ({ resource }) => resource === 'cpu';
+
+/** The history of the places on the processor: a cloud run takes one of its own. */
+export const historyLines = (dir) => allLines(dir).filter(onProcessor);
 export const HOLDER = 'lead-test';
 export const MINUTE = 60 * 1000;
 
-export const readState = (dir) => (existsSync(join(dir, 'resources-in-use.json')) ? JSON.parse(readFileSync(join(dir, 'resources-in-use.json'), 'utf8')) : []);
+/** The places on the processor. */
+export const readState = (dir) => (existsSync(join(dir, 'resources-in-use.json')) ? JSON.parse(readFileSync(join(dir, 'resources-in-use.json'), 'utf8')) : []).filter(onProcessor);
 export const ownLines = (dir) => historyLines(dir).filter((line) => line.holder === HOLDER);
 export const ownEntries = (dir) => readState(dir).filter((entry) => entry.holder === HOLDER);
 export const span = (line) => Date.parse(line.until) - Date.parse(line.since);

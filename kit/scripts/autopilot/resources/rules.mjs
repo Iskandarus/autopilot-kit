@@ -1,10 +1,13 @@
 // The rules of the queue of a shared resource: which places are stale, which are let in, and where each waiter stands.
 
+import { admissibleInCloud, isCloud } from './cloud/rules.mjs';
 import { isAlone, isExclusive, isShort, shortOverdue } from './kinds.mjs';
 
-export const STALE_MS = 15 * 60 * 1000;
+const MINUTE = 60 * 1000;
+
+export const STALE_MS = 15 * MINUTE;
 export const ONE_ATTEMPT = ['cpu'];
-export const RETRY_WINDOW_MS = 60 * 60 * 1000;
+export const RETRY_WINDOW_MS = 60 * MINUTE;
 export const OUTCOMES = ['done', 'failed', 'stopped', 'stale'];
 
 /** Whether `entry` is an exclusive place on a resource of `oneAttempt`: it covers one run of one command. */
@@ -22,13 +25,14 @@ const time = (iso) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** A place is stale when a pid it names is gone, or its expected end passed more than 15 min ago and its last heartbeat is older than that; a holding one-attempt place made by the command has no such grace, and a holding short one is stale 4 min after it was let in. */
+/** A place is stale when a pid it names is gone, or its expected end passed more than 15 min ago and its last heartbeat is older than that; a holding one-attempt place made by the command has no such grace, and a holding short one is stale 4 min after it was let in. A cloud place whose task may run is stale once its `until` passed, whoever is gone. */
 export function isStale(entry, now, alive, oneAttempt = ONE_ATTEMPT) {
-  const pids = holding(entry) ? [entry.pid] : [entry.pid, entry.waiterPid];
+  const until = time(entry.until);
+  if (isCloud(entry.resource) && entry.cloudTask) return until !== null && now > until;
+  const pids = [entry.pid, entry.runnerPid, ...(holding(entry) ? [] : [entry.waiterPid])];
   if (pids.some((pid) => livePid(pid) && !alive(pid))) return true;
   const since = time(entry.since);
   if (holding(entry) && isShort(entry) && since !== null) return shortOverdue(since, now);
-  const until = time(entry.until);
   if (until === null) return false;
   if (holding(entry) && entry.key && oneAttemptPlace(entry, oneAttempt)) return now > until;
   if (now - until <= STALE_MS) return false;
@@ -62,6 +66,10 @@ export function admissible(entries) {
   const admitted = [];
   for (const resource of new Set(entries.map((entry) => entry.resource))) {
     const list = entries.filter((entry) => entry.resource === resource);
+    if (isCloud(resource)) {
+      admitted.push(...admissibleInCloud(list.filter(holding), list.filter((entry) => !holding(entry))));
+      continue;
+    }
     let held = list.filter(holding).reduce(marked, {});
     let before = {};
     for (const entry of list.filter((item) => !holding(item))) {
@@ -74,10 +82,16 @@ export function admissible(entries) {
   return admitted;
 }
 
+/** The expected end of a holding place: its `until`, or for a cloud run what it is expected to take from its start, its `until` being the last moment its task may run. */
+function expectedEnd(entry) {
+  const since = isCloud(entry.resource) && !entry.left ? time(entry.since) : null;
+  return since === null ? time(entry.until) : since + (entry.minutes ?? 0) * MINUTE;
+}
+
 /** When each waiting place of one resource is let in if every place ends at its expected end. */
 function expectedStarts(list, now) {
   const starts = new Map();
-  let places = list.map((entry) => ({ ...entry, entry, end: holding(entry) ? Math.max(now, time(entry.until) ?? now) : null }));
+  let places = list.map((entry) => ({ ...entry, entry, end: holding(entry) ? Math.max(now, expectedEnd(entry) ?? now) : null }));
   let at = now;
   while (places.some((place) => !holding(place))) {
     const ends = places.filter(holding).map((place) => place.end);
@@ -85,7 +99,7 @@ function expectedStarts(list, now) {
     places = places.filter((place) => !holding(place) || place.end > at);
     for (const place of admissible(places)) {
       starts.set(place.entry, at);
-      Object.assign(place, { state: 'holding', end: at + (place.minutes ?? 0) * 60 * 1000 });
+      Object.assign(place, { state: 'holding', end: at + (place.minutes ?? 0) * MINUTE });
     }
   }
   return starts;

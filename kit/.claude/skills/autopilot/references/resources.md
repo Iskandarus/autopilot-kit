@@ -19,6 +19,7 @@ The kit places its queue command once per machine, in `resources/` of the resour
 
 - `cpu` - the processor, for a heavy run: a full test suite, an analyze of a whole project, a build, an emulator boot. It is the one resource a place can share, and the one that knows short places and places that stand alone.
 - A device by its serial (`emulator-5554`, a phone), a port (`port:8080`), `mouse-keyboard` for a drive that clicks and types into desktop windows, and anything else two sessions must not use at once, named plainly. These are always exclusive: a place that asks to share one is stored exclusive.
+- `cloud:<machine>`, for example `cloud:aws/123456789012/us-east-1` - a cloud account that runs heavy checks, see Cloud places below. Only the steps that run a check there take its places; `join` and `run` refuse it with exit 2.
 
 ## The command
 
@@ -40,7 +41,7 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 - `join` waits for the turn and prints the place as JSON, with its `key`; it exits 130 when stopped while waiting, and then gives the place up. A session that holds through `join` names the place by `--key` in `heartbeat`, `release` and `leave`, or by `--holder` and `--resource` together, and either passes `--pid` of a process that lives as long as the use or sends `heartbeat --minutes <n>` at least every 15 minutes.
 - Run a `join` that may wait long in the background: a shell call that times out kills the waiting process, and a waiter whose process is gone loses its place.
 - `leave` gives a place up before its turn, outcome `stopped`; `release` ends a use; both let in the places behind it.
-- `list` shows every place in order per resource: the holders first, then each waiter with its position and an estimate of its wait from the expected ends before it. Its fourth column names the kind: `exclusive`, `shared`, `short` or `alone`.
+- `list` shows every place in order per resource: the holders first, then each waiter with its position and an estimate of its wait from the expected ends before it. Its fourth column names the kind: `exclusive`, `shared`, `short` or `alone`, and `on <machine>` after the expected end and the wait names where the use runs: this computer or a cloud.
 - The holder is the session name others message; without `--holder` it is `AUTOPILOT_RESOURCES_HOLDER` or `unnamed`. Without `--minutes` the expected use is 30 minutes, 3 of a short place. Without `--shared` or `--short` a place is exclusive.
 
 ### Which kind of place
@@ -65,6 +66,20 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 - A command of an older kit on the same machine reads a short place as a shared one and an alone place as an exclusive one, and keeps the keys. It lets nothing exclusive in beside a short run; the next heartbeat of that run, a minute later at most, does.
 - Whoever changes the state drops the stale places and lets in every place whose turn came; a waiting process learns it from a watch of the state file and at most once per 30 s otherwise. A waiting process keeps its place alive itself.
 
+## Cloud places
+
+Every place names its machine: this computer by its host name, or `aws/<account>/<region>` for a check that runs in the cloud (see [remote-checks.md](remote-checks.md)), the account read from `remote.executionRole`. An entry with no `machine` is on this computer. So `list` shows every session which runs of the others go on and where.
+
+- `baseline`, `checks N`, `ready` and `remote.mjs` take one place per cloud run, before its first call of the cloud, and give it back when the result is in: `done` on a pass, `stopped` when a signal ended it, `failed` on any other end. A check that falls back to this computer has given its cloud place back before it asks for a `cpu` place.
+- The places of one cloud stand in a queue of its own, beside the one of the processor and never in it. A place carries its `vcpu`, and the `capacity` its project sets in `remote.vcpuAtOnce`. It is let in once its vCPU and those of the holders fit the strictest capacity among it and them, in order: nobody overtakes. A place whose project sets no capacity waits for nobody.
+- On a cloud place `minutes` and `until` mean two things: `minutes` is what the run is expected to take and feeds the estimates, `until` is the last moment its task may run. Just before the task is started `until` is set to the check's limit and 10 minutes from then, once more for a second run of the same check, and no heartbeat moves it.
+- A cloud place has no `pid`: its process is `runnerPid`. When that process is gone before `cloudTask` is set, the place is dropped at once as `stale`. With `cloudTask` set a task may still run, so the place stays until its `until` has passed, whoever is gone.
+- A run that ends while its task may still run (the task could not be stopped, or the run ended with no verdict after an answer that started a task was lost) keeps its place, marked `left` with the ARN of the task or its `--started-by` value. It goes as `stale` after its `until`; once you have seen the task stopped, give it back with `release --key <key>`.
+- A waiting cloud place given up with `leave` or `release` ends its run before any task starts, as a waiting `cpu` place does: nothing runs on this computer in its stead.
+- A queue that cannot be read never stops a cloud run: it goes on without a place and says so in one line of its log. So does a run whose place is gone by the time its task starts, as after a sleep of the computer or a release by hand.
+- A command of an older kit on the same machine reads a cloud place as a place on a resource it does not know: it never counts it as a use of the processor, and keeps its keys.
+- The file holds what the sessions of this computer do. The runs another computer starts on the same account are not in it, so a place here is no promise of the cloud: its own answer is the last word.
+
 ## One attempt per place
 
 The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` give one attempt per place; today that is `['cpu']`, and only an exclusive place counts (a shared or short `cpu` place is none, an alone one is). The list lives in the kit and not in `autopilot.config.json` because the queue is one for the whole machine, so a per-project list could disagree about the same place. The reason: a failed heavy run that retried under its own place would make everyone behind it wait twice.
@@ -79,18 +94,23 @@ The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` 
 
 | Key | Meaning |
 | --- | --- |
-| `resource` | `cpu`, a device serial, `port:<n>`, `mouse-keyboard` or another name |
+| `resource` | `cpu`, a device serial, `port:<n>`, `mouse-keyboard`, `cloud:<machine>` or another name |
+| `machine` | where the use runs: the host name of this computer or `aws/<account>/<region>`; absent in a hand-written entry and in one of an older kit, which are on this computer |
 | `exclusive` | whether no other exclusive or shared place holds beside it |
 | `short` | `true` on a short place, which has `exclusive: false`; absent on any other |
 | `alone` | `true` on a place that stands alone, which has `exclusive: true`; absent on any other |
 | `holder`, `agent`, `project`, `what` | who holds or waits and for what |
 | `pid` | the process that lives as long as the use, when given; `run` gives its own |
 | `since` | when the place joined while it waits, when it was let in once it holds |
-| `until` | the expected end, ISO time |
+| `until` | the expected end, ISO time; on a cloud place the last moment its task may run |
 | `state` | `waiting` or `holding`; absent in a hand-written entry, which counts as holding |
 | `joinedAt` | when the place joined |
 | `heartbeatAt` | the last sign of life |
 | `minutes` | the expected minutes of the use |
+| `vcpu`, `capacity` | on a cloud place: the vCPU of its run, and what its project lets the cloud take at once, when set |
+| `runnerPid` | on a cloud place: the process that runs the check there, in place of `pid` |
+| `cloudTask` | on a cloud place: `starting` just before a task is started, then its ARN; absent before |
+| `left` | on a cloud place whose run ended: the task that may still run |
 | `waiterPid` | the process that waits, while the place waits |
 | `key` | the place's own key, `<resource>\|<holder>\|<joinedAt>\|<pid>\|<nonce>` |
 
@@ -105,7 +125,7 @@ The history is one file per month, `resources-history/<YYYY-MM>.jsonl`. The comm
 - `rejoined` when a waiter whose place vanished with no `ended` line of its key, or with a `stale` one, joins again at its old standing,
 - `ended` when it ends, with `outcome`: `done`, `failed`, `stopped` or `stale`.
 
-A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`, and the lines of a short or an alone place carry `short: true` or `alone: true`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `watch`, `start`, `change`, `end` and `note` lines of the older watcher and history tools stand in the same month files.
+A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `machine`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`, and the lines of a short or an alone place carry `short: true` or `alone: true`, those of a cloud place its `vcpu` and no `pid`. A line with no `machine`, as every line before it was written, is this computer's; a line on a `cloud:<machine>` resource that an older kit wrote has none either, and its resource names the machine. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `watch`, `start`, `change`, `end` and `note` lines of the older watcher and history tools stand in the same month files.
 
 - **What is kept.** The six newest month files on the disk, counted and not worked out from the clock. The command deletes the older ones at its first write of a UTC day, after that write, at most once a day, and only files named `<YYYY-MM>.jsonl`, never the month its own clock stands in. Nobody else deletes or edits a month file, and a reader never does.
 - **The single file `resources-history.jsonl`.** Where a tool still appends to it, with or without the lock, the command copies its new lines unchanged into their months at its first write of a UTC day, and never renames, shortens or deletes it. Its lines since that write are in no month yet. A command of an older kit writes there too and reads only that file, so it finds neither the end of a place nor a failed run that a newer one wrote. The file may go once nothing writes to it and the offset below equals its size.
