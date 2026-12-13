@@ -1,0 +1,226 @@
+// The live queue of the machine's shared resources: a place joins at the end of its resource's queue and waits, woken by a change of the state or a rare poll, until it is let in.
+
+import { randomBytes } from 'node:crypto';
+import { watch as watchFolder } from 'node:fs';
+import { alive as pidAlive } from '../../../../process-tree/end.mjs';
+import { ONE_ATTEMPT, OUTCOMES, admissible, exclusiveOn, holding, isStale, keyOf, oneAttemptPlace, retryOf, standings } from './rules.mjs';
+import { STATE_FILE, onWrite, openStore, resourcesDir } from '../../../../resources/store.mjs';
+
+export const POLL_MS = 30 * 1000;
+export const DEFAULT_MINUTES = 30;
+const WAITER_BEAT_MS = 5 * 60 * 1000;
+const MINUTE = 60 * 1000;
+
+export class PlaceGone extends Error {
+  code = 'PLACE_GONE';
+}
+
+function realSleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
+  });
+}
+
+function watchState(dir, onChange) {
+  try {
+    const watcher = watchFolder(dir, { persistent: false }, (_, name) => {
+      if (!name || String(name) === STATE_FILE) onChange();
+    });
+    watcher.on('error', () => {});
+    return watcher;
+  } catch {
+    return null;
+  }
+}
+
+const goneMessage = (key) => `the place ${key} is no longer in the queue`;
+const abortError = (signal) => signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
+const minutesOf = (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_MINUTES);
+
+/** The queue on the state and history files of `dir`, on the given clock and pid probe, on `store` when given, `wait(ms)` being the synchronous pause between reads of a broken state; `watch(dir, onChange)` returns a closable watch, or is null for none. */
+export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, oneAttempt = ONE_ATTEMPT, wait: pauseBetweenReads, store = openStore(dir, pauseBetweenReads ? { now, wait: pauseBetweenReads } : {}) } = {}) {
+  const iso = (ms) => new Date(ms).toISOString();
+
+  const line = (event, entry, extra = {}) => {
+    const { resource, holder, agent, project, what, exclusive, since, until } = entry;
+    return { at: iso(now()), event, key: keyOf(entry), resource, holder, agent, project, what, pid: entry.pid, exclusive, since, until, ...extra };
+  };
+
+  function admit(entry, at) {
+    const { waiterPid, ...place } = entry;
+    return { ...place, state: 'holding', since: iso(at), until: iso(at + minutesOf(entry.minutes) * MINUTE), heartbeatAt: iso(at) };
+  }
+
+  function settle(entries, lines) {
+    const at = now();
+    const kept = entries.filter((entry) => {
+      if (!isStale(entry, at, alive, oneAttempt)) return true;
+      lines.push(line('ended', entry, { outcome: 'stale' }));
+      return false;
+    });
+    const letIn = new Set(admissible(kept));
+    const settled = kept.map((entry) => {
+      if (!letIn.has(entry)) return entry;
+      const admitted = admit(entry, at);
+      lines.push(line('admitted', admitted));
+      return admitted;
+    });
+    return { entries: settled, changed: kept.length !== entries.length || letIn.size > 0 };
+  }
+
+  /** Applies `change(entries, lines)`, which returns the new entries or null for none, then drops stale places and lets in whom it can; the entries after. */
+  function transact(change = () => null) {
+    let after = [];
+    store.update((entries) => {
+      const lines = [];
+      const changed = change(entries, lines);
+      const settled = settle(changed ?? entries, lines);
+      after = settled.entries;
+      return { entries: changed || settled.changed ? settled.entries : null, lines };
+    });
+    return after;
+  }
+
+  const find = (entries, key) => entries.find((entry) => entry.key === key) ?? null;
+
+  function enqueue(request) {
+    const at = now();
+    const joinedAt = iso(at);
+    const minutes = minutesOf(request.minutes);
+    const nonce = randomBytes(3).toString('hex');
+    const place = {
+      ...request,
+      exclusive: exclusiveOn(request.resource, request.exclusive),
+      since: joinedAt,
+      until: iso(at + minutes * MINUTE),
+      state: 'waiting',
+      joinedAt,
+      heartbeatAt: joinedAt,
+      minutes,
+      waiterPid: pid,
+      key: [request.resource, request.holder, joinedAt, request.pid ?? '', nonce].join('|'),
+    };
+    const after = transact((entries, lines) => {
+      const retried = retryOf(store.history(), place, at);
+      lines.push(line('joined', place, retried ? { retryOf: retried } : {}));
+      return [...entries, place];
+    });
+    return find(after, place.key) ?? place;
+  }
+
+  function heartbeat(key, { minutes } = {}) {
+    const after = transact((entries) => {
+      if (!find(entries, key)) return null;
+      const at = now();
+      return entries.map((entry) => (entry.key === key ? { ...entry, heartbeatAt: iso(at), ...(minutes ? { until: iso(at + minutes * MINUTE) } : {}) } : entry));
+    });
+    return find(after, key);
+  }
+
+  function end(key, outcome) {
+    if (!OUTCOMES.includes(outcome)) throw new Error(`the outcome ${outcome} is none of ${OUTCOMES.join(', ')}`);
+    let found = false;
+    transact((entries, lines) => {
+      const place = find(entries, key);
+      if (!place) return null;
+      found = true;
+      lines.push(line('ended', place, { outcome }));
+      return entries.filter((entry) => entry !== place);
+    });
+    return found;
+  }
+
+  /** The entries after stale places are dropped and whom it can let in is; the lock is taken only when that changes something. */
+  function evaluate() {
+    const entries = store.read();
+    const unchanged = settle(entries, []);
+    return unchanged.changed ? transact() : unchanged.entries;
+  }
+
+  /** The place of `key` as it stands, put back at its old standing when it vanished and nothing ended it on purpose; throws PlaceGone when something did. */
+  function rejoin(key, template) {
+    const back = { ...template, heartbeatAt: iso(now()) };
+    const after = transact((entries, lines) => {
+      if (find(entries, key)) return null;
+      const ended = store.history().findLast((row) => row.event === 'ended' && row.key === key);
+      if (ended && ended.outcome !== 'stale') throw new PlaceGone(goneMessage(key));
+      lines.push(line('rejoined', back));
+      const next = entries.findIndex((entry) => entry.resource === back.resource && !holding(entry) && entry.joinedAt > back.joinedAt);
+      return next < 0 ? [...entries, back] : [...entries.slice(0, next), back, ...entries.slice(next)];
+    });
+    return find(after, key);
+  }
+
+  /** Ends the place of `key` as failed when the state allows it; the history line is written either way. */
+  function failPlace(key) {
+    try {
+      end(key, 'failed');
+      return;
+    } catch {}
+    const joined = store.history().findLast((row) => row.key === key && (row.event === 'joined' || row.event === 'rejoined'));
+    if (!joined) return;
+    try {
+      store.log([line('ended', joined, { outcome: 'failed' })]);
+    } catch {}
+  }
+
+  async function wait(key, { signal } = {}) {
+    let seen = null;
+    let wakeUp = null;
+    const wake = () => wakeUp?.();
+    const watcher = watch ? watch(dir, wake) : null;
+    const stopListening = onWrite(dir, wake);
+    const nap = () => new Promise((resolve) => {
+      const cut = new AbortController();
+      const done = () => {
+        if (wakeUp !== done) return;
+        wakeUp = null;
+        cut.abort();
+        signal?.removeEventListener('abort', done);
+        resolve();
+      };
+      wakeUp = done;
+      signal?.addEventListener('abort', done, { once: true });
+      sleep(pollMs, cut.signal).then(done, done);
+    });
+    try {
+      for (;;) {
+        if (signal?.aborted) {
+          end(key, 'stopped');
+          throw abortError(signal);
+        }
+        const place = find(evaluate(), key) ?? (seen ? rejoin(key, seen) : null);
+        if (!place) throw new PlaceGone(goneMessage(key));
+        seen = place;
+        if (holding(place)) return place;
+        if (now() - Date.parse(place.heartbeatAt) >= WAITER_BEAT_MS) heartbeat(key, { minutes: place.minutes });
+        await nap();
+      }
+    } catch (error) {
+      if (!(error instanceof PlaceGone) && !signal?.aborted) failPlace(key);
+      throw error;
+    } finally {
+      stopListening();
+      watcher?.close();
+    }
+  }
+
+  return {
+    dir,
+    now,
+    oneAttempt: (request) => oneAttemptPlace({ resource: request.resource, exclusive: exclusiveOn(request.resource, request.exclusive) === true }, oneAttempt),
+    sleep,
+    enqueue,
+    wait,
+    join: (request, options) => wait(enqueue(request).key, options),
+    heartbeat,
+    leave: (key) => end(key, 'stopped'),
+    release: (key, outcome = 'done') => end(key, outcome),
+    evaluate,
+    list: () => standings(evaluate(), now()),
+  };
+}
