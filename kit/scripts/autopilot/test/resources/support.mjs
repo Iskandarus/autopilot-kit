@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { openQueue } from '../../resources/queue.mjs';
 import { openStore } from '../../resources/store.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
+import { historyLines } from './history/lines.mjs';
 
 process.env.AUTOPILOT_RESOURCES_DIR = join(TEMP, 'resources-default');
 
@@ -54,10 +55,7 @@ export function readState(dir) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
 }
 
-export function readHistory(dir) {
-  const file = join(dir, 'resources-history.jsonl');
-  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
-}
+export const readHistory = historyLines;
 
 export const eventsOf = (dir, key) => readHistory(dir).filter((line) => line.key === key);
 

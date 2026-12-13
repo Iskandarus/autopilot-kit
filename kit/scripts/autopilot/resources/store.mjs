@@ -1,42 +1,25 @@
-// The files of the machine's shared resources: the state, changed only under a lock and replaced whole through a temp file, and the history, appended under the same lock.
+// The files of the machine's shared resources: the state, changed only under a lock and replaced whole through a temp file, and the history, written under the same lock.
 
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { alive as pidAlive } from '../process-tree/end.mjs';
+import { BUSY, jitter, pause, readText, retried } from './history/files.mjs';
+import { openHistory } from './history/history.mjs';
 
 export const STATE_FILE = 'resources-in-use.json';
-export const HISTORY_FILE = 'resources-history.jsonl';
 const LOCK_SUFFIX = '.lock';
-const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
 const LOCK_WAIT_MS = 75000;
 const LOCK_STALE_MS = 10000;
 const LIVE_LOCK_STALE_MS = 60000;
 const NONCE = /^[0-9a-f]{16}$/;
-const RETRY_MS = 3000;
 const EMPTY_ATTEMPTS = 5;
 const EMPTY_PAUSE_MS = 50;
 const BROKEN_WINDOW_MS = LOCK_WAIT_MS;
 const BROKEN_PAUSE_MS = 250;
 
 export const resourcesDir = (env = process.env) => env.AUTOPILOT_RESOURCES_DIR || join(homedir(), '.claude');
-
-const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const jitter = () => 5 + Math.floor(Math.random() * 15);
-
-/** Runs `action` again while the file system answers busy, up to a few seconds. */
-function retried(action, codes = BUSY) {
-  const deadline = Date.now() + RETRY_MS;
-  for (;;) {
-    try {
-      return action();
-    } catch (error) {
-      if (!codes.includes(error.code) || Date.now() > deadline) throw error;
-      pause(jitter());
-    }
-  }
-}
 
 const listeners = new Map();
 
@@ -152,15 +135,6 @@ export function dropLock(lock, nonce) {
   });
 }
 
-function readText(file) {
-  try {
-    return retried(() => readFileSync(file, 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
 /** The entries of the state, read again while a writer outside the lock leaves it empty or half written; an absent file is an empty state, one that stays not JSON for the whole window is an error. */
 function readEntries(file, { now, wait }) {
   const deadline = now() + BROKEN_WINDOW_MS;
@@ -201,30 +175,20 @@ function writeEntries(file, entries) {
 /** The state and history files of `dir`, on the given clock and synchronous pause. */
 export function openStore(dir, { now = Date.now, wait = pause } = {}) {
   const stateFile = join(dir, STATE_FILE);
-  const historyFile = join(dir, HISTORY_FILE);
   const lock = `${stateFile}${LOCK_SUFFIX}`;
-  const appendLines = (lines) => retried(() => appendFileSync(historyFile, lines.map((line) => `${JSON.stringify(line)}\n`).join('')));
+  const history = openHistory(dir, { now });
   return {
     dir,
     stateFile,
     read: () => readEntries(stateFile, { now, wait }),
-    /** The lines of the history that parse, oldest first. */
-    history() {
-      const text = readText(historyFile) ?? '';
-      return text.split(/\r?\n/).flatMap((row) => {
-        try {
-          return row.trim() ? [JSON.parse(row)] : [];
-        } catch {
-          return [];
-        }
-      });
-    },
+    /** The recent lines of the history, oldest first: the two newest months and what the single file holds beyond them. */
+    history: history.recent,
     /** Appends history lines under the lock, with no need for a readable state. */
     log(lines) {
       mkdirSync(dir, { recursive: true });
       const nonce = takeLock(lock, { now, wait });
       try {
-        appendLines(lines);
+        history.append(lines);
       } finally {
         dropLock(lock, nonce);
       }
@@ -237,7 +201,7 @@ export function openStore(dir, { now = Date.now, wait = pause } = {}) {
       try {
         result = change(readEntries(stateFile, { now, wait }));
         if (result?.entries) writeEntries(stateFile, result.entries);
-        if (result?.lines?.length) appendLines(result.lines);
+        if (result?.lines?.length) history.append(result.lines);
       } finally {
         dropLock(lock, nonce);
       }

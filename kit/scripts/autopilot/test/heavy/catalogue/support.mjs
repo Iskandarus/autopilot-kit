@@ -1,5 +1,5 @@
 import '../../support/temp.mjs';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -66,7 +66,10 @@ export async function runCli(argv, { dir, lessons, history = null, processFolder
   return { code, out: out.join('\n'), err: err.join('\n'), calls: fake.calls, lowered };
 }
 
-export const snapshotOf = (dir) => Object.fromEntries(readdirSync(dir).sort().map((name) => [name, readFileSync(join(dir, name), 'utf8')]));
+/** Every file under `dir` by its path there, with its text. */
+export const snapshotOf = (dir) => Object.fromEntries(readdirSync(dir, { recursive: true }).sort()
+  .filter((name) => statSync(join(dir, name)).isFile())
+  .map((name) => [name, readFileSync(join(dir, name), 'utf8')]));
 
 /** A queue folder in which another holder already holds the processor. */
 export async function seededQueue() {

@@ -1,11 +1,10 @@
 import { MINUTE, until } from './support.mjs';
 import { cli, historyOnDisk } from './cli.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
+import { historyLines } from '../../resources/history/lines.mjs';
 
-const endedOutcomes = (parts) => readFileSync(join(parts.dir, 'resources-history.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((line) => line.event === 'ended').map((line) => line.outcome);
+const endedOutcomes = (parts) => historyLines(parts.dir).filter((line) => line.event === 'ended').map((line) => line.outcome);
 
 test('TC-queued-run-limit-04 a run without --run has no limit: it is not ended after 10 hours and answers its own code', async () => {
   const run = cli(['run', 'cpu', '--holder', 'plain', '--', 'node', '-e', '1']);

@@ -6,10 +6,11 @@ import { test } from 'node:test';
 import { historyKey } from '../../../heavy/history/store.mjs';
 import { recorderOf } from '../../../heavy/run/record.mjs';
 import { runQueued } from '../../../resources/run.mjs';
+import { historyLines } from '../../resources/history/lines.mjs';
 
 const check = { name: 'node --test', command: 'node', args: ['--test'], timeoutMs: 30 * MINUTE };
 const place = { resource: 'cpu', exclusive: true, holder: 'limited', what: 'a check', minutes: 40, pid: process.pid };
-const releasedAs = (dir) => readFileSync(join(dir, 'resources-history.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((line) => line.event === 'ended').map((line) => line.outcome);
+const releasedAs = (dir) => historyLines(dir).filter((line) => line.event === 'ended').map((line) => line.outcome);
 
 function setup(overrides = {}) {
   const fake = fakeChild(overrides);
