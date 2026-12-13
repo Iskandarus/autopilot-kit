@@ -9,10 +9,10 @@ const MARGIN_MS = 10 * 60 * 1000;
 const STARTING = 'starting';
 
 /** The vCPU one run of the `remote` section takes. */
-export const vcpuOf = ({ cpu }) => cpu / CPU_UNITS;
+const vcpuOf = ({ cpu }) => cpu / CPU_UNITS;
 
 /** The name of the machine the `remote` section sends its runs to: the cloud, the account and the region. */
-export const machineOf = ({ executionRole, region }) => `aws/${executionRole.match(/:(\d{12}):/)[1]}/${region}`;
+const machineOf = ({ executionRole, region }) => `aws/${executionRole.match(/:(\d{12}):/)[1]}/${region}`;
 
 /** Waits in `queue` for a place of one run of `remote` named by `fields`; throws when the queue gives none or `signal` ends the wait. The answer's `starting` and `started` mark it with its task, answering why they could not or null, and `end(outcome, left)` gives it back, or with `left` keeps it for the task that names. */
 export async function takeCloudPlace(remote, { queue = openQueue(), ...fields }, { signal } = {}) {
