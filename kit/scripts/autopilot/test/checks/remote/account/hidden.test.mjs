@@ -94,6 +94,23 @@ test('TC-cloud-names-outside-git-04 the output of the container is hidden in the
   assert.deepEqual(log.split('\n').slice(1, 1 + OUTPUT.length), OUTPUT.map(([, line]) => line));
 });
 
+const WITHIN = [
+  { cluster: 'checks', profile: 'admin-cluster-checks' },
+  { cluster: 'checks', profile: 'acme.cluster.checks' },
+  { cluster: 'x-profile-runner', profile: 'runner' },
+  { cluster: 'checks', profile: 'checks-admin' },
+  { cluster: 'checks-admin', profile: 'checks' },
+];
+
+for (const { cluster, profile } of WITHIN) {
+  test(`TC-cloud-names-outside-git-04 the cluster ${cluster} and the profile ${profile} are each hidden whole`, async () => {
+    const line = (ofCluster, ofProfile) => `The config profile (${ofProfile}) could not be found, cluster/${ofCluster} --cluster ${ofCluster} --profile ${ofProfile}`;
+    const { log } = await stepWith({ 'logs get-log-events': [logPage([line(cluster, profile)], 'f/1')] }, { cluster, profile });
+
+    assert.equal(log.split('\n')[1], line('<cluster>', '<profile>'));
+  });
+}
+
 test('TC-cloud-names-outside-git-04 the step hides the account in the name of its place once that was given up', async () => {
   const queue = openQueue();
   const other = queue.enqueue(cloudPlace('another', { vcpu: 4, capacity: 4, runnerPid: process.pid }));

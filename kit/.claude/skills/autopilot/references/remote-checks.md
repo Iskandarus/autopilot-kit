@@ -192,7 +192,7 @@ Make the file yourself, or tell the Lead in the chat to make it; no step and no 
 
 ### The names of the account
 
-With the short form every answer and log of a run, the output of the container included, is written with the names of the account hidden. With the complete section, whose names are in git, the texts stay as they are. The table stands in the order the names are hidden:
+With the short form every answer and log of a run, the output of the container included, is written with the names of the account hidden. With the complete section, whose names are in git, the texts stay as they are. The table stands in the order the names are hidden, the cluster and the profile in one pass, where the word that stands first takes the whole name after it:
 
 | In the text | Shown as |
 | --- | --- |

@@ -11,6 +11,8 @@ const SEPARATOR = '(?:[,.]|%2C)';
 const IN_IAM_NAME = `(?!${SEPARATOR}*arn${COLON}aws)(?:${IAM_PART}|${SEPARATOR}+(?=${IAM_PART}))`;
 const NAME_ENDS = String.raw`(?![\w@-]|[.+]\w)`;
 const BETWEEN = String.raw`(?:[^\w\n]|%[0-9a-f]{2}){1,8}`;
+const CLUSTER_WORD = `(?:task|service|container-instance)${SLASH}|cluster(?:s|Name)?${BETWEEN}`;
+const PROFILE_WORD = `profiles?${BETWEEN}`;
 
 /** What hides the names of the complete section `remote` in a text; the profile and the cluster, which are ordinary words, only where a text names them as such. */
 export function namesHider({ executionRole, bucket, subnets, securityGroup, cluster, profile }) {
@@ -19,8 +21,10 @@ export function namesHider({ executionRole, bucket, subnets, securityGroup, clus
     [`${exactly(executionRole)}(?!${IN_IAM_NAME})`, '<executionRole>'],
     [String.raw`(${IAM_ARN}\d{12}${COLON}[a-z-]+${SLASH})(?:${IN_IAM_NAME})+`, '$1<hidden>'],
     [String.raw`(${IAM_ARN})\d{12}`, '$1<account>'],
-    [`((?:task|service|container-instance)${SLASH}|cluster(?:s|Name)?${BETWEEN})${exactly(cluster)}${NAME_ENDS}`, '$1<cluster>'],
-    [`(profiles?${BETWEEN})${exactly(profile)}${NAME_ENDS}`, '$1<profile>'],
+    [
+      `(?:(${CLUSTER_WORD})${exactly(cluster)}|(${PROFILE_WORD})${exactly(profile)})${NAME_ENDS}`,
+      (_, clusterWord, profileWord) => (clusterWord ? `${clusterWord}<cluster>` : `${profileWord}<profile>`),
+    ],
     [exactly(bucket), '<bucket>'],
     ...subnets.map((subnet) => [subnet, '<subnet>']),
     [securityGroup, '<securityGroup>'],
