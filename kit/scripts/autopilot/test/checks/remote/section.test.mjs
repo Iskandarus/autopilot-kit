@@ -34,6 +34,8 @@ const FAULTS = [
   { remote: { ...REMOTE, secretAccessKey: 'fakeSecretAccessKey000000000000000000000' }, line: SECRET_LINE('secretAccessKey'), value: 'fakeSecretAccessKey000000000000000000000' },
 ];
 
+const CAPACITY_LINE = 'autopilot.config.json: remote.vcpuAtOnce must be a number of at least 4, the vCPU of one run.';
+
 function refusal(remote) {
   try {
     validConfig({ ...sandboxConfig(), remote });
@@ -62,6 +64,11 @@ test('TC-remote-check-01 every cpu and memory pair Fargate offers is accepted', 
     const read = validConfig(remoteConfig({ ...REMOTE, cpu, memory })).remote;
     assert.deepEqual([read.cpu, read.memory], [cpu, memory]);
   }
+});
+
+test('TC-cloud-places-02 vcpuAtOnce is read when it has room for one run and refused below that', () => {
+  for (const vcpuAtOnce of [4, 24]) assert.deepEqual(validConfig(remoteConfig({ ...REMOTE, vcpuAtOnce })).remote, { ...REMOTE, vcpuAtOnce });
+  for (const vcpuAtOnce of [3, 0, '24', null]) assert.equal(refusal({ ...REMOTE, vcpuAtOnce }), CAPACITY_LINE);
 });
 
 test('TC-remote-check-02 a section with one fault is refused with the line that names the field and never the value', () => {

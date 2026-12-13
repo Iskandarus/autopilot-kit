@@ -2,7 +2,7 @@
 
 import { list, object, refuse, text } from '../../config/fields.mjs';
 
-const KEYS = ['profile', 'region', 'cluster', 'bucket', 'subnets', 'securityGroup', 'executionRole', 'image', 'cpu', 'memory'];
+const KEYS = ['profile', 'region', 'cluster', 'bucket', 'subnets', 'securityGroup', 'executionRole', 'image', 'cpu', 'memory', 'vcpuAtOnce'];
 
 const PROFILE = /^[\w.+@-]+$/;
 const REGION = /^[a-z]{2}(-[a-z]+)+-\d$/;
@@ -14,6 +14,7 @@ const ROLE_ARN = /^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]+$/;
 const IMAGE = /^\d{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com(\.cn)?\/[a-z0-9][a-z0-9._/-]*(:\w[\w.-]{0,127}|@sha256:[0-9a-f]{64})$/;
 
 const GIB = 1024;
+export const CPU_UNITS = 1024;
 
 const steps = (from, to, by) => Array.from({ length: (to - from) / by + 1 }, (_, index) => from + index * by);
 
@@ -40,6 +41,13 @@ function memory(value, cpuUnits) {
   return value;
 }
 
+/** The vCPU the cloud takes at once, when the project sets it: room for one run at least. */
+function vcpuAtOnce(value, cpuUnits) {
+  const one = cpuUnits / CPU_UNITS;
+  if (!Number.isFinite(value) || value < one) refuse('remote.vcpuAtOnce', `must be a number of at least ${one}, the vCPU of one run`);
+  return value;
+}
+
 export function remoteSection(value) {
   object(value, 'remote', KEYS);
   const read = {
@@ -53,5 +61,5 @@ export function remoteSection(value) {
     image: text(value.image, 'remote.image', IMAGE),
     cpu: cpu(value.cpu),
   };
-  return { ...read, memory: memory(value.memory, read.cpu) };
+  return { ...read, memory: memory(value.memory, read.cpu), ...(value.vcpuAtOnce === undefined ? {} : { vcpuAtOnce: vcpuAtOnce(value.vcpuAtOnce, read.cpu) }) };
 }
