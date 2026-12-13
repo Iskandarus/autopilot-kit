@@ -2,7 +2,7 @@
 
 Every session and agent on one machine takes its turn on a shared resource through one command of the kit, in a live queue: it joins at the end of the resource's queue and is let in when its turn comes. Nobody edits the state file by hand or polls it.
 
-The command is `node ~/.claude/resources/resources.mjs`, the machine's copy described below, once an install or update of the kit has placed it, so a session of any project and any helper of its own use the same lock whatever kit the project has; `scripts/autopilot/resources/resources.mjs` of a project with the kit installed is the same command and writes the same files under the same lock. Both files live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The history of runs lives in `autopilot/heavy/history.json` of the repository's git common dir and the lessons in `autopilot/lessons.json` of it; when `AUTOPILOT_HEAVY_DIR` is set, `history.json`, `lessons.json` and `lessons.md` are directly in that folder. The variable moves only what `resources run` records: `runs.mjs`, `lessons.mjs` and the check gates read the files of the git common dir. A run that `run` records has its stdout and stderr piped: they are copied through to the terminal as they come, and the last 64 KB of each are kept for the lessons classifier. So the child sees no terminal: a tool may drop its colour and its progress output, and the interleaving of stdout and stderr is kept only per chunk.
+The command is `node ~/.claude/resources/resources.mjs`, the machine's copy described below, once an install or update of the kit has placed it, so a session of any project and any helper of its own use the same lock whatever kit the project has; `scripts/autopilot/resources/resources.mjs` of a project with the kit installed is the same command and writes the same files under the same lock. The state file and the history live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The history of runs lives in `autopilot/heavy/history.json` of the repository's git common dir and the lessons in `autopilot/lessons.json` of it; when `AUTOPILOT_HEAVY_DIR` is set, `history.json`, `lessons.json` and `lessons.md` are directly in that folder. The variable moves only what `resources run` records: `runs.mjs`, `lessons.mjs` and the check gates read the files of the git common dir. A run that `run` records has its stdout and stderr piped: they are copied through to the terminal as they come, and the last 64 KB of each are kept for the lessons classifier. So the child sees no terminal: a tool may drop its colour and its progress output, and the interleaving of stdout and stderr is kept only per chunk.
 
 ## The machine's copy
 
@@ -96,16 +96,21 @@ The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` 
 
 A place may carry more keys; a reader keeps the ones it does not know.
 
-## The history file
+## The history
 
-`resources-history.jsonl` gets one JSON line per event, appended under the same lock:
+The history is one file per month, `resources-history/<YYYY-MM>.jsonl`. The command appends one JSON line per event, under the same lock, to the file of the month of the line's `at` in UTC:
 
 - `joined` when a place joins the queue,
 - `admitted` when it is let in,
 - `rejoined` when a waiter whose place vanished with no `ended` line of its key, or with a `stale` one, joins again at its old standing,
 - `ended` when it ends, with `outcome`: `done`, `failed`, `stopped` or `stale`.
 
-A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`, and the lines of a short or an alone place carry `short: true` or `alone: true`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `start`, `change`, `end` and `note` lines of the older watcher and history tools stay in the same file.
+A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `key`, `resource`, `holder`, `agent`, `project`, `what`, `pid`, `exclusive`, `since` and `until`; `ended` adds `outcome`, and the lines of a short or an alone place carry `short: true` or `alone: true`. A hand-written entry dropped as stale is keyed as the logon watcher keys it, `<resource>|<holder>|<since>|<pid>|`. Lines may carry more keys, and the outcome set may grow. The `watch`, `start`, `change`, `end` and `note` lines of the older watcher and history tools stand in the same month files.
+
+- **What is kept.** The six newest month files on the disk, counted and not worked out from the clock. The command deletes the older ones at its first write of a UTC day, after that write, at most once a day, and only files named `<YYYY-MM>.jsonl`. Nobody else deletes or edits a month file, and a reader never does.
+- **The single file `resources-history.jsonl`.** Where a tool still appends to it, with or without the lock, the command copies its new lines unchanged into their months at its first write of a UTC day, and never renames, shortens or deletes it. Its lines since that write are in no month yet. A command of an older kit writes there too and reads only that file, so it finds neither the end of a place nor a failed run that a newer one wrote. The file may go once nothing writes to it and the offset below equals its size.
+- **`resources-history/.split.json`** says how far the single file is copied: `offset` in bytes, `month` of the last line taken and `day` of the last copy. It is written last, so after a crash a line can stand both in a month and past the offset; the next copy does not double it.
+- **Reading it.** Take the month files you need and the whole lines of the single file from `offset` on, count a line found in both once, and sort by `at`: a month is not in the order of time, since a day's lines of the single file come in after the command's own. The command itself looks up a retry, a rejoin and the end of a place in the newest month, the one before it and those lines of the single file.
 
 ## Heavy runs
 
