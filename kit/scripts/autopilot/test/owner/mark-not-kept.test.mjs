@@ -2,12 +2,11 @@ import { mainFolder, worktreeFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { openState } from '../../service/state.mjs';
-import { replaceRunner } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { LOCK_HELD, busyState, heldLock } from '../service/state/held-lock.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
-import { openJournal } from './support.mjs';
+import { lockAtMove, openJournal } from './support.mjs';
 
 const ISSUE = 7012;
 const PR = 7205;
@@ -49,18 +48,6 @@ function lockAfter(post) {
   };
 }
 
-/** Lets another process take the lock when the card moves, so the mark of the post is kept and only its clearing fails. */
-function lockAtMove() {
-  let held = false;
-  const inner = replaceRunner((command, args, options) => {
-    if (!held && command === 'gh' && args[1] === 'item-edit') {
-      held = true;
-      lock.hold();
-    }
-    return inner(command, args, options);
-  });
-}
-
 const marks = () => openState(context.stateDir).data.posted;
 
 for (const { step, args, post, kind, posts, readsBeforeMove } of OWN_STEPS) {
@@ -98,7 +85,7 @@ for (const { step, args, post, kind, posts, readsBeforeMove } of OWN_STEPS) {
     { name: 'after status todo by hand', between: () => steps.status(context, [String(ISSUE), 'todo']), column: 'Todo' },
   ]) {
     test(`${step} whose mark stays only because it could not be cleared asks for a repeat, which ${name} posts no second ${kind}`, async () => {
-      lockAtMove();
+      lockAtMove(lock);
 
       const result = await steps[step](context, args);
 
@@ -156,7 +143,7 @@ for (const { step, args, post, kind, posts, readsBeforeMove } of OWN_STEPS) {
 
 test('a ready on the same head posts a new card once the owner skipped the one whose mark could not be cleared', async () => {
   const ready = () => steps.ready(context, [String(ISSUE), String(PR), 'Adds pause.']);
-  lockAtMove();
+  lockAtMove(lock);
   await ready();
   lock.release();
   service.addEvent('skip', { issue: ISSUE, pr: PR });

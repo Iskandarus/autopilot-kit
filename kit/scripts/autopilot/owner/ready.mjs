@@ -9,10 +9,9 @@ import { casesRefusal } from '../parallel/cases.mjs';
 import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/issues.mjs';
 import { handOverOrRetry, moveTask } from '../parallel/tasks.mjs';
 import { openWorktree } from '../parallel/worktrees.mjs';
-import { logEvent } from '../run/events.mjs';
 import { checkedEntry, keep, markChecked, markPosted, postedEntry, proveWritable, wasPosted } from '../service/state.mjs';
 import { currentBranch } from '../solo/guard.mjs';
-import { sessionData } from './ask.mjs';
+import { logPost } from './ask.mjs';
 import { retryBeforePost } from './before-post.mjs';
 import { splitFlags } from './flags.mjs';
 import { runHeavy } from './heavy.mjs';
@@ -106,7 +105,7 @@ async function soloHandOver(context, number, { pull, reused, remote, ...gated })
   return { ok: true, url: pull.url, row: moved.row, ...withReused(reused), ...withRemote(remote), ...withNotKept(gated) };
 }
 
-/** Posts the card and marks it: `{failed}` when it was not posted, else the `stateNotKept` of the mark. */
+/** Posts the card, marks it and logs its event: `{failed}` when it was not posted, else the `stateNotKept` of the mark. */
 async function postCard({ root, service, stateDir, stateLock }, number, pr, posted, { words, flags }, reused) {
   let issue;
   try {
@@ -120,7 +119,9 @@ async function postCard({ root, service, stateDir, stateLock }, number, pr, post
   } catch (error) {
     return { failed: { ok: false, retry: true, reason: `The checks passed, but the service did not take the card: ${error.message}. Call ready again once it answers.` } };
   }
-  return keep(() => markPosted(stateDir, posted, withReused(reused), stateLock));
+  const kept = keep(() => markPosted(stateDir, posted, withReused(reused), stateLock));
+  logPost(root, 'ready', { issue: Number(number), pr: Number(pr), ...withReused(reused) });
+  return kept;
 }
 
 async function botHandOver(context, number, pr, posted, split, gated) {
@@ -130,9 +131,7 @@ async function botHandOver(context, number, pr, posted, split, gated) {
   if (failed) return { ...failed, ...withNotKept(gated) };
   removeLabel(root, number, REOPENED_LABEL);
   const { refusal, ...kept } = await handOverOrRetry(context, number, 'ready', posted, marked);
-  if (refusal) return refusal;
-  logEvent(root, 'ready', { issue: Number(number), pr: Number(pr), ...withReused(reused), ...sessionData() });
-  return { ok: true, ...withReused(reused), ...withRemote(remote), ...withNotKept(gated), ...kept };
+  return refusal ?? { ok: true, ...withReused(reused), ...withRemote(remote), ...withNotKept(gated), ...kept };
 }
 
 async function ready(context, [number, pr, ...rest]) {
