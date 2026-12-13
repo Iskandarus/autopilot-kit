@@ -1,9 +1,9 @@
-// The heavy part of ready and of checks: each check that needs the processor runs, in configuration order and only after every cheap gate passed, remotely when the project names a runner and it gives a verdict, else in an exclusive cpu place of its own in the machine's queue, given back the moment the check ends.
+// The heavy part of ready and of checks: each check that needs the processor runs, in configuration order and only after every cheap gate passed, where `checks.runOn` and the mark of the check send it: remotely, or in an exclusive cpu place of its own in the machine's queue, given back the moment the check ends.
 
 import { runOneAsync } from '../checks/run.mjs';
 import { projectName } from '../config/active.mjs';
 import { claimMinutes } from '../gates.mjs';
-import { heldByParent, takePlace } from '../heavy/run/places.mjs';
+import { heldByParent, runWithin, takePlace } from '../heavy/run/places.mjs';
 import { runHeavyChecks } from '../heavy/run/remote.mjs';
 import { openQueue } from '../resources/queue.mjs';
 
@@ -44,18 +44,10 @@ async function runInPlace(queue, task, check, plan, signal) {
   } catch (error) {
     return { refusal: `The processor queue gave ${task.step} no place for ${check.name}: ${error.message}. Call ${task.step} again.`, why: error.message };
   }
-  let outcome = 'failed';
-  try {
-    const ran = await run();
-    if (!ran.failed) outcome = 'done';
-    else if (signal?.aborted) outcome = 'stopped';
-    return ran;
-  } finally {
-    await place.end(outcome);
-  }
+  return runWithin(place, run, signal);
 }
 
-/** Runs `plan.heavy` after the cheap checks in `plan.log`, remotely as `plan.remote` chooses, else one place each, stopping at the first that fails unless `plan.toEnd`; `task` is `{ step, what, joinsParent? }`, the step and how its places name it. Answers the failures and the runs, or `{ refusal, why, runs }` when a place was not given, `runs` holding those before it, with `remote` and `stopped` as the choice gives them. */
+/** Runs `plan.heavy` after the cheap checks in `plan.log`, remotely as `plan.remote` chooses, else one place each, stopping at the first that fails unless `plan.toEnd`; `task` is `{ step, what, joinsParent? }`, the step and how its places name it. Answers the failures and the runs, or `{ refusal, why, runs }` when a place was not given or the cloud alone was to run a check and gave no verdict, `runs` holding those before it, with `remote` and `stopped` as the choice gives them. */
 export async function runHeavy(context, task, plan) {
   if (plan.heavy.length === 0) return { failures: [], timedOut: [], runs: [] };
   let opened = null;

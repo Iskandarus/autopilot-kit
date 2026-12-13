@@ -14,7 +14,7 @@ export const recordPath = (root, issue) => join(recordsFolder(root), `${issue}.j
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
-/** The hash of every field of the checks configuration that shapes a run; `priority` does not. */
+/** The hash of every field of the checks configuration that shapes a run; `priority` and `runOn` do not. */
 export function checksConfigHash({ checks } = config()) {
   const { form, always, areas } = checks;
   return sha256(JSON.stringify({ form, always, areas }));

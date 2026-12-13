@@ -1,4 +1,4 @@
-// The checks step: runs ready's checks in a task's clean worktree, the heavy ones remotely or in places of their own as ready does, and records the run, so ready can skip the checks that passed on the same tree.
+// The checks step: runs ready's checks in a task's clean worktree, the heavy ones where ready runs them, and records the run, so ready can skip the checks that passed on the same tree.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { cleanTree, logPath, readyChecks, runChecks, shortHead } from '../gates.mjs';
@@ -50,6 +50,9 @@ function noPlace({ failed, notRun, why, log }) {
   return `Failed on the worktree head: ${namesOf(failed)}. Not run: ${notRun.map(({ name }) => name).join(', ')}, as the processor queue gave checks no place: ${why}. No record was written. The output is in ${log}. Fix on the branch, commit and run checks again.`;
 }
 
+/** Why a run ended with a check the cloud gave no verdict on, with those that had failed by then. */
+const noVerdict = ({ failed, refusal, log }) => (failed.length === 0 ? refusal : `${refusal} Failed before it: ${namesOf(failed)}. The output is in ${log}.`);
+
 /** Runs every check of the plan into `log`, past a failure too: the cheap ones first, then the heavy ones; answers their runs in the order of the plan, or why they did not all end, with `remote` as the choice gives it. */
 async function runAll(context, { issue, worktree, commit, log, header }) {
   const plan = readyChecks(worktree, changedPaths(worktree));
@@ -59,7 +62,9 @@ async function runAll(context, { issue, worktree, commit, log, header }) {
   const first = runChecks(cheap, log, { header, history });
   const { refusal, why, stopped, remote, runs } = await runHeavy(context, { step: 'checks', what: `checks ${issue}`, joinsParent: true }, { heavy, root: worktree, log, history, remote: commitChoice(commit), toEnd: true });
   const withRemote = remote ? { remote } : {};
-  if (refusal) return { reason: noPlace({ failed: [...first.runs, ...runs].filter((run) => run.failed), notRun: heavy.slice(runs.length), why, log }), ...withRemote };
+  const failed = () => [...first.runs, ...runs].filter((run) => run.failed);
+  if (remote?.noVerdict && refusal) return { reason: noVerdict({ failed: failed(), refusal, log }), ...withRemote };
+  if (refusal) return { reason: noPlace({ failed: failed(), notRun: heavy.slice(runs.length), why, log }), ...withRemote };
   if (stopped) return { reason: `checks was stopped by a signal while ${stopped}, and started nothing more, so no record was written. The output is in ${log}. Run checks again.`, ...withRemote };
   const ended = new Map([...cheap.map((check, index) => [check, first.runs[index]]), ...heavy.map((check, index) => [check, runs[index]])]);
   return { runs: plan.map((check) => ended.get(check)), ...withRemote };
