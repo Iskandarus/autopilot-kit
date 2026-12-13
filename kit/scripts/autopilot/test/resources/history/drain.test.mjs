@@ -142,6 +142,7 @@ test('a drain that fails keeps no line of the queue back, and the next write dra
   mkdirSync(place.splitFile, { recursive: true });
   drainOn('13');
   assert.equal(place.month('2026-12'), text(...december, own('13')));
+  assert.equal(place.month('2026-11'), text(...november));
   const late = line('2026-12-13T09:00:00.000Z', 'late');
   place.append(text(late));
   rmdirSync(place.splitFile);

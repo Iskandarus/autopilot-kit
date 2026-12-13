@@ -11,7 +11,8 @@ function housekeeping(step, action) {
   try {
     return action();
   } catch (error) {
-    const what = error.code ? `${error.code} at ${error.dest ?? error.path}` : error.message;
+    const path = error.dest ?? error.path;
+    const what = error.code && path ? `${error.code} at ${path}` : error.message;
     process.stderr.write(`resources history: the ${step} failed: ${what}\n`);
     return false;
   }
