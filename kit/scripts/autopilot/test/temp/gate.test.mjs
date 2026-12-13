@@ -38,7 +38,7 @@ import { join } from 'node:path';
 const held = join(tmpdir(), 'held');
 mkdirSync(held);
 const readyFile = join(process.cwd(), 'ready');
-const child = spawn(process.execPath, ['-e', ${JSON.stringify(HOLDER)}, readyFile, ${JSON.stringify(ready ? 'ok' : 'never')}, ${JSON.stringify(String(delayMs ?? 0))}], { cwd: held, stdio: 'ignore', detached: true });
+const child = spawn(process.execPath, ['-e', ${JSON.stringify(HOLDER)}, readyFile, ${JSON.stringify(ready ? 'ok' : 'never')}, ${JSON.stringify(String(delayMs ?? 0))}], { cwd: held, stdio: 'ignore', detached: true, windowsHide: true });
 writeFileSync('holder.pid', String(child.pid));
 const deadline = Date.now() + ${boundMs};
 while (!existsSync(readyFile) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 25));
@@ -82,7 +82,7 @@ test('TC-temp-gate-test-steady-02 TC-tests-clean-temp-03 the node test check pas
 
 test('TC-kit-suite-linux-04 TC-temp-gate-test-steady-04 a holder alive for the whole window fails the cleanup naming the pid and the window, and is gone once its exit event is seen', async () => {
   const held = mkdtempSync(join(tmpdir(), 'gate-held-'));
-  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore', windowsHide: true });
   const exited = once(child, 'exit');
   try {
     await assert.rejects(releaseAndRemove(child.pid, [], 300), (error) => error.message.includes(String(child.pid)) && error.message.includes('300 ms'));
@@ -97,7 +97,7 @@ test('TC-kit-suite-linux-04 TC-temp-gate-test-steady-04 a holder alive for the w
 test('TC-temp-gate-test-steady-04 a held folder that outlasts the window fails the cleanup naming the folder and the pid, and is killed', { skip: process.platform !== 'win32' && 'only Windows refuses to remove a folder a process works in' }, async () => {
   const held = mkdtempSync(join(tmpdir(), 'gate-held-'));
   const name = basename(held);
-  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore', windowsHide: true });
   try {
     await assert.rejects(
       releaseAndRemove(child.pid, [name], 300),

@@ -16,11 +16,11 @@ const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(pr
 const IDLE_GRANDCHILD = 'setInterval(() => {}, 1000); setTimeout(() => process.exit(), 120000);';
 
 const SCRIPTS = {
-  'tree.mjs': `import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst child = spawn(process.execPath, ['-e', ${JSON.stringify(IDLE_GRANDCHILD)}], { stdio: 'inherit' });\nwriteFileSync('grandchild.pid', String(child.pid));\n`,
+  'tree.mjs': `import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst child = spawn(process.execPath, ['-e', ${JSON.stringify(IDLE_GRANDCHILD)}], { stdio: 'inherit', windowsHide: true });\nwriteFileSync('grandchild.pid', String(child.pid));\n`,
   'alive.mjs': "import { readFileSync } from 'node:fs';\ntry {\n  const pid = Number(readFileSync('grandchild.pid', 'utf8'));\n  try {\n    process.kill(pid, 0);\n  } catch {\n    process.exit(0);\n  }\n  process.exit(1);\n} catch {\n  process.exit(2);\n}\n",
   'done.mjs': "setTimeout(() => console.log('done'), 200);\n",
   'three.mjs': 'process.exitCode = 3;\n',
-  'hold.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32' }).unref();\nprocess.exit(0);\n`,
+  'hold.mjs': `import { spawn } from 'node:child_process';\nspawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32', windowsHide: true }).unref();\nprocess.exit(0);\n`,
 };
 
 const CHECKS = {
@@ -113,8 +113,8 @@ test('TC-load-proof-time-bounds-01 TC-check-timeout-tree-07 a check that exits w
 });
 
 function startGrandchild(folder, body) {
-  const code = `const { spawn } = require('node:child_process'); const child = spawn(process.execPath, ['-e', ${JSON.stringify(body)}], { detached: true, stdio: 'ignore' }); child.unref(); console.log(child.pid);`;
-  const pid = Number(spawnSync(process.execPath, ['-e', code], { encoding: 'utf8' }).stdout);
+  const code = `const { spawn } = require('node:child_process'); const child = spawn(process.execPath, ['-e', ${JSON.stringify(body)}], { detached: true, stdio: 'ignore', windowsHide: true }); child.unref(); console.log(child.pid);`;
+  const pid = Number(spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', windowsHide: true }).stdout);
   writeFileSync(join(folder, 'grandchild.pid'), String(pid));
   return pid;
 }
