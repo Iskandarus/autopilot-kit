@@ -46,7 +46,7 @@ test('TC-newer-kit-notice-01 the relay start carries the same text', async () =>
 for (const [name, tags, tag, latest] of [
   ['numeric order', ['v8', 'v9', 'v10'], 'v9', 'v10'],
   ['peeled lines of annotated tags', ['v7', 'v7^{}'], 'v6', 'v7'],
-  ['other tags ignored', ['nightly', 'v7.1', 'v7'], 'v6', 'v7'],
+  ['other tags ignored', ['nightly', 'v7-rc', 'v7'], 'v6', 'v7'],
 ]) {
   test(`TC-newer-kit-notice-01 ${name}`, async () => {
     const { start } = await open({ lock: { tag }, remote: { stdout: listing(...tags) } });
@@ -73,7 +73,7 @@ for (const [name, options] of [
   ['the lock is ahead of the remote', { lock: { tag: 'v8' }, remote: { stdout: listing('v7') } }],
   ['ls-remote exits 128', { remote: { status: 128 } }],
   ['ls-remote runs out of time', { remote: { timedOut: true } }],
-  ['the remote has no release tag', { remote: { stdout: listing('nightly', 'v7.1') } }],
+  ['the remote has no release tag', { remote: { stdout: listing('nightly', 'v7-rc') } }],
   ['there is no lock', { lock: null, remote: { stdout: listing('v7') } }],
   ['the lock is not JSON', { lock: '{', remote: { stdout: listing('v7') } }],
   ['the lock has no commit', { lock: JSON.stringify({ source: SOURCE, tag: 'v6', files: {} }), remote: { stdout: listing('v7') } }],
