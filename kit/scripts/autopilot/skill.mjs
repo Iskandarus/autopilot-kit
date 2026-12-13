@@ -102,6 +102,7 @@ import { dropOldStops, handleEvents } from './service/events.mjs';
 import { checkService } from './service/health.mjs';
 import { CHAT, lockText, relayTookOver, takeLock } from './service/lock.mjs';
 import { clearStops, stopFile } from './service/state.mjs';
+import { withWaitBudget } from './service/state/wait-budget.mjs';
 import { text } from './service/texts.mjs';
 import { git, run } from './shell.mjs';
 import { mainFolderRefusal } from './solo/guard.mjs';
@@ -165,7 +166,8 @@ async function start(context) {
   return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
-async function next(context) {
+async function next(stepContext) {
+  const context = withWaitBudget(stepContext);
   const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
   if (held) return { ok: false, stop: 'now', reason: held };
   const taken = relayTookOver(context);

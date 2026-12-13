@@ -90,11 +90,13 @@ async function limit(context, event) {
 
 const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
 
-/** Carries out and acknowledges the owner's events; the report of them comes back even when the last one seen could not be kept, with `stateNotKept` then. */
+/** Carries out and acknowledges the owner's events while `context.canWait()` holds and names the rest in `notReached`; the report comes back even when the last one seen could not be kept, with `stateNotKept` then. */
 export async function handleEvents(context) {
   const report = { notes: [], merged: [], notMerged: [], answered: [], skipped: [], failed: [] };
   let lastSeen = 0;
-  for (const event of await context.service.pendingEvents()) {
+  const pending = await context.service.pendingEvents();
+  while (pending.length > 0 && context.canWait()) {
+    const event = pending.shift();
     try {
       const handler = HANDLERS[event.kind];
       if (!handler) throw new Error(`Unknown event kind "${event.kind}".`);
@@ -108,7 +110,8 @@ export async function handleEvents(context) {
   const kept = keep(() => updateState(context.stateDir, (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
   }, context.stateLock));
-  return { ...report, ...kept };
+  const notReached = pending.map(({ id, kind, issue }) => ({ id, kind, issue: issue ?? null }));
+  return { ...report, ...(notReached.length > 0 ? { notReached } : {}), ...kept };
 }
 
 export async function dropOldStops(context) {

@@ -10,7 +10,7 @@ import { openHistory } from './history/history.mjs';
 
 export const STATE_FILE = 'resources-in-use.json';
 const LOCK_SUFFIX = '.lock';
-const LOCK_WAIT_MS = 75000;
+export const LOCK_WAIT_MS = 75000;
 const LOCK_STALE_MS = 10000;
 const LIVE_LOCK_STALE_MS = 60000;
 const NONCE = /^[0-9a-f]{16}$/;

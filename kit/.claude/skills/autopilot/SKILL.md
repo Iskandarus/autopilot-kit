@@ -75,6 +75,7 @@ Background subagents are started with the Agent tool and `run_in_background: tru
 - `skipped`: cards the owner left for later; the bot closed them, and nothing changes on the board or the issue.
 - `removed`: rows whose issue is closed; they left the roadmap.
 - `failed`: events that could not be carried out; they are not acknowledged, and the next `next` tries them again. Say them in the chat when they repeat.
+- `notReached`: events (`id`, `kind`, `issue`) left as they are, neither carried out nor acknowledged, because the waits for locks had used up their 4 minutes of the step. Run `next` again before you start a task: one of them may be a stop.
 - `stateNotKept`: the last event seen or the warning of low limits could not be recorded; everything else in the answer holds, so act on it (see A mark that was not kept).
 - `requeued`: cards found in In test whose latest `test_take` is older than this session's start, so no tester of yours holds them: each went back to Ready for test with what is left in `testOn`, or on to In review (`status: "review"`) when every need has a counting pass. A card with a counting fail stays in In test for your triage.
 - `testersToStart`: the groups, `desktop` and `mobile`, that have a free place and a card to take; start that group's tester (see The testers).
