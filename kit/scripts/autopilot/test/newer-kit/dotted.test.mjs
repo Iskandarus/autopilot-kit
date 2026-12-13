@@ -1,7 +1,9 @@
 import '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { replaceRunner } from '../../shell.mjs';
 import { text } from '../../service/texts.mjs';
+import { answering } from '../gh-burst/support.mjs';
 import { SOURCE, listing, project, writeCache } from './support.mjs';
 
 const opened = [];
@@ -36,7 +38,9 @@ for (const [lock, tags, latest] of [
 
 test('TC-dotted-releases-01 an open issue naming the dotted tag is the task', async () => {
   const title = 'Move the installed autopilot kit to v12.1';
-  const { start } = await open({ lock: { tag: 'v12' }, remote: { stdout: listing('v12.1') }, github: { issues: { 900: { state: 'OPEN', labels: [], title } } } });
+  const { start } = await open({ lock: { tag: 'v12' }, remote: { stdout: listing('v12.1') } });
+  const previous = replaceRunner(() => null);
+  replaceRunner((command, args, options) => (command === 'gh' && args[1]?.startsWith('search/issues') ? answering(JSON.stringify({ total_count: 1, items: [{ number: 900, title }] })) : previous(command, args, options)));
 
   assert.equal((await start()).kitUpdate.task, 900);
 });
