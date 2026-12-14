@@ -68,7 +68,7 @@ export function shortHead(folder) {
   return git(['rev-parse', '--short', 'HEAD'], folder);
 }
 
-export const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes, cheap, local }) => ({
+export const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], ownTemp, timeoutMinutes, cheap, local, short }) => ({
   name: `${name}${suffix}`,
   command,
   args,
@@ -77,6 +77,7 @@ export const checkIn = (cwd, suffix = '') => ({ name, run: [command, ...args], o
   ...(ownTemp ? { ownTemp } : {}),
   ...(cheap ? { cheap } : {}),
   ...(local ? { local } : {}),
+  ...(short ? { short } : {}),
 });
 
 export const formCheck = (folder) => ({ ...checkIn(folder)(config().checks.form), cheap: true });
