@@ -1,5 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { readCarried } from '../../../service/state/carried.mjs';
 import { markChecked, markPosted, openState, setHandedOverFrom } from '../../../service/state.mjs';
@@ -37,7 +38,7 @@ function assertFoldersGone() {
 
 for (const { name, dirty } of [{ name: 'pulls main', dirty: false }, { name: 'leaves a main folder with uncommitted changes as it is', dirty: true }]) {
   test(`TC-merged-on-github-01 a merge made on GitHub ends its task as a Merge in the bot does and ${name}`, async () => {
-    world.github.dirty = dirty;
+    world.github.dirtyIn[resolve(world.context.root)] = dirty;
 
     const result = await world.next();
 
