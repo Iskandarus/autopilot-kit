@@ -14,10 +14,16 @@ export const recordPath = (root, issue) => join(recordsFolder(root), `${issue}.j
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
-/** The hash of every field of the checks configuration that shapes a run; `priority` and `runOn` do not. */
+const withoutShort = ({ short, ...rest }) => rest;
+
+/** The hash of every field of the checks configuration that shapes a run; `priority`, `runOn` and the mark `short` do not. */
 export function checksConfigHash({ checks } = config()) {
   const { form, always, areas } = checks;
-  return sha256(JSON.stringify({ form, always, areas }));
+  return sha256(JSON.stringify({
+    form,
+    always: always.map(withoutShort),
+    areas: areas.map((area) => ({ ...area, checks: area.checks.map(withoutShort) })),
+  }));
 }
 
 export const logHeader = ({ issue, worktree, commit, tree }) => `# checks of issue ${issue} in ${worktree} at commit ${commit}, tree ${tree}\n\n`;

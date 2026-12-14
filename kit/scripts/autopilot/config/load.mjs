@@ -49,16 +49,25 @@ function flag(value, field) {
 
 const marked = (value, field, key) => value[key] !== undefined && flag(value[key], `${field}.${key}`);
 
-/** The marks of a heavy or cheap check: `cheap`, or `local` for one that stays on this machine. */
+function shortMark(value, field, { mode, cheap, local }) {
+  if (!marked(value, field, 'short')) return false;
+  if (mode === 'cloud') refuse(`${field}.short`, 'is not used with checks.runOn "cloud"');
+  if (cheap) refuse(`${field}.short`, 'is not used with cheap');
+  if (mode === 'hybrid' && !local) refuse(`${field}.short`, 'is used only with "local": true or checks.runOn "local"');
+  return true;
+}
+
+/** The marks of a heavy or cheap check: `cheap`, `local` for one that stays on this machine, `short` for a local one that takes a short place first; `mode` is the one `checks.runOn` names or implies. */
 function marksOf(value, field, mode) {
   const cheap = marked(value, field, 'cheap');
   const local = marked(value, field, 'local');
   if (local && mode === 'cloud') refuse(`${field}.local`, 'is not used with checks.runOn "cloud"');
   if (local && cheap) refuse(`${field}.local`, 'is not used with cheap');
-  return { ...(cheap ? { cheap } : {}), ...(local ? { local } : {}) };
+  const short = shortMark(value, field, { mode, cheap, local });
+  return { ...(cheap ? { cheap } : {}), ...(local ? { local } : {}), ...(short ? { short } : {}) };
 }
 
-const MARKS = ['cheap', 'local'];
+const MARKS = ['cheap', 'local', 'short'];
 
 /** A check of `checks` under the mode `checks.runOn` names; the form check is always cheap, so only the others take marks. */
 function check(value, field, mode, { marks = true } = {}) {
@@ -87,10 +96,11 @@ function area(value, field, mode) {
 function checksSection(value, hasRemote) {
   object(value, 'checks', ['form', 'always', 'areas', 'priority', 'runOn']);
   const mode = runOn(value.runOn, hasRemote);
+  const effective = mode ?? (hasRemote ? 'hybrid' : 'local');
   return {
-    form: check(value.form, 'checks.form', mode, { marks: false }),
-    always: list(value.always ?? [], 'checks.always', (item, at) => check(item, at, mode), { empty: true }),
-    areas: list(value.areas ?? [], 'checks.areas', (item, at) => area(item, at, mode), { empty: true }),
+    form: check(value.form, 'checks.form', effective, { marks: false }),
+    always: list(value.always ?? [], 'checks.always', (item, at) => check(item, at, effective), { empty: true }),
+    areas: list(value.areas ?? [], 'checks.areas', (item, at) => area(item, at, effective), { empty: true }),
     priority: priority(value.priority),
     runOn: mode,
   };
