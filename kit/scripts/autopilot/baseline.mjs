@@ -5,6 +5,7 @@ import { coveringGate } from './checks/covers.mjs';
 import { checksConfigHash } from './checks/record.mjs';
 import { logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
+import { mergesSince } from './red-main/since.mjs';
 import { logEvent } from './run/events.mjs';
 import { pullMain } from './service/events.mjs';
 import { keep, openState, tryRead, updateState } from './service/state.mjs';
@@ -68,7 +69,7 @@ export async function baseline(context) {
     });
     if (newlyRed) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
     logEvent(root, 'baseline', { result: 'fail', sha });
-    return { ok: false, result: 'fail', sha, failures, timedOut, log, ...withRemote, ...kept };
+    return { ok: false, result: 'fail', sha, failures, timedOut, log, since: mergesSince(context, sha), ...withRemote, ...kept };
   }
   const baselineConfigHash = checksConfigHash();
   const kept = keep(() => updateState(stateDir, (data) => {
