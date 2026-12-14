@@ -95,6 +95,7 @@ test('TC-solo-keeps-checks-03 ready --solo runs all six checks again after one t
 
 test('ready --solo runs the checks and moves the card while the state file cannot be read', async (t) => {
   world = await arrange();
+  world.context.stateLock = heldLock(world.context).clock;
   busyState(t, world.context);
 
   const result = await world.ready('--solo');
