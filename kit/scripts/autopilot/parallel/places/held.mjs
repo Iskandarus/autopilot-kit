@@ -18,8 +18,10 @@ function holdingOf(rows, issue) {
 
 const holdsPlace = (rows, issue) => rows.some((row) => row.issue === issue && PLACE_STEPS.includes(row.status));
 
+const NOT_COUNTED = 'The service is not set up, so the tasks at work were not counted.';
+
 /** Null when `issue` may begin, else the answer that refuses it before anything is made: the places are full, or the roadmap that counts them could not be read. */
-export async function placesRefusal(context, issue) {
+async function placesRefusal(context, issue) {
   const number = Number(issue);
   let rows;
   try {
@@ -28,9 +30,18 @@ export async function placesRefusal(context, issue) {
     return { ok: false, retry: true, reason: `The roadmap is not readable, so the tasks at work could not be counted and issue ${issue} was not begun: ${firstLine(error)}. Call begin again.` };
   }
   if (holdsPlace(rows, number)) return null;
-  const { atOnce } = effectiveAtOnce(context);
+  const { atOnce, warning } = effectiveAtOnce(context);
   const holding = holdingOf(rows, number);
   if (holding.length < atOnce) return null;
   const named = holding.map((row) => `${row.issue} (${row.status})`).join(', ');
-  return { ok: false, full: true, atOnce, holding, reason: `The limit of tasks at once is ${atOnce} and it is reached, so issue ${issue} was not begun and nothing changed. In work: ${named}. Begin it when one of them leaves those columns; change the limit only when the user asks.` };
+  return { ok: false, full: true, atOnce, holding, ...(warning ? { warning } : {}), reason: `The limit of tasks at once is ${atOnce} and it is reached, so issue ${issue} was not begun and nothing changed. In work: ${named}. Begin it when one of them leaves those columns; change the limit only when the user asks.` };
+}
+
+/** Runs `begin` when the places allow it; with no service set up nothing is counted and the answer says so. */
+export async function withPlaces(context, issue, begin) {
+  if (!context.service?.configured) {
+    const answer = await begin();
+    return answer.ok ? { ...answer, warning: NOT_COUNTED } : answer;
+  }
+  return (await placesRefusal(context, issue)) ?? begin();
 }

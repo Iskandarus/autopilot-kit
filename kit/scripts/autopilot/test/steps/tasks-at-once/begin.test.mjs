@@ -1,6 +1,7 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../../config/active.mjs';
 import { worktreePath } from '../../../parallel/worktrees.mjs';
@@ -115,4 +116,43 @@ test('TC-tasks-at-once-03 a task sent back waits for a free place and goes on on
 
   assert.equal(refused.full, true);
   assert.equal(allowed.ok, true);
+});
+
+const NOT_COUNTED = 'The service is not set up, so the tasks at work were not counted.';
+const four = [...inWork, row(7004, 'test'), begun];
+
+for (const flags of [[], ['--here']]) {
+  test(`TC-tasks-at-once-07 with no service set up begin ${flags.join(' ') || 'in a worktree'} goes on, warns and reads no roadmap`, async () => {
+    const arranged = await arrange(four);
+    ({ service } = arranged);
+    const unset = { ...arranged.context.service, configured: false, roadmap: async () => { throw new Error('the roadmap must not be read'); } };
+
+    const result = await steps.begin({ ...arranged.context, service: unset }, [String(BEGUN), flags.length ? 'docs/seven' : 'core/seven', ...flags]);
+
+    assert.equal(result.ok, true);
+    assert.equal(result.warning, NOT_COUNTED);
+  });
+}
+
+test('TC-tasks-at-once-07 with no service at all begin goes on and warns', async () => {
+  const arranged = await arrange(four);
+  ({ service } = arranged);
+
+  const result = await steps.begin({ ...arranged.context, service: undefined }, [String(BEGUN), 'core/seven']);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.warning, NOT_COUNTED);
+});
+
+test('TC-tasks-at-once-07 an unreadable state file leaves the configured limit and the full answer says so', async () => {
+  const arranged = await arrange(four);
+  ({ service } = arranged);
+  mkdirSync(join(arranged.context.stateDir, 'service.json'), { recursive: true });
+
+  const result = await steps.begin(arranged.context, [String(BEGUN), 'core/seven']);
+
+  assert.equal(result.full, true);
+  assert.equal(result.atOnce, 3);
+  assert.equal(result.warning, 'The set number of tasks at once could not be read, so the configured 3 is used.');
+  assertNothingMade({ ...arranged, result }, 'core/seven');
 });

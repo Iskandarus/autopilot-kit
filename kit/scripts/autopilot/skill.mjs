@@ -65,7 +65,7 @@ import { hideCommentStep } from './parallel/links/hide-comment.mjs';
 import { subissueStep } from './parallel/links/subissue.mjs';
 import { rateLimitStep } from './parallel/graphql-limit/read.mjs';
 import { atOnceShown, tasksAtOnceStep } from './parallel/places/at-once.mjs';
-import { placesRefusal } from './parallel/places/held.mjs';
+import { withPlaces } from './parallel/places/held.mjs';
 import { applyThresholdArgs, readLimits } from './parallel/limits.mjs';
 import { resetTexts } from './relay/limits/format.mjs';
 import { warnOfLowLimits } from './relay/limits/warn.mjs';
@@ -218,9 +218,10 @@ function takenFromBacklogNote(root, number) {
 async function begin(context, [number, branch, ...flags]) {
   if (!/^[1-9]\d*$/.test(number ?? '')) return { ok: false, reason: 'Name the issue by its number: begin <issue> <branch> [--here].' };
   if (flags.some((flag) => flag !== '--here')) return { ok: false, reason: 'begin takes only --here after the branch.' };
-  const full = await placesRefusal(context, number);
-  if (full) return full;
-  if (flags.includes('--here')) return beginHere(context, number, branch);
+  return withPlaces(context, number, () => (flags.includes('--here') ? beginHere(context, number, branch) : beginInWorktree(context, number, branch)));
+}
+
+async function beginInWorktree(context, number, branch) {
   const worktree = openWorktree(context.root, branch);
   if (worktree.reason) return { ok: false, reason: worktree.reason };
   const journal = currentJournal(context.root);
