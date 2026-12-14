@@ -6,7 +6,7 @@ import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { readEvents } from '../../../analyze/read/journal.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
-import { fakeService } from '../../support/fake-service.mjs';
+import { withService } from '../../support/fake-service.mjs';
 
 export const ISSUE = 7012;
 export const PR = 7205;
@@ -23,10 +23,13 @@ export const ON_GITHUB = { pr: PR, issue: ISSUE, sha: 'abc1234', pulled: true, l
 export const mergedPull = (fields = {}) => ({ branch: BRANCH, closes: [ISSUE], state: 'MERGED', sha: 'abc1234', head: 'beef205', ...fields });
 
 /** The common start; `begun: false` leaves out the begin, `otherRow` adds the open task 7013 whose row is behind its card. */
-export async function mergedWorld({ pulls = { [PR]: mergedPull() }, begun = true, otherRow = false } = {}) {
+export function mergedWorld({ pulls = { [PR]: mergedPull() }, begun = true, otherRow = false } = {}) {
   const journal = [];
   const rows = [{ issue: ISSUE, title: TITLE, status: 'owner' }, ...(otherRow ? [{ ...OTHER_ROW, status: 'progress' }] : [])];
-  const service = await fakeService({ journal, rows });
+  return withService({ journal, rows }, (service) => assemble(service, journal, { pulls, begun, otherRow }));
+}
+
+async function assemble(service, journal, { pulls, begun, otherRow }) {
   const github = fakeGitHub({ journal, issues: { [ISSUE]: { state: 'OPEN', labels: [], title: TITLE }, [OTHER]: { state: 'OPEN', labels: [] } }, pulls });
   const context = { ...mainFolder(), service: service.client() };
   const { events } = await steps.start(context);
