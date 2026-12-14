@@ -24,7 +24,7 @@ Your first step, before the work: read `common.md` in the decisions folder the b
 
 ## Verification of the test cases
 
-Read the issue's `## Test cases` table (`gh issue view N`) and [docs/workflow/test-cases.md](../../docs/workflow/test-cases.md).
+Read the issue's `## Test cases` table (`node scripts/autopilot/skill.mjs issue N`, which prints the issue with its comments as JSON, or the file with the issue's text that the brief names) and [docs/workflow/test-cases.md](../../docs/workflow/test-cases.md).
 
 - Each unit and integration case is found in the diff by its ID in a test name. A case with no test is blocking. A struck case does not count.
 - The test's assertions match the Then values of the case, with the same numbers, codes and texts, and its fakes keep the normal test run offline. A weaker or different assertion is blocking.
