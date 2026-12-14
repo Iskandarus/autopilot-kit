@@ -74,11 +74,12 @@ function judgedLock(stateDir, inTheWay, now, take) {
   return { lock, held: false };
 }
 
-export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now(), take } = {}) {
+/** `born` is when the process of the holder was created; the lock is never dated before it. */
+export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now(), born = now, take } = {}) {
   const ofAnother = (lock) => lock && (lock.holder !== holder || (holder === RELAY && lock.pid !== pid));
   const { lock, held } = judgedLock(stateDir, ofAnother, now, take);
   if (held) return { ok: false, lock };
-  write(stateDir, holder, pid, now);
+  write(stateDir, holder, pid, Math.max(now, born));
   return { ok: true };
 }
 
