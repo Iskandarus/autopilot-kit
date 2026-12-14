@@ -29,3 +29,7 @@ The reason says what the task needs first, what it unblocks or its value. A line
 - An issue with `no row` is left as it is; one line in the chat names it and the reason.
 - A `place` that answers `ok: false` is said in the chat with its reason, and the session goes on to `next`.
 - The rows added and their positions are said in the chat, in Russian, in one line.
+
+## Issues with no card
+
+`unplaced` also names the open issues that have no card on the board in `noCard`, with their `author` and `association`; it writes nothing. For an entry whose `association` is OWNER, MEMBER or COLLABORATOR the Lead, after the agent has placed it like a `missing` one, runs `place <issue> <position> "<reason>" --card`, which adds the card in Backlog and the row in one step. Any other entry is named to the owner in the chat and not placed. A `noCardNotRead` is said in the chat and the session goes on.
