@@ -1,10 +1,12 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { checksConfigHash } from '../../../checks/record.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { text } from '../../../service/texts.mjs';
-import { M, T1, T2, arrange, entryOf } from './support.mjs';
+import { M, T1, T2, arrange, during, entryOf } from './support.mjs';
 
 const G = 'a1'.repeat(20);
 const C1 = 'b1'.repeat(20);
@@ -100,4 +102,33 @@ test('TC-red-baseline-merges-04 a refused git log keeps the answer fail and name
   assert.deepEqual(red.since.merges, []);
   assert.ok(red.since.unread.length > 0);
   assert.equal(world.service.state.notices.length, 1);
+});
+
+const edge = [
+  { name: 'on the 50th line of the log ends the list with no more key', at: 49, expected: { green: hex(49), merges: commitsOf(long.slice(0, 49)) } },
+  { name: 'on the 51st line is out of reach and the list says more', at: 50, expected: { green: null, merges: commitsOf(long.slice(0, 50)), more: true } },
+];
+
+for (const { name, at, expected } of edge) {
+  test(`TC-red-baseline-merges-05 a known green commit ${name}`, async () => {
+    await redWorld(long);
+    world.setState({ baselineGreen: hex(at), baselineConfigHash: checksConfigHash() });
+
+    const red = await world.baseline();
+
+    assert.equal(red.result, 'fail');
+    assert.deepEqual(red.since, expected);
+  });
+}
+
+test('TC-red-baseline-merges-06 a state that cannot be read when the list is made keeps the answer fail and counts no commit green', async () => {
+  await redWorld();
+  world.setState({ baselineGreen: G, baselineConfigHash: checksConfigHash() });
+  during(`git ${LOG_LINE}`, () => { rmSync(join(world.context.stateDir, 'service.json')); mkdirSync(join(world.context.stateDir, 'service.json')); });
+
+  const red = await world.baseline();
+
+  assert.equal(red.result, 'fail');
+  assert.deepEqual(red.failures, ['flutter test']);
+  assert.deepEqual(red.since, { green: null, merges: commitsOf(LOG) });
 });
