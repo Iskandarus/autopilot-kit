@@ -1,26 +1,33 @@
-// What GitHub answers to a write of an archived card: it archives the card, writes the column it stands in through one REST PATCH and one gh project item-edit, and un-archives it in finally.
+// What GitHub answers to a write of an archived card: it archives the card, writes the column it stands in through one REST PATCH and one gh project item-edit, and un-archives it at the end.
 // Needs a signed-in gh, the network and the owner's yes; it spends about 6 calls and keeps the card archived for a few seconds. Run by name from the repository root:
 //   AUTOPILOT_LIVE_ARCHIVED=<issue> node --test kit/scripts/autopilot/live/github/archived-card.test.mjs
-// Without AUTOPILOT_LIVE_ARCHIVED the case skips. The issue needs a card in the column Done of the project of autopilot.config.json that is not archived.
+// Without AUTOPILOT_LIVE_ARCHIVED the case skips. The issue must be CLOSED and its card must stand in the column Done of the project of autopilot.config.json, not archived.
+// Before the archive it prints the issue, the item id and the command that undoes it by hand; every gh call has a time limit and none is repeated after a pause.
+// The un-archive is decided on a read of the card, and the last line printed says whether the card is out of the archive, with the command to undo it by hand when it is not or cannot be read.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openProject } from '../../config/active.mjs';
+import { config, openProject } from '../../config/active.mjs';
 import { fieldNamed, optionNamed } from '../../gh-rest/cards.mjs';
 import { restSend } from '../../gh-rest/rest.mjs';
 import { openCard } from '../../parallel/card/open.mjs';
 import { STATUS_FIELD, graphqlCardOrThrow, statusMeta } from '../../parallel/card/graphql.mjs';
 import { STATUS } from '../../parallel/project.mjs';
-import { run } from '../../shell.mjs';
+import { replacePause, replaceRunner, run, systemRun } from '../../shell.mjs';
 
 const ISSUE = Number(process.env.AUTOPILOT_LIVE_ARCHIVED);
 const SKIP = ISSUE > 0 ? false : 'set AUTOPILOT_LIVE_ARCHIVED=<issue> to archive and write a card of the real board';
+const CALL_LIMIT_MS = 30_000;
 const RESTORE_TRIES = 4;
 const RESTORE_PAUSE_MS = 3000;
 
 const mutation = (name) => `mutation($project: ID!, $item: ID!) { ${name}(input: {projectId: $project, itemId: $item}) { item { id } } }`;
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+const withLimit = (command, args, options = {}) => systemRun(command, args, { ...options, timeoutMs: options.timeoutMs ?? CALL_LIMIT_MS });
+
+const undoCommand = (itemId) => `gh project item-archive ${config().project.number} --owner ${config().project.owner} --id ${itemId} --undo`;
 
 function report(label, result) {
   const text = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
@@ -35,24 +42,40 @@ function setArchived(root, meta, itemId, archived) {
   return report(archived ? 'archive' : 'un-archive', run('gh', args, { cwd: root, input: mutation(archived ? 'archiveProjectV2Item' : 'unarchiveProjectV2Item') }));
 }
 
-const stillArchived = (root) => {
+function archivedNow(root) {
   try {
-    return graphqlCardOrThrow(root, ISSUE).archived;
+    return graphqlCardOrThrow(root, ISSUE)?.archived ?? null;
   } catch {
     return null;
   }
-};
+}
 
-function unarchive(root, meta, itemId) {
-  for (let attempt = 1; attempt <= RESTORE_TRIES; attempt += 1) {
-    const result = setArchived(root, meta, itemId, false);
-    if (result.ok && stillArchived(root) === false) return;
-    if (attempt < RESTORE_TRIES) pause(RESTORE_PAUSE_MS);
+function confirmedNotArchived(root) {
+  const first = archivedNow(root);
+  if (first !== false) return first;
+  pause(RESTORE_PAUSE_MS);
+  return archivedNow(root);
+}
+
+/** Brings the card out of the archive, deciding on a read of the card; answers true, false or null when the card could not be read. */
+export function restore(root, meta, itemId, archiveReported) {
+  let state = archiveReported ? archivedNow(root) : confirmedNotArchived(root);
+  for (let attempt = 1; attempt <= RESTORE_TRIES && state !== false; attempt += 1) {
+    setArchived(root, meta, itemId, false);
+    pause(RESTORE_PAUSE_MS);
+    state = archivedNow(root);
   }
-  console.log(`THE CARD OF ISSUE ${ISSUE} IS STILL ARCHIVED: un-archive its item ${itemId} by hand.`);
+  const undo = `to undo by hand: ${undoCommand(itemId)}`;
+  if (state === false) console.log(`The card of issue ${ISSUE} is not archived at the end (item ${itemId}).`);
+  else if (state === true) console.log(`THE CARD OF ISSUE ${ISSUE} IS ARCHIVED: item ${itemId}, ${undo}`);
+  else console.log(`THE CARD OF ISSUE ${ISSUE} COULD NOT BE READ, so it may still be archived: item ${itemId}, ${undo}`);
+  return state;
 }
 
 function refuse(root) {
+  const issue = run('gh', ['issue', 'view', String(ISSUE), '--json', 'state'], { cwd: root });
+  if (!issue.ok) return `the issue ${ISSUE} could not be read: ${issue.stderr.trim()}`;
+  if (JSON.parse(issue.stdout).state !== 'CLOSED') return `issue ${ISSUE} is not closed`;
   const card = graphqlCardOrThrow(root, ISSUE);
   if (!card) return `issue ${ISSUE} has no card on the project`;
   if (card.archived) return `the card of issue ${ISSUE} is archived already`;
@@ -73,23 +96,31 @@ function writes(root, meta, opened) {
 
 test('TC-close-archived-card-04 GitHub answers a write of an archived card, and the card is not archived at the end', { skip: SKIP }, () => {
   const root = process.cwd();
-  openProject(root);
-  const refusal = refuse(root);
-  assert.equal(refusal, null, refusal ?? '');
-  const opened = openCard(root, ISSUE);
-  assert.ok(opened.card?.rest, `REST does not show card ${ISSUE}: ${opened.error?.message ?? 'no card of the project'}`);
-  const meta = statusMeta(root);
-  const { itemId } = opened.card;
-  let archived = false;
+  const replacedRunner = replaceRunner(withLimit);
+  const replacedPause = replacePause(() => {});
+  let state = null;
   try {
-    archived = setArchived(root, meta, itemId, true).ok;
-    assert.equal(archived, true, 'the card could not be archived, so nothing was written');
-    assert.equal(graphqlCardOrThrow(root, ISSUE).archived, true);
-    const { patch, itemEdit } = writes(root, meta, opened);
-    console.log(`Answers: REST PATCH ok ${patch.ok}, item-edit ok ${itemEdit.ok}`);
+    openProject(root);
+    const refusal = refuse(root);
+    assert.equal(refusal, null, refusal ?? '');
+    const opened = openCard(root, ISSUE);
+    assert.ok(opened.card?.rest, `REST does not show card ${ISSUE}: ${opened.error?.message ?? 'no card of the project'}`);
+    const meta = statusMeta(root);
+    const { itemId } = opened.card;
+    console.log(`ARCHIVING the card of issue ${ISSUE}, item ${itemId}; to undo by hand: ${undoCommand(itemId)}`);
+    let reported = false;
+    try {
+      reported = setArchived(root, meta, itemId, true).ok;
+      assert.equal(reported, true, 'the archive did not report success, so nothing was written');
+      assert.equal(archivedNow(root), true);
+      const { patch, itemEdit } = writes(root, meta, opened);
+      console.log(`Answers: REST PATCH ok ${patch.ok}, item-edit ok ${itemEdit.ok}`);
+    } finally {
+      state = restore(root, meta, itemId, reported);
+    }
   } finally {
-    unarchive(root, meta, itemId);
-    console.log(`The card of issue ${ISSUE} is archived at the end: ${stillArchived(root)}`);
+    replacePause(replacedPause);
+    replaceRunner(replacedRunner);
   }
-  assert.equal(graphqlCardOrThrow(root, ISSUE).archived, false);
+  assert.equal(state, false, 'the card is not confirmed out of the archive, see the last lines above');
 });
