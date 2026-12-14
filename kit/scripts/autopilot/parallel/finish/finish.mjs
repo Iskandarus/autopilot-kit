@@ -58,7 +58,7 @@ async function finishedAlready(context, number) {
   return { ok: true, issue: number, already: true, agent, row: await rowGone(context, number), ledger, ...kept };
 }
 
-async function work(context, number, { evidence, read }) {
+async function work(context, number, { evidence, read, column }) {
   const { root } = context;
   const done = [];
   const refused = (error) => ({ ok: false, retry: true, reason: reasonOf(error), done });
@@ -83,7 +83,7 @@ async function work(context, number, { evidence, read }) {
   }
   const { ledger, ...kept } = ledgerAfter(context, number);
   logMergedOnce(root, number);
-  return { ok: true, issue: number, commented, closed, card: 'Done', agent: finished.agent, row: finished.row, ledger, ...kept };
+  return { ok: true, issue: number, commented, closed, card: finished.archived ? column : 'Done', ...(finished.archived ? { cardArchived: true } : {}), agent: finished.agent, row: finished.row, ledger, ...kept };
 }
 
 export async function finishStep(context, args) {
@@ -97,5 +97,5 @@ export async function finishStep(context, args) {
   const column = card.status;
   if (column === STATUS.done && !read.open) return finishedAlready(context, number);
   const reason = finishRefusal(root, number, { task: begunTask(root, number), read, column });
-  return reason ? { ok: false, reason } : work(context, number, { evidence: given.evidence, read });
+  return reason ? { ok: false, reason } : work(context, number, { evidence: given.evidence, read, column });
 }
