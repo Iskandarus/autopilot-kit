@@ -14,11 +14,18 @@ function entryLine({ loc, msg }) {
   return field === '' ? msg : `${field}: ${msg}`;
 }
 
-/** The cause of a refusal in full: every entry of the answer, without the form errors of an option that has another error, or the message of the error when the answer has no such list. */
-export function causeOf({ message, detail }) {
-  if (!Array.isArray(detail) || detail.length === 0 || !detail.every(isEntry)) return message.replace(/\.$/, '');
+const withoutInput = (key, value) => (key === 'input' ? undefined : value);
+const onOneLine = (text) => text.replace(/\s+/g, ' ').trim().replace(/[.:]$/, '');
+
+function listLine(detail) {
+  if (!detail.every(isEntry)) return JSON.stringify(detail, withoutInput);
   const explained = new Set(detail.filter((entry) => !isFormError(entry)).map(optionOf));
   explained.delete(undefined);
-  const told = detail.filter((entry) => !isFormError(entry) || !explained.has(optionOf(entry)));
-  return `${message.slice(0, message.indexOf(': '))}: ${told.map(entryLine).join('; ')}`.replace(/\.$/, '');
+  return detail.filter((entry) => !isFormError(entry) || !explained.has(optionOf(entry))).map(entryLine).join('; ');
+}
+
+/** The cause of a refusal on one line: the whole list of the answer, without its inputs and the form errors of an option that has another error, or the message of the error when there is no list. */
+export function causeOf({ message, detail }) {
+  if (!Array.isArray(detail) || detail.length === 0) return onOneLine(message);
+  return onOneLine(`${message.slice(0, message.indexOf(': '))}: ${listLine(detail)}`);
 }

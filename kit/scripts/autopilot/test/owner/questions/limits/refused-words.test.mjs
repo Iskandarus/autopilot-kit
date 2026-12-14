@@ -53,11 +53,32 @@ for (const [name, entries, cause] of CAUSES) {
   });
 }
 
-test('a list whose entries have another shape is told by the message of the error', async () => {
-  answerNext(422, ['too long']);
+const ODD_LISTS = [
+  ['of another shape alone', ['too long'], '["too long"]'],
+  ['of another shape beside a good one with a long input', [notString(0), 'too long'], '[{"type":"string_type","loc":["body","options",0,"constrained-str"],"msg":"Input should be a valid string"},"too long"]'],
+  ['of another shape after 300 characters', ['z'.repeat(400), 'too long'], `["${'z'.repeat(400)}","too long"]`],
+];
 
-  assertNotAsked(await ask(), { ok: false, reason: refusedFor(`${ANSWERED} 422: ["too long"]`) });
-});
+for (const [name, entries, cause] of ODD_LISTS) {
+  test(`an entry ${name} is told in full and without an input`, async () => {
+    answerNext(422, entries);
+
+    assertNotAsked(await ask(), { ok: false, reason: refusedFor(`${ANSWERED} 422: ${cause}`) });
+  });
+}
+
+const BODIES = [
+  ['no words', '', `${ANSWERED} 404`],
+  ['several lines', '<html>\r\n  <h1>404</h1>\n</html>\n', `${ANSWERED} 404: <html> <h1>404</h1> </html>`],
+];
+
+for (const [name, detail, cause] of BODIES) {
+  test(`a refusal with ${name} is told on one line`, async () => {
+    answerNext(404, detail);
+
+    assertNotAsked(await ask(), { ok: false, reason: refusedFor(cause) });
+  });
+}
 
 const REFUSED = [
   [401, 'A bearer token is required.', 'A bearer token is required'],
