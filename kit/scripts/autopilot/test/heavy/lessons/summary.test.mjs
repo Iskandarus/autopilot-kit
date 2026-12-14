@@ -55,3 +55,13 @@ test('TC-lesson-from-summary-03 a command with no reader, a scan of leftovers an
   assert.deepEqual(testRun(nodeTest, nested), { ran: 12, failed: 1 });
   assert.equal(classified(nodeTest, nested, 1), null);
 });
+
+test('TC-lesson-from-summary-04 a summary with no passing test keeps the plain search, one with a passing test does not', () => {
+  assert.equal(classified(nodeTest, "# tests 1\n# fail 1\nUnable to create '.git/index.lock'", 1), 'leftover');
+  assert.equal(classified(flutterTest, '00:01 +0 -1: Some tests failed.\nflutter: command not found', 1), 'missing-tool');
+  assert.equal(classified(pytest, 'error: unrecognized arguments: --foo\n=== 1 error in 0.12s ===\n', 2), 'broken-argument');
+  assert.equal(classified(nodeTest, 'not ok 1 - EBUSY on rmSync\n# tests 12\n# fail 0\n', 1), null);
+  const unframed = 'E   EBUSY: resource busy\n1 failed, 11 passed in 2.31s\n';
+  assert.deepEqual(testRun(pytest, unframed), { ran: 12, failed: 1 });
+  assert.equal(classified(pytest, unframed, 1), null);
+});

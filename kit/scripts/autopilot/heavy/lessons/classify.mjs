@@ -26,7 +26,7 @@ export function classify({ ok = false, status = null, timedOut = false, stopped 
   if (timedOut) return 'timeout';
   if (full && knownRed.length > 0) return 'requeued-red';
   if (ok) return leftovers.length > 0 ? 'leftover' : null;
-  const text = run && run.ran > 0 ? '' : `${stdout}\n${stderr}`;
+  const text = run && run.ran > run.failed ? '' : `${stdout}\n${stderr}`;
   if (error?.code === 'ENOENT' || status === 127 || status === 9009 || MISSING_TOOL.test(text)) return 'missing-tool';
   if (LEFTOVER.test(text) || leftovers.length > 0) return 'leftover';
   if ((status === 2 || status === 64) && BROKEN_ARGUMENT.test(text)) return 'broken-argument';

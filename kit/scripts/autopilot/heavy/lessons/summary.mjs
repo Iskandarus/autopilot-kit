@@ -18,7 +18,7 @@ function flutterRun(text) {
 }
 
 function pytestRun(text) {
-  const line = lastMatch(text, /^=+ (.+?) in [\d.]+s(?: \([\d:]+\))? =+\s*$/gm);
+  const line = lastMatch(text, /^(?:=+ )?(\d+ [^\n]*?) in [\d.]+s(?: \([\d:]+\))?(?: =+)?[ \t]*$/gm);
   if (!line) return null;
   const count = (word) => Number(new RegExp(`(\\d+) ${word}`).exec(line[1])?.[1] ?? 0);
   const failed = count('failed') + count('error');
