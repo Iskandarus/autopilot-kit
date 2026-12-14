@@ -24,7 +24,15 @@ export function grandchildPid(folder) {
   return existsSync(file) ? Number(readFileSync(file, 'utf8')) : null;
 }
 
-export function endGrandchild(folder, { kill = process.kill, boundMs = GONE_BOUND_MS, now = Date.now, sleep = realSleep } = {}) {
+/** A clock that moves by what each sleep asks for; `fast` skips the real sleep. */
+export function countedClock({ fast = false } = {}) {
+  let time = 0;
+  const sleeps = [];
+  return { sleeps, total: () => time, now: () => time, sleep: (ms) => { sleeps.push(ms); time += ms; if (!fast) realSleep(ms); } };
+}
+
+export function endGrandchild(folder, { kill = process.kill, boundMs = GONE_BOUND_MS, ...clock } = {}) {
+  const { now, sleep } = { ...countedClock(), ...clock };
   const pid = grandchildPid(folder);
   if (!pid || !alive(pid)) return;
   try {
@@ -52,6 +60,7 @@ export function waitForFile(file, { ownerPid = null, boundMs = WAIT_BOUND_MS, no
   assert.ok(existsSync(file), settled ? `${file} was not written; its owner pid ${ownerPid} exited first` : `${file} was written`);
 }
 
-export function waitUntilGone(pid, { boundMs = WAIT_BOUND_MS, now = Date.now, sleep = realSleep, isAlive = alive } = {}) {
-  poll(() => !isAlive(pid), { boundMs, now, sleep });
+export function waitUntilGone(pid, { boundMs = WAIT_BOUND_MS, isAlive = alive, ...clock } = {}) {
+  const { now, sleep } = { ...countedClock(), ...clock };
+  assert.ok(poll(() => !isAlive(pid), { boundMs, now, sleep }), `the process ${pid} was still alive ${boundMs} ms of waiting later`);
 }
