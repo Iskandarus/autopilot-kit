@@ -23,6 +23,12 @@ function graphqlIssue(number) {
   return { url: data.url, title: data.title, open: data.state === 'OPEN', labels: data.labels.map((label) => label.name), body: data.body ?? '' };
 }
 
+const restIssue = (number) => {
+  const read = { ...issueRead(root, number) };
+  delete read.parts;
+  return read;
+};
+
 function firstClosedIssue() {
   const listed = restRead(root, 'repos/{owner}/{repo}/issues', { state: 'closed', per_page: 30 });
   const found = listed.find((item) => !item.pull_request);
@@ -40,9 +46,9 @@ function compareComments(number) {
 
 test('TC-rest-issue-calls-06 the REST reads of an open issue, a closed issue and the comments equal what gh issue view gives', { skip: SKIP }, () => {
   openProject(root);
-  assert.deepEqual(issueRead(root, ISSUE), graphqlIssue(ISSUE));
+  assert.deepEqual(restIssue(ISSUE), graphqlIssue(ISSUE));
   const closed = firstClosedIssue();
-  assert.deepEqual(issueRead(root, closed), graphqlIssue(closed));
+  assert.deepEqual(restIssue(closed), graphqlIssue(closed));
   assert.ok(compareComments(ISSUE) > 0);
 });
 

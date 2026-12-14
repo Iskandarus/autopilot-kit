@@ -9,10 +9,10 @@ import { graphql } from './fields/graphql.mjs';
 export const HOLD_LABEL = 'on-hold';
 export const REOPENED_LABEL = 'reopened';
 
-/** The issue as `{url, title, open, labels, body}` from one REST read. */
+/** The issue as `{url, title, open, labels, body, parts}` from one REST read; `parts` is `{total, completed}` of its sub-issues. */
 export function issueRead(root, number) {
   const data = restRead(root, issuePath(number));
-  return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '' };
+  return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '', parts: { total: data.sub_issues_summary?.total ?? 0, completed: data.sub_issues_summary?.completed ?? 0 } };
 }
 
 /** True when the number is a pull request, which GitHub lists among the issues. */
@@ -42,6 +42,9 @@ export function commentOnce(root, number, text, mark) {
   comment(root, number, `${text}\n\n${marker}`);
   return true;
 }
+
+/** Closes the issue as completed; throws when GitHub refuses. */
+export const closeIssue = (root, number) => restWrite(root, 'PATCH', issuePath(number), { state: 'closed', state_reason: 'completed' });
 
 export const questionHash = (question) => createHash('sha256').update(question).digest('hex').slice(0, 12);
 
