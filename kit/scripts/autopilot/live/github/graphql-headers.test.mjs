@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseLimitHeaders } from '../../gh-burst/headers.mjs';
-import { PROBE_ARGS } from '../../gh-burst/probe.mjs';
+import { PROBE_ARGS, PROBE_TIMEOUT_MS } from '../../gh-burst/probe.mjs';
 import { readGraphqlLimit } from '../../parallel/graphql-limit/read.mjs';
 import { run } from '../../shell.mjs';
 
@@ -14,7 +14,7 @@ const SKIP = process.env.AUTOPILOT_LIVE_LIMIT ? false : 'set AUTOPILOT_LIVE_LIMI
 
 test('TC-rate-limit-own-counter-06 the probe shows the five headers of the graphql counter', { skip: SKIP }, () => {
   const root = process.cwd();
-  const probe = run('gh', PROBE_ARGS, { cwd: root, timeoutMs: 15000, once: true });
+  const probe = run('gh', PROBE_ARGS, { cwd: root, timeoutMs: PROBE_TIMEOUT_MS, once: true });
   const headers = parseLimitHeaders(probe.stdout);
   const reading = readGraphqlLimit(root);
 
