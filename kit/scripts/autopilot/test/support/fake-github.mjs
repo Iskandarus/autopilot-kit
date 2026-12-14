@@ -150,7 +150,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'diff --stat origin/main...HEAD' && model.worktrees[cwd]) return ok(model.worktrees[cwd].diff ?? '');
     if (line === 'branch --show-current') return ok((cwd && model.branches[resolve(cwd)]) ?? model.branch);
     if (line === 'status --porcelain -z --no-renames') return ok(dirtyRecords());
-    if (line === '-c diff.autoRefreshIndex=true diff --name-only -z') return ok(editedPaths());
+    if (line === '-c diff.autoRefreshIndex=true -c diff.relative=false diff --name-only -z') return ok(editedPaths());
     if (line === 'status --porcelain') return ok(model.dirty === true ? ' M app/lib/main.dart' : model.dirty || '');
     if (line === 'rev-parse HEAD' && model.head) return ok(model.head);
     const tree = /^rev-parse (\S+)\^\{tree\}$/.exec(line);

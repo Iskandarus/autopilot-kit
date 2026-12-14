@@ -36,7 +36,7 @@ A heavy check of a commit can run in a one-off container on AWS Fargate Spot ins
 node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 ```
 
-`<check>` is the name of a configured check as the gates name it (an area check with a label ends in ` (<label>)`), and `<commit>` is any name git resolves to a commit, `HEAD` by default. The step waits for its place in the queue of the cloud first, when the project sets how much the cloud takes at once. A name that several checks share (two areas that both run `pytest -q`) is `refused` with their folders named and starts nothing; a label on those areas tells them apart. The step prints one line of JSON:
+`<check>` is the name of a configured check as the gates name it (an area check with a label ends in ` (<label>)`), and `<commit>` is any name git resolves to a commit in the folder the command is started in, `HEAD` by default: started in a worktree, `HEAD` is the commit of that worktree, whichever copy of the script is called. The definition of the check, the log and the queue are those of the main folder. The step waits for its place in the queue of the cloud first, when the project sets how much the cloud takes at once. A name that several checks share (two areas that both run `pytest -q`) is `refused` with their folders named and starts nothing; a label on those areas tells them apart. The step prints one line of JSON:
 
 ```json
 {"ok":true,"result":"pass","check":"pytest -q","commit":"<40 hex>","exitCode":0,"log":"<git-common-dir>/autopilot/logs/remote-pytest-q-<sha7>-<run>.log","capacity":"FARGATE_SPOT","seconds":214}
@@ -48,6 +48,7 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 - `taskMayHaveStarted: true` and `startedBy` (the `--started-by` value) appear only on a `refused` line, when a `run-task` answer was lost twice, or lost once and then answered with a service error or no capacity, on either provider: a task may run in the cloud, and it ends itself at its limit.
 - `stopped: true` appears only on a `refused` line a signal ended; a signal after the check's verdict, while its log is read or the upload removed, leaves that verdict as it is, except in a wait before the log is read again after a stop with 120, 121, 122 or 125, where no verdict is known yet and the line is refused.
 - `waiting: true` appears only on a `refused` line of a run that ended while it waited for its place in the cloud, so no task was started: by a signal, with `stopped: true` beside it, or because its place was given up (`resources.mjs leave` or `release`), with a reason that names the place.
+- `notTested` appears only when the folder the command was started in has uncommitted changes on the commit that was tested: it names the files, and the check ran without them. Commit and run again to test them.
 - The log is named for the check (its words joined by one dash), the short commit and a short unique part of the run, so two runs of one check and commit at once write two logs.
 - The exit code is 0 on `pass`, 1 on every other result and 2 when `autopilot.config.json` does not load.
 - The log has the shape of a local run: `$ <command>`, the container's output, then `=> <name> passed`, `failed with N`, `timed out after ...` or `refused: <reason>`.

@@ -144,7 +144,7 @@ export function fakeAws({ clock, script = {}, onCall = () => {}, next = systemRu
 
 export const restoreRunner = () => replaceRunner(null);
 
-const git = (root, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8' }).trim();
+export const git = (root, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8' }).trim();
 
 /** A repository where api/app.py reads A at commit `a` and B at the HEAD commit `b`, with an uncommitted edit to it. */
 export function twoCommits() {
@@ -161,8 +161,8 @@ export function twoCommits() {
   return { root, a, b, commonDir: git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir') };
 }
 
-/** Runs the step with `argv` at `root` on `clock` and answers its exit code, stdout, the stderr written meanwhile and the JSON line. */
-export async function runStep(argv, { root, clock = fakeClock(), signals = new EventEmitter() }) {
+/** Runs the step with `argv` at `root`, started in `startedIn`, on `clock` and answers its exit code, stdout, the stderr written meanwhile and the JSON line. */
+export async function runStep(argv, { root, startedIn, clock = fakeClock(), signals = new EventEmitter() }) {
   let stdout = '';
   let stderr = '';
   const write = process.stderr.write;
@@ -172,7 +172,7 @@ export async function runStep(argv, { root, clock = fakeClock(), signals = new E
   };
   let code;
   try {
-    code = await remoteCheck(argv, { root, now: clock.now, sleep: clock.sleep, out: (text) => { stdout += text; }, signals });
+    code = await remoteCheck(argv, { root, startedIn, now: clock.now, sleep: clock.sleep, out: (text) => { stdout += text; }, signals });
   } finally {
     process.stderr.write = write;
   }
