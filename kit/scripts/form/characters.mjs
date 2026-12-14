@@ -21,6 +21,7 @@ function pointLabel(code, atStart) {
 export function characterFindings(where, text, options = {}) {
   const limit = options.limit ?? 3;
   const rejectControl = options.rejectControl ?? false;
+  const permittedControls = options.permittedControls ?? '\n';
   const maxCodePoint = options.maxCodePoint ?? PRINTABLE_MAX;
   const findings = [];
   let line = 1;
@@ -28,7 +29,7 @@ export function characterFindings(where, text, options = {}) {
   for (const character of text) {
     const code = character.codePointAt(0);
     const untypable = isControl(code)
-      ? rejectControl && character !== '\n'
+      ? rejectControl && !permittedControls.includes(character)
       : code > maxCodePoint;
     if (untypable) {
       const atStart = line === 1 && column === 1;
