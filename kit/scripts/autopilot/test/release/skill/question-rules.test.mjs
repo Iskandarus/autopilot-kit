@@ -25,7 +25,7 @@ test('TC-handoff-names-questions-05 the skill says where a question goes, what t
 
   const questions = section(read('references', 'quality.md'), 'Questions for the owner');
   assert.match(questions, /what the decisions files leave to the team\. The Lead decides it and writes it down/);
-  for (const kept of ['a release', 'money and accounts', 'removing what has no other copy', 'a change of an agreed case', 'what the product does']) {
+  for (const kept of ['a release', 'money and accounts', "the owner's own files and machine", 'removing what has no other copy', 'a change of an agreed case', 'what the product does']) {
     assert.ok(questions.includes(kept), `names ${kept}`);
   }
   assert.match(questions, /`## Open items` holds work, never a question/);
