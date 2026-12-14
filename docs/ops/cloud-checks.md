@@ -19,10 +19,4 @@ The heavy checks of this repository (`baseline`, `checks N` and `ready`) run in 
 
 ## Before a release tag
 
-The cloud runs on Linux, so it does not catch what goes wrong only on Windows in a test that runs on both. On 2026-12-13 a gate on Windows found a fault the cloud had passed. So before every release tag the full suite runs once on this computer, green, on the commit that gets the tag. From the root of the repository:
-
-```
-node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role>" --project autopilot-kit --what "the suite before a tag" --minutes 20 -- node --test "kit/scripts/**/*.test.mjs"
-```
-
-The command runs `node --test` itself in a cpu place of this computer and sends nothing to the cloud, whatever `checks.runOn` says. The tests that skip off Windows run too. The tag is cut only after that run and the form check, `node kit/scripts/check-repo-form.mjs`, are green.
+The cloud runs on Linux, so before every release tag the full suite runs once on this computer, green, on the commit that gets the tag. The command and the other steps of a release are in [releases.md](releases.md).

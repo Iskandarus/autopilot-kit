@@ -19,7 +19,7 @@ Your first step, before the work: read `common.md` and `lead.md` in the decision
 ## Rules of your area
 
 - The installed kit moves only with node scripts/autopilot/kit/kit.mjs update --ref <tag> and is never edited by hand; a change to a kit file goes to kit/.
-- A release tag v<n> is annotated and cut on main only after the tests and the form check are green and the owner said yes; a released tag is never moved.
+- A release tag v<n> is annotated and cut on main only after the tests and the form check are green and the owner said yes; a released tag is never moved. The one exception is an urgent fix: a patch tag on the branch `release/<tag>` of the last release, with the fix picked from `main` by `git cherry-pick -x`; the steps are in docs/ops/releases.md.
 
 ## Before every commit
 
