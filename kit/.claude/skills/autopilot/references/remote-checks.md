@@ -132,6 +132,8 @@ The script makes the folder in the temp folder of the container, names it in `TE
 - The folder cannot be made: `autopilot-entrypoint: the temp folder of the check could not be made (<code>)` and 125. The command was not started, so the answer is `refused`.
 - The command cannot be started: the line of the entrypoint and 127.
 
+The folder is read as soon as the command ends. What a process the command left running writes there later is not seen in the cloud, while the check on this machine waits up to two seconds for a process that still holds the output.
+
 So the image needs `node` on its PATH. One without it ends every check with `ownTemp` with 127, a red check and never a green one that nobody looked at.
 
 ## The image
