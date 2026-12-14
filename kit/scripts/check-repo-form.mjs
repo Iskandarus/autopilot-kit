@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { characterFindings } from './form/characters.mjs';
-import { readText } from './form/files/read.mjs';
+import { readText } from './form/files/text.mjs';
 import { CONFIG_FILE, ConfigError, loadConfig } from './autopilot/config/load.mjs';
 import { exemptionOf, forbiddenDocsExtension, ownerOf } from './form/rules/exemptions.mjs';
 import { taskReferences } from './form/task-references.mjs';

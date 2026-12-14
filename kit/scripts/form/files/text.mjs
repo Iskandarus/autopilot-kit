@@ -1,6 +1,7 @@
-// Reads a tracked file for the control character check. Binary by extension only: a text file that holds a NUL byte is read, so its control characters are checked.
+// Reads a tracked file for the control character check: binary by extension, or by a NUL byte with bytes that are not UTF-8; otherwise its text.
 
 import { readFileSync, statSync } from 'node:fs';
+import { isUtf8 } from 'node:buffer';
 import { extensionOf } from '../rules/exemptions.mjs';
 
 const BINARY_EXTENSIONS = new Set([
@@ -16,5 +17,7 @@ export function readText(root, file) {
     return { missing: true };
   }
   if (BINARY_EXTENSIONS.has(extensionOf(file))) return { binary: true };
-  return { text: readFileSync(absolute).toString('utf8') };
+  const bytes = readFileSync(absolute);
+  if (bytes.includes(0) && !isUtf8(bytes)) return { binary: true };
+  return { text: bytes.toString('utf8') };
 }
