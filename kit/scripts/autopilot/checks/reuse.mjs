@@ -6,6 +6,7 @@ import { commandLine, readyChecks } from '../gates.mjs';
 import { pathKey } from '../parallel/worktrees/folder.mjs';
 import { runFolder } from '../run/journal.mjs';
 import { run } from '../shell.mjs';
+import { changedFiles } from './changes.mjs';
 import { OBJECT_ID, checksConfigHash, logHeader, readRecord, sha256 } from './record.mjs';
 
 const OUTCOMES = ['passed, ', 'failed with ', 'timed out after '];
@@ -21,7 +22,7 @@ export const treeOf = (folder, ref) => gitAnswer(['rev-parse', `${ref}^{tree}`],
 
 /** The tree of `pull.head` when `folder` is clean and its HEAD holds that very tree, else null. */
 export function cleanHeadTree(folder, pull) {
-  if (!OBJECT_ID.test(pull.head ?? '') || gitAnswer(['status', '--porcelain'], folder) !== '') return null;
+  if (!OBJECT_ID.test(pull.head ?? '') || changedFiles(folder)?.length !== 0) return null;
   const tree = treeOf(folder, 'HEAD');
   return tree !== null && treeOf(folder, pull.head) === tree ? tree : null;
 }
