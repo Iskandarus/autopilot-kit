@@ -42,3 +42,12 @@ test('TC-touched-part-measure-04 a map adds to the imports and a stale entry is 
   assert.deepEqual(withMap([{ paths: ['docs/'], tests: [] }]), part('test/cart.test.mjs'));
   assert.deepEqual(withMap([{ paths: ['docs/'], tests: ['test/gone.test.mjs'] }]), { runs: 'full', why: 'unknown', path: 'docs/guide.md', of: 3 });
 });
+
+test('TC-touched-part-measure-04 two entries over one path add their tests whatever their order', () => {
+  const files = { 'docs/guide.md': 'new\n' };
+  const withMap = (map) => changed(files, { ...RULE, map });
+  const named = { paths: ['docs/'], tests: ['test/user.test.mjs'] };
+  const empty = { paths: ['docs/'], tests: [] };
+  assert.deepEqual(withMap([empty, named]), part('test/user.test.mjs'));
+  assert.deepEqual(withMap([named, empty]), part('test/user.test.mjs'));
+});
