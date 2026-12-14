@@ -4,7 +4,7 @@ import { mainFolder } from '../../support/sandbox.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
-import { fakeService } from '../../support/fake-service.mjs';
+import { withService } from '../../support/fake-service.mjs';
 
 export const filesOf = (number) => `## Files / modules\n\n- \`app/lib/f${number}.dart\`\n\n## Test cases\n\nNone\n`;
 
@@ -46,19 +46,21 @@ export const closeService = async () => {
 /** Runs next on the roadmap, with the cards of `archived` archived; answers its result, the journal, the fake GitHub, the gh calls and the GraphQL requests. */
 export async function runNext({ rows, archived = [], ...github }) {
   const journal = [];
-  service = await fakeService({ journal, rows });
-  const model = fakeGitHub({ journal, ...github });
-  for (const issue of archived) model.archived.add(issue);
-  const fake = replaceRunner(null);
-  const requests = [];
-  replaceRunner((command, args, options = {}) => {
-    if (command === 'gh' && args[0] === 'api' && args[1] === 'graphql' && args.includes('--input')) requests.push(JSON.parse(options.input).query);
-    return fake(command, args, options);
+  return withService({ journal, rows }, async (started) => {
+    service = started;
+    const model = fakeGitHub({ journal, ...github });
+    for (const issue of archived) model.archived.add(issue);
+    const fake = replaceRunner(null);
+    const requests = [];
+    replaceRunner((command, args, options = {}) => {
+      if (command === 'gh' && args[0] === 'api' && args[1] === 'graphql' && args.includes('--input')) requests.push(JSON.parse(options.input).query);
+      return fake(command, args, options);
+    });
+    const context = { ...mainFolder(), service: started.client() };
+    const result = await steps.next(context);
+    const calls = model.commands.filter((line) => line.startsWith('gh '));
+    return { result, journal, model, calls, requests, rowsSent: journal.filter((line) => line.startsWith('row ')) };
   });
-  const context = { ...mainFolder(), service: service.client() };
-  const result = await steps.next(context);
-  const calls = model.commands.filter((line) => line.startsWith('gh '));
-  return { result, journal, model, calls, requests, rowsSent: journal.filter((line) => line.startsWith('row ')) };
 }
 
 /** The issue numbers a batched request asks for, in its order. */
