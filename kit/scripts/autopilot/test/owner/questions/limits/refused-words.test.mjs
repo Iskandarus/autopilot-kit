@@ -1,7 +1,7 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { OPTIONS, QUESTION, TASK, questionRun } from '../support.mjs';
+import { MADE, OPTIONS, QUESTION, TASK, TITLE, questionRun } from '../support.mjs';
 
 const ANSWERED = 'POST /api/questions answered';
 const refusedFor = (cause) => `The question is on the issue, but the service refused what was sent: ${cause}. The same words are refused again: fix what it names and call ask again; with the same English question the comment is not repeated.`;
@@ -79,6 +79,18 @@ for (const [name, detail, cause] of BODIES) {
     assertNotAsked(await ask(), { ok: false, reason: refusedFor(cause) });
   });
 }
+
+test('ask --new refused by the service asks on the same issue once the option is cut', async () => {
+  const askNew = (option) => run.ask('--new', TITLE, QUESTION, option, 'Keep it open');
+  answerNext(422, [notString(0), longOption(0)]);
+
+  assert.deepEqual(await askNew(first(130)), { ok: false, issue: MADE, reason: refusedFor(`${ANSWERED} 422: options.0.Option.text: String should have at most 120 characters`) });
+  assert.deepEqual(run.counts(), [1, 1, 0]);
+
+  assert.deepEqual(await askNew(first(110)), { ok: true, issue: MADE });
+  assert.deepEqual(run.counts(), [1, 1, 1]);
+  assert.equal(run.service.state.questions[0].issue, MADE);
+});
 
 const REFUSED = [
   [401, 'A bearer token is required.', 'A bearer token is required'],
