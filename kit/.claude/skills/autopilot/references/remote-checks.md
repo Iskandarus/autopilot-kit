@@ -158,10 +158,10 @@ The modes and the mark `local` stand in `checks` (see the three modes above). Th
 
 ### The short form
 
-A public repository takes the short form; the complete section is for a private one, because a name that was committed once stays in the history. The project keeps only what it decides:
+A public repository takes the short form; the complete section is for a private one, because a name that was committed once stays in the history. The project keeps only what it decides, and the size of a run may stay in the file of the machine:
 
 ```json
-"remote": { "account": "main", "image": "autopilot/example:1", "cpu": 4096, "memory": 8192 }
+"remote": { "account": "main", "image": "autopilot/example:1" }
 ```
 
 The names of the account stand in `cloud-accounts.json`, one file of the machine beside `resources-in-use.json` (in `~/.claude/`, or in the folder `AUTOPILOT_RESOURCES_DIR` names), and every project of the machine names its entry in `remote.account`. The file is JSON saved as UTF-8, with or without a byte order mark:
@@ -176,19 +176,23 @@ The names of the account stand in `cloud-accounts.json`, one file of the machine
     "subnets": ["subnet-0a1b2c3d4e5f60718"],
     "securityGroup": "sg-0123456789abcdef0",
     "executionRole": "arn:aws:iam::123456789012:role/autopilot-check-execution",
-    "vcpuAtOnce": 24
+    "vcpuAtOnce": 24,
+    "cpu": 4096,
+    "memory": 8192
   }
 }
 ```
 
+The two layers are read field by field: the file of the machine first, and the project's `autopilot.config.json` over it. A `cpu` or `memory` the project writes is the one used, and one it leaves out is the entry's. With the entry above, the section shown runs with 4096 and 8192, a project that adds `"memory": 16384` with 4096 and 16384, and one that adds `"cpu": 8192` and `"memory": 16384` with 8192 and 16384. The project's value always wins, and a value it overrides is not checked in the entry. Where a check runs (`runOn`) is never read from the file.
+
 Make the file yourself, or tell the Lead in the chat to make it; no step and no install writes it. Call the entry a plain word such as `main`, never the number of the account: the name is in git. To check the file, run one short check by its name: a fault of the file is answered at once, with the field and no value.
 
-- The fields of an entry have the forms of the complete section, and every one but `vcpuAtOnce` is needed. The configuration check refuses each of them beside `remote.account`; `vcpuAtOnce` is a limit of the account, so it stands in the entry only.
+- The fields of an entry have the forms of the complete section, and every one but `vcpuAtOnce`, `cpu` and `memory` is needed; a size is needed in the entry only when the project does not write it. Beside `remote.account` a project may write `cpu` and `memory` of them, and the configuration check refuses every other one; `vcpuAtOnce` is a limit of the account, so it stands in the entry only. A project that needs other values names another entry or writes the complete section.
 - `image` is a repository and a tag or a digest with no registry, and one with a registry is refused. The repository and `account` are in git, so a run of exactly 12 digits, the form of an account number, is refused in both; a tag may hold one, as a date and a time do. The kit builds the registry from the account of `executionRole` and the region. A repository in another account or region takes the complete section.
 - Only a run of a check in the cloud reads the file, each run anew, before it takes a place and before any call of AWS. The configuration check and every other step work without it.
-- A file that is missing or broken, or an entry at fault, makes the check `refused`, which is no verdict: `hybrid` runs it on this machine and `cloud` ends the gate, each with a reason that begins with `cloud-accounts.json:`.
+- A file that is missing or broken, or an entry at fault, makes the check `refused`, which is no verdict: `hybrid` runs it on this machine and `cloud` ends the gate, each with a reason that begins with `cloud-accounts.json:`, or with `autopilot.config.json:` in the one case of a `memory` of the project that does not fit the `cpu` of the entry. The configuration check sees only what the project wrote, so a pair made of both layers that does not fit shows only at a run: `hybrid` then runs the check here and says why.
 - A change or a loss of the file keeps the green records and commits: it says where a check runs, not what it checks.
-- A kit that does not know the short form refuses the whole configuration and runs no step, so install the kit that knows it first and change the section in a later pull request, and put the complete section back before a return to the older kit.
+- A kit that does not know the short form refuses the whole configuration and runs no step, so install the kit that knows it first and change the section in a later pull request, and put the complete section back before a return to the older kit. The sizes in the entry are the same trap: an older kit refuses an entry with a field it does not know and a configuration without the sizes, so until every project of the machine that names an entry has the new kit, keep the sizes in a second entry that only the updated projects name, and let a project drop its own sizes only after its update.
 
 ### The names of the account
 

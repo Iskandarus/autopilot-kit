@@ -26,7 +26,7 @@ const FAULTS = [
   { name: 'a securityGroup of another form', file: withMain({ securityGroup: 'default' }), reason: 'main.securityGroup is missing or not of its form.', value: 'default' },
   { name: 'no subnet', file: withMain({ subnets: [] }), reason: 'main.subnets must be a list that is not empty.' },
   { name: 'a vcpuAtOnce below one run', file: withMain({ vcpuAtOnce: 2 }), reason: 'main.vcpuAtOnce must be a number of at least 4, the vCPU of one run.' },
-  { name: 'a name of the account as a key', file: withMain({ 'subnet-0a1b2c3d4e5f60718': true }), reason: 'main holds a field that is not one of profile, region, cluster, bucket, subnets, securityGroup, executionRole, vcpuAtOnce.' },
+  { name: 'a name of the account as a key', file: withMain({ 'subnet-0a1b2c3d4e5f60718': true }), reason: 'main holds a field that is not one of profile, region, cluster, bucket, subnets, securityGroup, executionRole, vcpuAtOnce, cpu, memory.' },
 ];
 
 let previous = null;
