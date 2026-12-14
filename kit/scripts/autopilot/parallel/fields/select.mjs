@@ -1,38 +1,21 @@
 // A single select field of the board, found by name at run time, set on a card, cleared and read.
 
-import { gh } from '../../shell.mjs';
-import { projectNumber, where } from '../project.mjs';
+import { fieldNamed, readValue } from '../../gh-rest/cards.mjs';
+import { findField, cardIdByUrl } from '../card/graphql.mjs';
+import { openCard } from '../card/open.mjs';
+import { issueView } from '../issues.mjs';
+import { reasonOf, writeOption } from '../card/write.mjs';
 import { graphql } from './graphql.mjs';
-import { forget } from './held-values.mjs';
 
-export function findField(root, name) {
-  const fields = JSON.parse(gh(['project', 'field-list', ...where()], root)).fields;
-  return fields.find((field) => field.name === name) ?? null;
-}
+export { findField };
 
-function itemOf(root, issueUrl) {
-  return JSON.parse(gh(['project', 'item-add', ...where(), '--url', issueUrl], root)).id;
-}
-
-/** Sets the option called `optionName` on the card, or clears the field when it is null. */
-export function setSelect(root, issueUrl, fieldName, optionName) {
-  const field = findField(root, fieldName);
-  if (!field) throw new Error(`Project ${projectNumber()} has no ${fieldName} field.`);
-  const option = optionName === null ? null : (field.options ?? []).find((candidate) => candidate.name === optionName);
-  if (optionName !== null && !option) throw new Error(`The ${fieldName} field has no option "${optionName}".`);
-  const project = JSON.parse(gh(['project', 'view', ...where()], root));
-  const itemId = itemOf(root, issueUrl);
-  const target = ['project', 'item-edit', '--id', itemId, '--project-id', project.id, '--field-id', field.id];
-  gh(option ? [...target, '--single-select-option-id', option.id] : [...target, '--clear'], root);
-  if (!option) forget(root, fieldName, itemId);
-}
-
-export function trySetSelect(root, issueUrl, fieldName, optionName, shownName) {
+/** Sets the option called `optionName` on the opened card, or clears the field when it is null; opens the issue's card when `opened` is not given; answers `{ok}` or `{ok: false, reason}` and warns with the reason. */
+export function trySetSelect(root, number, fieldName, optionName, shownName, opened = openCard(root, number)) {
   try {
-    setSelect(root, issueUrl, fieldName, optionName);
+    writeOption(root, opened, fieldName, optionName);
     return { ok: true };
   } catch (error) {
-    const reason = error.message.split('\n')[0];
+    const reason = reasonOf(error);
     console.warn(`Project ${fieldName} "${shownName}" not set: ${reason}`);
     return { ok: false, reason };
   }
@@ -44,6 +27,12 @@ export function readItemSelect(root, itemId, fieldName) {
   return graphql(root, query, { id: itemId }).data.node.value?.name ?? null;
 }
 
-export function readSelect(root, issueUrl, fieldName) {
-  return readItemSelect(root, itemOf(root, issueUrl), fieldName);
+/** The name of the option the issue's card holds in the field, or null when it is empty; the card is opened when `opened` is not given. */
+export function readSelect(root, number, fieldName, opened = openCard(root, number)) {
+  if (opened.error) throw opened.error;
+  if (opened.card && !opened.card.rest) return readItemSelect(root, opened.card.itemId, fieldName);
+  if (!opened.card) return readItemSelect(root, cardIdByUrl(root, opened.url ?? issueView(root, number).url), fieldName);
+  const { project, id } = opened.card.rest;
+  const field = fieldNamed(project, fieldName);
+  return field ? readValue(root, project, id, field) : null;
 }

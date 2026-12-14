@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { replaceRunner } from '../../shell.mjs';
+import { isCardWrite } from '../support/board/card-writes.mjs';
 
 export function openJournal(github) {
   const runs = join(github.commonDir, 'autopilot');
@@ -16,7 +17,7 @@ export function openJournal(github) {
 export function lockAtMove(lock) {
   let held = false;
   const inner = replaceRunner((command, args, options) => {
-    if (!held && command === 'gh' && args[1] === 'item-edit') {
+    if (!held && command === 'gh' && isCardWrite(`gh ${args.join(' ')}`)) {
       held = true;
       lock.hold();
     }

@@ -51,14 +51,15 @@ test('the same title and question with other options is a repeat', async () => {
 test('a refused read of the card of an issue the state file does not know is to be tried again and asks nothing twice', async () => {
   await run.ask(...ASK_NEW);
   forget();
-  run.github.limitOut = true;
+  const search = `gh api --method GET users/example-owner/projectsV2/1/items -F q=${MADE} -F per_page=100`;
+  run.github.restFailures[search] = Array(20).fill('refused by the test');
 
   const refused = await run.ask(...ASK_NEW);
 
   assert.deepEqual([refused.ok, refused.retry, refused.issue], [false, true, MADE]);
   assert.deepEqual(run.counts(), [1, 1, 1]);
 
-  run.github.limitOut = false;
+  delete run.github.restFailures[search];
   assert.deepEqual(await run.ask(...ASK_NEW), { ok: true, issue: MADE, already: true });
   assert.deepEqual(run.counts(), [1, 1, 1]);
 });

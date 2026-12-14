@@ -5,7 +5,8 @@ import { deviceNeed, mixedLevels, readCases } from '../cases.mjs';
 import { TEST_ON_FIELD, assignTestOn } from '../fields/test-on.mjs';
 import { readItemSelect } from '../fields/select.mjs';
 import { issueBody } from '../issues.mjs';
-import { STATUS, readCard, statusByIssue } from '../project.mjs';
+import { graphqlCard } from '../card/graphql.mjs';
+import { STATUS, statusByIssue } from '../project.mjs';
 import { assignAgent, moveTask } from '../tasks.mjs';
 import { logEvent } from '../../run/events.mjs';
 import { run } from '../../shell.mjs';
@@ -32,7 +33,7 @@ export function testCardsOfRows(read, rows) {
 }
 
 export function cardOf(root, issue) {
-  const card = readCard(root, issue);
+  const card = graphqlCard(root, issue);
   return card ? withFields(root, Number(issue), card) : null;
 }
 
@@ -40,8 +41,8 @@ export function cardOf(root, issue) {
 export async function setCard(context, issue, { step, agent, testOn }) {
   const moved = step ? await moveTask(context, String(issue), step) : null;
   const answer = moved ? { board: moved.board, row: moved.row, ...(moved.agent ? { agent: moved.agent } : {}) } : {};
-  if (agent) answer.agent = assignAgent(context, String(issue), agent);
-  if (testOn) answer.testOn = assignTestOn(context, String(issue), testOn);
+  if (agent) answer.agent = assignAgent(context, String(issue), agent, moved?.opened);
+  if (testOn) answer.testOn = assignTestOn(context, String(issue), testOn, moved?.opened);
   return answer;
 }
 
@@ -86,5 +87,5 @@ export async function queueForTest(context, issue, flagged) {
   }
   const moved = await moveTask(context, String(issue), 'readytest');
   const answer = { ok: moved.board, row: moved.row, ...(moved.agent ? { agent: moved.agent } : {}) };
-  return left ? { ...answer, testOn: assignTestOn(context, String(issue), testOnOf(left)) } : answer;
+  return left ? { ...answer, testOn: assignTestOn(context, String(issue), testOnOf(left), moved.opened) } : answer;
 }

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { DECIDE } from '../../../service/events.mjs';
 import { steps } from '../../../skill.mjs';
+import { REST_CARD_WRITE } from '../../support/board/card-writes.mjs';
 import { LOCK_HELD, heldLock } from '../state/held-lock.mjs';
 import { failure, replaceFs } from '../state/support.mjs';
 import { ACK_FAILED, ISSUE, NOTE, listedIn, ownerWorld } from './support.mjs';
@@ -123,7 +124,7 @@ test('a note carried out before is acknowledged though answers before it used up
   const note = addNote();
   const { service } = world.context;
   const refuseAck = () => Promise.reject(new Error('Not acknowledged in the test.'));
-  world.github.failing.add('gh project item-edit');
+  world.github.failing.add(REST_CARD_WRITE);
   await steps.next({ ...world.context, service: { ...service, ack: refuseAck } });
   world.github.failing.clear();
   lock.hold();

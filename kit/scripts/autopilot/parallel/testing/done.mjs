@@ -89,10 +89,10 @@ export async function reopenStep(context, [number, ...bugs]) {
   addLabel(root, number, REOPENED_LABEL);
   const moved = await moveTask(context, number, 'todo');
   logEvent(root, 'reopen', { issue: Number(number) });
-  const agent = assignAgent(context, number, NO_AGENT);
+  const agent = assignAgent(context, number, NO_AGENT, moved.opened);
   const answer = { ok: true, project: moved.board, row: moved.row, ...(agent.ok ? {} : { agent }) };
   if (!tested) return answer;
-  if (needs.length > 0) assignTestOn(context, number, testOnOf(needs));
+  if (needs.length > 0) assignTestOn(context, number, testOnOf(needs), moved.opened);
   const round = roundStep(context, [String(number), 'qa']);
   return { ...answer, round: round.ok ? { rounds: round.rounds, left: round.left } : { capped: true, reason: round.reason } };
 }

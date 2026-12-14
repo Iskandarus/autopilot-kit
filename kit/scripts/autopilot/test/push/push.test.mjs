@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { STATUS } from '../../parallel/project.mjs';
 import { steps } from '../../skill.mjs';
+import { isCardWrite } from '../support/board/card-writes.mjs';
 import { fakeGitHub, pullUrl } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { BRANCH, FILE, ISSUE, advanceMain, gitIn, originHead, taskRepos } from './support.mjs';
@@ -86,7 +87,7 @@ test('TC-push-step-04 push aborts a rebase that conflicts, names the files and l
   assert.equal(gitIn(repos.worktree, 'rev-parse', 'HEAD'), local);
   assert.equal(originHead(repos, BRANCH), remote);
   assert.deepEqual(pushes(), []);
-  assert.equal(github.commands.some((line) => line.startsWith('gh project item-edit')), false);
+  assert.equal(github.commands.some(isCardWrite), false);
 });
 
 test('TC-push-step-06 push after the author rebased the pushed branch in a conflict round pushes it with a lease', async () => {
