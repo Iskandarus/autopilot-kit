@@ -1,26 +1,17 @@
 // What the owner did in the bot, read from the service as events: each is carried out, noted in the state file and only then acknowledged, so a failed acknowledgement repeats its report and not its work.
 
-import { cleanTree } from '../gates.mjs';
 import { DECIDE, takePress } from '../owner/questions/answer.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
+import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
-import { closeWorktree } from '../parallel/worktrees.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
-import { run } from '../shell.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
 import { readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
 
 export { DECIDE };
-
-/** Fast-forwards the main folder to `origin/main`; false, with the folder as it is, when it is off main, not clean or refused by git. */
-export function pullMain(root) {
-  const branch = run('git', ['branch', '--show-current'], { cwd: root });
-  if (!branch.ok || branch.stdout.trim() !== 'main' || !cleanTree(root)) return false;
-  return run('git', ['pull', '--ff-only'], { cwd: root }).ok;
-}
 
 async function keepOpen(context, event, issue) {
   const step = handedOverFrom(context.stateDir, issue, context.stateLock) === 'blocked' ? 'blocked' : 'todo';
@@ -33,8 +24,7 @@ async function settle(context, event, issue, pull) {
   if (!pull.issues.includes(issue) && issueState(context.root, issue).open) return keepOpen(context, event, issue);
   const { agent } = await finishTask(context, issue);
   setHandedOverFrom(context.stateDir, issue, null, context.stateLock);
-  const ledger = markTask(issue, { lock: context.ledgerLock });
-  return agent.ok ? { ledger } : { agent, ledger };
+  return closedKeys(agent, markTask(issue, { lock: context.ledgerLock }));
 }
 
 async function merge(context, event, report) {
@@ -46,11 +36,10 @@ async function merge(context, event, report) {
   }
   const pull = closingPullRequest(context.root, event.pr);
   const issue = event.issue ?? pull.issues[0] ?? null;
-  const pulled = pullMain(context.root);
-  const stuck = pull.branch ? closeWorktree(context.root, pull.branch) : null;
+  const folders = tidyFolders(context.root, pull.branch);
   const settled = issue ? await settle(context, event, issue, pull) : {};
-  if (issue) logEvent(context.root, 'merged', { issue, pr: event.pr });
-  report.merged.push({ pr: event.pr, issue, sha: sha ?? null, pulled, ...(stuck ? { worktreeNotRemoved: stuck } : {}), ...settled, ...(ok ? {} : { mergedBefore: true }) });
+  if (issue) logMerged(context.root, issue, event.pr);
+  report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
 
 async function sendBack(context, event) {
