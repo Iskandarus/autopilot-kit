@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { commitAll, kit, kitSource, porcelain, run, sampleProject } from '../support.mjs';
+import { writeFiles } from '../../config/support.mjs';
+import { LOCK_FILE, commitAll, kit, kitSource, lockOf, porcelain, run, sampleProject, sha256 } from '../support.mjs';
 
 void TEMP;
 
@@ -107,4 +108,16 @@ test('a run at the same tag names the modes it could not read from a folder belo
   assert.equal(again.code, 0);
   assert.equal(again.stdout, 'already at v1\n');
   assert.match(again.stderr, /^the modes of the git hooks could not be read: fatal: [^\n]+\n$/);
+});
+
+test('a run at the same tag names every hook in one line and quotes a path the shell would split', () => {
+  const root = installedWithPlainHook(false);
+  const text = '#!/bin/sh\nexit 0\n';
+  const lock = lockOf(root);
+  lock.files['.githooks/pre push'] = sha256(text);
+  writeFiles(root, { '.githooks/pre push': text, [LOCK_FILE]: `${JSON.stringify(lock, null, 2)}\n` });
+
+  const again = kit(root, 'update', '--ref', 'v1');
+
+  assert.equal(again.stderr, `not executable in git, so a clone on Linux or macOS skips them: ${HOOK}, .githooks/pre push; before the next commit run in the project's root: ${ADD} '.githooks/pre push'\n`);
 });
