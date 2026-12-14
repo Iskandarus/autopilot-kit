@@ -85,7 +85,9 @@ test('TC-autopilot-project-config-02 every service request carries Bearer k-sb a
   const board = github.commands.filter((line) => line.startsWith('gh project ') && line.includes('--owner'));
   assert.ok(board.length > 0);
   for (const line of board) assert.match(line, / 3 --owner example-owner --format json/);
-  for (const line of github.commands.filter((command) => command.includes('/projectsV2/'))) assert.match(line, / users\/example-owner\/projectsV2\/3\//);
+  const rest = github.commands.filter((command) => command.includes('/projectsV2/'));
+  assert.ok(rest.length > 0);
+  for (const line of rest) assert.match(line, / users\/example-owner\/projectsV2\/3\//);
   for (const line of github.commands.filter((command) => command.includes('query=@-'))) assert.match(line, /owner=example-owner -F name=example-sandbox/);
 });
 

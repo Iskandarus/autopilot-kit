@@ -101,26 +101,29 @@ for (const [kind, projectsOn] of [['users', 'users'], ['orgs', 'orgs']]) {
   });
 }
 
-test('TC-card-catches-up-11 three refusals of the PATCH make push answer retry, and the next push moves the card and opens no second pull request', async () => {
-  const pauses = recordPauses();
-  const service = await fakeService({ rows: [{ issue: PUSHED, title: 'Push demo', status: 'progress' }] });
-  closers.push(() => service.close());
-  const tooQuick = 'gh: was submitted too quickly (HTTP 403)';
-  const github = fakeGitHub({ realGit: true, board: { [PUSHED]: STATUS.progress }, restFailures: { [patchLine(PUSHED)]: [tooQuick, tooQuick, tooQuick] } });
-  const repos = taskRepos();
-  const context = { ...mainFolder(), root: repos.root, service: service.client() };
-  const args = [String(PUSHED), '--title', 'Push demo', '--body-file', repos.bodyFile];
-  const creations = () => github.commands.filter((line) => line.startsWith('gh api --method POST repos/{owner}/{repo}/pulls'));
+for (const [kind, projectsOn] of [['users', 'users'], ['orgs', 'orgs']]) {
+  test(`TC-card-catches-up-11 three refusals of the PATCH under ${kind} make push answer retry, and the next push moves the card and opens no second pull request`, async () => {
+    const pauses = recordPauses();
+    const service = await fakeService({ rows: [{ issue: PUSHED, title: 'Push demo', status: 'progress' }] });
+    closers.push(() => service.close());
+    const tooQuick = 'gh: was submitted too quickly (HTTP 403)';
+    const github = fakeGitHub({ realGit: true, board: { [PUSHED]: STATUS.progress }, restFailures: { [patchLine(PUSHED, `${kind}/example-owner/projectsV2/1`)]: [tooQuick, tooQuick, tooQuick] } });
+    github.projectsOn = projectsOn;
+    const repos = taskRepos();
+    const context = { ...mainFolder(), root: repos.root, service: service.client() };
+    const args = [String(PUSHED), '--title', 'Push demo', '--body-file', repos.bodyFile];
+    const creations = () => github.commands.filter((line) => line.startsWith('gh api --method POST repos/{owner}/{repo}/pulls'));
 
-  const refused = await steps.push(context, args);
+    const refused = await steps.push(context, args);
 
-  assert.deepEqual([refused.ok, refused.retry], [false, true]);
-  assert.deepEqual(pauses, [60000, 120000]);
-  assert.equal(github.board.get(PUSHED), STATUS.progress);
+    assert.deepEqual([refused.ok, refused.retry], [false, true]);
+    assert.deepEqual(pauses, [60000, 120000]);
+    assert.equal(github.board.get(PUSHED), STATUS.progress);
 
-  const again = await steps.push(context, args);
+    const again = await steps.push(context, args);
 
-  assert.equal(again.ok, true);
-  assert.equal(github.board.get(PUSHED), STATUS.review);
-  assert.equal(creations().length, 1);
-});
+    assert.equal(again.ok, true);
+    assert.equal(github.board.get(PUSHED), STATUS.review);
+    assert.equal(creations().length, 1);
+  });
+}
