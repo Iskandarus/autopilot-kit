@@ -1,7 +1,7 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { DECIDE } from '../../../../service/events.mjs';
+import { DECIDE } from '../../../../owner/questions/answer.mjs';
 import { steps } from '../../../../skill.mjs';
 import { LOCK_HELD, heldLock } from '../../../service/state/held-lock.mjs';
 import { ASK_NEW, MADE, OPTIONS, QUESTION, TASK } from '../support.mjs';

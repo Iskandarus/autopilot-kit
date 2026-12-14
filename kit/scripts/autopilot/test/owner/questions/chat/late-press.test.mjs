@@ -1,7 +1,7 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { DECIDE } from '../../../../service/events.mjs';
+import { DECIDE } from '../../../../owner/questions/answer.mjs';
 import { markPosted, wasPosted } from '../../../../service/state.mjs';
 import { TASK } from '../support.mjs';
 import { NAMES, NAME_QUESTION, chatRun } from './support.mjs';
