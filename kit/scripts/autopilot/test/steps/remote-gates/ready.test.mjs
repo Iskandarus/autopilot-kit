@@ -2,6 +2,7 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { stoppedTask, taskState } from '../../checks/remote/support.mjs';
+import { during } from '../gate-baseline/support.mjs';
 import { C1, C2, HOLDER, ISSUE, PR } from '../ready/support.mjs';
 import { FORM, NODE_TEST, PYTEST, archivedCommit, readyWorld } from './support.mjs';
 
@@ -38,7 +39,8 @@ test('TC-remote-gates-02 ready runs the form check, then pytest remotely on the 
 });
 
 test('TC-remote-gates-02 ready runs the heavy checks locally, one place each, when the worktree tree is not the pull request head', async () => {
-  const { fake } = await begin({ world: { head: C2, prHead: C1 } });
+  const { fake } = await begin();
+  during('ruff check .', () => { world.github.head = C2; });
 
   const result = await world.ready();
 

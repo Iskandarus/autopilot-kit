@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
 import { taskState } from '../../checks/remote/support.mjs';
-import { BOTH, CHECKS, COVERED_BY, M, T1, T2, arrange, rawConfig } from './support.mjs';
+import { BOTH, CHECKS, COVERED_BY, M, T1, T2, arrange, during, rawConfig } from './support.mjs';
 
 const NEEDED = { baselineNeeded: true, sha: M };
 
@@ -27,7 +27,7 @@ const unproved = [
   { name: 'whose flutter test times out', spoil: ({ github }) => github.timingOut.add('flutter test'), reason: /flutter test \(timed out\)/ },
   { name: 'whose heavy part a signal stops', options: { remote: true, script: { 'ecs describe-tasks': interrupted } }, spoil: () => {}, reason: /stopped by a signal while flutter test ran remotely/ },
   { name: 'on a dirty worktree', spoil: ({ github }) => { github.dirty = ' M app/lib/a.dart'; } },
-  { name: 'on a tree that is not that of the pull request head', spoil: ({ github }) => { github.head = 'c2'.repeat(20); github.trees[github.head] = T2; } },
+  { name: 'on a tree that is not that of the pull request head', spoil: ({ github }) => during('flutter test', () => { github.head = 'c2'.repeat(20); github.trees[github.head] = T2; }) },
 ];
 
 for (const { name, options, spoil, reason } of unproved) {
