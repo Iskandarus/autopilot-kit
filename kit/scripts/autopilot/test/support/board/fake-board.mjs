@@ -1,6 +1,7 @@
 // The board of the fake GitHub: its fields and cards behind gh project and gh api graphql. A rewrite of a field's options gives them new ids and drops the value of every card, as the real API does; the modes on the model are what else the API might do.
 
 import { config } from '../../../config/active.mjs';
+import { httpError } from '../rest/answers.mjs';
 import { fakeLinks } from './fake-links.mjs';
 
 const ok = (stdout = '') => ({ ok: true, status: 0, timedOut: false, stdout, stderr: '' });
@@ -41,7 +42,8 @@ export function fakeBoard(model, journal) {
     return found[3];
   }
 
-  function limitTrips(kind) {
+  function limitTrips(kind, viaRest) {
+    if (viaRest) return Boolean(model.writesRefused);
     if (model.limitOut || model.writesRefused) return true;
     if (model.refuseRestoresFrom === null || model.generation[kind] === 0) return false;
     model.restoresSeen += 1;
@@ -50,8 +52,8 @@ export function fakeBoard(model, journal) {
   }
 
   /** Writes one value and answers false when the API refuses it. */
-  function writeValue(kind, number, name) {
-    if (limitTrips(kind)) return false;
+  function writeValue(kind, number, name, viaRest = false) {
+    if (limitTrips(kind, viaRest)) return false;
     if (model.writesLost) return true;
     model.lagging[kind]?.values.delete(number);
     if (kind === 'status') model.board.set(number, name);
@@ -234,5 +236,34 @@ export function fakeBoard(model, journal) {
     return json({ data: { repository: { issue: { projectItems: { nodes: [...foreign, ...own] } } } } });
   }
 
-  return { project, graphql, card };
+  const REST_IDS = { status: 101, testOn: 103 };
+  const restId = (kind) => (kind === 'agent' ? 200 + model.agentFieldReads : REST_IDS[kind]);
+  const restKind = (id) => ({ 101: 'status', 103: 'testOn' })[id] ?? (id >= 200 ? 'agent' : null);
+
+  function restFields() {
+    model.agentFieldReads += 1;
+    const present = ['status', ...(model.agentField ? ['agent'] : []), ...(model.testOnField ? ['testOn'] : [])];
+    return present.map((kind) => {
+      const view = fieldView(kind, kind === 'agent' ? `AGENT-${model.agentFieldReads}` : kind === 'status' ? STATUS_ID : TEST_ON_ID);
+      return { id: restId(kind), name: view.name, data_type: 'single_select', options: view.options.map(({ id, name }) => ({ id, name: { raw: name, html: name } })) };
+    });
+  }
+
+  /** Writes one field of a card as a PATCH of a project item does; answers null, or the refusal as a REST call gives it. */
+  function restWrite(number, { id, value }) {
+    const kind = restKind(id);
+    if (!kind || id !== restId(kind)) return httpError(422, 'Validation Failed');
+    if (value === null) {
+      clearValue(kind, number);
+      journal.push(`${kind === 'agent' ? 'agent' : 'test on'} ${number} cleared`);
+      return null;
+    }
+    const name = typeof value === 'string' ? nameOfOption(kind, value) : null;
+    if (!name) return httpError(422, 'Validation Failed');
+    return writeValue(kind, number, name, true) ? null : httpError(403, LIMIT_OUT);
+  }
+
+  const access = { cards, valuesOf, optionId, restKind, restFields, restWrite, NAMES };
+
+  return { project, graphql, card, access };
 }

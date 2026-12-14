@@ -1,6 +1,7 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
 // With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system, under the cut of its caller or, when realLsRemote is a number, under that many ms.
-// The REST calls are answered by ./rest/dispatch.mjs, with restFailures as it says, and kept with their stdin in restCalls.
+// The REST calls are answered by ./rest/dispatch.mjs, with restFailures as it says, and kept with their stdin in restCalls; the REST of Projects is in ./rest/routes/projects.mjs, which says what projectsOn, searchOmits and extraItems do.
+// With limitOut every GraphQL and gh project call is refused and REST answers; writesRefused refuses the writes of both, a PATCH of a project item with 403.
 // The GraphQL read of the issues a pull request closes answers from its closes; a gh issue or gh pr command is refused, as no step sends one.
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
@@ -67,6 +68,9 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     limitOut: false,
     itemLists: 0,
     cardReads: 0,
+    projectsOn: 'users',
+    searchOmits: new Set(),
+    extraItems: [],
     archived: new Set(),
     foreignCards,
     rateLimitAnswer: rateLimit,
@@ -185,7 +189,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
 
   const fields = fakeBoard(model, journal);
   const rowsRead = fakeRows(model, issue);
-  const rest = fakeRest({ model, journal, issue });
+  const rest = fakeRest({ model, journal, issue, board: fields });
 
   function closingRead(input) {
     const pull = model.pulls[JSON.parse(input).variables.number];
