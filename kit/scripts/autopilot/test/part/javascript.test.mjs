@@ -51,3 +51,10 @@ test('TC-touched-part-measure-04 two entries over one path add their tests whate
   assert.deepEqual(withMap([empty, named]), part('test/user.test.mjs'));
   assert.deepEqual(withMap([named, empty]), part('test/user.test.mjs'));
 });
+
+test('TC-touched-part-measure-04 tests alongside a folder join a part but leave a path nothing names unknown', () => {
+  const alongside = [{ paths: ['src/', 'docs/'], tests: ['test/user.test.mjs'] }];
+  const money = { 'src/money.mjs': 'export const money = 2;\n' };
+  assert.deepEqual(changed(money, { ...RULE, alongside }), part('test/cart.test.mjs', 'test/user.test.mjs'));
+  assert.deepEqual(changed({ 'docs/guide.md': 'new\n' }, { ...RULE, alongside }), { runs: 'full', why: 'unknown', path: 'docs/guide.md', of: 3 });
+});

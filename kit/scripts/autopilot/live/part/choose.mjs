@@ -1,4 +1,4 @@
-// The choice for one merge: nothing, the whole set, or the part of it the changed paths reach.
+// The choice for one merge: nothing, the whole set, or the part of it the changed paths reach, with the tests that read whole folders.
 
 import { matchesPattern } from '../../config/patterns.mjs';
 import { reaching } from './graph.mjs';
@@ -32,6 +32,9 @@ export function choose(rule, graph, changed) {
     const known = reached.length > 0 || named !== null || matchesAny(rule.tests, path);
     if (!known) return full('unknown', path, of);
     for (const test of [...reached, ...(named ?? [])]) part.add(test);
+  }
+  for (const path of counted) {
+    for (const entry of rule.alongside.filter((candidate) => matchesAny(candidate.paths, path))) for (const test of tests) if (matchesAny(entry.tests, test)) part.add(test);
   }
   if (of > 0 && part.size === of) return full('everything', undefined, of);
   return { runs: 'part', tests: [...part].sort(), of };

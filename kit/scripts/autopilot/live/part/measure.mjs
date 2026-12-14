@@ -26,7 +26,7 @@ function readArguments(argv) {
   return { rule: given.rule, repo: resolve(given.repo ?? '.'), ref: given.ref ?? 'origin/main', merges };
 }
 
-/** The rule file as `{paths, tests, shared, map}`, refusing what is not of its form. */
+/** The rule file as `{paths, tests, shared, map, alongside}`, refusing what is not of its form. */
 export function readRule(file) {
   let value;
   try {
@@ -34,7 +34,7 @@ export function readRule(file) {
   } catch {
     throw new Refusal(`the rule file ${file} cannot be read.`);
   }
-  object(value, '', ['paths', 'tests', 'shared', 'map']);
+  object(value, '', ['paths', 'tests', 'shared', 'map', 'alongside']);
   const patterns = (field, options) => list(value[field], field, pattern, options);
   const entry = (item, field) => {
     object(item, field, ['paths', 'tests']);
@@ -45,6 +45,7 @@ export function readRule(file) {
     tests: patterns('tests'),
     shared: value.shared === undefined ? [] : patterns('shared', { empty: true }),
     map: value.map === undefined ? [] : list(value.map, 'map', entry, { empty: true }),
+    alongside: value.alongside === undefined ? [] : list(value.alongside, 'alongside', entry, { empty: true }),
   };
 }
 
