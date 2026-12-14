@@ -2,6 +2,7 @@
 
 import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readEvents } from '../analyze/read/journal.mjs';
+import { keepInOpenItems, takeQuestions } from './handoff/keep-questions.mjs';
 import { STATE_HEADINGS, bodyOf, findSection, nameOf, parseSections, renderSections, setBody } from './sections.mjs';
 
 export const historyPathOf = (journal) => journal.replace(/\.md$/, '.history.md');
@@ -90,8 +91,9 @@ export function rotateJournal(journal, rename = renameSync) {
   const doneItems = open ? dropDoneItems(open) : '';
   const mergedTasks = state ? dropMergedTasks(state, mergedIssues(journal)) : '';
   const history = historyPathOf(journal);
-  const dropped = [doneItems && `### Dropped open items\n\n${doneItems}`, mergedTasks].filter(Boolean);
-  appendSession(history, [bodyOf(previous), ...dropped], { lastOnly: true });
+  const leaving = [bodyOf(previous), doneItems && `### Dropped open items\n\n${doneItems}`, mergedTasks].filter(Boolean).map(takeQuestions);
+  keepInOpenItems(sections, leaving.flatMap(({ taken }) => taken));
+  appendSession(history, leaving.map(({ rest }) => rest), { lastOnly: true });
   setBody(previous, bodyOf(current));
   setBody(current, '');
   writeWhole(journal, renderSections(sections), rename);
@@ -104,13 +106,13 @@ export function splitLegacyJournal(journal, rename = renameSync) {
   if (legacy.length === 0) return false;
   const newest = legacy.at(-1);
   const history = historyPathOf(journal);
-  for (const section of legacy.slice(0, -1)) {
-    appendSession(history, [`Legacy heading: ${nameOf(section)}`, bodyOf(section)], { lastOnly: false });
-  }
+  const older = legacy.slice(0, -1).map((section) => ({ heading: nameOf(section), body: takeQuestions(bodyOf(section)) }));
+  for (const { heading, body } of older) appendSession(history, [`Legacy heading: ${heading}`, body.rest], { lastOnly: false });
   const kept = sections.filter((section) => !legacy.includes(section) || section === newest);
   const current = findSection(kept, ['This session']);
   const converted = { heading: '## This session', lines: [''] };
   setBody(converted, [`Legacy heading: ${nameOf(newest)}`, bodyOf(newest), ...(current ? [bodyOf(current)] : [])].filter((part) => part !== '').join('\n\n'));
+  keepInOpenItems(kept, older.flatMap(({ body }) => body.taken));
   const at = kept.indexOf(newest);
   kept.splice(at, 1, converted);
   if (current) kept.splice(kept.indexOf(current), 1);
