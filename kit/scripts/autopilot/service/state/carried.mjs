@@ -4,7 +4,7 @@ import { readState } from './file.mjs';
 
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const entriesOf = ({ carried }) => Object.entries(isEntry(carried) ? carried : {}).filter(([, entry]) => isEntry(entry) && isEntry(entry.reports));
+const entriesOf = ({ carried }) => Object.entries(isEntry(carried) ? carried : {}).filter(([, entry]) => isEntry(entry) && isEntry(entry.reports) && Object.values(entry.reports).every(Array.isArray));
 
 /** Every entry as a map by key. */
 export const readCarried = (stateDir, clock) => new Map(entriesOf(readState(stateDir, clock)));
