@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { cutNextAt } from '../../service/ack-once/support.mjs';
 import { steps } from '../../../skill.mjs';
-import { BRANCH, ISSUE, ON_GITHUB, OTHER, PR, PRESSED, mergedWorld, refusedCommand, wrapRunner } from './support.mjs';
+import { BRANCH, ISSUE, ON_GITHUB, OTHER, OTHER_ROW, PR, PRESSED, REMOVED_ROW, mergedPull, mergedWorld, refusedCommand, wrapRunner } from './support.mjs';
 
 const { onGitHub, ...FROM_THE_BOT } = ON_GITHUB;
 
@@ -92,15 +92,29 @@ test('TC-merged-on-github-06 a merge tidied up by a next that was cut after it i
   assert.deepEqual((await world.next()).merged, []);
 });
 
-test('two closed issues begun on one branch list its pull request once, and the second loses only its row', async () => {
+test('two closed issues begun on one branch list its pull request once, and the second is in removed', async () => {
   world = await mergedWorld({ otherRow: true });
   await steps.begin(world.context, [String(OTHER), BRANCH]);
   world.github.issues[OTHER].state = 'CLOSED';
 
   const result = await world.next();
 
-  assert.deepEqual([result.merged.map(({ pr }) => pr), result.removed, result.failed], [[PR], [], []]);
+  assert.deepEqual([result.merged.map(({ pr }) => pr), result.removed, result.failed], [[PR], [OTHER_ROW], []]);
   assert.deepEqual([world.rows(), world.pulledMain()], [[], 1]);
+});
+
+test('a task closed after a press that left its issue open is in removed beside the entry of that press', async () => {
+  world = await mergedWorld({ pulls: { [PR]: mergedPull({ closes: [] }) } });
+  world.github.issues[ISSUE].state = 'OPEN';
+  world.service.state.failingAcks = 1;
+  press();
+  await world.next();
+  world.github.issues[ISSUE].state = 'CLOSED';
+
+  const result = await world.next();
+
+  assert.deepEqual(result.merged.map(({ pr, issue, stillOpen }) => [pr, issue, stillOpen]), [[PR, ISSUE, true]]);
+  assert.deepEqual([result.removed, result.failed, world.rows()], [[REMOVED_ROW], [], []]);
 });
 
 test('a merge tidied up by a next that was cut and then told by its event is listed once, as the event says', async () => {

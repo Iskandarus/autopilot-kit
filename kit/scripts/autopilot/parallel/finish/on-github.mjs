@@ -51,7 +51,7 @@ const failureOf = (issue, pull, error) => ({ id: null, kind: 'merge', issue, ...
 
 const isMergedIssue = (merged, issue) => merged.some((entry) => entry.issue === issue && !entry.stillOpen);
 
-/** Puts the entry of a task merged on GitHub into `ended`, and answers whether the row is one of a closed issue with nothing merged, which the caller drops. */
+/** Puts the entry of a task merged on GitHub into `ended`, and answers whether the caller drops the row and names it: nothing is merged, or the pull request is listed already for another issue or for a part of this one. */
 async function endRow(context, issue, { merged, mergesLeft }, ended) {
   const isLeft = (key, value) => mergesLeft.some((event) => event[key] === value);
   if (isLeft('issue', issue)) return false;
@@ -65,15 +65,15 @@ async function endRow(context, issue, { merged, mergesLeft }, ended) {
     pull = task && mergedPull(context.root, task.branch);
     if (!pull) return true;
     if (isLeft('pr', pull.pr)) return false;
-    if ([...merged, ...ended.merged].some(({ pr }) => pr === pull.pr)) await dropRow(context, issue);
-    else ended.merged.push(await endTask(context, issue, task, pull));
+    if ([...merged, ...ended.merged].some(({ pr }) => pr === pull.pr)) return true;
+    ended.merged.push(await endTask(context, issue, task, pull));
   } catch (error) {
     ended.failed.push(failureOf(issue, pull, error));
   }
   return false;
 }
 
-/** Ends the tasks of the `closed` rows that were merged on GitHub, into the lists `merged` and `failed` of `ended`, and answers the rest of the rows; one of `done.merged` loses only its row, and one whose merge event is in `done.mergesLeft` is left to that event. */
+/** Ends the tasks of the `closed` rows that were merged on GitHub, into the lists `merged` and `failed` of `ended`, and answers the rest of the rows; one whose task is ended in `done.merged` loses only its row, and one whose merge event is in `done.mergesLeft` is left to that event. */
 export async function endMergedOnGitHub(context, closed, done, ended) {
   const rest = [];
   for (const row of closed) {
