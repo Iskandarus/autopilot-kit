@@ -90,25 +90,33 @@ async function limit(context, event) {
 
 const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
 
-/** Carries out and acknowledges the owner's events; the report of them comes back even when the last one seen could not be kept, with `stateNotKept` then. */
+async function carryOut(context, event, report) {
+  try {
+    const handler = HANDLERS[event.kind];
+    if (!handler) throw new Error(`Unknown event kind "${event.kind}".`);
+    await handler(context, event, report);
+    await context.service.ack(event.id);
+  } catch (error) {
+    report.failed.push({ id: event.id, kind: event.kind, issue: event.issue ?? null, reason: error.message.replace(/\s+/g, ' ').slice(0, 300) });
+  }
+}
+
+/** Carries out and acknowledges the owner's events while `context.canWait()` holds, then every stop left, which waits for no lock, and names the rest in `notReached`; the report comes back even when the last one seen could not be kept, with `stateNotKept` then. */
 export async function handleEvents(context) {
   const report = { notes: [], merged: [], notMerged: [], answered: [], skipped: [], failed: [] };
   let lastSeen = 0;
-  for (const event of await context.service.pendingEvents()) {
-    try {
-      const handler = HANDLERS[event.kind];
-      if (!handler) throw new Error(`Unknown event kind "${event.kind}".`);
-      await handler(context, event, report);
-      await context.service.ack(event.id);
-    } catch (error) {
-      report.failed.push({ id: event.id, kind: event.kind, issue: event.issue ?? null, reason: error.message.replace(/\s+/g, ' ').slice(0, 300) });
-    }
+  const pending = await context.service.pendingEvents();
+  while (pending.length > 0 && context.canWait()) {
+    const event = pending.shift();
+    await carryOut(context, event, report);
     lastSeen = Math.max(lastSeen, event.id);
   }
+  for (const event of pending.filter(({ kind }) => kind === 'stop')) await carryOut(context, event, report);
   const kept = keep(() => updateState(context.stateDir, (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
   }, context.stateLock));
-  return { ...report, ...kept };
+  const notReached = pending.filter(({ kind }) => kind !== 'stop').map(({ id, kind, issue }) => ({ id, kind, issue: issue ?? null }));
+  return { ...report, ...(notReached.length > 0 ? { notReached } : {}), ...kept };
 }
 
 export async function dropOldStops(context) {

@@ -53,7 +53,6 @@ import { readyStep } from './owner/ready.mjs';
 import { waitStep } from './owner/wait.mjs';
 import { raiseToNormal } from './process-tree/priority.mjs';
 import { pushStep } from './push/step.mjs';
-import { markRows } from './parallel/rows/conflicts.mjs';
 import { commentOnce, setDependency } from './parallel/issues.mjs';
 import { issueStep } from './issues/read.mjs';
 import { commentStep, editBodyStep } from './issues/write.mjs';
@@ -64,15 +63,14 @@ import { applyThresholdArgs, readLimits } from './parallel/limits.mjs';
 import { resetTexts } from './relay/limits/format.mjs';
 import { warnOfLowLimits } from './relay/limits/warn.mjs';
 import { NO_AGENT, agentOptions } from './parallel/agent.mjs';
-import { ensureBoard, finishWaiting } from './parallel/fields/board.mjs';
+import { ensureBoard } from './parallel/fields/board.mjs';
 import { assignTestOn, testOnFlag, testOnStep } from './parallel/fields/test-on.mjs';
 import { STATUS } from './parallel/project.mjs';
+import { gatherRows } from './parallel/rows/gather.mjs';
 import { placeStep } from './parallel/rows/place.mjs';
-import { queue } from './parallel/rows/queue.mjs';
-import { readRows } from './parallel/rows/read.mjs';
 import { parentsDone } from './parallel/links/parents-done.mjs';
 import { unplacedStep } from './parallel/rows/unplaced.mjs';
-import { assignAgent, assignBranchRole, moveTask, syncRows } from './parallel/tasks.mjs';
+import { assignAgent, assignBranchRole, moveTask } from './parallel/tasks.mjs';
 import { roundStep } from './shift/rounds.mjs';
 import { settledStep } from './shift/settled.mjs';
 import { openWorktree } from './parallel/worktrees.mjs';
@@ -81,7 +79,6 @@ import { cleanStep } from './parallel/clean/step.mjs';
 import { cleanAfterSession, sessionBefore } from './parallel/clean/session.mjs';
 import { queueForTest } from './parallel/testing/cards.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
-import { testersOfNext } from './parallel/testing/resume.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
 import { cleanupStep } from './relay/clear/cleanup.mjs';
 import { RELAY_ENV } from './relay/session/run.mjs';
@@ -105,6 +102,7 @@ import { dropOldStops, handleEvents } from './service/events.mjs';
 import { checkService } from './service/health.mjs';
 import { CHAT, lockText, relayTookOver, takeLock } from './service/lock.mjs';
 import { clearStops, stopFile } from './service/state.mjs';
+import { withWaitBudget } from './service/state/wait-budget.mjs';
 import { text } from './service/texts.mjs';
 import { git, run } from './shell.mjs';
 import { mainFolderRefusal } from './solo/guard.mjs';
@@ -168,15 +166,8 @@ async function start(context) {
   return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
-function queueOrReason(root, rows, read) {
-  try {
-    return { listed: queue(root, rows, read) };
-  } catch (error) {
-    return { reason: `The issues of the roadmap rows are not readable: ${error.message.trim().split('\n').at(-1)}` };
-  }
-}
-
-async function next(context) {
+async function next(stepContext) {
+  const context = withWaitBudget(stepContext);
   const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
   if (held) return { ok: false, stop: 'now', reason: held };
   const taken = relayTookOver(context);
@@ -187,23 +178,15 @@ async function next(context) {
   } catch (error) {
     return { ok: false, notes: [], reason: `The owner's events are not readable: ${error.message}` };
   }
-  await reportLimits(context.service);
-  logLimits(context.root);
-  owner = { ...(await warnOfLowLimits(context)), ...owner };
+  try {
+    await reportLimits(context.service);
+    logLimits(context.root);
+    owner = { ...(await warnOfLowLimits(context)), ...owner };
+  } catch (error) {
+    return { ...owner, ok: false, reason: `The plan limits could not be reported: ${error.message.replace(/\s+/g, ' ').slice(0, 500)}` };
+  }
   if (withStop(context, {}).stop) return owner;
-  const board = finishWaiting(context.root);
-  const valuesLeft = board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {};
-  const rows = await context.service.roadmap();
-  const read = readRows(context.root, rows);
-  const testers = await testersOfNext(context, rows, read);
-  const current = testers.requeued ? await context.service.roadmap() : rows;
-  const currentRead = testers.requeued ? readRows(context.root, current) : read;
-  const { listed, reason } = queueOrReason(context.root, current, currentRead);
-  if (!listed) return { ...owner, ok: false, reason, ...valuesLeft };
-  const { changes, ...lists } = listed;
-  await syncRows(context.service, changes, lists.removed);
-  const warnings = [...board.warnings, lists.warning, ...markRows(context.root, lists, currentRead)].filter(Boolean);
-  return { ...lists, warning: warnings.length > 0 ? warnings.join(' ') : null, ...valuesLeft, ...testers, ...owner };
+  return { ...(await gatherRows(context)), ...owner };
 }
 
 function takenFromBacklogNote(root, number) {

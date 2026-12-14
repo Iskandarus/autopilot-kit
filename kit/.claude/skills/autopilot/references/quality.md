@@ -117,7 +117,7 @@ An empty result from a source the agent could not read is a failure and is never
 
 ## A mark that was not kept
 
-The steps keep what they must remember in `.autopilot/service.json`, written under the lock `service.json.lock`, which a step waits for up to 75 s. A step that could not write its mark finishes its work and answers `stateNotKept` with the reason, which names the file. Say it in the chat; what it means depends on the step:
+The steps keep what they must remember in `.autopilot/service.json`, written under the lock `service.json.lock`, which a step waits for up to 75 s, and one `next` up to 4 minutes in all, the lock of the leftovers ledger included. A step that could not write its mark finishes its work and answers `stateNotKept` with the reason, which names the file. Say it in the chat; what it means depends on the step:
 
 | Step | What is missing | What you do |
 | --- | --- | --- |
