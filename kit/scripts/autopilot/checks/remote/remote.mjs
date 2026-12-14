@@ -24,10 +24,10 @@ const MINUTE_MS = 60 * 1000;
 const SHORT_SHA = 7;
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'];
 
-/** Every configured check as `{ name, run, folder, limitMs }`, named as the gates name them. */
+/** Every configured check as `{ name, run, ownTemp, folder, limitMs }`, named as the gates name them. */
 function configuredChecks() {
   const { form, always, areas } = config().checks;
-  const own = (folder, suffix = '') => (check) => ({ name: `${check.name}${suffix}`, run: check.run, folder, limitMs: Math.round(check.timeoutMinutes * MINUTE_MS) });
+  const own = (folder, suffix = '') => (check) => ({ name: `${check.name}${suffix}`, run: check.run, ownTemp: check.ownTemp, folder, limitMs: Math.round(check.timeoutMinutes * MINUTE_MS) });
   return [own('')(form), ...always.map(own('')), ...areas.flatMap((area) => area.checks.map(own(area.folder, area.label ? ` (${area.label})` : '')))];
 }
 
@@ -88,7 +88,7 @@ function ownLog(root, job) {
 /** How the step names its own place in the machine's queue, for the limit of its check. */
 const ownPlace = ({ check, commit }) => placeFields({ step: 'remote', what: `remote ${commit.slice(0, SHORT_SHA)}: ${check.name}`, minutes: check.limitMs / MINUTE_MS });
 
-/** Runs `{ check, commit }`, the check as `{ name, run, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`; the wait for it is in no `seconds`. */
+/** Runs `{ check, commit }`, the check as `{ name, run, ownTemp?, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`; the wait for it is in no `seconds`. */
 export async function runRemote(request, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null } = {}) {
   const started = now();
   const seconds = (waitedMs = 0) => Math.round((now() - started - waitedMs) / 1000);

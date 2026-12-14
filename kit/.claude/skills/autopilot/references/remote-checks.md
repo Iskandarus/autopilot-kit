@@ -87,7 +87,7 @@ When `ready` cannot send `HEAD` because of that, it writes `(nothing goes to the
 
 What the step gives the container:
 
-- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments.
+- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments. For a check with `"ownTemp": true` the array is wrapped (see A check with ownTemp below).
 - The image is the configured `image`, a full ECR URI with a tag or a digest, or with `remote.account` that repository in the registry of the account.
 - `AUTOPILOT_ARCHIVE_URL` is a presigned GET of the `tar.gz` of the commit. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit.
 - Ephemeral storage is the Fargate default.
@@ -107,12 +107,12 @@ It prints nothing of its own while all goes well, and never the URL. When it fai
 | 121 | the archive could not be unpacked |
 | 122 | `AUTOPILOT_CHECK_FOLDER` is not a folder of the archive |
 | 124 | the limit was reached |
-| 125 | the container was started without a command, a URL or a limit above 0, or the entrypoint met an error it does not know |
+| 125 | the container was started without a command, a URL or a limit above 0, the temp folder of a check with `ownTemp` could not be made, or the entrypoint met an error it does not know |
 | 127 | the command was not found or could not be started |
 
 A command that the signal n ended gives 128+n with no line (137 is SIGKILL, which is also what a container out of memory gives). The step tells whose a code is from the log of the task:
 
-- 120, 121, 122 and 125 are `refused` (`exitCode` `null`, `reason` the entrypoint's own line with its prefix, masked, at most 300 characters) when the last non-empty message of the log starts with `autopilot-entrypoint: ` (a CR at its end is trimmed). The gate then goes on as for every other `refused`. All four happen before the command starts, so the line is always the last message: a line in the middle of the log, or one followed by more output, is the command's.
+- 120, 121, 122 and 125 are `refused` (`exitCode` `null`, `reason` the entrypoint's own line with its prefix, masked, at most 300 characters) when the last non-empty message of the log starts with `autopilot-entrypoint: ` (a CR at its end is trimmed). The gate then goes on as for every other `refused`. All of them happen before the command starts, so the line is always the last message: a line in the middle of the log, or one followed by more output, is the command's.
 - 124 and 127 are `fail` with their code, also with the line in the log, and so is every code of the command's own, 128+n and 137 included.
 - When the container stopped with 120, 121, 122 or 125 and the log does not show the line, the log is read again up to twice more, after waits of 5 and 10 seconds. A log that was read and still ends with something else is the command's: `fail` with its code, and the log of the run notes `(the code <n> is taken as the command's: the log holds no autopilot-entrypoint: line)`. A log that is still empty or could not be read (the log of the run marks them with `(the log of the task is empty)` or `(the log of the task could not be read: ...)`) says nothing of whose the code is, so the answer is `refused` with the reason `the container ended with <n> and its log could not be read`; a wrong `refused` costs one more run, a wrong `fail` would make a gate red on code that never ran.
 
@@ -120,11 +120,27 @@ A known limit: a command that prints exactly such a line last and exits with 120
 
 The archive holds the committed files of one commit and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works. An image that needs more brings it itself.
 
+### A check with ownTemp
+
+A check with `"ownTemp": true` gets an empty temp folder of its own in the cloud as it does on this machine, and fails on what it leaves there. The step does this with the command and not with the image, so every image of the contract does it with no rebuild: the container is started with `node --input-type=module -e <the text of own-temp.mjs> -- <the run array>`, under 2000 characters more of the 8192 AWS takes for the overrides of a task. The log still begins with `$ <command>`, the command as configured. A check without `ownTemp` is sent as configured and nobody looks at what it leaves.
+
+The script makes the folder in the temp folder of the container, names it in `TEMP`, `TMP` and `TMPDIR`, runs the command with no shell between and its streams passed on, and looks into the folder after it:
+
+- Nothing left: the container ends with the code of the command and the script prints nothing.
+- Something left: the last line of the log is `autopilot: the command ended with 0, and left in its temp folder: leak-abc`, with the names sorted and joined by `, `, and the code is the command's own, or 1 when that was 0. The answer is `fail`.
+- The folder cannot be read afterwards, as when the command removed it: `autopilot: the command ended with 0, and its temp folder could not be read (ENOENT)`, with the same code and answer.
+- The folder cannot be made: `autopilot-entrypoint: the temp folder of the check could not be made (<code>)` and 125. The command was not started, so the answer is `refused`.
+- The command cannot be started: the line of the entrypoint and 127.
+
+The folder is read as soon as the command ends. What a process the command left running writes there later is not seen in the cloud, while the check on this machine waits up to two seconds for a process that still holds the output.
+
+So the image needs `node` on its PATH. One without it ends every check with `ownTemp` with 127, a red check and never a green one that nobody looked at.
+
 ## The image
 
 A project runs its checks in an image of its own, with the tools they need. The kit ships one for a Node project with no dependency in `scripts/autopilot/checks/remote/image/`: a `Dockerfile` with Node 22 and git, and the entrypoint of the contract above, which imports only its own folder and the standard library of Node. Commands run in it as the user `node`, not root, git has a name and an email, and `tini` is the first process, so a process left without a parent is reaped.
 
-An image for other tools starts from their base, adds Node 22, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
+An image for other tools starts from their base, adds Node 22 with `node` on the PATH, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
 
 Build it and push it with a profile that may push to the repository; the profile of the step needs no such right:
 
