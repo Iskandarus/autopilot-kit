@@ -1,7 +1,7 @@
 // The project side of the kit: the files the project owns, the lock of what the kit wrote, and what is on disk and in git at a path.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { CONFIG_FILE, ConfigError, loadConfig } from '../config/load.mjs';
 import { git, lines, refuse } from './git.mjs';
 import { pathProblem } from './manifest.mjs';
@@ -14,6 +14,12 @@ export const TEAM_RECORD = '.claude/autopilot-team.lock.json';
 
 const HASH = /^[0-9a-f]{64}$/;
 const COMMIT = /^[0-9a-f]{40,64}$/;
+
+/** The folder of the git hooks the kit ships. */
+export const HOOKS_FOLDER = '.githooks';
+
+const OWNER_EXECUTES = 0o100;
+const SETTING_UNSET = 1;
 
 function configuredFiles(root) {
   if (!existsSync(join(root, CONFIG_FILE))) return [];
@@ -111,4 +117,27 @@ export function ignoredByGit(root, paths) {
   if (paths.length === 0) return [];
   const result = git(['check-ignore', '--verbose', '-z', '--stdin'], { cwd: root, input: paths.map((path) => `${path}\0`).join('') });
   return ignoreRules(result.stdout).filter(({ pattern }) => !pattern.startsWith('!')).map(({ source, line, pattern, path }) => ({ path, rule: `${source}:${line}:${pattern}` }));
+}
+
+const underGitFolder = (folder) => existsSync(join(folder, '.git')) || (dirname(folder) !== folder && underGitFolder(dirname(folder)));
+
+function executableOnDisk(file) {
+  try {
+    return (statSync(file).mode & OWNER_EXECUTES) !== 0;
+  } catch {
+    return false;
+  }
+}
+
+/** The git hooks among `paths` that the next commit would record as not executable, whether git reads that from the disk, and the `error` when it cannot say. */
+export function plainHooks(root, paths) {
+  const hooks = paths.filter((path) => path.startsWith(`${HOOKS_FOLDER}/`));
+  const index = git(['ls-files', '-s', '-z', '--', HOOKS_FOLDER], { cwd: root });
+  const setting = git(['config', '--type=bool', 'core.fileMode'], { cwd: root });
+  const failed = [index, setting].find((asked) => !asked.ok && !(asked === setting && asked.status === SETTING_UNSET));
+  if (hooks.length === 0 || (failed && !underGitFolder(root))) return { plain: [], fromDisk: false, error: null };
+  if (failed) return { plain: [], fromDisk: false, error: failed.stderr.split(/\r?\n/)[0] || 'git gave no answer' };
+  const fromDisk = String(setting.stdout).trim() !== 'false';
+  const executable = new Set(lines(index.stdout, '\0').filter((entry) => entry.startsWith('100755 ')).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
+  return { plain: hooks.filter((path) => !(fromDisk ? executableOnDisk(join(root, path)) : executable.has(path))), fromDisk, error: null };
 }

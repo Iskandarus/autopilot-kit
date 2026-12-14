@@ -10,7 +10,7 @@ import { installLines } from '../resources/machine/placement.mjs';
 import { UndoFailed, applyPlan } from './apply.mjs';
 import { Refusal, git, refuse } from './git.mjs';
 import { isKitFileChanged, planInstall, planSameTag, planUpdate } from './plan.mjs';
-import { LOCK_FILE, readLock } from './project.mjs';
+import { HOOKS_FOLDER, LOCK_FILE, plainHooks, readLock } from './project.mjs';
 import { checkNames, readTag } from './source.mjs';
 
 const USAGE = [
@@ -50,6 +50,17 @@ function machineLines(tag, kit) {
   } catch (error) {
     return [`machine command not placed: ${error.message}`];
   }
+}
+
+const shellWord = (path) => (/^[\w./@+-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`);
+
+/** The line that names the kit's git hooks the next commit would leave without their execute bit, with the command that gives it. */
+function hookLines(root, paths) {
+  const { plain, fromDisk, error } = plainHooks(root, paths);
+  if (error) return [`the modes of the git hooks could not be read: ${error}; git ls-files -s -- ${HOOKS_FOLDER} must show 100755 for each`];
+  if (plain.length === 0) return [];
+  const words = plain.map(shellWord).join(' ');
+  return [`not executable in git, so a clone on Linux or macOS skips them: ${plain.join(', ')}; before the next commit run in the project's root: ${fromDisk ? `chmod +x ${words} && ` : ''}git add --chmod=+x -- ${words}`];
 }
 
 function summary(mode, lock, tag, report) {
@@ -92,13 +103,13 @@ export function runKit(argv, cwd = process.cwd()) {
     if (lock && lock.tag === command.ref && lock.source === source) {
       const plan = planSameTag(root, lock);
       applyPlan(root, plan, backups);
-      return { code: 0, out: [`already at ${command.ref}`, ...plan.notes, ...machineLines(command.ref, () => lockedKit(root, lock))], err: [] };
+      return { code: 0, out: [`already at ${command.ref}`, ...plan.notes, ...machineLines(command.ref, () => lockedKit(root, lock))], err: hookLines(root, Object.keys(lock.files)) };
     }
     const fetched = readTag(source, command.ref, staging);
     const plan = (command.mode === 'install' ? planInstall : planUpdate)(root, { source, tag: command.ref, fetched, lock });
     applyPlan(root, plan, backups);
     const placed = machineLines(command.ref, () => new Map([...fetched.kit].map(([path, entry]) => [path, entry.bytes])));
-    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report), ...plan.notes, ...placed], err: [] };
+    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report), ...plan.notes, ...placed], err: hookLines(root, [...fetched.kit.keys()]) };
   } catch (error) {
     return { code: 1, out: [], err: failureLines(command.mode, error) };
   } finally {
