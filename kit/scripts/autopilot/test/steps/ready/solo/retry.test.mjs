@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../../../config/active.mjs';
 import { STATUS } from '../../../../parallel/project.mjs';
+import { busyState, heldLock } from '../../../service/state/held-lock.mjs';
 import { C2, HOLDER, ISSUE, PR, SIX_COMMANDS, T2, arrange, ownLines, testQueue } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
@@ -66,7 +67,8 @@ for (const example of changes) {
         if (example.dirty) github.dirty = example.dirty;
         if (example.failing) github.failing.add(example.failing);
       });
-      assert.equal(first.ok, false);
+      if (example.failing) assert.equal(first.ok, false);
+      else assert.deepEqual(first, REFUSED);
       example.move();
 
       const second = await world.ready('--solo');
@@ -89,4 +91,35 @@ test('TC-solo-keeps-checks-03 ready --solo runs all six checks again after one t
 
   assert.equal(second.ok, true, second.reason);
   assert.deepEqual(world.ran(), SIX_COMMANDS);
+});
+
+test('ready --solo runs the checks and moves the card while the state file cannot be read', async (t) => {
+  world = await arrange();
+  busyState(t, world.context);
+
+  const result = await world.ready('--solo');
+
+  assert.equal(result.ok, true, result.reason);
+  assert.match(result.stateNotKept, /service\.json could not be used: EBUSY/);
+  assert.deepEqual(world.ran(), SIX_COMMANDS);
+  assert.equal(world.github.board.get(ISSUE), STATUS.owner);
+});
+
+test('ready --solo answers stateNotKept when the card moved and the mark could not be cleared', async () => {
+  world = await arrange();
+  const lock = heldLock(world.context);
+  world.context.stateLock = lock.clock;
+  world.github.writesRefused = true;
+  await world.ready('--solo');
+  world.github.writesRefused = false;
+  lock.hold();
+  try {
+    const second = await world.ready('--solo');
+
+    assert.equal(second.ok, true, second.reason);
+    assert.match(second.stateNotKept, /service\.json\.lock was still held after 75 s/);
+    assert.equal(world.github.board.get(ISSUE), STATUS.owner);
+  } finally {
+    lock.release();
+  }
 });

@@ -9,7 +9,7 @@ import { casesRefusal } from '../parallel/cases.mjs';
 import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/issues.mjs';
 import { handOverOrRetry, moveTask } from '../parallel/tasks.mjs';
 import { openWorktree } from '../parallel/worktrees.mjs';
-import { checkedEntry, clearPosted, keep, markChecked, markPosted, postedEntry, proveWritable, wasPosted } from '../service/state.mjs';
+import { checkedEntry, clearPosted, keep, markChecked, markPosted, postedEntry, proveWritable, tryRead, wasPosted } from '../service/state.mjs';
 import { currentBranch } from '../solo/guard.mjs';
 import { logPost } from './ask.mjs';
 import { retryBeforePost } from './before-post.mjs';
@@ -90,8 +90,9 @@ function passMarkedGates(context, number, pr, posted, head) {
 
 const checkedOnHead = (gated, head) => !gated.refusal && gated.pull.head === head && cleanHeadTree(gated.path, gated.pull) !== null;
 
-async function passCardGates(context, number, pr, posted, head) {
-  const marked = passMarkedGates(context, number, pr, posted, head);
+async function passCardGates(context, number, pr, posted, head, solo) {
+  const look = () => passMarkedGates(context, number, pr, posted, head);
+  const marked = solo ? (tryRead(look).value ?? null) : look();
   if (marked) return marked;
   const gated = await passGates(context, number, pr);
   if (!checkedOnHead(gated, head)) return gated;
@@ -145,13 +146,10 @@ async function ready(context, [number, pr, ...rest]) {
   if (!split.flags.solo) {
     const kept = postedEntry(context.stateDir, posted, context.stateLock);
     if (kept) return botHandOver(context, number, pr, posted, split, { reused: reusedOf(kept) });
-    const gated = await passCardGates(context, number, pr, posted, head);
-    if (gated.refusal) return refused(gated);
-    return botHandOver(context, number, pr, posted, split, gated);
   }
-  const gated = await passCardGates(context, number, pr, posted, head);
+  const gated = await passCardGates(context, number, pr, posted, head, split.flags.solo);
   if (gated.refusal) return refused(gated);
-  return soloHandOver(context, number, posted, gated);
+  return split.flags.solo ? soloHandOver(context, number, posted, gated) : botHandOver(context, number, pr, posted, split, gated);
 }
 
 export const readyStep = (context, args) => retryBeforePost('ready', () => ready(context, args));
