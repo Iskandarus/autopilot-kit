@@ -138,7 +138,7 @@ async function start(context) {
   const held = mainFolderRefusal(root, stateDir, context.stateLock);
   if (held) return { ok: false, reason: held };
   if (!relay) {
-    const locked = takeLock(stateDir, CHAT);
+    const locked = takeLock(stateDir, CHAT, { take: context.processes?.take });
     if (!locked.ok) return { ok: false, reason: `Not started: ${lockText(locked.lock)}. Let the relay finish, or stop it, before running the autopilot in the editor chat.` };
     clearStops(stateDir);
   }

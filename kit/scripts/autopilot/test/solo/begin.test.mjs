@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { setMainFolderTask } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
+import { processRow, processTable } from '../lock/process-table.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { BRANCH, ISSUE, contextOf, serviceWithRow } from './support.mjs';
 
@@ -49,8 +50,13 @@ function lockOf({ stateDir }, lock) {
 
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
 
+function liveRelay(context) {
+  lockOf(context, { holder: 'relay', pid: process.pid, at: minutesAgo(1) });
+  context.processes = processTable([processRow(process.pid, minutesAgo(2))]);
+}
+
 const refusals = [
-  { name: 'a live relay holds the lock', given: (context) => lockOf(context, { holder: 'relay', pid: process.pid, at: minutesAgo(1) }), reason: /the relay holds the autopilot lock/ },
+  { name: 'a live relay holds the lock', given: liveRelay, reason: /the relay holds the autopilot lock/ },
   { name: 'an editor chat took the lock 10 minutes ago', given: (context) => lockOf(context, { holder: 'chat', pid: 1, at: minutesAgo(10) }), reason: /the editor chat holds the autopilot lock/ },
   { name: 'the main folder has uncommitted changes', options: { dirty: true }, reason: /uncommitted changes/ },
   { name: 'the main folder is on the branch of another task', options: { branch: 'docs/other' }, given: ({ stateDir }) => setMainFolderTask(stateDir, { issue: 41, branch: 'docs/other' }), reason: /docs\/other, the branch of issue 41/ },

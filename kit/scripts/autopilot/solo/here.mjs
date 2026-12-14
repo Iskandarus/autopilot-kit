@@ -24,9 +24,9 @@ function switchTo(root, branch) {
   else git(['switch', '--no-track', '-c', branch, 'origin/main'], root);
 }
 
-function beginRefusal({ root, stateDir, stateLock }, branch) {
+function beginRefusal({ root, stateDir, stateLock, processes }, branch) {
   const lock = readLock(stateDir);
-  if (lockHeld(lock)) return `Not opened here: ${lockText(lock)}. Let that run finish, or open the task in a worktree with begin without --here.`;
+  if (lockHeld(lock, Date.now(), { take: processes?.take })) return `Not opened here: ${lockText(lock)}. Let that run finish, or open the task in a worktree with begin without --here.`;
   if (!cleanTree(root)) return 'Not opened here: the main folder has uncommitted changes. Commit them on their branch first.';
   const away = currentBranch(root) === branch ? null : awayFromMain(root, stateDir, stateLock);
   return away ? `Not opened here: the main folder is on ${away}. Bring it back to main with done-here first.` : null;

@@ -7,6 +7,7 @@ import { afterEach, test } from 'node:test';
 import { connect } from '../../service/api.mjs';
 import { text } from '../../service/texts.mjs';
 import { steps } from '../../skill.mjs';
+import { processRow, processTable } from '../lock/process-table.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 
@@ -112,7 +113,8 @@ test('start refuses while a live relay holds the lock, and takes over the lock o
   service = await fakeService();
   const { root, stateDir } = mainFolder();
   fakeGitHub();
-  const context = { root, stateDir, service: service.client() };
+  const processes = processTable([processRow(process.pid, '2026-10-18T10:59:00.000Z')]);
+  const context = { root, stateDir, service: service.client(), processes };
   relayLock(stateDir, process.pid);
   writeFileSync(join(stateDir, 'STOP'), 'for the relay');
 

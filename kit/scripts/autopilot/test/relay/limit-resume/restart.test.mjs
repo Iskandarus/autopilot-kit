@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { processRow, processTable } from '../../lock/process-table.mjs';
 import { heldAt, stoppedByHand } from '../../support/notices.mjs';
 import { closing, relayHarness } from '../support.mjs';
 import { FIVE_HOUR_RESET, RESUMING, STOPPED_BY_OWNER, WEEKLY_RESET, afterMargin, cleanLimitFiles, limitFiles, once, readMark, reported, steppedClock, stopWhileWaiting, texts, waits, writeLimits, writeMark } from './support.mjs';
@@ -30,8 +31,9 @@ test('TC-relay-limit-resume-04 a second relay started while the first holds the 
   writeMark(harness.stateDir, { resumeAt: Date.parse(PENDING) });
   lockOf(process.ppid);
   const clock = steppedClock('2026-10-18T12:30:00.000Z');
+  const processes = processTable([processRow(process.ppid, '2026-10-18T11:59:00.000Z')]);
 
-  assert.equal(await harness.start(clock), 0);
+  assert.equal(await harness.start({ ...clock, processes }), 0);
 
   assert.ok(harness.order.includes('locked'));
   assert.equal(harness.order.includes('held'), false);
