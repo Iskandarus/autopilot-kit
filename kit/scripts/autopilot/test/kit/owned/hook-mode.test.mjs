@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { mustGit } from '../../../kit/git.mjs';
 import { writeFiles } from '../../config/support.mjs';
 import { LOCK_FILE, commitAll, kit, kitSource, lockOf, porcelain, run, sampleProject, sha256 } from '../support.mjs';
 
@@ -75,6 +76,24 @@ for (const { fileMode, command } of [
     assert.equal(updated.stderr, lineWith(command));
   });
 }
+
+test('a run at the same tag names a hook that is executable only on one side of an unfinished merge', () => {
+  const root = installedWithPlainHook(false);
+  const blob = run(['rev-parse', `HEAD:${HOOK}`], root).trim();
+  const stages = [`0 ${'0'.repeat(blob.length)}\t${HOOK}`, `100644 ${blob} 2\t${HOOK}`, `100755 ${blob} 3\t${HOOK}`];
+  mustGit(['update-index', '--index-info'], { cwd: root, input: `${stages.join('\n')}\n` });
+  assert.equal(run(['ls-files', '-s', '--', HOOK], root), `${stages.slice(1).join('\n')}\n`);
+
+  const again = kit(root, 'update', '--ref', 'v1');
+
+  assert.equal(again.code, 0);
+  assert.equal(again.stdout, 'already at v1\n');
+  assert.equal(again.stderr, lineWith(ADD));
+
+  run(ADD.split(' ').slice(1), root);
+  commitAll(root, 'finish the merge');
+  assert.equal(recorded(root), '100755');
+});
 
 const unanswered = [
   { name: 'a broken index', breakGit: (root) => writeFileSync(join(root, '.git/index'), 'broken'), stderr: /^the modes of the git hooks could not be read: [^\n]+; git ls-files -s -- \.githooks must show 100755 for each\n$/ },

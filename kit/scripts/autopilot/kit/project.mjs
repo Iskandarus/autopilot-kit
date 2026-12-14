@@ -20,6 +20,7 @@ export const HOOKS_FOLDER = '.githooks';
 
 const OWNER_EXECUTES = 0o100;
 const SETTING_UNSET = 1;
+const MERGED_EXECUTABLE = /^100755 [0-9a-f]+ 0\t/;
 
 function configuredFiles(root) {
   if (!existsSync(join(root, CONFIG_FILE))) return [];
@@ -138,6 +139,6 @@ export function plainHooks(root, paths) {
   if (hooks.length === 0 || (failed && !underGitFolder(root))) return { plain: [], fromDisk: false, error: null };
   if (failed) return { plain: [], fromDisk: false, error: failed.stderr.split(/\r?\n/)[0] || 'git gave no answer' };
   const fromDisk = String(setting.stdout).trim() !== 'false';
-  const executable = new Set(lines(index.stdout, '\0').filter((entry) => entry.startsWith('100755 ')).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
+  const executable = new Set(lines(index.stdout, '\0').filter((entry) => MERGED_EXECUTABLE.test(entry)).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
   return { plain: hooks.filter((path) => !(fromDisk ? executableOnDisk(join(root, path)) : executable.has(path))), fromDisk, error: null };
 }
