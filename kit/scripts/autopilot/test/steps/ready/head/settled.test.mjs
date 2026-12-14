@@ -2,9 +2,8 @@ import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { pullUrl } from '../../../support/fake-github.mjs';
-import { gitIn } from '../../changed-files/support.mjs';
 import { BRANCH, ISSUE, PR } from '../support.mjs';
-import { FOUR, PULL_HEAD, commitFile, pushedWorld, short } from './support.mjs';
+import { FOUR, PULL_HEAD, pushedWorld, short } from './support.mjs';
 
 let world = null;
 
@@ -12,24 +11,6 @@ afterEach(async () => {
   await world?.close();
   world = null;
 });
-
-/** Makes GitHub show `before` as the head for the first `late` reads of the pull request from now, and `after` from then on. */
-function showLate(before, after, late) {
-  let reads = 0;
-  const head = () => {
-    reads += 1;
-    return reads <= late ? before : after;
-  };
-  Object.defineProperty(world.pull, 'head', { configurable: true, get: head });
-}
-
-/** Commits W on top of the head P and pushes it; answers both. */
-function pushOneMore() {
-  const behind = world.head;
-  const commit = commitFile(world.worktree, 'fix.txt');
-  gitIn(world.worktree, 'push', '-q', 'origin', BRANCH);
-  return { behind, commit };
-}
 
 test('TC-ready-checks-pull-head-01 ready with the worktree on the head of the pull request runs the four checks once and posts one card with no wait', async () => {
   world = await pushedWorld();
@@ -56,8 +37,8 @@ test('TC-ready-checks-pull-head-01 ready --solo with the worktree on the head of
 
 test('TC-ready-checks-pull-head-05 ready reads the pull request again every 5 s until GitHub shows the pushed commit, then runs the four checks', async () => {
   world = await pushedWorld();
-  const { behind, commit } = pushOneMore();
-  showLate(behind, commit, 2);
+  const { behind, commit } = world.pushOneMore();
+  world.showLate(behind, commit, 2);
 
   const result = await world.ready();
 
@@ -69,8 +50,8 @@ test('TC-ready-checks-pull-head-05 ready reads the pull request again every 5 s 
 
 test('TC-ready-checks-pull-head-05 ready refuses after three more reads when GitHub still shows the head before the push', async () => {
   world = await pushedWorld();
-  const { behind, commit } = pushOneMore();
-  showLate(behind, commit, Infinity);
+  const { behind, commit } = world.pushOneMore();
+  world.showLate(behind, commit, Infinity);
 
   const result = await world.ready();
 
@@ -84,7 +65,7 @@ test('TC-ready-checks-pull-head-05 ready refuses after three more reads when Git
 
 test('ready does not wait for a late head of a pull request that is not open', async () => {
   world = await pushedWorld();
-  pushOneMore();
+  world.pushOneMore();
   world.pull.state = 'CLOSED';
 
   const result = await world.ready();
@@ -96,7 +77,7 @@ test('ready does not wait for a late head of a pull request that is not open', a
 
 test('ready refuses with no wait when the heads differ and git cannot fetch', async () => {
   world = await pushedWorld();
-  const { behind, commit } = pushOneMore();
+  const { behind, commit } = world.pushOneMore();
   world.github.failing.add('git fetch origin');
 
   const result = await world.ready();

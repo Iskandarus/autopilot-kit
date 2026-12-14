@@ -16,27 +16,39 @@ const fetched = (folder) => gitAnswer(['fetch', 'origin'], folder) !== null;
 
 const isAncestor = (folder, older, newer) => gitAnswer(['merge-base', '--is-ancestor', older, newer], folder) !== null;
 
-function showsPushed(root, { open, branch, head }) {
-  const pushed = pushedHead(root, branch);
-  return !open || !OBJECT_ID.test(head ?? '') || !OBJECT_ID.test(pushed ?? '') || pushed === head;
+/** The commit `origin/<branch>` has in `folder` while an open pull request shows another head; null when they agree or either is no full object id. */
+function unshownCommit(folder, { open, branch, head }) {
+  if (!open || !OBJECT_ID.test(head ?? '')) return null;
+  const pushed = pushedHead(folder, branch);
+  return OBJECT_ID.test(pushed ?? '') && pushed !== head ? pushed : null;
 }
 
-/** The pull request once GitHub shows the head `origin/<branch>` has here: read again up to 3 times, 5 s apart on `clock`, while an open one shows another. */
+/** The pull request once GitHub shows the head `origin/<branch>` has here, read again up to 3 times, 5 s apart on `clock`; `unshown` is the commit it still does not show, else null. */
 export async function settledPull(root, pr, { sleep }) {
   let pull = pullRead(root, pr);
-  if (showsPushed(root, pull) || !fetched(root)) return pull;
-  for (let again = 0; again < READS_AGAIN && !showsPushed(root, pull); again += 1) {
-    await sleep(READ_AGAIN_MS);
-    pull = pullRead(root, pr);
+  let unshown = unshownCommit(root, pull);
+  if (unshown && fetched(root)) {
+    unshown = unshownCommit(root, pull);
+    for (let again = 0; again < READS_AGAIN && unshown; again += 1) {
+      await sleep(READ_AGAIN_MS);
+      pull = pullRead(root, pr);
+      unshown = unshownCommit(root, pull);
+    }
   }
-  return pull;
+  return { ...pull, unshown };
 }
 
-/** Why `ready` of issue `number` refuses the worktree `path`: its commit is not the head of `pull`; null when it is, or when that head is no full object id. */
+/** Why `ready` refuses a worktree at the head GitHub shows: `origin/<branch>` is at another commit here; null when it is not. */
+function unshownRefusal(path, pull) {
+  const unshown = pull.unshown ?? unshownCommit(path, pull);
+  return unshown && `GitHub shows ${short(pull.head)} as the head of pull request #${pull.number}, but origin/${pull.branch} is at ${short(unshown)} here: call ready again in a minute.`;
+}
+
+/** Why `ready` of issue `number` refuses the worktree `path`: its commit or `origin/<branch>` is not the head of `pull`; null when both are, or when that head is no full object id. */
 export function headRefusal(root, path, pull, number) {
   if (!OBJECT_ID.test(pull.head ?? '')) return null;
   const commit = git(['rev-parse', 'HEAD'], path);
-  if (commit === pull.head) return null;
+  if (commit === pull.head) return unshownRefusal(path, pull);
   const upToDate = fetched(path);
   const at = `The worktree ${path} is at ${short(commit)}`;
   const head = `the head of pull request #${pull.number}`;

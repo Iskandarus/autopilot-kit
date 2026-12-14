@@ -32,28 +32,48 @@ export function pushFromAnotherClone(main) {
   return commit;
 }
 
-/** The world of `realWorld` with the branch pushed and the waits of ready on `context.clock`: the checks `ran()`, the `sleeps`, the places `lines()` gained since `forget()`, and the head of the pull request as `pull.head`. */
+/** Makes GitHub show `before` as the head of `pull` for its first `late` reads from now, and `after` from then on. */
+function showLate(pull, before, after, late) {
+  let reads = 0;
+  const head = () => {
+    reads += 1;
+    return reads <= late ? before : after;
+  };
+  Object.defineProperty(pull, 'head', { configurable: true, get: head });
+}
+
+/** The world of `realWorld` with the branch pushed and the waits of ready on `context.clock`: the checks `ran()`, the `sleeps`, the places and cards gained since `forget()`, and the head of the pull request as `pull.head`. */
 export async function pushedWorld() {
   const world = await realWorld({ runOn: 'local' });
   gitIn(world.worktree, 'push', '-q', '-u', 'origin', BRANCH);
   const clock = fakeClock();
   world.context.clock = clock;
+  const pull = world.github.pulls[PR];
   let linesBefore = 0;
+  let cardsBefore = 0;
   const ran = () => world.github.commands.filter((line) => FOUR.includes(line));
   return {
     ...world,
-    pull: world.github.pulls[PR],
+    pull,
     sleeps: clock.sleeps,
     ran,
     column: () => world.github.board.get(ISSUE),
     forget() {
       world.forget();
       linesBefore = world.lines().length;
+      cardsBefore = world.service.state.cards.length;
+    },
+    showLate: (before, after, late) => showLate(pull, before, after, late),
+    /** Commits W on top of the head P and pushes it; answers both. */
+    pushOneMore() {
+      const commit = commitFile(world.worktree, 'fix.txt');
+      gitIn(world.worktree, 'push', '-q', 'origin', BRANCH);
+      return { behind: world.head, commit };
     },
     assertNothingRan() {
       assert.deepEqual(ran(), []);
       assert.deepEqual(world.lines().slice(linesBefore), []);
-      assert.deepEqual(world.service.state.cards, []);
+      assert.deepEqual(world.service.state.cards.slice(cardsBefore), []);
       assert.equal(world.github.board.get(ISSUE), 'In progress');
     },
   };

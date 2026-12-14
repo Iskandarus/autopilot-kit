@@ -45,10 +45,9 @@ const stoppedOn = ({ stopped, remote }, log) => ({
   remote,
 });
 
-function passPullGates(root, number, pr) {
-  const pull = pullRequest(pr, root);
-  if (!pull.open) return { refusal: `Pull request #${pr} is not open.` };
-  if (!pull.mergeable) return { refusal: `Pull request #${pr} conflicts with main: rebase on origin/main and push.` };
+function passPullGates(root, number, pull) {
+  if (!pull.open) return { refusal: `Pull request #${pull.number} is not open.` };
+  if (!pull.mergeable) return { refusal: `Pull request #${pull.number} conflicts with main: rebase on origin/main and push.` };
   const opened = currentBranch(root) === pull.branch ? { path: root } : openWorktree(root, pull.branch);
   if (opened.reason) return { refusal: opened.reason };
   const { path } = opened;
@@ -62,7 +61,7 @@ function passPullGates(root, number, pr) {
 }
 
 function passCheapGates(root, number, pr) {
-  const gated = passPullGates(root, number, pr);
+  const gated = passPullGates(root, number, pullRequest(pr, root));
   if (gated.refusal) return gated;
   const { pull, path } = gated;
   const begun = beginGate(path, pull);
@@ -87,7 +86,7 @@ async function passGates(context, number, pr) {
 function passMarkedGates(context, number, pr, posted, head) {
   const mark = checkedEntry(context.stateDir, posted, context.stateLock);
   if (!OBJECT_ID.test(head ?? '') || !mark || mark.configHash !== checksConfigHash()) return null;
-  const gated = passPullGates(context.root, number, pr);
+  const gated = passPullGates(context.root, number, pullRequest(pr, context.root));
   if (gated.refusal) return gated;
   return gated.pull.head === head ? { pull: gated.pull, reused: reusedOf(mark) } : null;
 }
@@ -145,7 +144,9 @@ async function ready(context, [number, pr, ...rest]) {
   if (split.error) return { ok: false, reason: split.error };
   const flagged = flagsRefusal(split);
   if (flagged) return { ok: false, reason: flagged };
-  const { head } = await settledPull(context.root, pr, context.clock ?? realClock);
+  const settled = await settledPull(context.root, pr, context.clock ?? realClock);
+  if (settled.unshown) return refused(passPullGates(context.root, number, settled));
+  const { head } = settled;
   const posted = `card ${number} ${pr} ${head}`;
   if (!split.flags.solo) {
     const kept = postedEntry(context.stateDir, posted, context.stateLock);
