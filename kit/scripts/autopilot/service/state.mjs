@@ -1,4 +1,4 @@
-// What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, the cards whose checks passed before the post, the trees a gate of ready found green, and the task a chat alone holds the main folder for; the open questions are in state/questions.mjs, the events carried out in state/carried.mjs.
+// What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, the cards whose checks passed before the post, the trees a gate of ready found green, the task a chat alone holds the main folder for, and the number of tasks at once the user set; the open questions are in state/questions.mjs, the events carried out in state/carried.mjs.
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -101,6 +101,17 @@ export function setMainFolderTask(stateDir, task, clock) {
   updateState(stateDir, (data) => {
     if (task) data.mainFolderTask = task;
     else delete data.mainFolderTask;
+  }, clock);
+}
+
+export function tasksAtOnce(stateDir, clock) {
+  return openState(stateDir, clock).data.tasksAtOnce ?? null;
+}
+
+export function setTasksAtOnce(stateDir, number, clock) {
+  updateState(stateDir, (data) => {
+    if (number) data.tasksAtOnce = number;
+    else delete data.tasksAtOnce;
   }, clock);
 }
 

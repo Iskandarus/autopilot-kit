@@ -16,6 +16,7 @@ const answerOf = (blockedBy) => ({
   inFlight: [row(8010, 'In progress'), row(8011, 'In progress'), row(8012, 'In test')],
   waiting: [row(8013, 'Waiting for owner')],
   removed: [{ issue: 8018, title: 'Task 8018' }, { issue: 8019, title: 'Task 8019' }],
+  places: { atOnce: 3, source: 'configuration', held: 3, free: 0 },
   warning: null,
   ...EVENTS,
 });

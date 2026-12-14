@@ -43,6 +43,7 @@ const COPIES_LISTS = {
   inFlight: [{ issue: 8012, title: 'Task 8012', status: 'In test' }],
   waiting: [],
   removed: [{ issue: 8018, title: 'Task 8018' }, { issue: 8019, title: 'Task 8019' }],
+  places: { atOnce: 3, source: 'configuration', held: 1, free: 2 },
 };
 
 test('TC-batched-next-read-05 a refused batch with the issues readable goes by the rows\' copies with the board warning and sends no row status', async () => {
