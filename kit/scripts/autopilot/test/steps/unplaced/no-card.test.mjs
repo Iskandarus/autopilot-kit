@@ -64,3 +64,47 @@ test('TC-unplaced-no-card-03 a refused list read leaves the rest of the answer a
   assert.equal(listing.noCard, undefined);
   assert.ok(listing.noCardNotRead.length > 0 && listing.noCardNotRead.length <= 300);
 });
+
+test('a card added before the service refuses the row is kept, and the same call again places the row with no second card', async () => {
+  const { context, github, journal } = await fixture({ rows: [48], board: { 48: 'Todo' }, issues: ISSUES() });
+  service.state.refused.add('row');
+
+  const first = await steps.place(context, ['60', '1', 'stray', '--card']);
+  service.state.refused.delete('row');
+  const second = await steps.place(context, ['60', '1', 'stray', '--card']);
+
+  assert.equal(first.ok, false);
+  assert.equal(github.board.get(60), 'Backlog');
+  assert.equal(second.ok, true);
+  assert.equal(second.cardAdded, undefined);
+  assert.deepEqual(service.state.rows.map((row) => row.issue), [60, 48]);
+  assert.deepEqual(journal.filter((line) => line.startsWith('board 60')), ['board 60 Backlog']);
+});
+
+test('place --card for an issue that has a card places the row as without the flag', async () => {
+  const { context } = await fixture({ rows: [48], board: { 48: 'Todo', 90: 'Todo' }, issues: ISSUES() });
+
+  const answer = await steps.place(context, ['90', '2', 'why', '--card']);
+
+  assert.deepEqual(answer, { ok: true, issue: 90, position: 2, status: 'todo', cardMoved: false, already: false });
+});
+
+test('place --card for a pull request refuses with its number and writes to neither the board nor the roadmap', async () => {
+  const { context, github, journal } = await fixture({ rows: [48], board: { 48: 'Todo' }, issues: ISSUES() });
+
+  const answer = await steps.place(context, ['62', '1', 'why', '--card']);
+
+  assert.equal(answer.ok, false);
+  assert.match(answer.reason, /62.*pull request/);
+  assert.equal(github.board.has(62), false);
+  assert.deepEqual(service.state.rows.map((row) => row.issue), [48]);
+  assert.deepEqual(boardWrites(journal), []);
+});
+
+test('a card of another repository with the number of a local open issue does not hide that issue from noCard', async () => {
+  const { context } = await fixture({ rows: [48], board: { 48: 'Todo', 61: 'Todo' }, issues: ISSUES(), cardRepositories: { 61: 'other/repo' } });
+
+  const listing = await steps.unplaced(context);
+
+  assert.deepEqual(listing.noCard.map((entry) => entry.issue), [60, 61, 90]);
+});

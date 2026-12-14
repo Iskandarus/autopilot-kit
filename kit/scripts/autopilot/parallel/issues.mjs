@@ -15,6 +15,9 @@ export function issueRead(root, number) {
   return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '' };
 }
 
+/** True when the number is a pull request, which GitHub lists among the issues. */
+export const isPullRequest = (root, number) => Boolean(restRead(root, issuePath(number)).pull_request);
+
 export function issueView(root, number) {
   const { url, title } = issueRead(root, number);
   return { url, title };

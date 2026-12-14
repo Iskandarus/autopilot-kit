@@ -26,6 +26,7 @@ export default ({ issue, model, journal }) => [
       html_url: issueUrl(number),
       body: target.body ?? null,
       labels: target.labels.map((name) => ({ name })),
+      ...(target.pull ? { pull_request: { url: issueUrl(number) } } : {}),
     });
   }],
   ['GET', /^issues$/, (match, { query }) => {

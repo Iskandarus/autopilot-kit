@@ -106,6 +106,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
   }
 
   function addRow(body) {
+    if (state.refused.has('row')) return [502, { detail: 'The row was refused by the test' }];
     if (state.rows.some((candidate) => candidate.issue === body.issue)) return [409, { detail: 'The issue already has a row.' }];
     const { position, ...fields } = body;
     const at = position ? Math.min(position - 1, state.rows.length) : state.rows.length;

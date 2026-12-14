@@ -3,7 +3,7 @@
 import { config } from '../../config/active.mjs';
 import { boardReadReason } from '../graphql-limit/reason.mjs';
 import { isNumber } from '../links/graphql.mjs';
-import { issueRead } from '../issues.mjs';
+import { isPullRequest, issueRead } from '../issues.mjs';
 import { STATUS, boardItems, setStatus } from '../project.mjs';
 import { firstLine, rowStatusOf } from './unplaced.mjs';
 
@@ -54,6 +54,7 @@ export async function placeStep({ root, service }, args) {
   const status = card?.status ?? '';
   if (FINISHED.includes(status)) return { ok: false, reason: `The card of issue ${issue} is in ${status}, so it gets no row.` };
   try {
+    if (cardAdded && isPullRequest(root, issue)) return { ok: false, reason: `Number ${issue} is a pull request, not an issue, so it gets no card and no row.` };
     const { open, url, title } = issueRead(root, issue);
     if (!open) return { ok: false, reason: `Issue ${issue} is closed, so it gets no row.` };
     if (cardAdded || status === '') setStatus(root, url, STATUS.backlog);
