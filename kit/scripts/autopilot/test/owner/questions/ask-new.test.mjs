@@ -1,13 +1,15 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { startJournal } from '../../../run/journal.mjs';
+import { readEvents } from '../../../analyze/read/journal.mjs';
+import { currentJournal, eventsPathOf, startJournal } from '../../../run/journal.mjs';
 import { RECOMMENDED_RU } from '../../../service/texts.mjs';
 import { steps } from '../../../skill.mjs';
 import { LOCK_HELD, heldLock } from '../../service/state/held-lock.mjs';
 import { issueUrl } from '../../support/fake-github.mjs';
 import { ASK_NEW, MADE, MARKER, OPTIONS, QUESTION, TASK, TITLE, asSession, openIssue, questionRun } from './support.mjs';
 
+const asksOf = (root) => readEvents(eventsPathOf(currentJournal(root))).events.filter((event) => event.event === 'ask');
 const RU_QUESTION = '\u0417\u0430\u043a\u0440\u044b\u0442\u044c?';
 const RU_TITLE = '\u0418\u043c\u044f';
 const RU_LABELS = [`\u0414\u0430 ${RECOMMENDED_RU}`, '\u041d\u0435\u0442'];
@@ -40,6 +42,18 @@ test('TC-question-outlives-session-01 a question of no task gets its own issue, 
   assert.equal(run.github.board.get(MADE), 'Waiting for owner');
   assert.deepEqual(run.service.state.rows.map(({ issue }) => issue), [TASK]);
   assert.deepEqual(run.service.state.added, []);
+});
+
+test('TC-no-task-ask-01 a question of no task logs its ask with noTask and its session, and a question on a task logs none', async () => {
+  asSession('S1');
+
+  assert.deepEqual(await run.ask(...ASK_NEW), { ok: true, issue: MADE });
+  assert.deepEqual(asksOf(run.context.root).map(({ issue, noTask, session }) => ({ issue, noTask, session })), [{ issue: MADE, noTask: true, session: 'S1' }]);
+
+  assert.equal((await run.ask(String(TASK), QUESTION, ...OPTIONS)).ok, true);
+  const [, onTask] = asksOf(run.context.root);
+  assert.equal(onTask.issue, TASK);
+  assert.equal('noTask' in onTask, false);
 });
 
 test('TC-question-outlives-session-01 with the Russian flags the bot gets the Russian words and the issue none of them', async () => {
