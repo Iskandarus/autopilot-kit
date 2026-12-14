@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
 import { startedRun } from '../../journal/support.mjs';
+import { busyState } from '../../service/state/held-lock.mjs';
 import { openIssue } from '../../owner/questions/support.mjs';
 import { TEMP } from '../../support/temp.mjs';
 
@@ -90,6 +91,7 @@ test('TC-handoff-names-questions-03 a reason lets the handoff go on, start names
   }
   const finished = await steps.log(run.context, ['run_finished', '{"unasked":"the service does not answer"}']);
   assert.equal(finished.ok, false);
+  assert.equal(finished.reason, 'The journal holds 1 question the owner was never asked, and the run stays open. Ask each with ask <issue> or ask --new and tick its line, or decide yourself what the decisions files leave to the team and tick it. A session that cannot ask now ends with log handoff and its "unasked": "<why they cannot be asked now>".');
   assert.equal(run.read(run.journal).split('\n')[0], 'Status: running');
 
   const result = await run.handoff({ unasked: 'the service does not answer' });
@@ -117,4 +119,19 @@ test('TC-handoff-names-questions-04 lines that are not the form do not refuse, a
 
   assert.equal(late.ok, true);
   assert.deepEqual(late.unasked, ['Close the finished parent?']);
+});
+
+test('a state file that cannot be read still lets the handoff go on and gives the reason instead of the list', async (t) => {
+  await started();
+  run.write(journalWith([], ['did a thing']));
+  let time = Date.now();
+  run.context.stateLock = { now: () => time, wait: () => { time += 5000; } };
+  busyState(t, run.context);
+
+  const result = await run.handoff();
+
+  assert.equal(result.ok, true);
+  assert.match(result.openQuestionsNotRead, /service\.json could not be used: EBUSY/);
+  assert.equal('openQuestions' in result, false);
+  assert.match(run.read(run.journal), /## Previous session\n\ndid a thing\n- leftovers/);
 });
