@@ -185,7 +185,7 @@ The p at which the net is 0 equals the saved figure, since the cost is one basel
 
 ## The cloud stage
 
-The question: how often would the part have missed a break that the full set notices. It ran on the newest merges that kit D and Flutter D give a part, 20 of the kit and 10 of the Flutter project, none picked by hand. The kit merges are those of 2026-11-28 to 2026-12-14; the Flutter ones are of the weeks before.
+The question: how often would the part have missed a break that the full set notices. It ran on the newest merges that kit D and Flutter D give a part, 20 of the kit and 10 of the Flutter project, none picked by hand. The 20 kit merges run from ddf6f25 (2026-12-13) to e86a92d (2026-12-14), and the 10 Flutter merges from 1f8ecab (2026-12-12) to 9ad4b5d (2026-12-13).
 
 How a noticed change was found. For each merge two trees were made as git commits in a clone: the merge itself, and the merge with every changed path that is no test put back as its parent had it (added paths removed, deleted ones restored; documents and configuration included). Test files stay as in the merge. A merge with no changed non-test path has the same tree twice and ran once (kit 215b974). Both trees ran the full set. A test file is red when any test in it failed or it failed to load. A file that is green on the merge and red on the second tree notices the change; if it is not in the part, it is a miss. Each such file was to run three times more alone on both trees, and to count only when it was red and green the same way each time. Files red on the merge itself are left out.
 
@@ -252,3 +252,4 @@ The Flutter project, 10 merges (rule Flutter D, tests `app/test/**/*_test.dart`)
 - The Flutter share counts the `flutter test` check only; its node tests are another check.
 - p rests on 5 sessions of the kit and none of the Flutter project.
 - The kit's share is close to the line of 0.67 that the design set for going on (0.64, a margin of 0.03).
+- The 30 merges are of three days, so they are one stretch of work and not a cross-section of the project.
