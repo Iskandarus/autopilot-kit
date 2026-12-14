@@ -12,7 +12,7 @@ export const placeFields = ({ step, what, minutes }) => ({ holder: process.env.A
 /** The exclusive place on the processor this process asks for a local run. */
 export const cpuPlace = (named) => ({ resource: 'cpu', exclusive: true, ...placeFields(named), pid: process.pid });
 
-/** The short place on the processor for a local run of at most `SHORT_MINUTES`: it starts beside any other place, one short place at a time. */
+/** The short place on the processor for a local run of at most `SHORT_MINUTES`: it starts beside any place but an alone one, one short place at a time. */
 export const shortPlace = (named) => ({ resource: 'cpu', exclusive: false, short: true, ...placeFields({ ...named, minutes: Math.min(named.minutes, SHORT_MINUTES) }), pid: process.pid });
 
 /** True when a process above this one holds a cpu place of `queue`, as its parent or as the `resources run` whose key `env` carries, so a place of its own would wait behind it forever. */

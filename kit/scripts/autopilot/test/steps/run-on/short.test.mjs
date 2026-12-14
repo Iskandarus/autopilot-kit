@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { coveringGate } from '../../../checks/covers.mjs';
 import { sha256 } from '../../../checks/record.mjs';
-import { HOLDER, MINUTE, ownLines, writeJson } from '../ready/support.mjs';
+import { useConfig } from '../../../config/active.mjs';
+import { C4, HOLDER, MINUTE, ownLines, writeJson } from '../ready/support.mjs';
+import { json } from '../../checks/remote/support.mjs';
 import { PYTEST } from '../remote-gates/support.mjs';
-import { GATES, modeWorld } from './support.mjs';
+import { GATES, modeConfig, modeWorld } from './support.mjs';
 import { logsText, otherSessions, placesOf, settle, slowChecks } from './short-support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
@@ -185,3 +188,45 @@ test('TC-short-local-check-05 a signal during the short run stops the gate with 
   assert.equal(existsSync(world.recordFile()), false);
   assert.equal(KEY in storeOf('history.json'), false);
 });
+
+const NODE_LINE = 'node --test';
+const cloudRefuses = { 'ecs run-task': [json({ tasks: [], failures: [{ reason: 'x' }] })] };
+
+for (const { gate, call } of GATES) {
+  test(`TC-short-local-check-05 ${gate} runs a marked check after the cloud fell back in an exclusive place, not a short one`, async () => {
+    world = await modeWorld({ runOn: 'hybrid', local: [NODE_LINE], short: [NODE_LINE], change: (raw) => { raw.checks.areas[0].checks[2].timeoutMinutes = 15; } }, { script: cloudRefuses });
+    const calls = slowChecks(world.queued.clock, { [NODE_LINE]: [{ minutes: 5 }] });
+
+    const result = await call(world);
+
+    assert.equal(result.ok, true, result.reason);
+    assert.deepEqual(calls.map(({ timeoutMs }) => timeoutMs), [15 * MINUTE]);
+    const joined = ownLines(world.queued.dir).filter(({ event }) => event === 'joined');
+    assert.ok(joined.length > 0);
+    assert.deepEqual(joined.filter(({ short }) => short), []);
+    assert.doesNotMatch(logsText(world.github), /passed the short limit/);
+  });
+}
+
+const RECORDS = [
+  { name: 'adding short', before: { local: [PYTEST] }, after: { local: [PYTEST], short: [PYTEST] }, kept: true },
+  { name: 'taking short away', before: { local: [PYTEST], short: [PYTEST] }, after: { local: [PYTEST] }, kept: true },
+  { name: 'taking local and short away', before: { local: [PYTEST], short: [PYTEST] }, after: {}, kept: false },
+  { name: 'adding local', before: {}, after: { local: [PYTEST] }, kept: false },
+];
+
+for (const { name, before, after, kept } of RECORDS) {
+  test(`TC-short-local-check-06 ${name} ${kept ? 'keeps' : 'drops'} the record of checks N for ready and the commit a passed ready gate covers`, async () => {
+    world = await modeWorld({ runOn: 'hybrid', ...before });
+    const checked = await world.checks();
+    assert.equal(checked.ok, true, checked.reason);
+    const gated = await world.ready();
+    assert.equal(gated.ok, true, gated.reason);
+    assert.notEqual(coveringGate(world.context, C4), null);
+    useConfig(modeConfig({ runOn: 'hybrid', ...after }));
+    assert.equal(coveringGate(world.context, C4) !== null, kept);
+    const ready = await world.ready();
+    assert.equal(ready.ok, true, ready.reason);
+    assert.equal((ready.reused ?? []).some(({ name: reused }) => reused === PYTEST), kept);
+  });
+}
