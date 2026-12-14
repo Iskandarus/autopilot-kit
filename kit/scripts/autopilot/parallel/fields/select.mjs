@@ -9,13 +9,10 @@ import { graphql } from './graphql.mjs';
 
 export { findField };
 
-/** Sets the option called `optionName` on the opened card, or clears the field when it is null. */
-export const setSelect = (root, opened, fieldName, optionName) => writeOption(root, opened, fieldName, optionName);
-
-/** Opens the issue's card when `opened` is not given; answers `{ok}` or `{ok: false, reason}` and warns with the reason. */
+/** Sets the option called `optionName` on the opened card, or clears the field when it is null; opens the issue's card when `opened` is not given; answers `{ok}` or `{ok: false, reason}` and warns with the reason. */
 export function trySetSelect(root, number, fieldName, optionName, shownName, opened = openCard(root, number)) {
   try {
-    setSelect(root, opened, fieldName, optionName);
+    writeOption(root, opened, fieldName, optionName);
     return { ok: true };
   } catch (error) {
     const reason = reasonOf(error);

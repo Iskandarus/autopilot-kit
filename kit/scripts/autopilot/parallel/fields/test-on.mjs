@@ -1,6 +1,7 @@
 // The card's Test on field says what is still left to check; empty means nothing is left.
 
 import { config } from '../../config/active.mjs';
+import { reasonOf } from '../card/write.mjs';
 import { addOptions, createSelectField } from './options.mjs';
 import { findField, readSelect, trySetSelect } from './select.mjs';
 
@@ -50,7 +51,7 @@ export function testOnStep(context, [number, name]) {
     try {
       return { ok: true, testOn: readSelect(context.root, number, TEST_ON_FIELD) };
     } catch (error) {
-      return { ok: false, reason: error.message.split('\n')[0] };
+      return { ok: false, reason: reasonOf(error) };
     }
   }
   if (!values().includes(name)) return { ok: false, reason: refusal() };

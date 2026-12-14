@@ -9,7 +9,7 @@ function restCard(root, number) {
   if (!project) return null;
   const item = findCard(root, project, number);
   if (!item || item.archived_at) return null;
-  return { number: Number(number), itemId: item.node_id, archived: false, rest: { project, id: item.id } };
+  return { itemId: item.node_id, archived: false, rest: { project, id: item.id } };
 }
 
 /** Opens the issue's card; never throws. A REST call that failed leaves `error`, a GraphQL read that failed leaves no card, as the old read did. */
