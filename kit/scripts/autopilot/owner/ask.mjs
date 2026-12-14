@@ -12,6 +12,7 @@ import { splitFlags } from './flags.mjs';
 import { QUESTION_OPTIONS, questionPlan } from './question.mjs';
 import { isQuestionBody, lineOf, placeRefusal, questionIssue, takeTitle } from './questions/issue.mjs';
 import { questionLine } from './questions/open.mjs';
+import { causeOf, isRefusal } from './questions/refused.mjs';
 
 const REPEAT = 'a decisions file has entries that share words with the question, listed in decisions. Nothing was posted. If one answers it, act on it and do not ask; otherwise call ask again with --decisions-read.';
 
@@ -30,6 +31,11 @@ const postedKey = (number, question) => `question ${number} ${questionMark(quest
 
 const entryOf = (number, title, { plan, question, options, noTask }) => ({ issue: Number(number), title: plan.ruTitle ?? title, question, options: options.slice(0, QUESTION_OPTIONS), noTask, session: sessionData().session ?? null, at: new Date().toISOString() });
 
+function notTaken(error) {
+  if (isRefusal(error)) return { ok: false, reason: `The question is on the issue, but the service refused what was sent: ${causeOf(error)}. The same words are refused again: fix what it names and call ask again; with the same English question the comment is not repeated.` };
+  return { ok: false, retry: true, reason: `The question is on the issue, but the service did not take it: ${error.message}. Call ask again once it answers; the comment is not repeated.` };
+}
+
 /** Puts the question on the issue and in the bot and hands the card over, going on after what an earlier call has done. */
 async function deliver(context, number, asked) {
   const { root, service, stateDir, stateLock } = context;
@@ -44,7 +50,7 @@ async function deliver(context, number, asked) {
     try {
       await service.postQuestion({ issue: Number(number), title: plan.ruTitle ?? title, question: plan.question, options: plan.options, url });
     } catch (error) {
-      return { ok: false, retry: true, reason: `The question is on the issue, but the service did not take it: ${error.message}. Call ask again once it answers; the comment is not repeated.` };
+      return notTaken(error);
     }
     marked = keep(() => markPosted(stateDir, posted, {}, stateLock, (data) => keepQuestion(data, entry)));
     logPost(root, 'ask', { issue: Number(number), question: questionLine(question), ...(decisions.length > 0 ? { decisions } : {}), ...(entry.noTask ? { noTask: true } : {}) });
