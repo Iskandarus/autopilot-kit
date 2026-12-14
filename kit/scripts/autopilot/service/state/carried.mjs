@@ -2,6 +2,9 @@
 
 import { readState } from './file.mjs';
 
+/** The key of a merge the owner made on GitHub, which has no event and so no id. */
+export const mergeKey = (pr) => `pr ${pr}`;
+
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const entriesOf = ({ carried }) => Object.entries(isEntry(carried) ? carried : {}).filter(([, entry]) => isEntry(entry) && isEntry(entry.reports) && Object.values(entry.reports).every(Array.isArray));

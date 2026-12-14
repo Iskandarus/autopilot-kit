@@ -173,7 +173,7 @@ async function start(context) {
   return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...(unasked.length > 0 ? { unasked } : {}), ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
-async function withLimitsAndRows(context, events) {
+async function withLimitsAndRows(context, { owner: events, mergesLeft }) {
   let owner = events;
   try {
     await reportLimits(context.service);
@@ -183,7 +183,8 @@ async function withLimitsAndRows(context, events) {
     return { ...owner, ok: false, reason: `The plan limits could not be reported: ${error.message.replace(/\s+/g, ' ').slice(0, 500)}` };
   }
   if (withStop(context, {}).stop) return owner;
-  return { ...(await gatherRows(context)), ...owner };
+  const rows = await gatherRows(context, { merged: owner.merged, mergesLeft });
+  return { ...rows, ...owner, merged: [...owner.merged, ...rows.merged], failed: [...owner.failed, ...rows.failed] };
 }
 
 async function next(stepContext) {
@@ -198,7 +199,7 @@ async function next(stepContext) {
   } catch (error) {
     return { ok: false, notes: [], reason: `The owner's events are not readable: ${error.message}` };
   }
-  return events.settle(await withLimitsAndRows(context, events.owner));
+  return events.settle(await withLimitsAndRows(context, events));
 }
 
 function takenFromBacklogNote(root, number) {

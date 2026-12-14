@@ -1,26 +1,19 @@
 // What the owner did in the bot, read from the service as events: each is carried out, noted in the state file and only then acknowledged, so a failed acknowledgement repeats its report and not its work.
 
-import { cleanTree } from '../gates.mjs';
 import { DECIDE, takePress } from '../owner/questions/answer.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
+import { pullRead } from '../gh-rest/pulls.mjs';
+import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
+import { unmergedWork } from '../parallel/finish/unmerged.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
-import { closeWorktree } from '../parallel/worktrees.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
-import { run } from '../shell.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
-import { readCarried, setCarried } from './state/carried.mjs';
+import { mergeKey, readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
 
 export { DECIDE };
-
-/** Fast-forwards the main folder to `origin/main`; false, with the folder as it is, when it is off main, not clean or refused by git. */
-export function pullMain(root) {
-  const branch = run('git', ['branch', '--show-current'], { cwd: root });
-  if (!branch.ok || branch.stdout.trim() !== 'main' || !cleanTree(root)) return false;
-  return run('git', ['pull', '--ff-only'], { cwd: root }).ok;
-}
 
 async function keepOpen(context, event, issue) {
   const step = handedOverFrom(context.stateDir, issue, context.stateLock) === 'blocked' ? 'blocked' : 'todo';
@@ -33,9 +26,10 @@ async function settle(context, event, issue, pull) {
   if (!pull.issues.includes(issue) && issueState(context.root, issue).open) return keepOpen(context, event, issue);
   const { agent } = await finishTask(context, issue);
   setHandedOverFrom(context.stateDir, issue, null, context.stateLock);
-  const ledger = markTask(issue, { lock: context.ledgerLock });
-  return agent.ok ? { ledger } : { agent, ledger };
+  return closedKeys(agent, markTask(issue, { lock: context.ledgerLock }));
 }
+
+const workLeft = ({ root }, { pr }, branch) => unmergedWork(root, branch, { pr, head: () => pullRead(root, pr).head });
 
 async function merge(context, event, report) {
   const { ok, refusal, reason, sha } = event.data;
@@ -46,11 +40,10 @@ async function merge(context, event, report) {
   }
   const pull = closingPullRequest(context.root, event.pr);
   const issue = event.issue ?? pull.issues[0] ?? null;
-  const pulled = pullMain(context.root);
-  const stuck = pull.branch ? closeWorktree(context.root, pull.branch) : null;
+  const folders = tidyFolders(context.root, pull.branch, ok ? undefined : () => workLeft(context, event, pull.branch));
   const settled = issue ? await settle(context, event, issue, pull) : {};
-  if (issue) logEvent(context.root, 'merged', { issue, pr: event.pr });
-  report.merged.push({ pr: event.pr, issue, sha: sha ?? null, pulled, ...(stuck ? { worktreeNotRemoved: stuck } : {}), ...settled, ...(ok ? {} : { mergedBefore: true }) });
+  if (issue) logMerged(context.root, issue, event.pr);
+  report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
 
 async function sendBack(context, event) {
@@ -136,7 +129,14 @@ async function carryOut(context, event, step) {
   }
 }
 
-/** Carries out and acknowledges the owner's events, only a stop or one carried out before once the state cannot be read or the waits are used up, and answers `{owner, settle}`: the report with the rest in `notReached`, and `settle(answer)`, the closing write for the very end of the step, with `stateNotKept` in the answer when it failed. */
+const oncePerPull = (merged) => merged.filter((entry) => !entry.onGitHub || !merged.some(({ pr, onGitHub }) => pr === entry.pr && !onGitHub));
+
+function mergesLeftOf(pending, { failed }, notReached) {
+  const left = new Set([...failed.filter(({ carriedOut }) => !carriedOut), ...notReached].map(({ id }) => id));
+  return pending.filter(({ kind, id }) => kind === 'merge' && left.has(id)).map(({ issue, pr }) => ({ issue, pr }));
+}
+
+/** Carries out and acknowledges the owner's events, only a stop or one carried out before once the state cannot be read or the waits are used up, and answers `{owner, mergesLeft, settle}`: the report with the rest in `notReached`, the `{issue, pr}` of the merges still to carry out, and `settle(answer)`, the closing write for the very end of the step, which settles the merges on GitHub the answer names too, with `stateNotKept` in the answer when it failed. */
 export async function handleEvents(context) {
   const pending = await context.service.pendingEvents();
   const { value: carried = new Map(), unread } = tryRead(() => readCarried(context.stateDir, context.stateLock));
@@ -150,6 +150,7 @@ export async function handleEvents(context) {
     else notReached.push({ id: event.id, kind: event.kind, issue: event.issue ?? null });
     if (inReach) lastSeen = Math.max(lastSeen, event.id);
   }
+  step.report.merged = oncePerPull(step.report.merged);
   const close = (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
     dropAnswered(data, step.unacknowledged);
@@ -157,7 +158,11 @@ export async function handleEvents(context) {
   };
   return {
     owner: { ...step.report, ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
-    settle: (answer) => ({ ...answer, ...keep(() => updateState(context.stateDir, close, context.stateLock)) }),
+    mergesLeft: mergesLeftOf(pending, step.report, notReached),
+    settle: (answer) => {
+      for (const { pr } of answer.merged.filter(({ onGitHub }) => onGitHub)) step.closing.set(mergeKey(pr), null);
+      return { ...answer, ...keep(() => updateState(context.stateDir, close, context.stateLock)) };
+    },
   };
 }
 

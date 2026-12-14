@@ -87,12 +87,23 @@ export async function handOverOrRetry(context, number, again, posted, { stateNot
   return { refusal: { ok: false, retry: true, reason: `The card of issue ${number} did not move to ${STATUS.owner}, and the owner has been told already. Call ${again} again; nothing is posted twice.` } };
 }
 
-export async function finishTask({ root, service }, number) {
+/** Moves the card to Done and clears its Agent, with the outcome of that in `agent`; throws when the card did not move. */
+export function finishCard({ root }, number) {
   const url = issueView(root, number).url;
   if (!trySetStatus(root, url, STATUS.done)) throw new Error(`The card of issue ${number} did not move to Done.`);
-  const agent = trySetAgent(root, url, NO_AGENT);
-  await tryRow(() => service.removeRow(number));
-  return { agent };
+  return { agent: trySetAgent(root, url, NO_AGENT) };
+}
+
+/** Takes the row of the issue off the roadmap; false when the service refused it. */
+export const dropRow = ({ service }, number) => tryRow(async () => {
+  await service.removeRow(number);
+  return true;
+});
+
+export async function finishTask(context, number) {
+  const finished = finishCard(context, number);
+  await dropRow(context, number);
+  return finished;
 }
 
 export async function syncRows(service, changes, closed) {

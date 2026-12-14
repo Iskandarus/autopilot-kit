@@ -6,7 +6,7 @@
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
 // mergeBase is the commit of main the head contains, originMain when null; the same changed answers the diff between two commits.
-// status --porcelain -z answers dirty as records ending in NUL, and the diff of the edited ones names their paths.
+// status --porcelain -z answers dirty, or what dirtyIn holds for the folder, as records ending in NUL, and the diff of the edited ones names their paths.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
@@ -37,6 +37,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     pulls,
     branch,
     dirty,
+    dirtyIn: {},
     failing: new Set(failing),
     timingOut: new Set(),
     comments: [],
@@ -136,15 +137,18 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
 
   const treeOf = (commit, line) => (model.trees[commit] ? ok(model.trees[commit]) : { ...refused(line), status: 128 });
 
-  const dirtyRecords = () => {
-    const raw = model.dirty === true ? ' M app/lib/main.dart' : model.dirty || '';
-    return raw.includes('\0') ? raw : raw.split('\n').filter(Boolean).map((record) => `${record}\0`).join('');
-  };
-
-  const editedPaths = () => dirtyRecords().split('\0').filter((record) => record.startsWith(' M ')).map((record) => `${record.slice(3)}\0`).join('');
+  function dirtOf(cwd) {
+    const dirt = (cwd && model.dirtyIn[resolve(cwd)]) ?? model.dirty;
+    const raw = dirt === true ? ' M app/lib/main.dart' : dirt || '';
+    const records = raw.includes('\0') ? raw : raw.split('\n').filter(Boolean).map((record) => `${record}\0`).join('');
+    const edited = records.split('\0').filter((record) => record.startsWith(' M ')).map((record) => `${record.slice(3)}\0`).join('');
+    return { raw, dirtyRecords: () => records, editedPaths: () => edited };
+  }
 
   function git(args, cwd) {
     const line = args.join(' ');
+    const { raw, dirtyRecords, editedPaths } = dirtOf(cwd);
+    if (line === 'status --porcelain' && cwd && resolve(cwd) in model.dirtyIn) return ok(raw);
     if (line === 'worktree list --porcelain') return worktreeList(cwd);
     if (line === 'status --short' && model.worktrees[cwd]) return ok(model.worktrees[cwd].status ?? '');
     if (line === 'diff --stat origin/main...HEAD' && model.worktrees[cwd]) return ok(model.worktrees[cwd].diff ?? '');
