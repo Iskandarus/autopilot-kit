@@ -69,9 +69,10 @@ function finish(check, begun, result, log, { history, lessons, now }) {
 /** Logs a run that the cap of `begun` ended, which says nothing of the code: nothing is recorded, and the answer is `overrun`. */
 function overrun(check, begun, result, log, now) {
   if (result.priorityRefused) tellCheckRefusal(result.priorityRefused);
-  begun.temp?.close();
+  const leftovers = begun.temp ? begun.temp.close() : [];
   const ranMs = result.durationMs ?? now() - begun.started;
-  appendFileSync(log, `$ ${commandLine(check)}\n${result.stdout}${result.stderr}\n=> ${check.name} passed the short limit of ${span(begun.timeoutMs, begun.timeoutMs)}, no verdict\n\n`);
+  const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
+  appendFileSync(log, `$ ${commandLine(check)}\n${result.stdout}${result.stderr}\n=> ${check.name} passed the short limit of ${span(begun.timeoutMs, begun.timeoutMs)}, no verdict${left}\n\n`);
   return { failed: true, timedOut: false, overrun: true, row: { name: check.name, command: commandLine(check), exitCode: null, durationMs: Math.max(0, Math.round(ranMs)) } };
 }
 
