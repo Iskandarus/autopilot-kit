@@ -7,7 +7,7 @@ import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { remoteSection } from '../checks/remote/section.mjs';
-import { ROLE_KEYS, roleRules, secretFiles, securityPaths, testers } from './rules.mjs';
+import { ROLE_KEYS, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
 
@@ -156,7 +156,7 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote'];
+const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks'];
 
 export function validConfig(raw) {
   object(raw, '', TOP);
@@ -180,6 +180,7 @@ export function validConfig(raw) {
     agents: agentSet,
     testers: testers(raw.testers, agentSet, Object.keys(roleSet), device.kind),
     securityPaths: securityPaths(raw.securityPaths),
+    tasks: tasks(raw.tasks),
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),
