@@ -21,7 +21,8 @@ export const openQuestion = (stateDir, issue, clock) => questionIn(readState(sta
 
 const findEntry = (data, issue) => entriesOf(data).find(([key]) => Number(key) === Number(issue)) ?? null;
 
-const isWaiting = ({ asked, answeredBy }) => asked !== false && answeredBy === undefined;
+/** True for a question the service has and the owner has not answered. */
+export const isWaiting = ({ asked, answeredBy }) => asked !== false && answeredBy === undefined;
 
 /** Puts the question into the state `data`, in place of an older one of the same issue: it belongs to no task when that one did, and has `olderOpen: true` when the owner can still answer that one. */
 export function keepQuestion(data, { issue, ...entry }) {

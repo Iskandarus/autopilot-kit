@@ -5,7 +5,7 @@ import { STATUS } from '../../parallel/project.mjs';
 import { readRows } from '../../parallel/rows/read.mjs';
 import { currentJournal, eventsPathOf } from '../../run/journal.mjs';
 import { keep, tryRead, updateState } from '../../service/state.mjs';
-import { dropQuestions, noteAnswer, openQuestions, questionIn } from '../../service/state/questions.mjs';
+import { dropQuestions, isWaiting, noteAnswer, openQuestions, questionIn } from '../../service/state/questions.mjs';
 import { text } from '../../service/texts.mjs';
 
 const QUESTION_LENGTH = 200;
@@ -64,4 +64,12 @@ export function questionsAtStart({ root, stateDir, stateLock }) {
     return listed(question, read ? read.card?.status ?? '' : null);
   });
   return { answer: { ...(open.length > 0 ? { openQuestions: open } : {}), ...dropped }, notice: noticeLines(open) };
+}
+
+/** The answer keys of a handoff for the questions that wait for the owner, from the state alone: `openQuestions: [{issue, title}]` only when there are any. */
+export function questionsWaiting({ stateDir, stateLock }) {
+  if (!stateDir) return {};
+  const { value, unread } = tryRead(() => openQuestions(stateDir, stateLock).filter(isWaiting));
+  if (unread) return { openQuestionsNotRead: unread };
+  return value.length > 0 ? { openQuestions: value.map(({ issue, title }) => ({ issue, title })) } : {};
 }
