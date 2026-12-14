@@ -83,6 +83,12 @@
         "kit/scripts/autopilot/settings.json",
         "kit/scripts/autopilot/shift/rounds.mjs"
       ]
+    },
+    {
+      "name": "the remote checks that use the cloud account",
+      "paths": [
+        "kit/scripts/autopilot/checks/remote/"
+      ]
     }
   ],
   "hooksPath": ".githooks",
