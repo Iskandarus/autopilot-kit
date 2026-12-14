@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 // The language and shape rules of the repository, as one check over the files git knows.
-// Fails on a character past the configured code point or a control character other than tab, LF and CR,
-// a task reference (#<n> or PHA-<n>),
-// a file past the configured length and a folder past the configured file count; the limits,
-// the exemptions and the owners are the form section of autopilot.config.json, and
-// form/task-references.mjs says what counts as a task reference. A form section that does not
-// fit stops the check with one line and the exit code 2. It also fails when the committed
-// .claude/settings.json enables a plugin of the repository marketplace. Untracked scratch is
-// invisible to it by design.
+// Fails on a character past the configured code point or a control character other than tab, LF
+// and CR, a task reference (#<n> or PHA-<n>), a file past the configured length and a folder past
+// the configured file count; the limits, the exemptions and the owners are the form section of
+// autopilot.config.json, and form/task-references.mjs says what counts as a task reference. A form
+// section that does not fit stops the check with one line and the exit code 2. It also fails when
+// the committed .claude/settings.json enables a plugin of the repository marketplace. Untracked
+// scratch is invisible to it by design.
 // Needs: node 18+ and git on PATH. Run it from anywhere inside the repository:
 //   node scripts/check-repo-form.mjs
 
