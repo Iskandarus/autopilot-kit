@@ -166,7 +166,7 @@ for (const [name, kind, data] of [
   ['an answer', 'answer', { option: 0, text: 'The first name.' }],
   ['a note', 'note', { text: `#${ISSUE} the lock screen flickers` }],
 ]) {
-  test(`${name} whose acknowledgement fails is carried out again without a second comment`, async () => {
+  test(`${name} whose acknowledgement fails is acknowledged by the next next without a second comment`, async () => {
     service.state.failingAcks = 1;
     service.addEvent(kind, { issue: ISSUE, pr: PR, data });
 

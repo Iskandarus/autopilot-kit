@@ -115,7 +115,7 @@ test('a merge that leaves its issue open tidies the worktree, keeps the row and 
   before(`comment ${ISSUE}`, 'ack 1');
 });
 
-test('a merge that leaves its issue open, carried out again after a failed acknowledgement, comments once', async () => {
+test('a merge that leaves its issue open, read again after a failed acknowledgement, comments once', async () => {
   service.state.failingAcks = 1;
   service.addEvent('merge', { issue: ISSUE, pr: PARTIAL, data: MERGED });
 
