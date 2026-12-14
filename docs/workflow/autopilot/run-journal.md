@@ -15,18 +15,26 @@ The record in `checks/` names the log of its run by path and by SHA-256, and `re
 
 ## The journal
 
-`start` creates the journal or continues the newest one not marked finished, and prints its path as `journal`. The Lead edits it after every change of state and re-reads it after a compaction. Its sections, in this order:
+`start` creates the journal or continues the newest one not marked finished, and prints its path as `journal`. When the journal holds a question to the owner that was not asked yet, `start` also answers `unasked: [...]` with those questions, so the session asks them first. The Lead edits it after every change of state and re-reads it after a compaction. Its sections, in this order:
 
-- `## Open items`: what the next session must do first, one `- [ ] ` line per item; a finished item is ticked `- [x] ` and leaves at the next handoff.
+- `## Open items`: what the next session must do first, one `- [ ] ` line per item; a finished item is ticked `- [x] ` and leaves at the next handoff. Open items hold work only, never a question to the owner in another form; such a question has the form below.
 - `## State`: the tasks in flight, one block per task, `### <issue> <title>`, with the lines `- branch:` and `- worktree:` (written by `begin`), `- rounds:` (written by `round`), the triage and the owner's decisions, and one line per agent: `- agent: <id> | <role> | <model> | <last turn, ISO 8601> | <context tokens>[ | ended]`. The Lead ends the agent line with `| ended` when the agent returns.
 - `## Previous session`: the notes of the session before this one.
 - `## This session`: the notes of the running session.
+
+A question to the owner that was not asked yet stands in the journal as one line `- [ ] owner: <the question in one line>`, under any heading; the match ignores capitals. It is ticked, `- [x] owner:`, once it was asked with `ask` or decided by the team. The handoff and the end of a run refuse while such a line is unticked (see The handoff).
 
 An edit of the journal never takes a request of its own: it is chained onto the command of the next step with `&&`, or sent in the same message as the next tool call.
 
 ## The handoff
 
 `node scripts/autopilot/skill.mjs log handoff '<json>'` rotates the journal: `Previous session` goes to the history file, the ticked open items and the blocks of merged tasks go with it, and `This session` becomes `Previous session`. Nothing is deleted.
+
+The handoff reads the whole journal, not only Open items, since the rotation moves everything else into the history file. An unticked `owner:` line is never taken into the history file: the rotation moves each such line that would leave the journal (from Previous session, from the State block of a merged task, from under a ticked open item, or from an old session when a journal of the older layout is split) to the end of `## Open items`, once, where it stays until it is ticked. While an unticked `owner:` line is anywhere in the journal, the handoff refuses with `ok: false` and `unasked: [...]` naming each question, and changes nothing: the journal, the history file, the event log and the ledger stay as they were. The way out is to ask each question with `ask <issue>` or `ask --new` (or the team decides it) and tick its line. When the question cannot be asked now, for instance because the service does not answer, the same call goes on with `"unasked": "<why they cannot be asked now>"` in its data: it writes that reason into the `handoff` event and answers `unasked`, and the lines stay in the journal, so the next `start` names them. A late handoff for another session (`"rotatedLate": true` in the data) is never refused; its answer carries `unasked` when such lines are there.
+
+The answer of a handoff carries `openQuestions: [{issue, title}]`, the questions that wait for the owner, taken from the memory of open questions without a call to GitHub; the closing message names them and holds no question of its own. When the state file cannot be read, the answer carries `openQuestionsNotRead` with the reason in place of `openQuestions`, the handoff goes on, and the closing message says that the list could not be read.
+
+`node scripts/autopilot/skill.mjs log run_finished '<json>'` refuses in the same way while an unticked `owner:` line is in the journal, and it has no `unasked` way out: the run stays open, since the next run starts a new journal and the lines would be lost with the old one; a session that cannot ask now ends with `log handoff` and its `"unasked"`.
 
 ## The decisions files
 

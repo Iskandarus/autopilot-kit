@@ -86,6 +86,7 @@ import { cleanupStep } from './relay/clear/cleanup.mjs';
 import { RELAY_ENV } from './relay/session/run.mjs';
 import { markCutSessions, markTask } from './leftovers/marks.mjs';
 import { handoffMissing } from './relay/handoff.mjs';
+import { unaskedQuestions } from './run/handoff/unasked.mjs';
 import { recoverStep } from './relay/recover.mjs';
 import { stalledStep } from './relay/stalled.mjs';
 import { continueStep } from './run/continue.mjs';
@@ -158,6 +159,7 @@ async function start(context) {
   const decisions = prepareDecisions(root);
   const journal = startJournal(root);
   const missing = handoffMissing(journal);
+  const unasked = unaskedQuestions(journal);
   const ledger = markCutSessions(missing, { lock: context.ledgerLock });
   const before = sessionBefore(journal);
   logEvent(root, 'session_start', process.env.CLAUDE_CODE_SESSION_ID ? { session: process.env.CLAUDE_CODE_SESSION_ID } : {}, journal);
@@ -166,7 +168,7 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...(unasked.length > 0 ? { unasked } : {}), ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 async function next(stepContext) {

@@ -73,3 +73,13 @@ test('TC-journal-per-session-03 a task reopened after its merge keeps its State 
   assert.ok(!run.read(run.journal).includes('### 41'));
   assert.ok(run.read(run.historyPath).includes('### 41 Reopened'));
 });
+
+test('TC-journal-per-session-02 a crash after the history append with an owner line in the session leaves no second copy of it', async () => {
+  run = await startedRun();
+  run.write(journalWith(['## Previous session', '', 'P line', '', '- [ ] owner: Close it?', '', '## This session', '', 'T line', '']));
+
+  assert.throws(() => rotateJournal(run.journal, failingRename), /disk full/);
+  await run.handoff({ unasked: 'none' });
+
+  assert.equal(run.read(run.historyPath), '## Session 1\n\nP line\n');
+});
