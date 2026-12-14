@@ -1,11 +1,15 @@
 // The step `finish N --evidence-file <file>`: ends a task whose pull request did not close its issue, once its criteria are proved.
 // The evidence, the close and the card go in that order, so a call cut in the middle is finished by the same call again.
 
+import { readEvents } from '../../analyze/read/journal.mjs';
 import { bodyOf, reasonOf } from '../../issues/args.mjs';
 import { markTask } from '../../leftovers/marks.mjs';
 import { begunTask } from '../../push/task.mjs';
 import { logEvent } from '../../run/events.mjs';
+import { currentJournal, eventsPathOf } from '../../run/journal.mjs';
 import { keep, setHandedOverFrom } from '../../service/state.mjs';
+import { AGENT_FIELD, NO_AGENT, trySetAgent } from '../agent.mjs';
+import { readSelect } from '../fields/select.mjs';
 import { closeIssue, commentOnce, issueRead } from '../issues.mjs';
 import { STATUS, readCard } from '../project.mjs';
 import { dropRow, finishTask } from '../tasks.mjs';
@@ -31,9 +35,27 @@ async function rowGone(context, number) {
   return rows.some((row) => row.issue === number) ? dropRow(context, number) : true;
 }
 
+function logMergedOnce(root, number) {
+  const journal = currentJournal(root);
+  const logged = journal && readEvents(eventsPathOf(journal)).events.some((event) => event.event === 'merged' && event.finish === true && Number(event.issue) === number);
+  if (!logged) logEvent(root, 'merged', { issue: number, finish: true });
+}
+
+function agentCleared(root, number) {
+  let held = true;
+  try {
+    held = readSelect(root, number, AGENT_FIELD) !== null;
+  } catch {
+    held = true;
+  }
+  return held ? trySetAgent(root, number, NO_AGENT) : { ok: true };
+}
+
 async function finishedAlready(context, number) {
   const { ledger, ...kept } = ledgerAfter(context, number);
-  return { ok: true, issue: number, already: true, row: await rowGone(context, number), ledger, ...kept };
+  const agent = agentCleared(context.root, number);
+  logMergedOnce(context.root, number);
+  return { ok: true, issue: number, already: true, agent, row: await rowGone(context, number), ledger, ...kept };
 }
 
 async function work(context, number, { evidence, read }) {
@@ -60,7 +82,7 @@ async function work(context, number, { evidence, read }) {
     return refused(error);
   }
   const { ledger, ...kept } = ledgerAfter(context, number);
-  logEvent(root, 'merged', { issue: number, finish: true });
+  logMergedOnce(root, number);
   return { ok: true, issue: number, commented, closed, card: 'Done', agent: finished.agent, row: finished.row, ledger, ...kept };
 }
 

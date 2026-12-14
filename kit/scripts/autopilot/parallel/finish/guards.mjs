@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { branchPulls, pickedPull } from '../../gh-rest/pulls.mjs';
 import { STATUS } from '../project.mjs';
 import { doneWhenBullets, isPlainParent } from '../rows/parent.mjs';
+import { WORKED_ON } from '../rows/queue.mjs';
 
 const UNTICKED = /^\s*(?:[-*]|\d+[.)])\s+\[ \]/;
 const TICKED = /^\s*(?:[-*]|\d+[.)])\s+\[[xX]\]/;
@@ -35,6 +36,9 @@ function unproved(body, { total, completed }) {
 /** The reason a task is not finished as it stands, or null; `task` is its begin event or null, `read` its issue and `column` its card's column. */
 export function finishRefusal(root, number, { task, read, column }) {
   if (column === STATUS.owner) return `Issue ${number} waits for the owner (a card or a question is open), so it was not finished.`;
+  const { total, completed } = read.parts;
+  const partsClosed = total > 0 && completed === total;
+  if (!task && WORKED_ON.includes(column) && !partsClosed) return `Issue ${number} is at work (${column}), so it was not finished.`;
   const branch = task ? branchRefusal(root, number, task) : null;
   if (branch) return branch;
   const left = unproved(read.body, read.parts);
