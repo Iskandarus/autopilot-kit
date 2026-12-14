@@ -254,6 +254,7 @@ export function fakeBoard(model, journal) {
     const kind = restKind(id);
     if (!kind || id !== restId(kind)) return httpError(422, 'Validation Failed');
     if (value === null) {
+      if (model.writesRefused) return httpError(403, LIMIT_OUT);
       clearValue(kind, number);
       journal.push(`${kind === 'agent' ? 'agent' : 'test on'} ${number} cleared`);
       return null;
