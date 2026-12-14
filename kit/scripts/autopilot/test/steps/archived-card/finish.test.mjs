@@ -24,3 +24,17 @@ test('TC-close-archived-card-05 finish on an archived card ends the task, names 
   assert.deepEqual([again.ok, again.commented, again.closed], [true, false, false]);
   assert.equal(world.comments().length, 1);
 });
+
+test('TC-close-archived-card-05 a second finish on an archived card that stands in Done writes nothing and says the card is archived', async () => {
+  world = await finishWorld();
+  world.github.board.set(ISSUE, 'Done');
+  world.github.archived.add(ISSUE);
+  assert.equal((await world.finish()).ok, true);
+  world.journal.length = 0;
+
+  const again = await world.finish();
+
+  assert.deepEqual([again.ok, again.already, again.card, again.cardArchived, again.agent], [true, true, 'Done', true, { ok: true }]);
+  assert.equal(world.journal.some((line) => line.startsWith('board') || line.startsWith('agent')), false);
+  assert.deepEqual(world.card(), ['Done', 'flutter']);
+});

@@ -41,7 +41,8 @@ function logMergedOnce(root, number) {
   if (!logged) logEvent(root, 'merged', { issue: number, finish: true });
 }
 
-function agentCleared(root, number) {
+function agentCleared(root, number, card) {
+  if (card.archived) return { ok: true };
   let held = true;
   try {
     held = readSelect(root, number, AGENT_FIELD) !== null;
@@ -51,11 +52,11 @@ function agentCleared(root, number) {
   return held ? trySetAgent(root, number, NO_AGENT) : { ok: true };
 }
 
-async function finishedAlready(context, number) {
+async function finishedAlready(context, number, card) {
   const { ledger, ...kept } = ledgerAfter(context, number);
-  const agent = agentCleared(context.root, number);
+  const agent = agentCleared(context.root, number, card);
   logMergedOnce(context.root, number);
-  return { ok: true, issue: number, already: true, agent, row: await rowGone(context, number), ledger, ...kept };
+  return { ok: true, issue: number, already: true, ...(card.archived ? { card: card.status, cardArchived: true } : {}), agent, row: await rowGone(context, number), ledger, ...kept };
 }
 
 async function work(context, number, { evidence, read, column }) {
@@ -95,7 +96,7 @@ export async function finishStep(context, args) {
   const card = readCard(root, number);
   if (!card) return { ok: false, reason: `Issue ${number} has no card that could be read, so it was not finished.` };
   const column = card.status;
-  if (column === STATUS.done && !read.open) return finishedAlready(context, number);
+  if (column === STATUS.done && !read.open) return finishedAlready(context, number, card);
   const reason = finishRefusal(root, number, { task: begunTask(root, number), read, column });
   return reason ? { ok: false, reason } : work(context, number, { evidence: given.evidence, read, column });
 }
