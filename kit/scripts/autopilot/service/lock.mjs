@@ -83,6 +83,12 @@ export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now()
   return { ok: true };
 }
 
+/** The lock that holds now, whoever has it, or null. */
+export function heldLock(stateDir, now = Date.now(), { take } = {}) {
+  const { lock, held } = judgedLock(stateDir, Boolean, now, take);
+  return held ? lock : null;
+}
+
 export function renewChatLock(stateDir, now = Date.now(), { take } = {}) {
   const { lock, held } = judgedLock(stateDir, (found) => found?.holder === RELAY, now, take);
   if (held) return { ok: false, lock };

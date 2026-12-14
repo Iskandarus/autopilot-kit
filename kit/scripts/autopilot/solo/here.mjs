@@ -7,7 +7,7 @@ import { closingPullRequest, issueState } from '../parallel/issues.mjs';
 import { STATUS, readCard } from '../parallel/project.mjs';
 import { assignBranchRole, moveTask } from '../parallel/tasks.mjs';
 import { refExists, runStep } from '../parallel/worktrees.mjs';
-import { lockHeld, lockText, readLock } from '../service/lock.mjs';
+import { heldLock, lockText } from '../service/lock.mjs';
 import { keep, mainFolderTask, setMainFolderTask, tryRead } from '../service/state.mjs';
 import { git, run } from '../shell.mjs';
 import { MAIN, awayFromMain, currentBranch } from './guard.mjs';
@@ -25,8 +25,8 @@ function switchTo(root, branch) {
 }
 
 function beginRefusal({ root, stateDir, stateLock, processes }, branch) {
-  const lock = readLock(stateDir);
-  if (lockHeld(lock, Date.now(), { take: processes?.take })) return `Not opened here: ${lockText(lock)}. Let that run finish, or open the task in a worktree with begin without --here.`;
+  const lock = heldLock(stateDir, Date.now(), { take: processes?.take });
+  if (lock) return `Not opened here: ${lockText(lock)}. Let that run finish, or open the task in a worktree with begin without --here.`;
   if (!cleanTree(root)) return 'Not opened here: the main folder has uncommitted changes. Commit them on their branch first.';
   const away = currentBranch(root) === branch ? null : awayFromMain(root, stateDir, stateLock);
   return away ? `Not opened here: the main folder is on ${away}. Bring it back to main with done-here first.` : null;

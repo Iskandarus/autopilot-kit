@@ -23,17 +23,18 @@ afterEach(() => service?.close());
 
 async function arrange(rows) {
   service = await serviceWithRow('todo');
-  fakeGitHub({ board: { [ISSUE]: 'Todo' }, failing: [NO_REFS] });
+  const github = fakeGitHub({ board: { [ISSUE]: 'Todo' }, failing: [NO_REFS] });
   const processes = processTable(rows);
   const context = { ...contextOf(service), processes, clock: fakeClock({ stepped: true }) };
   const lockFile = join(context.stateDir, 'lock.json');
   mkdirSync(context.stateDir, { recursive: true });
   writeFileSync(lockFile, JSON.stringify({ holder: 'relay', pid: P, at: T }));
-  return { context, processes, lockFile, lockBytes: () => readFileSync(lockFile, 'utf8') };
+  return { context, github, processes, lockFile, lockBytes: () => readFileSync(lockFile, 'utf8') };
 }
 
 const holderIn = (bytes) => JSON.parse(bytes).holder;
 const beginHere = (context) => steps.begin(context, [String(ISSUE), BRANCH, '--here']);
+const switches = (github) => github.commands.filter((line) => line.startsWith('git switch'));
 
 test('TC-relay-lock-reused-pid-03 next of a chat goes on and takes the lock when the pid belongs to a later process', async () => {
   const { context, lockBytes } = await arrange([processRow(P, AFTER)]);
@@ -91,14 +92,19 @@ test('TC-relay-lock-reused-pid-03 begin --here refuses over the lock of a live r
 const NEW_LOCK = { holder: 'relay', pid: process.pid, at: '2026-12-14T12:00:00.000Z' };
 const NEW_HELD = `the relay holds the autopilot lock (pid ${process.pid}, since ${NEW_LOCK.at})`;
 
+async function arrangeTakenDuringRead() {
+  const taken = {};
+  const arranged = await arrange((read) => {
+    if (read === 1) writeFileSync(taken.file, JSON.stringify(NEW_LOCK));
+    return [processRow(P, AFTER), processRow(process.pid, '2026-12-14T11:59:59.000Z')];
+  });
+  taken.file = arranged.lockFile;
+  return arranged;
+}
+
 for (const [step, refused, opening] of [['start', { ok: false }, 'Not started: '], ['next', { ok: false, stop: 'now' }, 'Stopped: ']]) {
   test(`TC-relay-lock-reused-pid-05 ${step} of a chat is refused over the lock a new relay took while the process list was read`, async () => {
-    const taken = {};
-    const { context, processes, lockFile, lockBytes } = await arrange((read) => {
-      if (read === 1) writeFileSync(taken.file, JSON.stringify(NEW_LOCK));
-      return [processRow(P, AFTER), processRow(process.pid, '2026-12-14T11:59:59.000Z')];
-    });
-    taken.file = lockFile;
+    const { context, processes, lockBytes } = await arrangeTakenDuringRead();
 
     const { ok, stop, reason } = await steps[step](context);
 
@@ -108,6 +114,18 @@ for (const [step, refused, opening] of [['start', { ok: false }, 'Not started: '
     assert.deepEqual(JSON.parse(lockBytes()), NEW_LOCK);
   });
 }
+
+test('TC-relay-lock-reused-pid-08 begin --here is refused over the lock a new relay took while the process list was read, and the main folder stays on its branch', async () => {
+  const { context, github, processes, lockBytes } = await arrangeTakenDuringRead();
+
+  const result = await beginHere(context);
+
+  assert.equal(result.ok, false);
+  assert.ok(result.reason?.startsWith(`Not opened here: ${NEW_HELD}`), result.reason);
+  assert.equal(processes.reads(), 2);
+  assert.deepEqual(switches(github), []);
+  assert.deepEqual(JSON.parse(lockBytes()), NEW_LOCK);
+});
 
 test('a relay is refused over the lock an editor chat took while the process list was read', () => {
   const { stateDir } = mainFolder();
