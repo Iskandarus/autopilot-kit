@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bornAfter, bySession, createdOf, endProcesses, hostOf, treeOf } from '../../../relay/window/processes.mjs';
+import { bornAfter, bySession, createdOf, endProcesses, hostOf, snapshot, treeOf } from '../../../relay/window/processes.mjs';
 
 const at = (minute) => `2026-10-26T10:${String(minute).padStart(2, '0')}:00.0000000Z`;
 const ROOT = { pid: 10, created: at(1) };
@@ -93,4 +93,18 @@ test('a Windows Terminal hosts the session only when it owns a pseudo console of
   assert.equal(hostOf([ours, { handle: 2, pid: 20, owner: 5, ownerPid: 30 }], tree, terminals).terminal, null);
   assert.match(hostOf([{ ...ours, ownerPid: 31 }], tree, terminals).reason, /no Windows Terminal born after the launch owns/);
   assert.match(hostOf([ours], tree, []).reason, /no Windows Terminal was born/);
+});
+
+test('TC-relay-lock-reused-pid-06 the process list hands its limit to the command and its timeout to the caller, and has no limit unless asked', () => {
+  const asked = [];
+  const exec = (command, args, options) => {
+    asked.push(options);
+    throw Object.assign(new Error(`spawnSync ${command} ETIMEDOUT`), { code: 'ETIMEDOUT' });
+  };
+
+  assert.throws(() => snapshot({ timeoutMs: 30000, exec }), { code: 'ETIMEDOUT' });
+  assert.throws(() => snapshot({ exec }), { code: 'ETIMEDOUT' });
+
+  assert.equal(asked[0].timeout, 30000);
+  assert.equal('timeout' in asked[1], false);
 });
