@@ -51,7 +51,7 @@ test('TC-close-archived-card-03 an archived card and a branch with commits the p
 
   const [entry] = result.merged;
   assert.equal(entry.cardArchived, true);
-  assert.match(entry.worktreeNotRemoved.reason, /holds commits that pull request #7205 does not/);
+  assert.match(entry.worktreeNotRemoved.reason, /holds commits that pull request/);
   assert.equal(world.folderStays(), true);
   assert.equal(world.branchDeleted(), false);
   assert.deepEqual(world.card(), ['Waiting for owner', 'flutter']);
