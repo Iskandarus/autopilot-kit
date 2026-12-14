@@ -12,7 +12,7 @@ import { steps } from '../../../skill.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
 import { REMOTE, restoreRunner } from '../../checks/remote/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
-import { fakeService } from '../../support/fake-service.mjs';
+import { withService } from '../../support/fake-service.mjs';
 import { stateClock } from '../../service/state/support.mjs';
 import { testQueue } from '../ready/support.mjs';
 import { chainAws } from '../remote-gates/support.mjs';
@@ -53,57 +53,65 @@ export function during(expected, act) {
 }
 
 /** Opens the world of a case under `rawConfig()` changed by `change`, with the heavy checks in the fake cloud on `script` when `remote`, by the section `change` gave or the complete one. */
-export async function arrange({ change = () => {}, remote = false, script } = {}) {
+export async function arrange(options = {}) {
   const raw = rawConfig();
+  const { change = () => {}, remote = false } = options;
   change(raw);
   if (remote) raw.remote ??= { ...REMOTE };
   const previous = useConfig(validConfig(raw));
-  const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] });
-  const context = { ...mainFolder(), service: service.client(), queue: testQueue().queue, stateLock: stateClock() };
-  const github = fakeGitHub({ originMain: B, head: HEAD, trees: { [B]: T0, [M]: T1 } });
-  const fake = remote ? chainAws(github, context, { script }) : null;
-  const journal = startJournal(context.root);
-  const ran = () => github.commands.filter((line) => CHECK_LINE.test(line));
+  try {
+    return await withService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] }, (service) => {
+      const context = { ...mainFolder(), service: service.client(), queue: testQueue().queue, stateLock: stateClock() };
+      const github = fakeGitHub({ originMain: B, head: HEAD, trees: { [B]: T0, [M]: T1 } });
+      const fake = remote ? chainAws(github, context, { script: options.script }) : null;
+      const journal = startJournal(context.root);
+      const ran = () => github.commands.filter((line) => CHECK_LINE.test(line));
 
-  function begin({ issue = ISSUE, pr = PR, head = HEAD, tree = T1, files = BOTH } = {}) {
-    const worktree = worktreeFolder(context.root, branchOf(issue));
-    github.issues[issue] ??= { state: 'OPEN', labels: [], title: 'Gates' };
-    github.board.set(issue, 'In progress');
-    github.pulls[pr] = { branch: branchOf(issue), head, files };
-    github.branches[resolve(worktree)] = branchOf(issue);
-    github.trees[head] = tree;
-    Object.assign(github, { head, changed: files });
-    logEvent(context.root, 'begin', { issue, branch: branchOf(issue), worktree }, journal);
-    return worktree;
+      function begin({ issue = ISSUE, pr = PR, head = HEAD, tree = T1, files = BOTH } = {}) {
+        const worktree = worktreeFolder(context.root, branchOf(issue));
+        github.issues[issue] ??= { state: 'OPEN', labels: [], title: 'Gates' };
+        github.board.set(issue, 'In progress');
+        github.pulls[pr] = { branch: branchOf(issue), head, files };
+        github.branches[resolve(worktree)] = branchOf(issue);
+        github.trees[head] = tree;
+        Object.assign(github, { head, changed: files });
+        logEvent(context.root, 'begin', { issue, branch: branchOf(issue), worktree }, journal);
+        return worktree;
+      }
+
+      return {
+        service,
+        context,
+        github,
+        fake,
+        ran,
+        begin,
+        worktree: begin(),
+        ready: (issue = ISSUE, pr = PR) => steps.ready(context, [String(issue), String(pr), 'Adds', 'gates.']),
+        solo: () => steps.ready(context, [String(ISSUE), String(PR), '--solo']),
+        checks: () => steps.checks(context, [String(ISSUE)]),
+        baseline: () => steps.baseline(context),
+        state: () => openState(context.stateDir).data,
+        setState: (fields) => updateState(context.stateDir, (data) => Object.assign(data, fields), context.stateLock),
+        merge(tree = T1) {
+          github.originMain = M;
+          github.trees[M] = tree;
+          github.commands.length = 0;
+        },
+        async start() {
+          const { baselineNeeded, sha, coveredBy, pulled } = await steps.start(context);
+          return { baselineNeeded, sha, ...(coveredBy === undefined ? {} : { coveredBy }), ...(pulled === undefined ? {} : { pulled }) };
+        },
+        close() {
+          restoreRunner();
+          useConfig(previous);
+          return service.close();
+        },
+      };
+    });
+  } catch (error) {
+    restoreRunner();
+    useConfig(previous);
+    throw error;
   }
-
-  return {
-    service,
-    context,
-    github,
-    fake,
-    ran,
-    begin,
-    worktree: begin(),
-    ready: (issue = ISSUE, pr = PR) => steps.ready(context, [String(issue), String(pr), 'Adds', 'gates.']),
-    solo: () => steps.ready(context, [String(ISSUE), String(PR), '--solo']),
-    checks: () => steps.checks(context, [String(ISSUE)]),
-    baseline: () => steps.baseline(context),
-    state: () => openState(context.stateDir).data,
-    setState: (fields) => updateState(context.stateDir, (data) => Object.assign(data, fields), context.stateLock),
-    merge(tree = T1) {
-      github.originMain = M;
-      github.trees[M] = tree;
-      github.commands.length = 0;
-    },
-    async start() {
-      const { baselineNeeded, sha, coveredBy, pulled } = await steps.start(context);
-      return { baselineNeeded, sha, ...(coveredBy === undefined ? {} : { coveredBy }), ...(pulled === undefined ? {} : { pulled }) };
-    },
-    close() {
-      restoreRunner();
-      useConfig(previous);
-      return service.close();
-    },
-  };
 }

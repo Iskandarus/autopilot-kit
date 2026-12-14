@@ -6,7 +6,7 @@ import { useConfig } from '../../config/active.mjs';
 import { loadConfig } from '../../config/load.mjs';
 import { sandboxConfig, writeConfig } from '../config/support.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
-import { fakeService } from '../support/fake-service.mjs';
+import { withService } from '../support/fake-service.mjs';
 import { mainFolder } from '../support/sandbox.mjs';
 import { testerRepos } from '../testing/support.mjs';
 
@@ -43,19 +43,25 @@ export const casesBody = (...levels) => `## Test cases\n\n| ID | Kind | Level | 
 /** The testers' repositories with a service and a board; a browser config is active unless `own` asks for the kit's own. */
 export async function arrangeWorld({ issues, board = {}, testOn = {}, agents = {}, bodies = {}, own = false, github: extra = {} }) {
   if (!own) useBrowserConfig();
-  const repos = testerRepos(issues);
-  const service = await fakeService({ rows: issues.map((issue) => ({ issue, title: `Task ${issue}`, status: 'readytest' })) });
-  const written = Object.fromEntries(Object.entries(bodies).map(([number, body]) => [number, { state: 'OPEN', labels: [], body }]));
-  const github = fakeGitHub({ realGit: true, board, testOn, agents, issues: written, ...extra });
-  if (!own) github.options.testOn.push('Browser');
-  const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
-  return {
-    repos,
-    github,
-    context,
-    async close() {
-      useConfig(null);
-      await service.close();
-    },
-  };
+  try {
+    const repos = testerRepos(issues);
+    return await withService({ rows: issues.map((issue) => ({ issue, title: `Task ${issue}`, status: 'readytest' })) }, (service) => {
+      const written = Object.fromEntries(Object.entries(bodies).map(([number, body]) => [number, { state: 'OPEN', labels: [], body }]));
+      const github = fakeGitHub({ realGit: true, board, testOn, agents, issues: written, ...extra });
+      if (!own) github.options.testOn.push('Browser');
+      const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
+      return {
+        repos,
+        github,
+        context,
+        async close() {
+          useConfig(null);
+          await service.close();
+        },
+      };
+    });
+  } catch (error) {
+    useConfig(null);
+    throw error;
+  }
 }

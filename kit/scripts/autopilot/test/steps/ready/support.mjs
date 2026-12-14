@@ -14,7 +14,7 @@ import { logEvent } from '../../../run/events.mjs';
 import { eventsPathOf, startJournal } from '../../../run/journal.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
-import { fakeService } from '../../support/fake-service.mjs';
+import { withService } from '../../support/fake-service.mjs';
 
 export const ISSUE = 7012;
 export const PR = 7205;
@@ -50,38 +50,40 @@ export const SIX_COMMANDS = [
 const TOOLS = /^(flutter|dart|node)/;
 
 /** Opens the fake world of a case and begins issue 7012 in its worktree; answers the world. */
-export async function arrange({ head = C1, prHead = C1, begun = true, ...options } = {}) {
-  const service = await fakeService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] });
-  const context = { ...mainFolder(), service: service.client() };
-  const worktree = worktreeFolder(context.root, BRANCH);
-  const github = fakeGitHub({
-    issues: { [ISSUE]: { state: 'OPEN', labels: [], title: 'Gates' } },
-    board: { [ISSUE]: 'In progress' },
-    pulls: { [PR]: { branch: BRANCH, head: prHead, files: ['app/lib/a.dart'] } },
-    head,
-    trees: { ...TREES },
-    changed: ['app/lib/a.dart'],
-    branches: { [resolve(worktree)]: BRANCH },
-    ...options,
+export async function arrange(options = {}) {
+  return withService({ rows: [{ issue: ISSUE, title: 'Gates', status: 'progress' }] }, (service) => {
+    const { head = C1, prHead = C1, begun = true, ...rest } = options;
+    const context = { ...mainFolder(), service: service.client() };
+    const worktree = worktreeFolder(context.root, BRANCH);
+    const github = fakeGitHub({
+      issues: { [ISSUE]: { state: 'OPEN', labels: [], title: 'Gates' } },
+      board: { [ISSUE]: 'In progress' },
+      pulls: { [PR]: { branch: BRANCH, head: prHead, files: ['app/lib/a.dart'] } },
+      head,
+      trees: { ...TREES },
+      changed: ['app/lib/a.dart'],
+      branches: { [resolve(worktree)]: BRANCH },
+      ...rest,
+    });
+    const journal = startJournal(context.root);
+    if (begun) logEvent(context.root, 'begin', { issue: ISSUE, branch: BRANCH, worktree }, journal);
+    const world = { service, context, worktree, github, journal };
+    return {
+      ...world,
+      checks: (issue = ISSUE) => steps.checks(context, [String(issue)]),
+      ready: (...flags) => steps.ready(context, [String(ISSUE), String(PR), ...(flags.length > 0 ? flags : ['Adds', 'gates.'])]),
+      ran: () => github.commands.filter((line) => TOOLS.test(line)),
+      forget: () => { github.commands.length = 0; },
+      events: (name) => readEvents(eventsPathOf(journal)).events.filter((event) => event.event === name),
+      recordFile: (issue = ISSUE) => join(github.commonDir, 'autopilot', 'checks', `${issue}.json`),
+      begin: (issue, branch) => {
+        const path = worktreeFolder(context.root, branch);
+        github.branches[resolve(path)] = branch;
+        logEvent(context.root, 'begin', { issue, branch, worktree: path }, journal);
+        return path;
+      },
+    };
   });
-  const journal = startJournal(context.root);
-  if (begun) logEvent(context.root, 'begin', { issue: ISSUE, branch: BRANCH, worktree }, journal);
-  const world = { service, context, worktree, github, journal };
-  return {
-    ...world,
-    checks: (issue = ISSUE) => steps.checks(context, [String(issue)]),
-    ready: (...flags) => steps.ready(context, [String(ISSUE), String(PR), ...(flags.length > 0 ? flags : ['Adds', 'gates.'])]),
-    ran: () => github.commands.filter((line) => TOOLS.test(line)),
-    forget: () => { github.commands.length = 0; },
-    events: (name) => readEvents(eventsPathOf(journal)).events.filter((event) => event.event === name),
-    recordFile: (issue = ISSUE) => join(github.commonDir, 'autopilot', 'checks', `${issue}.json`),
-    begin: (issue, branch) => {
-      const path = worktreeFolder(context.root, branch);
-      github.branches[resolve(path)] = branch;
-      logEvent(context.root, 'begin', { issue, branch, worktree: path }, journal);
-      return path;
-    },
-  };
 }
 
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));

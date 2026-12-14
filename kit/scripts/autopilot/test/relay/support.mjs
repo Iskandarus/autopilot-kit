@@ -8,7 +8,7 @@ import { projectName } from '../../analyze/read/folders.mjs';
 import { replacePriority } from '../../process-tree/priority.mjs';
 import { runRelay } from '../../relay.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
-import { fakeService } from '../support/fake-service.mjs';
+import { withService } from '../support/fake-service.mjs';
 import { idleClock } from './idle/clock.mjs';
 import { fakeWindowHost } from './interactive/fake-window.mjs';
 import { folderProgress, until, watching } from './wait/wait.mjs';
@@ -48,7 +48,10 @@ export const EMPTY_JOURNAL = 'Status: running\n# Autopilot run 2026-10-18 11:00\
 export async function relayHarness({ sessions, worktrees = {}, ids, journalText = EMPTY_JOURNAL, windows } = {}) {
   replacePriority({ set: () => {} });
   const order = [];
-  const service = await fakeService({ journal: order });
+  return withService({ journal: order }, (service) => relayWorld(service, order, { sessions, worktrees, ids, journalText, windows }));
+}
+
+function relayWorld(service, order, { sessions, worktrees, ids, journalText, windows }) {
   const github = fakeGitHub({ worktrees });
   const { root, stateDir } = mainFolder();
   const runs = join(github.commonDir, 'autopilot');

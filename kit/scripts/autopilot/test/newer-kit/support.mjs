@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
-import { fakeService } from '../support/fake-service.mjs';
+import { withService } from '../support/fake-service.mjs';
 
 export const SOURCE = 'https://example.test/kit.git';
 export const CACHE = (stateDir) => join(stateDir, 'kit-release.json');
@@ -22,10 +22,11 @@ export function writeCache(stateDir, cache) {
 }
 
 export async function project({ lock = {}, remote = null, relay = null, github = {} } = {}) {
-  const service = await fakeService();
-  const folder = mainFolder();
-  if (lock !== null) writeLock(folder.root, lock);
-  const hub = fakeGitHub({ lsRemote: remote, ...github });
-  const context = { ...folder, relay, service: service.client() };
-  return { ...folder, service, hub, start: () => steps.start(context), notices: () => service.state.notices.map((notice) => notice.text), calls: () => hub.lsRemoteCalls };
+  return withService({}, (service) => {
+    const folder = mainFolder();
+    if (lock !== null) writeLock(folder.root, lock);
+    const hub = fakeGitHub({ lsRemote: remote, ...github });
+    const context = { ...folder, relay, service: service.client() };
+    return { ...folder, service, hub, start: () => steps.start(context), notices: () => service.state.notices.map((notice) => notice.text), calls: () => hub.lsRemoteCalls };
+  });
 }

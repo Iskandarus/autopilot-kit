@@ -22,6 +22,20 @@ async function formOf(raw, contentType) {
   return { name: file?.name ?? null, content: file ? Buffer.from(await file.arrayBuffer()) : null, caption: form.get('caption'), fields: Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string')) };
 }
 
+const listening = new Set();
+
+export const openServices = () => [...listening];
+
+export async function withService(options, build) {
+  const service = await fakeService(options);
+  try {
+    return await build(service);
+  } catch (error) {
+    await service.close();
+    throw error;
+  }
+}
+
 export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [] } = {}) {
   const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
   const counters = [];
@@ -201,7 +215,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
 
   const url = `http://127.0.0.1:${server.address().port}`;
 
-  return {
+  const service = {
     url,
     token: ownToken,
     client: () => connect({ url, token: ownToken, clock: fakeClock({ stepped: true }) }),
@@ -211,9 +225,12 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     aborts: (total) => reached('aborted', total),
     close: () => new Promise((resolve) => {
       state.closed = true;
+      listening.delete(service);
       for (const wake of waiters) wake();
       server.closeAllConnections();
       server.close(resolve);
     }),
   };
+  listening.add(service);
+  return service;
 }
