@@ -106,10 +106,10 @@ export const dropRow = ({ service }, number) => tryRow(async () => {
   return true;
 });
 
+/** Moves the card to Done and takes the row off the roadmap; answers `{agent, row}`. */
 export async function finishTask(context, number) {
   const finished = finishCard(context, number);
-  await dropRow(context, number);
-  return finished;
+  return { ...finished, row: await dropRow(context, number) };
 }
 
 export async function syncRows(service, changes, closed) {

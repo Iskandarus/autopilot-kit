@@ -72,6 +72,7 @@ import { assignTestOn, testOnFlag, testOnStep } from './parallel/fields/test-on.
 import { STATUS } from './parallel/project.mjs';
 import { gatherRows } from './parallel/rows/gather.mjs';
 import { placeStep } from './parallel/rows/place.mjs';
+import { finishStep } from './parallel/finish/finish.mjs';
 import { parentsDone } from './parallel/links/parents-done.mjs';
 import { unplacedStep } from './parallel/rows/unplaced.mjs';
 import { assignAgent, assignBranchRole, moveTask } from './parallel/tasks.mjs';
@@ -272,6 +273,7 @@ export const steps = {
   'qa-folder': async (context, args) => qaFolderStep(context, args),
   clean: async (context, args) => cleanStep(context, args),
   'done-here': async (context) => doneHere(context),
+  finish: async (context, args) => finishStep(context, args),
   status,
   agent,
   'test-on': async (context, args) => testOnStep(context, args),
