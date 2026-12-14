@@ -150,4 +150,4 @@ An `ask` must make sense to someone who has not followed the run:
 - Name nothing internal without saying what it is. A test case ID, a rule, a file, an issue or pull request number or a decision entry comes with its meaning in the same sentence: not "TC-x-03 forbids it" but "the agreed check that a rename keeps the file count forbids it". A bare name is never enough, and the Russian text is held to this as much as the English.
 - The question is as long as the four parts need; there is no cap on its length.
 - The recommended option goes first and ends with `(recommended)`; the step refuses the question otherwise and posts nothing.
-- Each button is under 60 characters.
+- Each button is under 60 characters; `ask` refuses an option longer than the service takes and names the limit.
