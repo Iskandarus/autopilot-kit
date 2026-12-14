@@ -3,12 +3,28 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
 import { analyze } from '../../../analyze/analyze.mjs';
+import { sessionTasks } from '../../../analyze/sessions/tasks.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 import { PRICES } from '../support.mjs';
 import { sendRun } from '../session-data/support.mjs';
 import { OPUS, SONNET, at, at3, ready, sessionRun, start, taskJournal } from './support.mjs';
 
-const RESETS = { '5h': 1761000000, '7d': 1761500000 };
+const tasksOfQuestions = (events) => sessionTasks(events, 'S1', { leads: [], agents: [], prices: PRICES });
+
+test('TC-no-task-ask-04 the issue of a question of no task is no task of the session, and the issue of a question on a task is', () => {
+  const begin = (issue, minute) => at3('begin', minute, { issue, branch: `a/${issue}`, worktree: `w${issue}` });
+  const events = [start('S1', 0), begin(7, 5), at3('ask', 10, { issue: 90, noTask: true }), at3('ask', 11, { issue: 7 })];
+
+  const tasks = tasksOfQuestions(events);
+
+  assert.deepEqual(tasks.map(([key]) => key), ['7']);
+  assert.equal(tasks[0][1].questions, 1);
+
+  const asked = tasksOfQuestions([...events.slice(0, 2), at3('ask', 10, { issue: 90 }), events[3]]);
+  assert.deepEqual(asked.map(([key]) => key), ['7', '90']);
+});
+
+const RESETS ={ '5h': 1761000000, '7d': 1761500000 };
 const week = (minute, used) => ({ ts: at(minute, 2), event: 'limits', used: { '7d': used }, resets: { '7d': RESETS['7d'] } });
 const both = (minute, five, used) => ({ ts: at(minute, 2), event: 'limits', used: { '5h': five, '7d': used }, resets: RESETS });
 const begin = (issue, minute) => at3('begin', minute, { issue, branch: `a/${issue}`, worktree: `w${issue}` });
