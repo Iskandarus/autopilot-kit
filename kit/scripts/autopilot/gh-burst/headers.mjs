@@ -2,6 +2,7 @@
 
 const STATUS_LINE = /^HTTP\/\S+\s+\d{3}/;
 const NAMES = { limit: 'x-ratelimit-limit', used: 'x-ratelimit-used', remaining: 'x-ratelimit-remaining', reset: 'x-ratelimit-reset' };
+const LAST_DATE_MS = 8640000000000;
 
 function lastBlock(text) {
   const lines = text.split(/\r?\n/);
@@ -19,6 +20,6 @@ export function parseLimitHeaders(text) {
     if (colon > 0) values.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim());
   }
   const numbers = Object.fromEntries(Object.entries(NAMES).map(([key, name]) => [key, values.has(name) && values.get(name) !== '' ? Number(values.get(name)) : NaN]));
-  if (!Object.values(numbers).every(Number.isFinite)) return null;
+  if (!Object.values(numbers).every(Number.isFinite) || numbers.reset > LAST_DATE_MS) return null;
   return { ...numbers, resource: values.get('x-ratelimit-resource') ?? '' };
 }

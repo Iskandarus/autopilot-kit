@@ -8,6 +8,7 @@ const SPENT = { limit: 5000, used: 5000, remaining: 0, reset: 1797252826, resour
 test('TC-rate-limit-own-counter-05 the headers of a refused call are read with their numbers', () => {
   assert.deepEqual(parseLimitHeaders(HEADERS_SPENT.stdout), SPENT);
   assert.deepEqual(parseLimitHeaders(HEADERS_LEFT.stdout), { ...SPENT, used: 1000, remaining: 4000 });
+  assert.equal(parseLimitHeaders(HEADERS_SPENT.stdout.replace(/X-Ratelimit-Reset: \d+/, 'X-Ratelimit-Reset: 8640000000001')), null);
 });
 
 test('TC-rate-limit-own-counter-05 the names are read whatever their case', () => {
