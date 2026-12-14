@@ -51,6 +51,7 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 - `--shared` is for a light run of more than 3 minutes that others may stand beside; it waits behind every exclusive place. Everything else is exclusive, the default.
 - `--short` and `--alone` are for `cpu` alone. `--short` with `--exclusive`, `--shared`, `--alone`, `--run` or more than 3 `--minutes`, and `--alone` with `--shared`, are refused with exit 2 and join nothing.
 - `run --short` ends its command with the whole process tree 3 minutes after its start, whatever smaller `--minutes` it was given, releases the place as `failed`, exits 124 and says to run it again without `--short`. That end is recorded neither in the history of runs nor as a lesson. `join --short` has no command to end: its place is dropped as `stale` 4 minutes after it was let in, and its process is left alone.
+- A gate ends the short run of a check marked `"short": true` itself, with the 3 minute cap of its own runner and the whole process tree, not through `resources run --short`, so no exit code 124 reaches it: a run past the cap gives no verdict and goes once more in an exclusive place. Mark a check so for a local check of a few test files whose recent passes stay under 2 minutes, never for a whole suite, a build or an analyze; see remote-checks.md for where the mark is refused and what it keeps.
 - A copy of the command that answers `unknown option or missing value: --short` is older than short places: take `--shared` there.
 
 ## The queue rules
