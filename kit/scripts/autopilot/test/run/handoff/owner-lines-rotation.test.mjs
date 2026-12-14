@@ -86,3 +86,21 @@ test('a journal with no unticked owner line rotates as it always did', async () 
   assert.equal(run.read(run.journal), journalWith(['## Open items', '', '- [ ] Tell the owner', '', '## State', '', 'state', '', '## Previous session', '', 'T', '- leftovers: none in the ledger', '', '## This session']));
   assert.equal(run.read(run.historyPath), '## Session 1\n\nP\n\n### Dropped open items\n\n- [x] done\n');
 });
+
+test('an owner line first in the session body leaves the body without a leading blank line', async () => {
+  run = await startedRun();
+  run.write(journalWith(['## Open items', '', '## Previous session', '', LINE, '', 'P', '', '## This session', '', 'T', '']));
+
+  await run.handoff(REASON);
+
+  assert.equal(run.read(run.historyPath), '## Session 1\n\nP\n');
+});
+
+test('an owner line that differs from the one in Open items only by capitals is kept once', async () => {
+  run = await startedRun();
+  run.write(journalWith(['## Open items', '', LINE.toLowerCase(), '', '## Previous session', '', 'P', '', LINE, '', '## This session', '', 'T', '']));
+
+  await run.handoff(REASON);
+
+  assert.equal(openItemsOf(run.read(run.journal)).toLowerCase().split(LINE.toLowerCase()).length, 2);
+});

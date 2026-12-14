@@ -9,7 +9,7 @@ const OPEN_ITEMS = ['Open items'];
 export function takeQuestions(text) {
   const taken = [];
   const rest = text.split('\n').filter((line) => (isUnaskedLine(line) ? taken.push(line.trim()) && false : true));
-  return { rest: taken.length === 0 ? text : rest.join('\n'), taken };
+  return { rest: taken.length === 0 ? text : rest.join('\n').trim(), taken };
 }
 
 /** Appends the lines to Open items, creating it when missing, and skips one that is there already. */
@@ -21,7 +21,7 @@ export function keepInOpenItems(sections, lines) {
     sections.splice(1, 0, open);
   }
   for (const line of lines) {
-    if (open.lines.some((existing) => existing.trim() === line)) continue;
+    if (open.lines.some((existing) => existing.trim().toLowerCase() === line.toLowerCase())) continue;
     let last = open.lines.length;
     while (last > 0 && open.lines[last - 1].trim() === '') last -= 1;
     open.lines.splice(last, 0, line);
