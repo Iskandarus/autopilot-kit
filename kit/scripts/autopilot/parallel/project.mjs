@@ -47,16 +47,21 @@ export function statusByIssue(root) {
   return statuses;
 }
 
-/** The issue's card on this project as `{itemId, status, archived}`, or null when it has none or the read fails. */
+/** The issue's card on this project as `{itemId, status, archived}`, or null when it has none; throws when the read fails. */
+export function readCardOrThrow(root, number) {
+  const [owner, name] = config().repository.split('/');
+  const args = ['api', 'graphql', '-F', 'query=@-', '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `number=${Number(number)}`];
+  const items = JSON.parse(gh(args, root, CARD_QUERY)).data?.repository?.issue?.projectItems?.nodes;
+  if (!Array.isArray(items)) throw new Error(`GitHub did not answer the card of issue ${number}`);
+  const card = items.find((item) => item?.project?.number === config().project.number);
+  if (!card) return null;
+  return { itemId: card.id, status: card.fieldValueByName?.name ?? '', archived: card.isArchived === true };
+}
+
+/** The card as `readCardOrThrow` reads it, or null when the read fails too. */
 export function readCard(root, number) {
   try {
-    const [owner, name] = config().repository.split('/');
-    const args = ['api', 'graphql', '-F', 'query=@-', '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `number=${Number(number)}`];
-    const answer = JSON.parse(gh(args, root, CARD_QUERY));
-    const items = answer.data?.repository?.issue?.projectItems?.nodes ?? [];
-    const card = items.find((item) => item?.project?.number === config().project.number);
-    if (!card) return null;
-    return { itemId: card.id, status: card.fieldValueByName?.name ?? '', archived: card.isArchived === true };
+    return readCardOrThrow(root, number);
   } catch {
     return null;
   }

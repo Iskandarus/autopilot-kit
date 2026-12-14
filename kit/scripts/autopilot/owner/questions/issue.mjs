@@ -26,22 +26,36 @@ export function placeRefusal(title, words) {
   return title === '' || title.startsWith('--') || first.trim() === '' || words.includes(NEW) ? NO_WORDS : null;
 }
 
-const markerOf = (question) => `<!-- autopilot question-issue ${questionHash(question)} -->`;
+const MARKER = /<!-- autopilot question-issue [0-9a-f]{12} -->$/;
+const markerOf = (title, question) => `<!-- autopilot question-issue ${questionHash(`${title}\n${question}`)} -->`;
 
-/** The open issue whose body ends with the marker of `question`: one `isKept(number)` knows, else the oldest one the signed-in account made itself, as anyone can copy a marker into an issue of their own. */
-function openIssueOf(root, question, isKept) {
-  const marker = markerOf(question);
+/** The first words of an error on one line. */
+export const lineOf = (error) => error.message.replace(/\s+/g, ' ').trim().slice(0, 300);
+
+/** Whether `body` is the one of an issue made for a question of no task. */
+export const isQuestionBody = (body) => MARKER.test(body.trimEnd());
+
+const unsure = ({ number, user }, error) => `Issue ${number} of ${user?.login ?? 'an unknown account'} carries the marker of this question, but gh could not say which account it is signed in with (${lineOf(error)}), so nobody knows whether this step made the issue. Nothing was sent to the owner. If it is the one of the question, put the question on it with ask ${number}; otherwise close it and call ask --new again.`;
+
+/** The open issue whose body ends with the `marker` as `{found}`: one `isKept(number)` knows, else the oldest one the signed-in account made itself, as anyone can copy a marker into an issue of their own; with the `refusal` when that account cannot be read. */
+function openIssueOf(root, marker, isKept) {
   const marked = restPages(root, ISSUES).filter((issue) => !issue.pull_request && (issue.body ?? '').trimEnd().endsWith(marker)).sort((a, b) => a.number - b.number);
   const kept = marked.find(({ number }) => isKept(number));
-  if (kept || marked.length === 0) return kept ?? null;
-  const { login } = restRead(root, 'user');
-  return marked.find(({ user }) => login && user?.login === login) ?? null;
+  if (kept || marked.length === 0) return { found: kept };
+  try {
+    const { login } = restRead(root, 'user');
+    return { found: marked.find(({ user }) => login && user?.login === login) };
+  } catch (error) {
+    return { found: marked[0], refusal: unsure(marked[0], error) };
+  }
 }
 
-/** The issue of `question` as `{issue, title, made}`, made with `title` when no open one holds it. */
+/** The issue of the `question` asked under `title` as `{issue, title, made}`, made when no open one holds it, or `{issue, refusal}` when an open one may be somebody else's. */
 export function questionIssue(root, title, question, isKept) {
-  const found = openIssueOf(root, question, isKept);
+  const marker = markerOf(title, question);
+  const { found, refusal } = openIssueOf(root, marker, isKept);
+  if (refusal) return { issue: found.number, refusal };
   if (found) return { issue: found.number, title: found.title, made: false };
-  const created = JSON.parse(restWrite(root, 'POST', ISSUES, { title, body: `${BODY}\n\n${markerOf(question)}` }));
+  const created = JSON.parse(restWrite(root, 'POST', ISSUES, { title, body: `${BODY}\n\n${marker}` }));
   return { issue: created.number, title: created.title, made: true };
 }

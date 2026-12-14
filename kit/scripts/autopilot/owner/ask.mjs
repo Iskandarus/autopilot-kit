@@ -1,16 +1,16 @@
 // The ask step: the question reaches its issue and the bot only once the decisions files were checked for an entry that answers it; with --new the step makes the issue of a question that belongs to no task.
 
-import { commentOnce, issueView, questionMark } from '../parallel/issues.mjs';
-import { STATUS, readCard } from '../parallel/project.mjs';
+import { commentOnce, issueRead, questionMark } from '../parallel/issues.mjs';
+import { STATUS, readCardOrThrow } from '../parallel/project.mjs';
 import { handOverOrRetry } from '../parallel/tasks.mjs';
 import { relatedDecisions } from '../run/decisions/related.mjs';
 import { logEvent } from '../run/events.mjs';
 import { keep, markPosted, proveWritable, updateState, wasPosted } from '../service/state.mjs';
-import { keepQuestion, openQuestion } from '../service/state/questions.mjs';
+import { keepQuestion, keepUnasked, openQuestion } from '../service/state/questions.mjs';
 import { retryBeforePost } from './before-post.mjs';
 import { splitFlags } from './flags.mjs';
 import { QUESTION_OPTIONS, questionPlan } from './question.mjs';
-import { placeRefusal, questionIssue, takeTitle } from './questions/issue.mjs';
+import { isQuestionBody, lineOf, placeRefusal, questionIssue, takeTitle } from './questions/issue.mjs';
 import { questionLine } from './questions/open.mjs';
 
 const REPEAT = 'a decisions file has entries that share words with the question, listed in decisions. Nothing was posted. If one answers it, act on it and do not ask; otherwise call ask again with --decisions-read.';
@@ -28,8 +28,6 @@ export function logPost(root, step, data) {
 
 const postedKey = (number, question) => `question ${number} ${questionMark(question)}`;
 
-const lineOf = (error) => error.message.replace(/\s+/g, ' ').trim().slice(0, 300);
-
 const entryOf = (number, title, { plan, question, options, noTask }) => ({ issue: Number(number), title: plan.ruTitle ?? title, question, options: options.slice(0, QUESTION_OPTIONS), noTask, session: sessionData().session ?? null, at: new Date().toISOString() });
 
 /** Puts the question on the issue and in the bot and hands the card over, going on after what an earlier call has done. */
@@ -40,26 +38,28 @@ async function deliver(context, number, asked) {
   const posted = postedKey(number, question);
   let marked = {};
   if (!wasPosted(stateDir, posted, stateLock)) {
-    const { url, title } = issueView(root, number);
+    const { url, title, body } = issueRead(root, number);
+    const entry = entryOf(number, title, { ...asked, noTask: asked.noTask || isQuestionBody(body) });
     proveWritable(stateDir, stateLock);
     try {
       await service.postQuestion({ issue: Number(number), title: plan.ruTitle ?? title, question: plan.question, options: plan.options, url });
     } catch (error) {
       return { ok: false, retry: true, reason: `The question is on the issue, but the service did not take it: ${error.message}. Call ask again once it answers; the comment is not repeated.` };
     }
-    marked = keep(() => markPosted(stateDir, posted, {}, stateLock, (data) => keepQuestion(data, entryOf(number, title, asked))));
+    marked = keep(() => markPosted(stateDir, posted, {}, stateLock, (data) => keepQuestion(data, entry)));
     logPost(root, 'ask', { issue: Number(number), question: questionLine(question), ...(decisions.length > 0 ? { decisions } : {}) });
   }
   const { refusal, ...kept } = await handOverOrRetry(context, number, 'ask', posted, marked);
   return refusal ?? { ok: true, ...kept };
 }
 
-/** The answer for a question the owner has already: one the state file holds, or one whose mark was lost after its card moved to the owner, which is kept again; null when there is something left to do. */
+/** The answer for a question the owner has already: one the state file holds, or one whose mark was lost after its card moved to the owner, which is kept again; null when there is something left to do. Throws when the card that tells it cannot be read. */
 function askedAlready({ root, stateDir, stateLock }, { issue, title }, asked) {
   if (wasPosted(stateDir, postedKey(issue, asked.question), stateLock)) return null;
   const kept = openQuestion(stateDir, issue, stateLock);
-  if (kept?.question === asked.question) return { ok: true, already: true };
-  if (kept || readCard(root, issue)?.status !== STATUS.owner) return null;
+  if (kept && kept.question !== asked.question) return null;
+  if (kept && kept.asked !== false) return { ok: true, already: true };
+  if (readCardOrThrow(root, issue)?.status !== STATUS.owner) return null;
   return { ok: true, already: true, ...keep(() => updateState(stateDir, (data) => keepQuestion(data, entryOf(issue, title, asked)), stateLock)) };
 }
 
@@ -87,7 +87,14 @@ async function askNew(context, title, asked) {
   } catch (error) {
     return { ok: false, retry: true, reason: `The issue for the question could not be found or made: ${lineOf(error)}. Nothing was sent to the owner. Call ask again; an issue that was made all the same is used then.` };
   }
-  return withIssue(found.issue, async () => (found.made ? null : askedAlready(context, found, asked)) ?? deliver(context, found.issue, asked));
+  if (found.refusal) return { ok: false, issue: found.issue, reason: found.refusal };
+  return withIssue(found.issue, async () => {
+    const already = found.made ? null : askedAlready(context, found, asked);
+    if (already) return already;
+    const unasked = entryOf(found.issue, title, { ...asked, plan: {} });
+    keep(() => updateState(stateDir, (data) => keepUnasked(data, unasked), stateLock));
+    return deliver(context, found.issue, asked);
+  });
 }
 
 async function ask(context, args) {

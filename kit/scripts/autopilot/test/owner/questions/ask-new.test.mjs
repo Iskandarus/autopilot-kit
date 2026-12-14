@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { startJournal } from '../../../run/journal.mjs';
 import { RECOMMENDED_RU } from '../../../service/texts.mjs';
+import { steps } from '../../../skill.mjs';
 import { LOCK_HELD, heldLock } from '../../service/state/held-lock.mjs';
 import { issueUrl } from '../../support/fake-github.mjs';
 import { ASK_NEW, MADE, MARKER, OPTIONS, QUESTION, TASK, TITLE, asSession, openIssue, questionRun } from './support.mjs';
@@ -104,11 +105,13 @@ test('a question whose mark was lost after it reached the owner is not asked aga
   assert.deepEqual([lost.ok, lost.issue], [true, MADE]);
   assert.match(lost.stateNotKept, LOCK_HELD);
   lock.release();
-  assert.equal(run.state().questions, undefined);
+  assert.equal(run.state().questions[MADE].asked, false);
+  const [listed] = (await steps.start(run.context)).openQuestions;
+  assert.deepEqual(['asked' in listed, listed.status], [false, 'Waiting for owner']);
 
   assert.deepEqual(await run.ask(...ASK_NEW), { ok: true, issue: MADE, already: true });
   assert.deepEqual(run.counts(), [1, 1, 1]);
-  assert.deepEqual(run.state().questions[MADE].options, OPTIONS);
+  assert.equal('asked' in run.state().questions[MADE], false);
 });
 
 test('an issue of somebody else that carries the marker, or only quotes it, is never taken for the question', async () => {
@@ -127,4 +130,3 @@ test('a question whose issue was closed gets a new issue when it is asked again'
   assert.deepEqual(await run.ask(...ASK_NEW), { ok: true, issue: MADE + 1 });
   assert.equal(run.service.state.questions.length, 2);
 });
-

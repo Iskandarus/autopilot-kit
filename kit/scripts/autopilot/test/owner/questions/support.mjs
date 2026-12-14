@@ -14,7 +14,7 @@ export const TITLE = 'Close the finished parent';
 export const QUESTION = 'Close it now?';
 export const OPTIONS = ['Close it (recommended)', 'Keep it open'];
 export const ASK_NEW = ['--new', TITLE, QUESTION, ...OPTIONS];
-export const MARKER = `<!-- autopilot question-issue ${questionHash(QUESTION)} -->`;
+export const MARKER = `<!-- autopilot question-issue ${questionHash(`${TITLE}\n${QUESTION}`)} -->`;
 
 export const openIssue = (title, more = {}) => ({ state: 'OPEN', labels: [], title, ...more });
 

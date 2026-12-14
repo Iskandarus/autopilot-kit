@@ -1,7 +1,7 @@
 // Lists the open issues of this repository on the project board that have no roadmap row, with what is needed to place them.
 
 import { config } from '../../config/active.mjs';
-import { noTaskIssues } from '../../owner/questions/open.mjs';
+import { noTaskQuestions } from '../../owner/questions/open.mjs';
 import { tryRead } from '../../service/state.mjs';
 import { boardReadReason } from '../graphql-limit/reason.mjs';
 import { issueBody, issueState, issueView } from '../issues.mjs';
@@ -31,7 +31,7 @@ function listed(root, item, questions, warnings) {
   const status = item.status ?? '';
   const state = issueState(root, number);
   if (!state.open) return { skip: 'closed' };
-  if (status === STATUS.owner && questions.has(number)) return { skip: 'question' };
+  if (questions.has(number) && (status === STATUS.owner || questions.get(number).asked === false)) return { skip: 'question' };
   const body = item.content.body ?? issueBody(root, number);
   let relatives = { parent: null, openChildren: [] };
   try {
@@ -64,7 +64,7 @@ export async function unplacedStep(context) {
   const missing = [];
   const skipped = [];
   const warnings = [];
-  const { value: questions = new Set(), unread } = tryRead(() => noTaskIssues(context));
+  const { value: questions = new Map(), unread } = tryRead(() => noTaskQuestions(context));
   if (unread) warnings.push(`the open questions are not readable, so one that belongs to no task may be in missing: ${unread}`);
   try {
     for (const item of items) {

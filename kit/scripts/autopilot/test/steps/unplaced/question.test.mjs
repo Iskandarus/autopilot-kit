@@ -74,3 +74,22 @@ test('a question of no task whose card has moved on is missing a row though the 
   assert.deepEqual(missing.map(({ issue }) => issue), [MADE]);
   assert.deepEqual(skipped, []);
 });
+
+for (const { name, arrange } of [
+  { name: 'the marker in its body says so', arrange: answerIt },
+  { name: 'the question before it says so', arrange: () => { run.github.issues[MADE].body = 'Rewritten by hand.'; } },
+]) {
+  test(`a question asked by number on an issue of ask --new belongs to no task either when ${name}`, async () => {
+    await run.ask(...ASK_NEW);
+    await arrange();
+
+    assert.deepEqual(await run.ask(String(MADE), 'Close its parts too?'), { ok: true });
+
+    const { missing, skipped } = await steps.unplaced(run.context);
+    assert.deepEqual(missing, []);
+    assert.deepEqual(skipped, [{ issue: MADE, title: TITLE, reason: 'question' }]);
+    run.service.addEvent('answer', { issue: MADE, data: { kind: 'text', text: 'No' } });
+    const { answered: [answer] } = await steps.next(run.context);
+    assert.deepEqual([answer.question, answer.noTask], ['Close its parts too?', true]);
+  });
+}

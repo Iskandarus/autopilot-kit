@@ -37,13 +37,16 @@ export function settleQuestion(root, { issue, id, pressed }) {
   };
 }
 
-/** The issues whose open question belongs to no task. */
-export const noTaskIssues = ({ stateDir, stateLock }) => new Set(openQuestions(stateDir, stateLock).filter(({ noTask }) => noTask === true).map(({ issue }) => issue));
+/** The open questions of no task as a map by issue. */
+export const noTaskQuestions = ({ stateDir, stateLock }) => new Map(openQuestions(stateDir, stateLock).filter(({ noTask }) => noTask === true).map((question) => [question.issue, question]));
 
-const listed = ({ issue, title, question, options, at, session }, status) => ({ issue, title, question: questionLine(question), options, at, session, status });
+function listed({ issue, title, question, options, at, session, asked }, status) {
+  const unasked = asked === false && status !== STATUS.owner;
+  return { issue, title, question: unasked ? question : questionLine(question), options, at, session, status, ...(unasked ? { asked: false } : {}) };
+}
 
 function noticeLines(open) {
-  const waiting = open.filter(({ status }) => status === null || status === STATUS.owner);
+  const waiting = open.filter(({ status, asked }) => asked !== false && (status === null || status === STATUS.owner));
   if (waiting.length === 0) return [];
   return [text('startOpenQuestions', { count: waiting.length, questions: waiting.slice(0, NAMED).map(({ issue, title }) => `#${issue} ${oneLine(title)}`).join('; ') })];
 }
