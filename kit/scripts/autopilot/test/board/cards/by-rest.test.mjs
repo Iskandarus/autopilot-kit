@@ -25,7 +25,7 @@ const EXAMPLES = [
   { name: 'status 7012 cancelled', from: {}, run: ({ context }) => steps.status(context, [String(ISSUE), 'cancelled']), to: { column: 'Cancelled', agent: null, testOn: null, row: 'cancelled' } },
   { name: 'agent 7012 ops', from: {}, run: ({ context }) => steps.agent(context, [String(ISSUE), 'ops']), to: { column: 'In review', agent: 'ops', testOn: null, row: 'review' } },
   { name: 'agent 7012 none', from: {}, run: ({ context }) => steps.agent(context, [String(ISSUE), 'none']), to: { column: 'In review', agent: null, testOn: null, row: 'review' } },
-  { name: 'test-on 7012 Desktop, then test-on 7012', from: {}, run: async ({ context }) => [await steps['test-on'](context, [String(ISSUE), 'Desktop']), await steps['test-on'](context, [String(ISSUE)])], to: { column: 'In review', agent: 'flutter', testOn: 'Desktop', row: 'review' } },
+  { name: 'test-on 7012 Desktop, then test-on 7012', from: {}, run: async ({ context }) => [await steps['test-on'](context, [String(ISSUE), 'Desktop']), await steps['test-on'](context, [String(ISSUE)])], answers: [{ ok: true, testOn: 'Desktop' }, { ok: true, testOn: 'Desktop' }], to: { column: 'In review', agent: 'flutter', testOn: 'Desktop', row: 'review' } },
   { name: 'ask 7012', from: {}, run: ({ context }) => steps.ask(context, ASK), to: { column: 'Waiting for owner', agent: 'flutter', testOn: null, row: 'owner' } },
   { name: 'answered 7012 after ask', from: {}, run: async ({ context }) => [await steps.ask(context, ASK), await steps.answered(context, [String(ISSUE), 'First'])], to: { column: 'Todo', agent: 'flutter', testOn: null, row: 'todo' } },
   { name: 'reopen 7012 "bug"', from: {}, run: ({ context }) => steps.reopen(context, [String(ISSUE), 'bug']), reads: 'the testers read the card with the GraphQL query and go on when it is refused', to: { column: 'Todo', agent: null, testOn: null, row: 'todo' } },
@@ -40,6 +40,7 @@ for (const example of EXAMPLES) {
     const answer = await example.run(limited);
 
     assert.deepEqual(JSON.parse(JSON.stringify(answer), (key, value) => (key === 'path' ? undefined : value)), JSON.parse(JSON.stringify(expected), (key, value) => (key === 'path' ? undefined : value)));
+    if (example.answers) assert.deepEqual(answer, example.answers);
     assert.deepEqual(limited.state(), example.to);
     assert.deepEqual(free.state(), example.to);
     assert.deepEqual(oldWayCommands(limited.github).filter((line) => !example.reads || !line.includes('query=@-')), []);

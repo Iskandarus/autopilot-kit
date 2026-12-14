@@ -30,6 +30,7 @@ for (const solo of [false, true]) {
     assert.deepEqual(result, solo ? { ok: true, url: pullUrl(7205), row: true } : { ok: true });
     assert.equal(world.github.board.get(7012), STATUS.owner);
     assert.equal(world.github.agents.get(7012), 'flutter');
+    assert.equal(world.service.state.rows.find((row) => row.issue === 7012).status, 'owner');
     assert.deepEqual(oldWayCommands(world.github), []);
   });
 }
