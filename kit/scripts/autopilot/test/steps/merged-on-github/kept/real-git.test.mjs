@@ -83,11 +83,11 @@ async function nextAfter(merge) {
   appendFileSync(join(repos.root, '.git', 'info', 'exclude'), '.autopilot/\n');
   const { sha, head } = merge(repos);
   service = await fakeService({ rows: [{ issue: ISSUE, title: 'Pause an upload', status: 'owner' }] });
-  fakeGitHub({ realGit: true, issues: { [ISSUE]: { state: 'CLOSED', labels: [] } }, board: { [ISSUE]: 'Waiting for owner' }, pulls: { [PR]: { branch: BRANCH, state: 'MERGED', sha, head } } });
+  const github = fakeGitHub({ realGit: true, issues: { [ISSUE]: { state: 'CLOSED', labels: [] } }, board: { [ISSUE]: 'Waiting for owner' }, pulls: { [PR]: { branch: BRANCH, state: 'MERGED', sha, head } } });
   const { merged: [entry], failed } = await steps.next({ root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() });
   assert.deepEqual([entry.pr, entry.pulled, failed], [PR, true, []]);
   assert.equal(gitIn(repos.root, 'rev-parse', 'main'), sha);
-  return { repos, entry, branchStays: gitIn(repos.root, 'branch', '--list', BRANCH).endsWith(BRANCH) };
+  return { repos, entry, github, branchStays: gitIn(repos.root, 'branch', '--list', BRANCH).endsWith(BRANCH) };
 }
 
 for (const { name, merge, stays } of EXAMPLES) {
@@ -96,6 +96,21 @@ for (const { name, merge, stays } of EXAMPLES) {
 
     assert.deepEqual([existsSync(repos.worktrees[ISSUE]), branchStays], [stays !== null, stays !== null]);
     assert.deepEqual(entry.worktreeNotRemoved, stays ? { path: repos.worktrees[ISSUE], reason: stays } : undefined);
+  });
+}
+
+for (const later of [true, false]) {
+  test(`TC-worktree-reads-fixed-03 a tag named as the branch on the merged head ${later ? 'does not hide a commit made after the merge' : 'alone keeps nothing'}`, async () => {
+    const { repos, entry, github, branchStays } = await nextAfter((built) => {
+      const merged = mergedAsItIs(built);
+      gitIn(built.root, 'tag', BRANCH, merged.head);
+      if (later) commitIn(built.worktrees[ISSUE], 'app/lib/later.dart', 'later\n');
+      return merged;
+    });
+
+    assert.deepEqual([existsSync(repos.worktrees[ISSUE]), branchStays], [later, later]);
+    assert.deepEqual(entry.worktreeNotRemoved, later ? { path: repos.worktrees[ISSUE], reason: `${BRANCH} holds commits that pull request #${PR} does not, so its worktree and branch stay.` } : undefined);
+    assert.deepEqual([github.board.get(ISSUE), service.state.rows], ['Done', []]);
   });
 }
 

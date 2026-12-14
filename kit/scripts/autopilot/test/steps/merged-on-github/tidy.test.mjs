@@ -7,7 +7,7 @@ import { markChecked, markPosted, openState, setHandedOverFrom } from '../../../
 import { entryOf, ledgerEntries, seed } from '../../leftovers/marks/support.mjs';
 import { BRANCH, ISSUE, ON_GITHUB, PR, mergedWorld, refusedCommand, wrapRunner } from './support.mjs';
 
-const CONTAINED = `git merge-base --is-ancestor ${BRANCH}`;
+const CONTAINED = `git merge-base --is-ancestor refs/heads/${BRANCH}`;
 const FETCH = `git fetch origin refs/pull/${PR}/head`;
 const KEPT = `${BRANCH} holds commits that pull request #${PR} does not, so its worktree and branch stay.`;
 const MARKED = { ...ON_GITHUB, ledger: { ok: true, marked: 1 } };
