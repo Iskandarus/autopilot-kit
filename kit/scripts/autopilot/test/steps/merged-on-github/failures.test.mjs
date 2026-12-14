@@ -64,6 +64,48 @@ for (const { name, fail, reason, pr, untouched } of EXAMPLES) {
   });
 }
 
+const LOOKUP = `git rev-parse --verify --quiet refs/heads/${BRANCH}`;
+const COMPARED = `git merge-base --is-ancestor ${BRANCH}`;
+const NO_LOOKUP = `Git could not say whether ${BRANCH} still exists, so its worktree and branch stay for now.`;
+
+function timeOut(t, command) {
+  world.github.timingOut.add(command);
+  return () => world.github.timingOut.delete(command);
+}
+
+function breakOff(t, command) {
+  let broken = true;
+  wrapRunner(t, (answer, { line }) => (broken && line.startsWith(command) ? refusedCommand('fatal: not a git repository', 128) : answer()));
+  return () => { broken = false; };
+}
+
+const NO_COMPARISON = `Git could not compare the head of pull request #${PR} with the branch, so whether it holds every commit of ${BRANCH} is not known.`;
+
+const UNANSWERED = [
+  { name: 'the look for the branch timed out', command: LOOKUP, stop: timeOut, reason: NO_LOOKUP },
+  { name: 'the look for the branch ended with another code', command: LOOKUP, stop: breakOff, reason: NO_LOOKUP },
+  { name: 'the comparison of the commits timed out', command: COMPARED, stop: timeOut, reason: NO_COMPARISON },
+  { name: 'the comparison of the commits ended with another code', command: COMPARED, stop: breakOff, reason: NO_COMPARISON },
+];
+
+for (const { name, command, stop, reason } of UNANSWERED) {
+  test(`a branch is never taken for gone or merged when ${name}`, async (t) => {
+    const mend = stop(t, command);
+
+    const failed = await world.next();
+
+    assert.deepEqual(failed.failed, [{ id: null, kind: 'merge', issue: ISSUE, pr: PR, onGitHub: true, reason }]);
+    assert.deepEqual([failed.merged, failed.removed, world.rows()], [[], [], [ISSUE]]);
+    assert.deepEqual([world.folderStays(), world.branchDeleted(), world.card()], [true, false, WAITING]);
+
+    mend();
+    const result = await world.next();
+
+    assert.deepEqual([result.merged, result.failed], [[ON_GITHUB], []]);
+    assert.equal(world.folderStays(), false);
+  });
+}
+
 test('a head that cannot be fetched leaves the worktree, the card and the row for the next next', async (t) => {
   const contained = `git merge-base --is-ancestor ${BRANCH}`;
   let offline = true;

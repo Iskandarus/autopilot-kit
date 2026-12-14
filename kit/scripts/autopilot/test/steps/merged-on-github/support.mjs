@@ -15,7 +15,9 @@ export const TITLE = 'Pause an upload';
 export const BRANCH = 'flutter/pause-upload';
 export const LIST = `gh api --method GET repos/{owner}/{repo}/pulls -F head=example-owner:${BRANCH} -F state=all -F per_page=100`;
 export const PRESSED = { ok: true, sha: 'abc1234', refusal: null, reason: null, trailer: false };
+export const PRESSED_LATE = { ok: false, sha: null, refusal: 'merged', reason: 'Already merged.' };
 export const REMOVED_ROW = { issue: ISSUE, title: TITLE };
+export const OTHER_ROW = { issue: OTHER, title: 'Resume an upload' };
 export const ON_GITHUB = { pr: PR, issue: ISSUE, sha: 'abc1234', pulled: true, ledger: { ok: true, marked: 0 }, onGitHub: true };
 
 export const mergedPull = (fields = {}) => ({ branch: BRANCH, closes: [ISSUE], state: 'MERGED', sha: 'abc1234', head: 'beef205', ...fields });
@@ -23,7 +25,7 @@ export const mergedPull = (fields = {}) => ({ branch: BRANCH, closes: [ISSUE], s
 /** The common start; `begun: false` leaves out the begin, `otherRow` adds the open task 7013 whose row is behind its card. */
 export async function mergedWorld({ pulls = { [PR]: mergedPull() }, begun = true, otherRow = false } = {}) {
   const journal = [];
-  const rows = [{ issue: ISSUE, title: TITLE, status: 'owner' }, ...(otherRow ? [{ issue: OTHER, title: 'Resume an upload', status: 'progress' }] : [])];
+  const rows = [{ issue: ISSUE, title: TITLE, status: 'owner' }, ...(otherRow ? [{ ...OTHER_ROW, status: 'progress' }] : [])];
   const service = await fakeService({ journal, rows });
   const github = fakeGitHub({ journal, issues: { [ISSUE]: { state: 'OPEN', labels: [], title: TITLE }, [OTHER]: { state: 'OPEN', labels: [] } }, pulls });
   const context = { ...mainFolder(), service: service.client() };
@@ -63,4 +65,4 @@ export function wrapRunner(t, change) {
   t.after(() => replaceRunner(fake));
 }
 
-export const refusedCommand = (stderr) => ({ ok: false, status: 1, timedOut: false, stdout: '', stderr });
+export const refusedCommand = (stderr, status = 1) => ({ ok: false, status, timedOut: false, stdout: '', stderr });

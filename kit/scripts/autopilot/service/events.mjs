@@ -3,7 +3,9 @@
 import { DECIDE, takePress } from '../owner/questions/answer.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
+import { pullRead } from '../gh-rest/pulls.mjs';
 import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
+import { unmergedWork } from '../parallel/finish/unmerged.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
@@ -27,6 +29,8 @@ async function settle(context, event, issue, pull) {
   return closedKeys(agent, markTask(issue, { lock: context.ledgerLock }));
 }
 
+const workLeft = ({ root }, { pr }, branch) => unmergedWork(root, branch, { pr, head: () => pullRead(root, pr).head });
+
 async function merge(context, event, report) {
   const { ok, refusal, reason, sha } = event.data;
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
@@ -36,7 +40,7 @@ async function merge(context, event, report) {
   }
   const pull = closingPullRequest(context.root, event.pr);
   const issue = event.issue ?? pull.issues[0] ?? null;
-  const folders = tidyFolders(context.root, pull.branch);
+  const folders = tidyFolders(context.root, pull.branch, ok ? undefined : () => workLeft(context, event, pull.branch));
   const settled = issue ? await settle(context, event, issue, pull) : {};
   if (issue) logMerged(context.root, issue, event.pr);
   report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
