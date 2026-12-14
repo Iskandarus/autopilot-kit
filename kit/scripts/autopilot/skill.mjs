@@ -171,18 +171,8 @@ async function start(context) {
   return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...(unasked.length > 0 ? { unasked } : {}), ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
-async function next(stepContext) {
-  const context = withWaitBudget(stepContext);
-  const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
-  if (held) return { ok: false, stop: 'now', reason: held };
-  const taken = relayTookOver(context);
-  if (taken) return taken;
-  let owner;
-  try {
-    owner = await handleEvents(context);
-  } catch (error) {
-    return { ok: false, notes: [], reason: `The owner's events are not readable: ${error.message}` };
-  }
+async function withLimitsAndRows(context, events) {
+  let owner = events;
   try {
     await reportLimits(context.service);
     logLimits(context.root);
@@ -192,6 +182,21 @@ async function next(stepContext) {
   }
   if (withStop(context, {}).stop) return owner;
   return { ...(await gatherRows(context)), ...owner };
+}
+
+async function next(stepContext) {
+  const context = withWaitBudget(stepContext);
+  const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
+  if (held) return { ok: false, stop: 'now', reason: held };
+  const taken = relayTookOver(context);
+  if (taken) return taken;
+  let events;
+  try {
+    events = await handleEvents(context);
+  } catch (error) {
+    return { ok: false, notes: [], reason: `The owner's events are not readable: ${error.message}` };
+  }
+  return events.settle(await withLimitsAndRows(context, events.owner));
 }
 
 function takenFromBacklogNote(root, number) {

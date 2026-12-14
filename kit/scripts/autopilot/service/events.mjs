@@ -1,4 +1,4 @@
-// What the owner did in the bot, read from the service as events: each is carried out, and only then acknowledged.
+// What the owner did in the bot, read from the service as events: each is carried out, noted in the state file and only then acknowledged, so a failed acknowledgement repeats its report and not its work.
 
 import { cleanTree } from '../gates.mjs';
 import { settleQuestion } from '../owner/questions/open.mjs';
@@ -9,7 +9,8 @@ import { closeWorktree } from '../parallel/worktrees.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { run } from '../shell.mjs';
-import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, updateState } from './state.mjs';
+import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
+import { readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
 
 export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
@@ -91,36 +92,80 @@ async function limit(context, event) {
 
 const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
 
-async function carryOut(context, event, report, unacknowledged) {
-  try {
-    const handler = HANDLERS[event.kind];
-    if (!handler) throw new Error(`Unknown event kind "${event.kind}".`);
-    await handler(context, event, report);
-    await context.service.ack(event.id);
-    unacknowledged.delete(event.id);
-  } catch (error) {
-    report.failed.push({ id: event.id, kind: event.kind, issue: event.issue ?? null, reason: error.message.replace(/\s+/g, ' ').slice(0, 300) });
+const LISTS = ['notes', 'merged', 'notMerged', 'answered', 'skipped'];
+
+const emptyLists = () => Object.fromEntries(LISTS.map((name) => [name, []]));
+
+const keyOf = ({ id }) => String(id);
+
+const isOf = (entry, event) => entry !== undefined && event !== undefined && entry.kind === event.kind && entry.at === event.at;
+
+function listEntry(report, { reports, reported }) {
+  for (const name of LISTS) report[name].push(...(reports[name] ?? []).map((item) => (reported ? { ...item, again: true } : item)));
+}
+
+function listGone({ report, carried, closing }, pending) {
+  const offered = new Map(pending.map((event) => [keyOf(event), event]));
+  for (const [key, entry] of carried) {
+    if (isOf(entry, offered.get(key))) continue;
+    if (!entry.reported) listEntry(report, entry);
+    closing.set(key, null);
   }
 }
 
-/** Carries out and acknowledges the owner's events while `context.canWait()` holds, then every stop left, which waits for no lock, and names the rest in `notReached`; the report comes back even when the last one seen could not be kept, with `stateNotKept` then. */
-export async function handleEvents(context) {
-  const report = { notes: [], merged: [], notMerged: [], answered: [], skipped: [], failed: [] };
-  let lastSeen = 0;
-  const pending = await context.service.pendingEvents();
-  const unacknowledged = new Set(pending.map(({ id }) => id));
-  while (pending.length > 0 && context.canWait()) {
-    const event = pending.shift();
-    await carryOut(context, event, report, unacknowledged);
-    lastSeen = Math.max(lastSeen, event.id);
+const keptEntry = ({ carried }, event) => (isOf(carried.get(keyOf(event)), event) ? carried.get(keyOf(event)) : null);
+
+async function handle(context, event, step) {
+  const handler = HANDLERS[event.kind];
+  if (!handler) throw new Error(`Unknown event kind "${event.kind}".`);
+  const lists = emptyLists();
+  await handler(context, event, lists);
+  const entry = { kind: event.kind, at: event.at, reports: Object.fromEntries(Object.entries(lists).filter(([, items]) => items.length > 0)) };
+  if (step.keepsEntries) {
+    const { stateNotKept } = keep(() => updateState(context.stateDir, (data) => setCarried(data, new Map([[keyOf(event), entry]])), context.stateLock));
+    step.keepsEntries = stateNotKept === undefined;
   }
-  for (const event of pending.filter(({ kind }) => kind === 'stop')) await carryOut(context, event, report, unacknowledged);
-  const kept = keep(() => updateState(context.stateDir, (data) => {
+  return entry;
+}
+
+async function carryOut(context, event, step) {
+  let carriedOut = {};
+  try {
+    const entry = keptEntry(step, event) ?? await handle(context, event, step);
+    carriedOut = { carriedOut: true };
+    listEntry(step.report, entry);
+    step.closing.set(keyOf(event), { ...entry, reported: true });
+    await context.service.ack(event.id);
+    step.closing.set(keyOf(event), null);
+    step.unacknowledged.delete(event.id);
+  } catch (error) {
+    step.report.failed.push({ id: event.id, kind: event.kind, issue: event.issue ?? null, reason: error.message.replace(/\s+/g, ' ').slice(0, 300), ...carriedOut });
+  }
+}
+
+/** Carries out and acknowledges the owner's events, only a stop or one carried out before once the state cannot be read or the waits are used up, and answers `{owner, settle}`: the report with the rest in `notReached`, and `settle(answer)`, the closing write for the very end of the step, with `stateNotKept` in the answer when it failed. */
+export async function handleEvents(context) {
+  const pending = await context.service.pendingEvents();
+  const { value: carried = new Map(), unread } = tryRead(() => readCarried(context.stateDir, context.stateLock));
+  const step = { report: { ...emptyLists(), failed: [] }, carried, closing: new Map(), keepsEntries: unread === undefined, unacknowledged: new Set(pending.map(({ id }) => id)) };
+  listGone(step, pending);
+  let lastSeen = 0;
+  const notReached = [];
+  for (const event of pending) {
+    const inReach = unread === undefined && context.canWait();
+    if (inReach || event.kind === 'stop' || keptEntry(step, event)) await carryOut(context, event, step);
+    else notReached.push({ id: event.id, kind: event.kind, issue: event.issue ?? null });
+    if (inReach) lastSeen = Math.max(lastSeen, event.id);
+  }
+  const close = (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
-    dropAnswered(data, unacknowledged);
-  }, context.stateLock));
-  const notReached = pending.filter(({ kind }) => kind !== 'stop').map(({ id, kind, issue }) => ({ id, kind, issue: issue ?? null }));
-  return { ...report, ...(notReached.length > 0 ? { notReached } : {}), ...kept };
+    dropAnswered(data, step.unacknowledged);
+    setCarried(data, step.closing);
+  };
+  return {
+    owner: { ...step.report, ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
+    settle: (answer) => ({ ...answer, ...keep(() => updateState(context.stateDir, close, context.stateLock)) }),
+  };
 }
 
 export async function dropOldStops(context) {
