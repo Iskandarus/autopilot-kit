@@ -1,6 +1,8 @@
 # The kit's gates before and after the full suite moved to the cloud
 
-After the full suite of the kit moved to the cloud, the part of a gate that is the suite takes a median of 179 s of the 16 gates measured, against a median of 457 s on this computer in 6 tickets before. The gate of a ticket is not that much shorter, because a check of about 20 s stays on this computer and queues for the processor like every other run, and in this sample the wait behind other projects, not the run, is what takes the time. For the last green gate of a ticket the median of wait plus run fell from 793 s to 499 s, 5 minutes; counting every attempt of a ticket, including the failed ones, it fell from 3279 s to 606 s, 45 minutes. The estimate the move was decided on, up to 74 minutes less for a median ticket of 124, holds as a top figure for the worst tickets (a ticket's gates of up to 115 minutes became 27 at most), not for the median one. 0 of the 16 gates that ran after the switch fell back to this computer. A gate run costs about 0.0055 USD on Spot, 0.088 USD for the 16 in all (computed; the bill itself was not read).
+After the full suite of the kit moved to the cloud, the part of a gate that is the suite takes a median of 179 s of the 16 gates measured, against a median of 457 s on this computer in 6 tickets before. The gate of a ticket is not that much shorter, because a check of about 20 s stays on this computer and queues for the processor like every other run, and in this sample the wait behind other projects, not the run, is what takes the time. For the last green gate of a ticket the median of wait plus run fell from 793 s to 499 s, 5 minutes; counting every attempt of a ticket, including the failed ones, it fell from 3279 s to 606 s, 45 minutes. The estimate the move was decided on, up to 74 minutes less for a median ticket of 124, holds as a top figure for the worst tickets (a ticket's gates of up to 115 minutes became 26 at most), not for the median one. 0 of the 16 gates that ran after the switch fell back to this computer. A gate run costs about 0.0055 USD on Spot, 0.088 USD for the 16 in all (computed; the bill itself was not read).
+
+The sample is small, 6 tickets before the switch and 12 after, so every median here rests on a few values. The way of counting also changed: the 6 tickets before are only those whose gates the name of their place in the queue tells from a baseline, a form that begins on one day, so the earlier gates of the kit, named by pull request, are not in the table (see Limits).
 
 | Measure | Before (6 tickets) | After (12 tickets) |
 |---|---|---|
@@ -68,7 +70,7 @@ The files are those the autopilot keeps in the main folder's `.git/autopilot/` a
 
 ### What the waits were spent behind
 
-Before the switch the 6 tickets waited 12,006 s in all, of which 6,250 s (52 percent) behind another project (other projects of this computer are not named here) and the rest behind this project's own other runs. After it the local part and the cloud part of the 12 tickets waited 6,433 s, of which 6,146 s (96 percent) behind another project, 5,609 s of them on the processor and 537 s in the cloud, and 288 s behind this project's own runs. So the wait did not go away with the move: it left the suite and stayed with the 20-second check, which takes an exclusive place for a minute like the suite did, since a gate's own check is not a place of the short kind. The cloud itself kept a gate waiting twice in 16, 107 s behind this project's own run and 537 s behind another project's.
+Before the switch the 6 tickets waited 12,006 s in all, of which 6,240 s (52 percent) behind another project (other projects of this computer are not named here) and the rest behind this project's own other runs. A second of a wait counts as behind another project when a place of another project, not of the short kind, was running on the same resource and had been let in before this one. In this history such places never ran two at a time, so the rule that gives a second to one of several (the one that joined first, the one that joined last, the one that ends first) gives the same 6,240 s; counting the short places too, the figure is 6,173 to 6,249 s by that rule (51 to 52 percent). After it the local part and the cloud part of the 12 tickets waited 6,433 s, of which 6,146 s (96 percent) behind another project, 5,609 s of them on the processor and 537 s in the cloud, and 288 s behind this project's own runs. So the wait did not go away with the move: it left the suite and stayed with the 20-second check, which takes an exclusive place for a minute like the suite did, since a gate's own check is not a place of the short kind. The cloud itself kept a gate waiting twice in 16, 107 s behind this project's own run and 537 s behind another project's.
 
 ## How many fell back to this computer
 
@@ -86,9 +88,9 @@ The AWS bill was not read, since the profile has no right to it. The cost is com
 |---|---|---|
 | One gate run, median run of 179 s | 0.0055 USD | 0.0157 USD |
 | The 16 gate runs after the switch | 0.088 USD | 0.253 USD |
-| The 63 cloud runs of this project since the switch, gates and others, by the same rule | about 0.58 USD | not computed |
+| The 65 cloud runs of this project since the switch, gates and others, by the same rule | about 0.59 USD | not computed |
 
-The 63 runs are 42 that ended `done` and 21 `failed`, 16 of the first being the gates; the rest are runs an agent started itself with the remote command. The figure is rough: their lengths are the places' lengths and their size was not read.
+The 65 runs counted at 2026-12-14 13:28 UTC, the time of writing, are 44 that ended `done` and 21 `failed`, 16 of the first being the gates; the rest are runs an agent started itself with the remote command. The figure is rough: their lengths are the places' lengths and their size was not read.
 
 A run here costs no bill, and its price is the wait and the load on the processor: the suite ran 246 to 570 s (median 457 s) in the 6 tickets before and 293 to 1394 s (median 330 s, 16 runs) in the history of heavy runs from 2026-12-11 to 2026-12-12.
 
@@ -101,14 +103,14 @@ The estimate was up to 74 minutes less for a median ticket of 124 minutes. The d
 
 What the data cannot say:
 
-- Whether the median ticket takes 124 minutes: the 110 tickets of the run, from the event of its begin to that of its merge, have a median of 146 minutes, 148 for 98 before the switch and 84 for the 12 after it; those are not the same kind of ticket, and the 12 were merged on one day, so they say nothing of the effect of the move on the whole ticket.
+- Whether the median ticket takes 124 minutes: the 110 tickets of the run, from the first event of its begin to that of its merge, have a median of 146 minutes, 147 for the 97 merged before the switch and 87 for the 13 merged after it (the last event of its begin gives 145, 147 and 87); those are not the same kind of ticket, and the 12 were merged on one day, so they say nothing of the effect of the move on the whole ticket.
 - How much of the drop from 6 failed gates to 0 is the cloud. A suite in a clean container does not fail for the load of the machine, but the tickets after the switch could also have been tried by their agents in the cloud before the gate; the files read hold no reason of any failure.
 - How the waits would have fallen had the 20-second check had a place that does not queue; its waits of 18 to 21 minutes (`core/touched-part-measure`, `core/held-open-test-steady`, `core/next-keeps-events`, `core/catalogue-own-lessons`) are most of what is left of the gate.
 - The effect of other changes of the same days that cut time spent at the gates, such as the ready gate's reuse of a green record and the short place for a few test files.
 
 ## Limits
 
-- 6 tickets before and 12 after, in a day each, with a period of heavy use of the processor by other projects in both; the medians of 6 values rest on two middle ones.
+- 6 tickets before and 12 after, each side in about a day, with a period of heavy use of the processor by other projects in both; the medians of 6 values rest on two middle ones.
 - The tickets before are those of a single day and had gates of the same form; the earlier gates (2026-12-10 to 2026-12-12) were named by pull request, not ticket, and are not in the tables. Their waits ran 1255 to 5672 s, and were not split by what they waited behind.
 - A gate is one place per check and the checks record has no start time, so the span of a ticket from first gate to merge is not measured, only the time at the places.
 - The sources of every figure are in the main folder's `.git/autopilot/` (`run-*.events.jsonl`, `checks/*.json`, `heavy/history.json`, `logs/`) and in the machine's `resources-history/2026-12.jsonl`; the history is outside the repository and does not outlive its six months.
