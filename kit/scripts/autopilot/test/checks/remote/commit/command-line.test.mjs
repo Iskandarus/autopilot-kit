@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { before, test } from 'node:test';
 import { CONFIG_FILE } from '../../../../config/load.mjs';
 import { sandboxConfig, writeConfig } from '../../../config/support.mjs';
-import { remoteConfig } from '../support.mjs';
+import { git, remoteConfig } from '../support.mjs';
 import { CHECK, copyScripts, standInAws, twoFolders } from './support.mjs';
 
 const SCRIPT = join('scripts', 'autopilot', 'checks', 'remote', 'remote.mjs');
@@ -15,6 +15,7 @@ let folders;
 before(() => {
   folders = twoFolders({
     prepare: (root) => {
+      git(root, 'config', 'core.autocrlf', 'false');
       copyScripts(root);
       writeConfig(root, remoteConfig());
     },

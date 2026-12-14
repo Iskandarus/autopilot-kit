@@ -1,12 +1,11 @@
 // The two folders of the remote-commit-here cases, a main folder on `main` at B with an edit and a worktree on `core/x` at W, and a stand-in `aws` for the command run as a child process.
 
-import { TEMP } from '../../../support/sandbox.mjs';
+import { TEMP, mainFolder } from '../../../support/sandbox.mjs';
 import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useConfig } from '../../../../config/active.mjs';
 import { validConfig } from '../../../../config/load.mjs';
-import { mainFolder } from '../../../support/sandbox.mjs';
 import { writeFiles } from '../../../config/support.mjs';
 import { git, remoteConfig, restoreRunner, untar } from '../support.mjs';
 
