@@ -16,6 +16,7 @@ const INPUT_FLAG = /^--input/;
 const SAME_ON_REPEAT = [
   ['POST', /^repos\/[^/]+\/[^/]+\/issues\/\d+\/labels$/],
   ['DELETE', /^repos\/[^/]+\/[^/]+\/issues\/\d+\/labels\/[^/?]+$/],
+  ['PATCH', /^(?:users|orgs)\/[^/]+\/projectsV2\/\d+\/items\/\d+$/],
 ];
 
 /** True when the failed result is GitHub's refusal for a burst of requests or the rate limit. */
@@ -39,7 +40,7 @@ function readsOnly(args) {
 
 function sameOnRepeat(args) {
   const methods = methodsOf(args).map((method) => method.toUpperCase());
-  const endpoint = args.find((arg) => arg.startsWith('repos/')) ?? '';
+  const endpoint = args.find((arg) => /^(?:repos|users|orgs)\//.test(arg)) ?? '';
   return methods.length === 1 && SAME_ON_REPEAT.some(([method, path]) => method === methods[0] && path.test(endpoint));
 }
 
