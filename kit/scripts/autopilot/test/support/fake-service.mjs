@@ -22,8 +22,8 @@ async function formOf(raw, contentType) {
   return { name: file?.name ?? null, content: file ? Buffer.from(await file.arrayBuffer()) : null, caption: form.get('caption'), fields: Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === 'string')) };
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer } = {}) {
-  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [] } = {}) {
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
   const counters = [];
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
@@ -119,7 +119,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
 
   async function route(method, path, query, body, headers) {
     if (method === 'POST' && path === '/api/cards') return post(state.cards, 'card', body);
-    if (method === 'POST' && path === '/api/questions') return post(state.questions, 'question', body);
+    if (method === 'POST' && path === '/api/questions') return state.questionAnswers.shift() ?? post(state.questions, 'question', body);
     if (method === 'POST' && path === '/api/notices') return state.noticesRoute ? post(state.notices, 'notice', body) : [404, { detail: 'Not Found' }];
     if (path === '/api/files' && !state.filesRoute) return [404, { detail: 'Not Found' }];
     if (method === 'GET' && path === '/api/files') return [200, { max_bytes: state.fileLimit }];
