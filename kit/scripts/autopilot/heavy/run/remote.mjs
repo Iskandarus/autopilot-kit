@@ -13,7 +13,7 @@ import { noPlaceFor } from './places.mjs';
 const SKIPPED = "the worktree is not clean, or its tree is not the pull request head's";
 const VERDICTS = ['pass', 'fail', 'timedOut'];
 
-const forRunner = ({ name, command, args, cwd, timeoutMs }, root) => ({ name, run: [command, ...args], folder: relative(root, cwd).split(sep).join('/'), limitMs: timeoutMs });
+const forRunner = ({ name, command, args, ownTemp, cwd, timeoutMs }, root) => ({ name, run: [command, ...args], ownTemp, folder: relative(root, cwd).split(sep).join('/'), limitMs: timeoutMs });
 
 /** The choice of a gate that checks the commit `sha` itself: null in the mode `local`, else `{ commit, fallsBack }`, `fallsBack` saying whether a check with no verdict may run here. */
 export const commitChoice = (sha) => (runOn() === 'local' ? null : { commit: sha, fallsBack: runOn() === 'hybrid' });
