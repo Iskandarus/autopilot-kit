@@ -22,6 +22,7 @@
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]
+//   node scripts/autopilot/skill.mjs answered <issue> "<the owner's words in the chat>"
 //   node scripts/autopilot/skill.mjs log <event> [json]
 //   node scripts/autopilot/skill.mjs decide <text> [--for <role,...>]
 //   node scripts/autopilot/skill.mjs promotions
@@ -50,6 +51,7 @@ import { baseline, baselineState } from './baseline.mjs';
 import { checksStep } from './checks/step.mjs';
 import { cleanTree } from './gates.mjs';
 import { askStep } from './owner/ask.mjs';
+import { answeredStep } from './owner/questions/answer.mjs';
 import { questionsAtStart } from './owner/questions/open.mjs';
 import { readyStep } from './owner/ready.mjs';
 import { waitStep } from './owner/wait.mjs';
@@ -280,6 +282,7 @@ export const steps = {
   checks: async (context, args) => checksStep(context, args),
   ready: async (context, args) => readyStep(context, args),
   ask: async (context, args) => askStep(context, args),
+  answered: async (context, args) => answeredStep(context, args),
   log: async (context, args) => logStep(context, args),
   decide: async (context, args) => decideStep(context, args),
   promotions: async (context) => promotionsStep(context),
