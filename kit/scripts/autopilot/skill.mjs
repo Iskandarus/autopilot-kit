@@ -29,6 +29,7 @@
 //   node scripts/autopilot/skill.mjs promoted <role> <entry name> (--to <file> --pr <number> | --drop)
 //   node scripts/autopilot/skill.mjs wait [minutes]
 //   node scripts/autopilot/skill.mjs limit [5h|7d] [<percent 1 to 90>|reset]
+//   node scripts/autopilot/skill.mjs tasks-at-once [<number>|reset]
 //   node scripts/autopilot/skill.mjs rate-limit
 //   node scripts/autopilot/skill.mjs stalled [minutes]
 //   node scripts/autopilot/skill.mjs recover
@@ -63,6 +64,8 @@ import { commentStep, editBodyStep } from './issues/write.mjs';
 import { hideCommentStep } from './parallel/links/hide-comment.mjs';
 import { subissueStep } from './parallel/links/subissue.mjs';
 import { rateLimitStep } from './parallel/graphql-limit/read.mjs';
+import { atOnceShown, tasksAtOnceStep } from './parallel/places/at-once.mjs';
+import { withPlaces } from './parallel/places/held.mjs';
 import { applyThresholdArgs, readLimits } from './parallel/limits.mjs';
 import { resetTexts } from './relay/limits/format.mjs';
 import { warnOfLowLimits } from './relay/limits/warn.mjs';
@@ -171,7 +174,7 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...(unasked.length > 0 ? { unasked } : {}), ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...(unasked.length > 0 ? { unasked } : {}), ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), tasksAtOnce: atOnceShown(context), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 async function withLimitsAndRows(context, { owner: events, mergesLeft }) {
@@ -215,7 +218,10 @@ function takenFromBacklogNote(root, number) {
 async function begin(context, [number, branch, ...flags]) {
   if (!/^[1-9]\d*$/.test(number ?? '')) return { ok: false, reason: 'Name the issue by its number: begin <issue> <branch> [--here].' };
   if (flags.some((flag) => flag !== '--here')) return { ok: false, reason: 'begin takes only --here after the branch.' };
-  if (flags.includes('--here')) return beginHere(context, number, branch);
+  return withPlaces(context, number, () => (flags.includes('--here') ? beginHere(context, number, branch) : beginInWorktree(context, number, branch)));
+}
+
+async function beginInWorktree(context, number, branch) {
   const worktree = openWorktree(context.root, branch);
   if (worktree.reason) return { ok: false, reason: worktree.reason };
   const journal = currentJournal(context.root);
@@ -292,6 +298,7 @@ export const steps = {
   promoted: async (context, args) => promotedStep(context, args),
   wait: async (context, args) => waitStep(context, args),
   limit,
+  'tasks-at-once': async (context, args) => tasksAtOnceStep(context, args),
   'rate-limit': async (context) => rateLimitStep(context),
   stalled: async (context, args) => stalledStep(context, args),
   recover: async (context) => recoverStep(context),

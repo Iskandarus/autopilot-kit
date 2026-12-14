@@ -1,6 +1,6 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths and the secret files.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files and the number of tasks at once.
 
-import { folder, list, object, pattern, refuse, text } from './fields.mjs';
+import { folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MODELS = ['haiku', 'sonnet', 'opus'];
@@ -39,6 +39,13 @@ export const securityPaths = (value = []) => list(value, 'securityPaths', (item,
   object(item, field, ['name', 'paths']);
   return { name: text(item.name, `${field}.name`), paths: list(item.paths, `${field}.paths`, pattern) };
 }, { empty: true });
+
+export const DEFAULT_AT_ONCE = 3;
+
+export function tasks(value = {}) {
+  object(value, 'tasks', ['atOnce']);
+  return { atOnce: value.atOnce === undefined ? DEFAULT_AT_ONCE : whole(value.atOnce, 'tasks.atOnce') };
+}
 
 export const secretFiles = (value = []) => list(value, 'secretFiles', folder, { empty: true });
 
