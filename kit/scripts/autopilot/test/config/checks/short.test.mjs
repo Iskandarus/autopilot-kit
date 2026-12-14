@@ -56,12 +56,12 @@ const formMarked = () => {
 };
 
 const REFUSED = [
-  ['"yes"', () => marked(sandboxConfig(), { mark: { short: 'yes' } }), 'checks.areas[0].checks[1].short must be true or false.'],
+  ['"yes" in checks.always', () => marked(sandboxConfig(), { mark: { short: 'yes' }, always: true }), 'checks.always[0].short must be true or false.'],
   ['with cheap', () => marked(sandboxConfig(), { mark: { short: true, cheap: true } }), 'checks.areas[0].checks[1].short is not used with cheap.'],
   ['in checks.always with cheap', () => marked(sandboxConfig(), { mark: { short: true, cheap: true }, always: true }), 'checks.always[0].short is not used with cheap.'],
-  ['with runOn "cloud"', () => marked(remoteConfig(), { runOn: 'cloud', mark: { short: true } }), 'checks.areas[0].checks[1].short is not used with checks.runOn "cloud".'],
-  ['in hybrid without local', () => marked(remoteConfig(), { runOn: 'hybrid', mark: { short: true } }), 'checks.areas[0].checks[1].short is used only with "local": true or checks.runOn "local".'],
-  ['with a remote section, no runOn and no local', () => marked(remoteConfig(), { mark: { short: true } }), 'checks.areas[0].checks[1].short is used only with "local": true or checks.runOn "local".'],
+  ['with runOn "cloud" in checks.always', () => marked(remoteConfig(), { runOn: 'cloud', mark: { short: true }, always: true }), 'checks.always[0].short is not used with checks.runOn "cloud".'],
+  ['in hybrid without local in checks.always', () => marked(remoteConfig(), { runOn: 'hybrid', mark: { short: true }, always: true }), 'checks.always[0].short is used only with "local": true or checks.runOn "local".'],
+  ['with a remote section, no runOn and no local in checks.always', () => marked(remoteConfig(), { mark: { short: true }, always: true }), 'checks.always[0].short is used only with "local": true or checks.runOn "local".'],
   ['on checks.form', formMarked, 'checks.form.short is not a field.'],
 ];
 

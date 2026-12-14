@@ -20,7 +20,7 @@ const withoutShort = ({ short, ...rest }) => rest;
 export function checksConfigHash({ checks } = config()) {
   const { form, always, areas } = checks;
   return sha256(JSON.stringify({
-    form: withoutShort(form),
+    form,
     always: always.map(withoutShort),
     areas: areas.map((area) => ({ ...area, checks: area.checks.map(withoutShort) })),
   }));
