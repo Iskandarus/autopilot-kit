@@ -2,7 +2,7 @@ import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
-import { cardWrites } from '../../support/board/card-writes.mjs';
+import { isCardWrite } from '../../support/board/card-writes.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
@@ -34,7 +34,7 @@ afterEach(() => service.close());
 
 const agentOf = () => github.agents.get(ISSUE) ?? null;
 const agentWrites = () => journal.filter((line) => line.startsWith('agent '));
-const boardWrites = () => cardWrites(github.commands);
+const boardWrites = () => github.commands.filter((line) => isCardWrite(line) || line.startsWith('gh project item-add'));
 const fieldIdsWritten = () => github.restCalls.filter(({ line }) => line.includes('--method PATCH')).map(({ input }) => JSON.parse(input).fields[0].id);
 
 test('TC-board-agent-field-01 begin sets Agent to the role of the branch prefix', async () => {

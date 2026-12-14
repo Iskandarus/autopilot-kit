@@ -59,6 +59,7 @@ test('TC-card-catches-up-09 an archived card answers ok false with archived true
   assert.equal(world.github.board.get(ISSUE), 'In review');
   assert.deepEqual(patches(world), []);
   assert.equal(projectCommands(world, 'item-edit').length, 0);
+  assert.equal(projectCommands(world, 'item-add').length, 0);
 });
 
 test('TC-card-catches-up-09 a card the search leaves out is moved by gh project item-edit', async () => {
