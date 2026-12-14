@@ -79,7 +79,7 @@ function loadOrSetAside(file, clock) {
     if (!(error instanceof BrokenState)) throw error;
     const aside = `${file}.broken`;
     retried(() => renameSync(file, aside), BUSY, clock);
-    console.warn(`The state file of the autopilot could not be used (${error.message}) and is set aside as ${aside}, in place of an older one if there was one. The autopilot goes on with an empty state: the baseline, the passed gates and the main folder's task are forgotten, and a card that waits for its repeat can be posted twice.`);
+    console.warn(`The state file of the autopilot could not be used (${error.message}) and is set aside as ${aside}, in place of an older one if there was one. The autopilot goes on with an empty state: the baseline, the passed gates, the main folder's task and the list of open questions are forgotten, and a card that waits for its repeat can be posted twice.`);
     return emptyState();
   }
 }
