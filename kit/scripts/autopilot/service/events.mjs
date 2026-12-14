@@ -1,7 +1,7 @@
 // What the owner did in the bot, read from the service as events: each is carried out, and only then acknowledged.
 
 import { cleanTree } from '../gates.mjs';
-import { answeredWords } from '../owner/questions/open.mjs';
+import { settleQuestion } from '../owner/questions/open.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
@@ -10,7 +10,7 @@ import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { run } from '../shell.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, updateState } from './state.mjs';
-import { dropAnswered, noteAnswer } from './state/questions.mjs';
+import { dropAnswered } from './state/questions.mjs';
 
 export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
 
@@ -61,13 +61,14 @@ async function sendBack(context, event) {
 }
 
 async function answer(context, event, report) {
-  const kept = clearPostedOf(context.stateDir, event.issue, context.stateLock, (data) => noteAnswer(data, event.issue, event.id));
-  await moveTaskOrFail(context, event.issue, 'todo');
   const typed = event.data.kind ? event.data.kind === 'text' : (event.data.option ?? null) === null;
+  const settled = settleQuestion(context.root, { issue: event.issue, id: event.id, pressed: typed ? null : event.data.text });
+  const words = clearPostedOf(context.stateDir, event.issue, context.stateLock, settled);
+  await moveTaskOrFail(context, event.issue, 'todo');
   const heading = typed ? "Owner's answer (in Russian):" : "Owner's answer:";
   commentOnce(context.root, event.issue, `${heading}\n\n${event.data.text}`, `event ${event.id}`);
   logEvent(context.root, 'answered', { issue: event.issue });
-  report.answered.push({ issue: event.issue, answer: event.data.text, ...answeredWords(context.root, event.issue, kept), decide: DECIDE });
+  report.answered.push({ issue: event.issue, answer: event.data.text, ...words, decide: DECIDE });
 }
 
 async function skip(context, event, report) {

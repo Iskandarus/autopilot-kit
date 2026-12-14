@@ -5,7 +5,7 @@ import { STATUS } from '../../parallel/project.mjs';
 import { readRows } from '../../parallel/rows/read.mjs';
 import { currentJournal, eventsPathOf } from '../../run/journal.mjs';
 import { keep, tryRead, updateState } from '../../service/state.mjs';
-import { dropQuestions, openQuestions } from '../../service/state/questions.mjs';
+import { dropQuestions, noteAnswer, openQuestions, questionIn } from '../../service/state/questions.mjs';
 import { text } from '../../service/texts.mjs';
 
 const QUESTION_LENGTH = 200;
@@ -23,11 +23,18 @@ function loggedQuestion(root, issue) {
   return asked.at(-1)?.question ?? null;
 }
 
-/** `{question, options, noTask}` for the answer on `issue`, whose question was `kept`: in full, or only the question of this run's log when that names another one or nothing was kept. */
-export function answeredWords(root, issue, kept) {
+/** The change of the state that settles the question an answer on `issue` is for and returns its `{question, options, noTask}`: in full, or only the question of this run's log when that names another one or none was kept. An option `pressed` that only an older question still open can have leaves the newest one open and brings no words. */
+export function settleQuestion(root, { issue, id, pressed }) {
   const logged = loggedQuestion(root, issue);
-  if (!kept || (logged !== null && logged !== questionLine(kept.question))) return logged ? { question: logged } : {};
-  return { question: kept.question, ...(kept.options.length > 0 ? { options: kept.options } : {}), ...(kept.noTask === true ? { noTask: true } : {}) };
+  return (data) => {
+    const kept = questionIn(data, issue);
+    const isNewest = kept !== null && (logged === null || logged === questionLine(kept.question));
+    const noTask = kept?.noTask === true ? { noTask: true } : {};
+    if (isNewest && kept.olderOpen === true && pressed !== null && !kept.options.some((option) => oneLine(option) === oneLine(pressed))) return noTask;
+    noteAnswer(data, issue, id);
+    if (!isNewest) return logged ? { question: logged } : {};
+    return { question: kept.question, ...(kept.options.length > 0 ? { options: kept.options } : {}), ...noTask };
+  };
 }
 
 /** The issues whose open question belongs to no task. */

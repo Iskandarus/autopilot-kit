@@ -1,4 +1,4 @@
-// The questions the owner has not answered yet, kept in the state file by issue, one per issue and the newest: `{title, question, options, noTask, session, at}` with the full English words, outliving the journal and the run.
+// The questions the owner has not answered yet, kept in the state file by issue, one per issue and the newest: `{title, question, options, noTask, session, at}` with the full English words, and `asked: false` until the service has it, outliving the journal and the run.
 
 import { readState } from './file.mjs';
 
@@ -17,19 +17,36 @@ function setEntries(data, entries) {
 export const openQuestions = (stateDir, clock) => entriesOf(readState(stateDir, clock)).map(asQuestion).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
 /** The open question of `issue`, or null. */
-export const openQuestion = (stateDir, issue, clock) => openQuestions(stateDir, clock).find((question) => question.issue === Number(issue)) ?? null;
+export const openQuestion = (stateDir, issue, clock) => questionIn(readState(stateDir, clock), issue);
 
-/** Puts the question into the state `data`, in place of an older one of the same issue. */
+const findEntry = (data, issue) => entriesOf(data).find(([key]) => Number(key) === Number(issue)) ?? null;
+
+const isWaiting = ({ asked, answeredBy }) => asked !== false && answeredBy === undefined;
+
+/** Puts the question into the state `data`, in place of an older one of the same issue: it belongs to no task when that one did, and has `olderOpen: true` when the owner can still answer that one. */
 export function keepQuestion(data, { issue, ...entry }) {
-  setEntries(data, [...entriesOf(data).filter(([key]) => Number(key) !== Number(issue)), [String(issue), entry]]);
+  const older = findEntry(data, issue)?.[1];
+  const noTask = entry.noTask === true || older?.noTask === true;
+  const olderOpen = older !== undefined && (isWaiting(older) || older.olderOpen === true);
+  setEntries(data, [...entriesOf(data).filter(([key]) => Number(key) !== Number(issue)), [String(issue), { ...entry, noTask, ...(olderOpen ? { olderOpen } : {}) }]]);
 }
 
-/** Notes in the state `data` that the event `id` answers the question of `issue`, and returns that question, or null when none is kept. */
+/** Puts the question into the state `data` as one the service does not have yet, unless the owner has another one of the same issue. */
+export function keepUnasked(data, question) {
+  const found = findEntry(data, question.issue);
+  if (!found || found[1].asked === false) keepQuestion(data, { ...question, asked: false });
+}
+
+/** The question of `issue` in the state `data`, or null. */
+export function questionIn(data, issue) {
+  const found = findEntry(data, issue);
+  return found && asQuestion(found);
+}
+
+/** Notes in the state `data` that the event `id` answers the question of `issue`, when one is kept. */
 export function noteAnswer(data, issue, id) {
-  const found = entriesOf(data).find(([key]) => Number(key) === Number(issue));
-  if (!found) return null;
-  found[1].answeredBy = id;
-  return asQuestion(found);
+  const found = findEntry(data, issue);
+  if (found) found[1].answeredBy = id;
 }
 
 /** Takes out of the state `data` every answered question but those whose event is still in `unacknowledged`. */

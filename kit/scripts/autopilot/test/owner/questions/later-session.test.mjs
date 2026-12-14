@@ -130,3 +130,32 @@ test('an answer takes out only the question of its own issue', async () => {
 
   assert.deepEqual(Object.keys(run.state().questions), [String(MADE)]);
 });
+
+test('a press on an older question of the issue comes without the words of the newer one, which stays open', async () => {
+  startJournal(run.context.root);
+  await run.ask(String(TASK), QUESTION, ...OPTIONS);
+  await run.ask(String(TASK), 'Which name?', 'First (recommended)', 'Second');
+  press(TASK, 1, OPTIONS[1]);
+
+  const older = await steps.next(run.context);
+
+  assert.deepEqual(older.answered, [{ issue: TASK, answer: OPTIONS[1], decide: DECIDE }]);
+  assert.equal(run.state().questions[TASK].question, 'Which name?');
+
+  press(TASK, 1, 'Second');
+  const { answered } = await steps.next(run.context);
+
+  assert.deepEqual(answered, [{ issue: TASK, answer: 'Second', question: 'Which name?', options: ['First (recommended)', 'Second'], decide: DECIDE }]);
+  assert.equal('questions' in run.state(), false);
+});
+
+test('a typed answer is for the newest question of the issue', async () => {
+  await run.ask(String(TASK), QUESTION, ...OPTIONS);
+  await run.ask(String(TASK), 'Which name?', 'First (recommended)', 'Second');
+  run.service.addEvent('answer', { issue: TASK, data: { kind: 'text', text: 'Neither' } });
+
+  const { answered } = await steps.next(run.context);
+
+  assert.equal(answered[0].question, 'Which name?');
+  assert.equal('questions' in run.state(), false);
+});
