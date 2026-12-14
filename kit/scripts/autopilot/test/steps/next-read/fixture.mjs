@@ -51,15 +51,20 @@ export async function runNext({ rows, archived = [], ...github }) {
     const model = fakeGitHub({ journal, ...github });
     for (const issue of archived) model.archived.add(issue);
     const fake = replaceRunner(null);
-    const requests = [];
-    replaceRunner((command, args, options = {}) => {
-      if (command === 'gh' && args[0] === 'api' && args[1] === 'graphql' && args.includes('--input')) requests.push(JSON.parse(options.input).query);
-      return fake(command, args, options);
-    });
-    const context = { ...mainFolder(), service: started.client() };
-    const result = await steps.next(context);
-    const calls = model.commands.filter((line) => line.startsWith('gh '));
-    return { result, journal, model, calls, requests, rowsSent: journal.filter((line) => line.startsWith('row ')) };
+    try {
+      const requests = [];
+      replaceRunner((command, args, options = {}) => {
+        if (command === 'gh' && args[0] === 'api' && args[1] === 'graphql' && args.includes('--input')) requests.push(JSON.parse(options.input).query);
+        return fake(command, args, options);
+      });
+      const context = { ...mainFolder(), service: started.client() };
+      const result = await steps.next(context);
+      const calls = model.commands.filter((line) => line.startsWith('gh '));
+      return { result, journal, model, calls, requests, rowsSent: journal.filter((line) => line.startsWith('row ')) };
+    } catch (error) {
+      replaceRunner(fake);
+      throw error;
+    }
   });
 }
 

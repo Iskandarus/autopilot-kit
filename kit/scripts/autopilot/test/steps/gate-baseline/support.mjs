@@ -110,6 +110,7 @@ export async function arrange(options = {}) {
       };
     });
   } catch (error) {
+    restoreRunner();
     useConfig(previous);
     throw error;
   }
