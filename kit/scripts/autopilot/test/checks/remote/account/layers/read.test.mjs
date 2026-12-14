@@ -25,13 +25,13 @@ for (const remote of ACCEPTED) {
 }
 
 const REFUSED = [
-  { remote: { ...PROJECT, memory: 3000 }, line: 'autopilot.config.json: remote.memory is not a size Fargate offers.', value: 3000 },
-  { remote: { ...PROJECT, cpu: 3072 }, line: CPU_LINE, value: 3072 },
+  { remote: { ...PROJECT, memory: 3000 }, line: 'autopilot.config.json: remote.memory is not a size Fargate offers.' },
+  { remote: { ...PROJECT, cpu: 3072 }, line: CPU_LINE },
   { remote: { ...PROJECT, cpu: null }, line: CPU_LINE },
   { remote: { ...PROJECT, memory: null }, line: 'autopilot.config.json: remote.memory is not a size Fargate offers.' },
   { remote: { ...PROJECT, bucket: 'autopilot-checks' }, line: 'autopilot.config.json: remote.bucket is not used with remote.account.', value: 'autopilot-checks' },
-  { remote: { ...PROJECT, vcpuAtOnce: 24 }, line: 'autopilot.config.json: remote.vcpuAtOnce is not used with remote.account.', value: 24 },
-  { remote: { ...PROJECT, cpu: 4096, memory: 4096 }, line: WITH_CPU_LINE, value: 4096 },
+  { remote: { ...PROJECT, vcpuAtOnce: 24 }, line: 'autopilot.config.json: remote.vcpuAtOnce is not used with remote.account.' },
+  { remote: { ...PROJECT, cpu: 4096, memory: 4096 }, line: WITH_CPU_LINE },
 ];
 
 for (const { remote, line, value } of REFUSED) {
@@ -39,7 +39,7 @@ for (const { remote, line, value } of REFUSED) {
     assert.throws(() => validConfig(remoteConfig(remote)), (error) => {
       assert.ok(error instanceof ConfigError);
       assert.equal(error.message, line);
-      if (typeof value === 'string') assert.ok(!error.message.replace('autopilot.config.json', '').includes(value));
+      if (value) assert.ok(!error.message.replace('autopilot.config.json', '').includes(value));
       return true;
     });
   });

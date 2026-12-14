@@ -61,7 +61,6 @@ function memoryOf(project, entry, name, cpu) {
   const own = project.memory !== undefined;
   const size = own ? project.memory : entry.memory;
   if (size === undefined) throw new Reason(inEntry(`${name}.memory is missing, and ${CONFIG_FILE} has no remote.memory`));
-  if (own && cpu.own) return size;
   if (isMemory(size, cpu.units)) return size;
   if (!own && !cpu.own) refuse(`${name}.memory`, `${MEMORY_PROBLEM} with ${name}.cpu`);
   if (!own) throw new Reason(inEntry(`${name}.memory ${MEMORY_PROBLEM} with remote.cpu of ${CONFIG_FILE}`));

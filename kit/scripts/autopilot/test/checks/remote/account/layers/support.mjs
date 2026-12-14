@@ -5,8 +5,7 @@ import { validConfig } from '../../../../../config/load.mjs';
 import { readState } from '../../../../resources/support.mjs';
 import { ENTRY, SHORT, fakeAws, remoteConfig, runStep, started, twoCommits, writeAccounts } from '../../support.mjs';
 
-export const IMAGE = SHORT.image;
-export const PROJECT = { account: 'main', image: IMAGE };
+export const PROJECT = { account: 'main', image: SHORT.image };
 export const SIZED = { ...ENTRY, cpu: 4096, memory: 8192 };
 
 /** Puts the entry `main` with `entry` into the machine's file. */
