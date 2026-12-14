@@ -1,7 +1,7 @@
 // What the owner did in the bot, read from the service as events: each is carried out, noted in the state file and only then acknowledged, so a failed acknowledgement repeats its report and not its work.
 
 import { cleanTree } from '../gates.mjs';
-import { settleQuestion } from '../owner/questions/open.mjs';
+import { DECIDE, takePress } from '../owner/questions/answer.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
@@ -13,7 +13,7 @@ import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tr
 import { readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
 
-export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
+export { DECIDE };
 
 /** Fast-forwards the main folder to `origin/main`; false, with the folder as it is, when it is off main, not clean or refused by git. */
 export function pullMain(root) {
@@ -62,14 +62,7 @@ async function sendBack(context, event) {
 }
 
 async function answer(context, event, report) {
-  const typed = event.data.kind ? event.data.kind === 'text' : (event.data.option ?? null) === null;
-  const settled = settleQuestion(context.root, { issue: event.issue, id: event.id, pressed: typed ? null : event.data.text });
-  const words = clearPostedOf(context.stateDir, event.issue, context.stateLock, settled);
-  await moveTaskOrFail(context, event.issue, 'todo');
-  const heading = typed ? "Owner's answer (in Russian):" : "Owner's answer:";
-  commentOnce(context.root, event.issue, `${heading}\n\n${event.data.text}`, `event ${event.id}`);
-  logEvent(context.root, 'answered', { issue: event.issue });
-  report.answered.push({ issue: event.issue, answer: event.data.text, ...words, decide: DECIDE });
+  report.answered.push(await takePress(context, event));
 }
 
 async function skip(context, event, report) {
