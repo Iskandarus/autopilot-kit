@@ -225,7 +225,7 @@ async function begin(context, [number, branch, ...flags]) {
   const moved = await moveTask(context, number, 'progress');
   if (moved.archived) return { ok: false, archived: true, reason: ARCHIVED_REASON, ...worktree };
   const note = moved.from === STATUS.backlog ? takenFromBacklogNote(context.root, number) : null;
-  const agent = assignBranchRole(context, number, branch);
+  const agent = assignBranchRole(context, number, branch, moved.opened);
   return { ok: true, ...worktree, ...(agent ? { agent } : {}), ...(note ? { comment: note } : {}) };
 }
 
@@ -243,7 +243,7 @@ async function status(context, [number, name, ...flags]) {
   if (name === 'readytest') return queueForTest(context, number, testOn.value);
   const moved = await moveTask(context, number, name);
   const ledger = name === 'cancelled' && moved.board ? { ledger: markTask(number, { lock: context.ledgerLock }) } : {};
-  return { ok: moved.board, row: moved.row, ...ledger, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value) } : {}) };
+  return { ok: moved.board, row: moved.row, ...ledger, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value, moved.opened) } : {}) };
 }
 
 async function depend(context, [issue, blocker]) {

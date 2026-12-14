@@ -90,13 +90,13 @@ test('TC-ready-for-test-status-07 with the field missing the JSON says Test on w
 });
 
 test('TC-ready-for-test-status-07 with the API refusing the JSON says Test on was not set and the card still moves', async () => {
-  await arrange({ board: { [ISSUE]: 'Todo' }, failing: [`gh project item-edit --id ITEM-${ISSUE} --project-id PROJECT --field-id TEST-ON`] });
+  await arrange({ board: { [ISSUE]: 'Todo' }, restFailures: { [`gh api --method PATCH users/example-owner/projectsV2/1/items/${500000 + ISSUE} --input -`]: [null, null, 'gh: Validation Failed (HTTP 422)'] } });
 
   const result = await steps.status(context, [String(ISSUE), 'readytest', '--test-on', 'Desktop']);
 
   assert.equal(result.ok, true);
   assert.equal(result.testOn.ok, false);
-  assert.match(result.testOn.reason, /--field-id TEST-ON/);
+  assert.match(result.testOn.reason, /PATCH users\/example-owner\/projectsV2\/1\/items\/507601/);
   assert.equal(github.board.get(ISSUE), 'Ready for test');
   assert.equal(github.testOn.has(ISSUE), false);
 });

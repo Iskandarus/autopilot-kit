@@ -104,14 +104,19 @@ test('TC-autopilot-project-config-01 a case ID is found in app/test, app/integra
 });
 
 test('TC-autopilot-project-config-01 board calls go to Project 1 of example-owner, and a card is read from example-owner/example-project', async () => {
+  const NO_CARD = 901;
   await steps.status(context, [String(ISSUE), 'progress']);
+  await steps.status(context, [String(NO_CARD), 'progress']);
 
+  const restCalls = github.commands.filter((line) => line.includes('/projectsV2/'));
+  assert.ok(restCalls.length > 0);
+  for (const line of restCalls) assert.match(line, / users\/example-owner\/projectsV2\/1\//);
   const board = github.commands.filter((line) => line.startsWith('gh project ') && line.includes('--owner'));
   assert.ok(board.length > 0);
   for (const line of board) assert.match(line, / 1 --owner example-owner --format json/);
   const reads = github.commands.filter((line) => line.includes('query=@-'));
   assert.ok(reads.length > 0);
-  for (const line of reads) assert.match(line, /-F owner=example-owner -F name=example-project -F number=900$/);
+  for (const line of reads) assert.ok(line.endsWith(`-F owner=example-owner -F name=example-project -F number=${NO_CARD}`), line);
 });
 
 test('TC-autopilot-project-config-01 agent accepts the ten options of this project, and no other', async () => {

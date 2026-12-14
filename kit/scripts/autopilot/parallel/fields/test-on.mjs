@@ -1,7 +1,6 @@
 // The card's Test on field says what is still left to check; empty means nothing is left.
 
 import { config } from '../../config/active.mjs';
-import { issueView } from '../issues.mjs';
 import { addOptions, createSelectField } from './options.mjs';
 import { findField, readSelect, trySetSelect } from './select.mjs';
 
@@ -32,8 +31,9 @@ export function ensureTestOnOptions(root) {
   return field ? addOptions(root, field, testOnOptions(), TEST_ON_DESCRIPTIONS) : { added: [], waiting: null, refused: null };
 }
 
-export function assignTestOn({ root }, number, name) {
-  return trySetSelect(root, issueView(root, number).url, TEST_ON_FIELD, name === NOTHING_LEFT ? null : name, name);
+/** Sets Test on of the issue's card, or clears it for `none`; the card is opened when `opened` is not given. */
+export function assignTestOn({ root }, number, name, opened) {
+  return trySetSelect(root, number, TEST_ON_FIELD, name === NOTHING_LEFT ? null : name, name, opened);
 }
 
 const refusal = () => `Test on is one of ${values().join(', ')}.`;
@@ -48,7 +48,7 @@ export function testOnFlag(flags) {
 export function testOnStep(context, [number, name]) {
   if (name === undefined) {
     try {
-      return { ok: true, testOn: readSelect(context.root, issueView(context.root, number).url, TEST_ON_FIELD) };
+      return { ok: true, testOn: readSelect(context.root, number, TEST_ON_FIELD) };
     } catch (error) {
       return { ok: false, reason: error.message.split('\n')[0] };
     }

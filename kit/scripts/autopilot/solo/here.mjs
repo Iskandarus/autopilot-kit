@@ -41,8 +41,8 @@ export async function beginHere(context, number, branch) {
   if (currentBranch(root) !== branch) switchTo(root, branch);
   const kept = keep(() => setMainFolderTask(stateDir, { issue: Number(number), branch }, stateLock));
   const pubGet = pubGetSince(root, before);
-  await moveTask(context, number, 'progress');
-  const agent = assignBranchRole(context, number, branch);
+  const moved = await moveTask(context, number, 'progress');
+  const agent = assignBranchRole(context, number, branch, moved.opened);
   return { ok: true, path: root, here: true, pubGet, ...(agent ? { agent } : {}), ...kept };
 }
 

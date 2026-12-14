@@ -2,6 +2,7 @@ import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
+import { cardWrites } from '../../support/board/card-writes.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
@@ -33,8 +34,8 @@ afterEach(() => service.close());
 
 const agentOf = () => github.agents.get(ISSUE) ?? null;
 const agentWrites = () => journal.filter((line) => line.startsWith('agent '));
-const boardWrites = () => github.commands.filter((line) => /gh project (item-edit|item-add)/.test(line));
-const fieldIdsWritten = () => github.commands.filter((line) => line.includes('item-edit')).map((line) => line.match(/--field-id (\S+)/)[1]);
+const boardWrites = () => cardWrites(github.commands);
+const fieldIdsWritten = () => github.restCalls.filter(({ line }) => line.includes('--method PATCH')).map(({ input }) => JSON.parse(input).fields[0].id);
 
 test('TC-board-agent-field-01 begin sets Agent to the role of the branch prefix', async () => {
   await arrange();
@@ -77,7 +78,7 @@ test('TC-board-agent-field-01 begin leaves an empty Agent empty for a prefix tha
   assert.equal(result.agent, undefined);
   assert.equal(agentOf(), null);
   assert.deepEqual(agentWrites(), []);
-  assert.equal(github.commands.filter((line) => line.includes('item-edit')).length, 1);
+  assert.equal(boardWrites().length, 1);
 });
 
 test('TC-board-agent-field-02 the agent step sets test-designer and fixer, and none clears the field', async () => {
@@ -216,7 +217,7 @@ test('TC-board-agent-field-06 status cancelled without an Agent field still reac
   assert.equal(github.board.get(ISSUE), 'Cancelled');
 });
 
-const projectLines = (verb) => github.commands.filter((line) => line.startsWith(`gh project ${verb}`));
+const restLines = (path) => github.commands.filter((line) => line.startsWith(`gh api --method GET users/example-owner/projectsV2/1/${path}`));
 
 const lookups = {
   begin: () => steps.begin(context, [String(ISSUE), BRANCH]),
@@ -234,8 +235,8 @@ for (const [step, run] of Object.entries(lookups)) {
 
     await run();
 
-    assert.ok(projectLines('field-list').length >= 1);
-    assert.ok(projectLines('item-add').some((line) => line.endsWith(`/issues/${ISSUE}`)));
+    assert.ok(restLines('fields').length >= 1);
+    assert.ok(restLines('items -F q=').some((line) => line.includes(`q=${ISSUE} `)));
     assert.equal(agentWrites().length, 1);
   });
 }

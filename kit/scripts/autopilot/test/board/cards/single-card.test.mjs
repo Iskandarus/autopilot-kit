@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { cardOf } from '../../../parallel/testing/cards.mjs';
 import { steps } from '../../../skill.mjs';
+import { isCardWrite } from '../../support/board/card-writes.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
@@ -97,7 +98,7 @@ test('TC-pack-autopilot-steps-03 status on an archived card answers ok false wit
   assert.equal(result.ok, false);
   assert.equal(result.archived, true);
   assert.equal(github.board.get(ISSUE), 'Todo');
-  assert.deepEqual(github.commands.filter((line) => /item-archive|item-add|item-edit/.test(line)), []);
+  assert.deepEqual(github.commands.filter((line) => /item-archive|item-add/.test(line) || isCardWrite(line)), []);
 });
 
 test('TC-pack-autopilot-steps-03 begin on an archived card answers ok false with archived true and writes nothing to the card', async () => {
@@ -110,7 +111,7 @@ test('TC-pack-autopilot-steps-03 begin on an archived card answers ok false with
   assert.equal(result.archived, true);
   assert.equal(result.agent, undefined);
   assert.equal(github.board.get(ISSUE), 'Todo');
-  assert.deepEqual(github.commands.filter((line) => /item-archive|item-add|item-edit/.test(line)), []);
+  assert.deepEqual(github.commands.filter((line) => /item-archive|item-add/.test(line) || isCardWrite(line)), []);
 });
 
 test('TC-pack-autopilot-steps-03 next lists an open issue whose card is not on the board under noCard and not under todo', async () => {

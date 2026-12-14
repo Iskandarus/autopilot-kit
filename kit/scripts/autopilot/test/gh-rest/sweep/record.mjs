@@ -3,7 +3,7 @@
 import { replaceRunner } from '../../../shell.mjs';
 
 const ISSUE_OR_PULL = /^gh (issue|pr) /;
-const BOARD = /^gh (project |api graphql)/;
+const BOARD = /^gh (project |api graphql|api (--method \w+ )?(users|orgs)\/\S+\/projectsV2\/)/;
 const CLOSING_READ = 'closingIssuesReferences';
 
 function queryOf(input) {

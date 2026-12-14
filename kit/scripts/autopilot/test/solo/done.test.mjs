@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { mainFolderTask, setMainFolderTask } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
+import { cardWrites } from '../support/board/card-writes.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { BRANCH, ISSUE, PR, contextOf, serviceWithRow } from './support.mjs';
 
@@ -59,7 +60,7 @@ for (const { name, pull, options, reason } of refusals) {
   });
 }
 
-const boardWrites = (github) => github.commands.filter((line) => line.startsWith('gh project item-edit'));
+const boardWrites = (github) => cardWrites(github.commands);
 
 test('TC-solo-no-bot-04 done-here after the merge on GitHub moves the card from Waiting for owner to Done, clears the Agent and removes the row', async () => {
   const { github, context } = await arrange({ pull: { state: 'MERGED' }, board: { [ISSUE]: 'Waiting for owner' }, agents: { [ISSUE]: 'ops' } });

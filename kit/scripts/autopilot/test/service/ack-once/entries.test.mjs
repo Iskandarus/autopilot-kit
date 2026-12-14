@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
 import { DECIDE } from '../../../service/events.mjs';
 import { steps } from '../../../skill.mjs';
+import { REST_CARD_WRITE } from '../../support/board/card-writes.mjs';
 import { ISSUE, NOTE, cutNextAt, listedIn, ownerWorld } from './support.mjs';
 
 const AT = '2026-10-20T09:00:00.000Z';
@@ -41,7 +42,7 @@ test('an entry whose list is not an array is dropped and holds up no event', asy
 
 test('an answer whose card move was refused is failed without carriedOut, leaves no entry and is carried out by the next next', async () => {
   const event = world.service.addEvent('answer', ANSWER);
-  world.github.failing.add('gh project item-edit');
+  world.github.failing.add(REST_CARD_WRITE);
 
   const refused = await steps.next(world.context);
 

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { STATUS } from '../../parallel/project.mjs';
 import { steps } from '../../skill.mjs';
+import { isCardWrite } from '../support/board/card-writes.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { BRANCH, FILE, ISSUE, gitIn, originHead, taskRepos, writeBegin } from './support.mjs';
@@ -42,7 +43,8 @@ for (const [name, options, arrange, argsOf, reason] of setups) {
 
     assert.equal(result.ok, false);
     assert.match(result.reason, reason);
-    for (const prefix of ['git fetch', 'git push', 'gh api --method POST repos/{owner}/{repo}/pulls', 'gh project item-edit']) assert.equal(ran(prefix), false, prefix);
+    for (const prefix of ['git fetch', 'git push', 'gh api --method POST repos/{owner}/{repo}/pulls']) assert.equal(ran(prefix), false, prefix);
+    assert.equal(github.commands.some(isCardWrite), false, 'card write');
     assert.equal(gitIn(repos.worktree, 'rev-parse', 'HEAD'), head);
     assert.equal(github.board.get(ISSUE), STATUS.progress);
   });
@@ -64,7 +66,7 @@ test('TC-push-step-05 push refuses and changes nothing when origin holds a commi
   assert.equal(result.ok, false);
   assert.match(result.reason, /origin\/ops\/demo holds commits the worktree does not/);
   assert.equal(ran('git push'), false);
-  assert.equal(ran('gh project item-edit'), false);
+  assert.equal(github.commands.some(isCardWrite), false);
   assert.equal(gitIn(repos.worktree, 'rev-parse', 'HEAD'), head);
   assert.equal(originHead(repos, BRANCH), elsewhere);
   assert.equal(github.board.get(ISSUE), STATUS.progress);

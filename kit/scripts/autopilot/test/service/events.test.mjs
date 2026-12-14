@@ -7,6 +7,7 @@ import { logEvent } from '../../run/events.mjs';
 import { startJournal } from '../../run/journal.mjs';
 import { DECIDE } from '../../service/events.mjs';
 import { steps } from '../../skill.mjs';
+import { REST_CARD_WRITE } from '../support/board/card-writes.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 
@@ -144,7 +145,7 @@ test('an event is acknowledged only once it is carried out, and is tried again o
 });
 
 test('a board step that fails once is tried again, and the comment comes after it exactly once', async () => {
-  github.failing.add('gh project item-edit');
+  github.failing.add(REST_CARD_WRITE);
   service.addEvent('send_back', { issue: ISSUE, pr: PR, data: { text: 'Rename the button.' } });
 
   const first = await steps.next(context);
