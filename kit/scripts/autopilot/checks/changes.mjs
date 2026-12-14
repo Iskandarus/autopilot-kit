@@ -14,7 +14,7 @@ export function changedFiles(folder) {
   if (!status.ok) return null;
   const records = recordsOf(status);
   if (!records.some((record) => record.startsWith(EDITED))) return records.map((record) => record.slice(3));
-  const diff = run('git', ['-c', 'diff.autoRefreshIndex=true', 'diff', '--name-only', '-z'], { cwd: folder });
+  const diff = run('git', ['-c', 'diff.autoRefreshIndex=true', '-c', 'diff.relative=false', 'diff', '--name-only', '-z'], { cwd: folder });
   const differing = diff.ok ? new Set(recordsOf(diff)) : null;
   return records.filter((record) => !record.startsWith(EDITED) || differing === null || differing.has(record.slice(3))).map((record) => record.slice(3));
 }

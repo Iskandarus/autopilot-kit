@@ -56,6 +56,13 @@ test('TC-remote-commit-here-05 of seven new files the first five are named', asy
   assert.equal(json.notTested, 'the uncommitted changes of a1.txt, a2.txt, a3.txt, a4.txt, a5.txt and 2 more');
 });
 
+test('a start in a folder of a repository whose diffs are relative names the edits outside that folder too', async () => {
+  const { root, worktree } = twoFolders({ prepare: (folder) => git(folder, 'config', 'diff.relative', 'true') });
+  writeFiles(worktree, { 'api/app.py': 'edited', 'README.md': 'edited' });
+  const { json } = await started('HEAD', { root, startedIn: join(worktree, 'api') });
+  assert.equal(json.notTested, 'the uncommitted changes of README.md, api/app.py');
+});
+
 test('a folder whose changes git cannot list says there may be some', async () => {
   const { root, worktree } = twoFolders();
   const next = (command, args, options) => (args[0] === 'status' ? failed(128, 'fatal: index file corrupt') : systemRun(command, args, options));
