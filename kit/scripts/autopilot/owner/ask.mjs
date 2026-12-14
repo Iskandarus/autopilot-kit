@@ -104,7 +104,7 @@ async function ask(context, args) {
   const refusal = placeRefusal(title, split.words);
   if (refusal) return { ok: false, reason: refusal };
   const [question, ...options] = title === null ? split.words.slice(1) : split.words;
-  const plan = questionPlan({ question, options, flags: split.flags });
+  const plan = questionPlan({ question, options, title, flags: split.flags });
   if (plan.refusal) return { ok: false, reason: plan.refusal };
   const decisions = relatedDecisions(context.root, question);
   if (decisions.length > 0 && !split.flags.decisionsRead) return { ok: false, decisions, reason: REPEAT };
