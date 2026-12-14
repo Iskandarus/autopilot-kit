@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { handedOverBy } from '../../../relay/handed.mjs';
+import { handedByEvents, handedOverBy } from '../../../relay/handed.mjs';
 import { eventsPathOf } from '../../../run/journal.mjs';
 import { stopped } from '../../support/notices.mjs';
 import { closing, relayHarness } from '../support.mjs';
@@ -22,7 +22,7 @@ afterEach(async () => {
   harness = null;
 });
 
-const stamp = (event, issue, session) => JSON.stringify({ event, issue, ...(session ? { session } : {}), ts: '2026-10-18T12:00:00Z' });
+const stamp = (event, issue, session, extra = {}) => JSON.stringify({ event, issue, ...(session ? { session } : {}), ...extra, ts: '2026-10-18T12:00:00Z' });
 
 function eventsFor(harnessed, session, lines) {
   return { [eventsPathOf(harnessed.journal)]: `${lines.map(([event, issue]) => stamp(event, issue, session)).join('\n')}\n` };
@@ -83,6 +83,38 @@ for (const { name, line, events, expected } of COUNTS) {
     assert.equal(handed, expected);
   });
 }
+
+test('TC-no-task-ask-02 an ask of no task is not a task handed over, and a ready or an ask of a task is', () => {
+  folder = mkdtempSync(join(tmpdir(), 'handed-'));
+  const journal = join(folder, 'run.md');
+  const lines = [stamp('ask', 90, 'S1', { noTask: true })];
+  const expectHanded = (count) => {
+    writeFileSync(eventsPathOf(journal), `${lines.join('\n')}\n`);
+    assert.equal(handedByEvents(journal, 'S1'), count);
+    assert.equal(handedOverBy(journal, 'S1', closing('batch_done', 0)), count);
+  };
+
+  expectHanded(0);
+  lines.push(stamp('ready', 11, 'S1'));
+  expectHanded(1);
+  lines.push(stamp('ask', 12, 'S1'));
+  expectHanded(2);
+});
+
+test('TC-no-task-ask-03 three sessions that only asked a question of no task stop the relay as ones that handed nothing over', async () => {
+  harness = await relayHarness({ ids: ['S1', 'S2', 'S3'], sessions: [] });
+  const asked = (session) => ({ [eventsPathOf(harness.journal)]: `${stamp('ask', 90, session, { noTask: true })}\n` });
+  harness.plan([
+    { closing: closing('batch_done', 0), files: asked('S1') },
+    { closing: closing('batch_done', 0), files: asked('S2') },
+    { closing: closing('batch_done', 0), files: asked('S3') },
+  ]);
+  const code = await harness.start({ batch: 2 });
+
+  assert.equal(code, 0);
+  assert.equal(harness.calls().length, 3);
+  assert.deepEqual(harness.service.state.notices.map(({ text }) => text), [stopped(NOTHING)]);
+});
 
 test('an events file that exists but cannot be read counts 0 and leaves the closing line to decide', () => {
   folder = mkdtempSync(join(tmpdir(), 'handed-'));

@@ -47,7 +47,7 @@ async function deliver(context, number, asked) {
       return { ok: false, retry: true, reason: `The question is on the issue, but the service did not take it: ${error.message}. Call ask again once it answers; the comment is not repeated.` };
     }
     marked = keep(() => markPosted(stateDir, posted, {}, stateLock, (data) => keepQuestion(data, entry)));
-    logPost(root, 'ask', { issue: Number(number), question: questionLine(question), ...(decisions.length > 0 ? { decisions } : {}) });
+    logPost(root, 'ask', { issue: Number(number), question: questionLine(question), ...(decisions.length > 0 ? { decisions } : {}), ...(entry.noTask ? { noTask: true } : {}) });
   }
   const { refusal, ...kept } = await handOverOrRetry(context, number, 'ask', posted, marked);
   return refusal ?? { ok: true, ...kept };

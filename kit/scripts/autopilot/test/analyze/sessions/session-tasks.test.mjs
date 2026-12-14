@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
 import { analyze } from '../../../analyze/analyze.mjs';
+import { sessionTasks } from '../../../analyze/sessions/tasks.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 import { PRICES } from '../support.mjs';
 import { sendRun } from '../session-data/support.mjs';
@@ -16,6 +17,20 @@ const handoff = (minute, reason, handedOver) => at3('handoff', minute, { reason,
 const LEAD = [{ model: OPUS, output: 0 }];
 const agent = (id, output) => ({ id, messages: [{ model: SONNET, output }] });
 const journalOf = (tasks) => taskJournal(Object.entries(tasks).map(([issue, agents]) => ({ issue, agents })));
+
+const tasksOfQuestions = (events) => sessionTasks(events, 'S1', { leads: [], agents: [], prices: PRICES });
+
+test('TC-no-task-ask-04 the issue of a question of no task is no task of the session, and the issue of a question on a task is', () => {
+  const events = [start('S1', 0), begin(7, 5), at3('ask', 10, { issue: 90, noTask: true }), at3('ask', 11, { issue: 7 })];
+
+  const tasks = tasksOfQuestions(events);
+
+  assert.deepEqual(tasks.map(([key]) => key), ['7']);
+  assert.equal(tasks[0][1].questions, 1);
+
+  const asked = tasksOfQuestions([...events.slice(0, 2), at3('ask', 10, { issue: 90 }), events[3]]);
+  assert.deepEqual(asked.map(([key]) => key), ['7', '90']);
+});
 
 let service;
 
