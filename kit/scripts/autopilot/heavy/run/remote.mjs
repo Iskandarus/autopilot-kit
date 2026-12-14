@@ -3,12 +3,14 @@
 import { appendFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { runOn } from '../../config/active.mjs';
+import { becauseOf, changedFiles, tellGate } from '../../checks/changes.mjs';
 import { runRemote, watchSignals } from '../../checks/remote/remote.mjs';
 import { commandLine } from '../../checks/run.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
 import { git } from '../../shell.mjs';
 import { noPlaceFor } from './places.mjs';
 
+const SKIPPED = "the worktree is not clean, or its tree is not the pull request head's";
 const VERDICTS = ['pass', 'fail', 'timedOut'];
 
 const forRunner = ({ name, command, args, cwd, timeoutMs }, root) => ({ name, run: [command, ...args], folder: relative(root, cwd).split(sep).join('/'), limitMs: timeoutMs });
@@ -19,8 +21,15 @@ export const commitChoice = (sha) => (runOn() === 'local' ? null : { commit: sha
 /** The choice of `ready` for `pull` in `folder`: that of its commit for a clean worktree at the pull request's tree, else with `skipped`, the reason, in place of the commit. */
 export function readyChoice(folder, pull) {
   if (runOn() === 'local') return null;
-  if (cleanHeadTree(folder, pull) === null) return { skipped: "the worktree is not clean, or its tree is not the pull request head's", fallsBack: runOn() === 'hybrid' };
+  if (cleanHeadTree(folder, pull) === null) return { skipped: SKIPPED, because: becauseOf(changedFiles(folder)), fallsBack: runOn() === 'hybrid' };
   return commitChoice(git(['rev-parse', 'HEAD'], folder));
+}
+
+/** Tells the gate's log and standard error that nothing goes to the cloud, unless every one of `checks` was to run here anyway. */
+function tellSkipped(checks, { because, fallsBack }, log) {
+  if (checks.every((check) => check.local)) return;
+  const consequence = fallsBack ? 'every heavy check runs on this machine' : 'checks.runOn is "cloud", so no heavy check runs';
+  tellGate(log, `(nothing goes to the cloud, as ${because}; ${consequence})`);
 }
 
 const leftOf = ({ taskLeft, taskMayHaveStarted, startedBy }) => ({ ...(taskMayHaveStarted ? { taskMayHaveStarted: true, startedBy } : {}), ...(taskLeft ? { taskLeft } : {}) });
@@ -105,6 +114,7 @@ async function lastLook(signal, result) {
 export async function runHeavyChecks(checks, { choice, root, log, local, cloud, clock = {}, toEnd = false }) {
   if (!choice) return runInOrder(checks, { local, toEnd });
   const { commit, skipped, fallsBack } = choice;
+  if (skipped) tellSkipped(checks, choice, log);
   if (skipped && fallsBack) return { ...await runInOrder(checks, { local, toEnd }), remote: { skipped } };
   const summary = { ran: [], fellBack: [] };
   if (skipped) return { refusal: noVerdictOn(checks[0].name, { reason: skipped }, { summary, log }), runs: [], remote: summary };

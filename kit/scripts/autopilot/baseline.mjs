@@ -1,8 +1,9 @@
 // The checks on origin/main in the main folder, run once per commit before any task is handed out.
 
+import { changedFiles } from './checks/changes.mjs';
 import { coveringGate } from './checks/covers.mjs';
 import { checksConfigHash } from './checks/record.mjs';
-import { cleanTree, logPath } from './gates.mjs';
+import { logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
 import { logEvent } from './run/events.mjs';
 import { pullMain } from './service/events.mjs';
@@ -42,7 +43,7 @@ export async function baseline(context) {
   const { root, stateDir, service, stateLock } = context;
   const held = mainFolderRefusal(root, stateDir, stateLock);
   if (held) return { ok: false, result: 'refused', reason: held };
-  if (!cleanTree(root)) return { ok: false, result: 'refused', reason: 'The main folder must be clean to check main.' };
+  if (changedFiles(root)?.length !== 0) return { ok: false, result: 'refused', reason: 'The main folder must be clean to check main.' };
   const pulled = run('git', ['pull', '--ff-only'], { cwd: root });
   if (!pulled.ok) return { ok: false, result: 'refused', reason: `The main folder could not be updated: ${pulled.stderr.trim() || 'git pull --ff-only failed'}.` };
   const sha = git(['rev-parse', 'origin/main'], root);
