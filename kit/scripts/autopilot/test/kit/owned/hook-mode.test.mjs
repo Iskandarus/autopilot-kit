@@ -95,6 +95,18 @@ test('a run at the same tag names a hook that is executable only on one side of 
   assert.equal(recorded(root), '100755');
 });
 
+test('a run at the same tag reads the mode from the disk where core.fileMode is not set', () => {
+  const root = installedWithPlainHook(true);
+  run(['config', '--unset', 'core.fileMode'], root);
+  assert.throws(() => run(['config', 'core.fileMode'], root), { status: 1 });
+
+  const again = kit(root, 'update', '--ref', 'v1');
+
+  assert.equal(again.code, 0);
+  assert.equal(again.stdout, 'already at v1\n');
+  assert.equal(again.stderr, lineWith(`chmod +x ${HOOK} && ${ADD}`));
+});
+
 const unanswered = [
   { name: 'a broken index', breakGit: (root) => writeFileSync(join(root, '.git/index'), 'broken'), stderr: /^the modes of the git hooks could not be read: [^\n]+; git ls-files -s -- \.githooks must show 100755 for each\n$/ },
   { name: 'a folder that is no repository', breakGit: (root) => rmSync(join(root, '.git'), { recursive: true }), stderr: /^$/ },
