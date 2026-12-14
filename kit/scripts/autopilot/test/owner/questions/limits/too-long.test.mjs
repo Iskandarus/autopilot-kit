@@ -97,11 +97,43 @@ const LONG_WORDS = [
   ['a Russian title of 301', [String(TASK), QUESTION, YES, NO, ...russian({ title: label(301) })], '--ru-title is 301 characters, the limit is 300'],
   ['a Russian question of 3001', [String(TASK), QUESTION, YES, NO, ...russian({ question: label(3001) })], '--ru-question is 3001 characters, the limit is 3000'],
   ['a question of 3001 and no Russian side', [String(TASK), text(3001), YES, NO], 'the question is 3001 characters, the limit is 3000'],
-  ['a title of --new of 301 and no Russian title', ['--new', text(301), QUESTION, YES, NO], 'the title is 301 characters, the limit is 300'],
+  ['a title of --new of 301 and no Russian title', ['--new', text(301), QUESTION, YES, NO], 'the title is 301 characters, the limit is 256'],
 ];
 
 for (const [name, args, named] of LONG_WORDS) {
   test(`TC-ask-text-limits-06 ask with ${name} is refused before anything is posted`, async () => {
     assertRefused(await run.ask(...args), named);
   });
+}
+
+const NEW_TITLE_TAIL = [QUESTION, YES, NO];
+
+test('TC-ask-new-title-limit-01 ask --new with a title of 257 characters and no Russian title is refused before anything is made', async () => {
+  assertRefused(await run.ask('--new', text(257), ...NEW_TITLE_TAIL), 'the title is 257 characters, the limit is 256');
+});
+
+test('TC-ask-new-title-limit-01 ask --new with a title of 301 characters and no Russian title is refused before anything is made', async () => {
+  assertRefused(await run.ask('--new', text(301), ...NEW_TITLE_TAIL), 'the title is 301 characters, the limit is 256');
+});
+
+test('TC-ask-new-title-limit-02 ask --new with a Russian side and an English title of 257 is refused before anything is made', async () => {
+  assertRefused(await run.ask('--new', text(257), ...NEW_TITLE_TAIL, ...russian({ title: label(20) })), 'the title is 257 characters, the limit is 256');
+});
+
+test('TC-ask-new-title-limit-02 ask --new with both titles of 301 names both limits and makes nothing', async () => {
+  assertRefused(await run.ask('--new', text(301), ...NEW_TITLE_TAIL, ...russian({ title: label(301) })), 'the title is 301 characters, the limit is 256; --ru-title is 301 characters, the limit is 300');
+});
+
+const EDGE_TITLES = [
+  ['a title of exactly 256 characters', text(256)],
+  ['a title of 256 characters with an emoji counted as one', `${EMOJI}${text(255)}`],
+];
+
+for (const [name, title] of EDGE_TITLES) {
+  for (const [side, words] of [['no Russian title', []], ['a Russian title of 20 characters', russian({ title: label(20) })]]) {
+    test(`TC-ask-new-title-limit-03 ask --new with ${name} and ${side} is made once`, async () => {
+      assert.deepEqual(await run.ask('--new', title, ...NEW_TITLE_TAIL, ...words), { ok: true, issue: MADE });
+      assert.deepEqual(run.counts(), [1, 1, 1]);
+    });
+  }
 }
