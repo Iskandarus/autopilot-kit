@@ -9,13 +9,20 @@ let world;
 
 afterEach(() => world?.service.close());
 
-/** Makes the head of pull request 7205 answer C1 on its first read from now and `moved` after it. */
+/** Makes the head of pull request 7205 answer C1 on its first read from now, and `moved` after it with the worktree on that commit too. */
 function flipHead(moved) {
   let reads = 0;
-  Object.defineProperty(world.github.pulls[PR], 'head', { configurable: true, get: () => (reads++ === 0 ? C1 : moved) });
+  const head = () => {
+    reads += 1;
+    if (reads === 1) return C1;
+    world.github.head = moved;
+    return moved;
+  };
+  Object.defineProperty(world.github.pulls[PR], 'head', { configurable: true, get: head });
 }
 
 function steadyHead(head) {
+  world.github.head = head;
   Object.defineProperty(world.github.pulls[PR], 'head', { configurable: true, writable: true, value: head });
 }
 

@@ -79,7 +79,6 @@ test('TC-reuse-green-checks-01 ready --solo reuses the record too and answers re
 const otherTrees = [
   { name: 'a new commit C2/T2 on the branch', head: C2, prHead: C2 },
   { name: 'a rebase on a newer origin/main giving C3/T3', head: C3, prHead: C3 },
-  { name: 'PR head C2 on GitHub while the local worktree is still at C1', head: C1, prHead: C2 },
 ];
 
 for (const example of otherTrees) {

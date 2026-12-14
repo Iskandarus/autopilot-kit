@@ -1,6 +1,7 @@
 // The ready step: the gates a pull request passes before the owner sees it, the cheap ones before the heavy checks queue for the processor, then the card in the bot, or with --solo only the board, for a chat alone; a card whose checks passed in a clean worktree at the head but which was not posted runs every gate but the checks on the next call for the same head.
 
 import { beginGate, recordGate } from '../checks/covers.mjs';
+import { headRefusal, settledPull } from '../checks/pull-head.mjs';
 import { OBJECT_ID, checksConfigHash } from '../checks/record.mjs';
 import { cleanHeadTree, reusableChecks } from '../checks/reuse.mjs';
 import { readyChoice } from '../heavy/run/remote.mjs';
@@ -9,6 +10,7 @@ import { casesRefusal } from '../parallel/cases.mjs';
 import { REOPENED_LABEL, issueBody, issueView, removeLabel } from '../parallel/issues.mjs';
 import { handOverOrRetry, moveTask } from '../parallel/tasks.mjs';
 import { openWorktree } from '../parallel/worktrees.mjs';
+import { realClock } from '../service/clock.mjs';
 import { checkedEntry, clearPosted, keep, markChecked, markPosted, postedEntry, proveWritable, tryRead, wasPosted } from '../service/state.mjs';
 import { currentBranch } from '../solo/guard.mjs';
 import { logPost } from './ask.mjs';
@@ -43,13 +45,14 @@ const stoppedOn = ({ stopped, remote }, log) => ({
   remote,
 });
 
-function passPullGates(root, number, pr) {
-  const pull = pullRequest(pr, root);
-  if (!pull.open) return { refusal: `Pull request #${pr} is not open.` };
-  if (!pull.mergeable) return { refusal: `Pull request #${pr} conflicts with main: rebase on origin/main and push.` };
+function passPullGates(root, number, pull) {
+  if (!pull.open) return { refusal: `Pull request #${pull.number} is not open.` };
+  if (!pull.mergeable) return { refusal: `Pull request #${pull.number} conflicts with main: rebase on origin/main and push.` };
   const opened = currentBranch(root) === pull.branch ? { path: root } : openWorktree(root, pull.branch);
   if (opened.reason) return { refusal: opened.reason };
   const { path } = opened;
+  const offHead = headRefusal(root, path, pull, number);
+  if (offHead) return { refusal: offHead };
   if (!containsMain(path)) return { refusal: 'The branch head does not contain the current origin/main: rebase on origin/main and push, then call ready again.' };
   const unticked = untickedItems(pull.body);
   if (unticked.length > 0) return { refusal: `The pull request description has unticked items: ${unticked.join('; ')}. Do them or tick them, then call ready again.` };
@@ -58,7 +61,7 @@ function passPullGates(root, number, pr) {
 }
 
 function passCheapGates(root, number, pr) {
-  const gated = passPullGates(root, number, pr);
+  const gated = passPullGates(root, number, pullRequest(pr, root));
   if (gated.refusal) return gated;
   const { pull, path } = gated;
   const begun = beginGate(path, pull);
@@ -83,7 +86,7 @@ async function passGates(context, number, pr) {
 function passMarkedGates(context, number, pr, posted, head) {
   const mark = checkedEntry(context.stateDir, posted, context.stateLock);
   if (!OBJECT_ID.test(head ?? '') || !mark || mark.configHash !== checksConfigHash()) return null;
-  const gated = passPullGates(context.root, number, pr);
+  const gated = passPullGates(context.root, number, pullRequest(pr, context.root));
   if (gated.refusal) return gated;
   return gated.pull.head === head ? { pull: gated.pull, reused: reusedOf(mark) } : null;
 }
@@ -141,7 +144,9 @@ async function ready(context, [number, pr, ...rest]) {
   if (split.error) return { ok: false, reason: split.error };
   const flagged = flagsRefusal(split);
   if (flagged) return { ok: false, reason: flagged };
-  const { head } = pullRequest(pr, context.root);
+  const settled = await settledPull(context.root, pr, context.clock ?? realClock);
+  if (settled.unshown) return refused(passPullGates(context.root, number, settled));
+  const { head } = settled;
   const posted = `card ${number} ${pr} ${head}`;
   if (!split.flags.solo) {
     const kept = postedEntry(context.stateDir, posted, context.stateLock);

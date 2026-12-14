@@ -2,7 +2,7 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { C2, HOLDER, PR, ownEntries, untilTrue } from '../ready/support.mjs';
+import { C2, HOLDER, ownEntries, untilTrue } from '../ready/support.mjs';
 import { NODE_TEST, PYTEST } from '../remote-gates/support.mjs';
 import { modeWorld } from '../run-on/support.mjs';
 import { catchStderr, onRuff } from './support.mjs';
@@ -25,9 +25,11 @@ afterEach(async () => {
   world = null;
 });
 
-const dirtyOnRuff = (records) => {
-  putBack = onRuff(() => { world.github.dirty = records; });
+const changedOnRuff = (changes) => {
+  putBack = onRuff(() => Object.assign(world.github, changes));
 };
+
+const dirtyOnRuff = (dirty) => changedOnRuff({ dirty });
 
 const count = (chunks, line) => chunks.filter((chunk) => chunk === `${line}\n`).length;
 const awsCalls = () => world.github.commands.filter((line) => line.startsWith('aws '));
@@ -43,8 +45,7 @@ for (const { name, dirty, head, local, line } of EXAMPLES) {
   test(`TC-line-ends-and-cloud-04 ready in hybrid says once, before it waits for the processor, why nothing goes to the cloud: ${name}`, async (t) => {
     world = await modeWorld({ runOn: 'hybrid', ...(local ? { local } : {}) });
     const stderr = catchStderr(t);
-    if (head) world.github.pulls[PR].head = head;
-    dirtyOnRuff(dirty);
+    changedOnRuff({ dirty, ...(head ? { head } : {}) });
     const other = world.queued.queue.enqueue(OTHER);
 
     const running = world.ready();

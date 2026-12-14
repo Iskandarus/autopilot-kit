@@ -10,7 +10,7 @@ import { steps } from '../../../skill.mjs';
 import { answered, json, restoreRunner, stoppedTask } from '../../checks/remote/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
-import { C1, C2, HOLDER, ISSUE, testQueue, timeChecks } from '../ready/support.mjs';
+import { HOLDER, ISSUE, testQueue, timeChecks } from '../ready/support.mjs';
 import { PYTEST, chainAws, gateConfig } from '../remote-gates/support.mjs';
 import { checksWorld, listenedDuring, listenersLeft } from './support.mjs';
 
@@ -65,7 +65,7 @@ const GATES = {
 
 const UNWATCHED = [
   ...Object.keys(GATES).map((gate) => ({ gate, name: 'without a remote section', options: { config: { remote: false } } })),
-  { gate: 'ready', name: 'with remote skipped', options: { world: { head: C2, prHead: C1 } }, skipped: true },
+  { gate: 'ready', name: 'with remote skipped', options: { world: { dirty: ' M api/x.py' } }, skipped: true },
 ];
 
 for (const { gate, name, options, skipped = false } of UNWATCHED) {
