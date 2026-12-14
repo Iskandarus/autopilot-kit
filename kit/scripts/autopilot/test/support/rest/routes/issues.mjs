@@ -37,6 +37,6 @@ export default ({ issue, model, journal }) => [
       return { total: parts.length, completed, percent_completed: parts.length === 0 ? 0 : Math.floor((completed / parts.length) * 100) };
     };
     const open = Object.keys(model.issues).map(Number).filter((number) => model.issues[number].state === 'OPEN').sort((a, b) => b - a);
-    return json(open.slice(from, from + size).map((number) => ({ number, state: 'open', title: model.issues[number].title ?? `Task ${number}`, body: model.issues[number].body ?? null, user: { login: model.issues[number].author ?? SIGNED_IN }, html_url: issueUrl(number), sub_issues_summary: summary(number), ...(model.issues[number].pull ? { pull_request: { url: issueUrl(number) } } : {}) })));
+    return json(open.slice(from, from + size).map((number) => ({ number, state: 'open', title: model.issues[number].title ?? `Task ${number}`, body: model.issues[number].body ?? null, user: { login: model.issues[number].author ?? SIGNED_IN }, author_association: model.issues[number].association ?? 'OWNER', html_url: issueUrl(number), sub_issues_summary: summary(number), ...(model.issues[number].pull ? { pull_request: { url: issueUrl(number) } } : {}) })));
   }],
 ];

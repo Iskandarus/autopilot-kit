@@ -6,6 +6,7 @@ import { tryRead } from '../../service/state.mjs';
 import { boardReadReason } from '../graphql-limit/reason.mjs';
 import { issueBody, issueState, issueView } from '../issues.mjs';
 import { relativesOf } from '../links/children.mjs';
+import { noCard } from '../links/no-card.mjs';
 import { STATUS, boardItems } from '../project.mjs';
 import { stepOf } from '../tasks.mjs';
 import { filesOf, openBlockers } from './conflicts.mjs';
@@ -76,5 +77,6 @@ export async function unplacedStep(context) {
   } catch (error) {
     return { ok: false, reason: boardReadReason(root, `An issue of the board is not readable: ${firstLine(error)}`) };
   }
-  return { ok: true, missing, rows: rows.map(({ issue, position, title, status }) => ({ issue, position, title, status })), skipped, warnings };
+  const onBoard = new Set(items.filter(({ content }) => content?.type === 'Issue' && (!content.repository || content.repository === config().repository)).map(({ content }) => content.number));
+  return { ok: true, missing, rows: rows.map(({ issue, position, title, status }) => ({ issue, position, title, status })), skipped, warnings, ...noCard(root, onBoard) };
 }
