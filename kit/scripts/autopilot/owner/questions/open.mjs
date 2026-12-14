@@ -17,11 +17,20 @@ const oneLine = (words) => words.replace(/\s+/g, ' ').trim();
 /** The question on one line, cut to the length the event log keeps. */
 export const questionLine = (question) => oneLine(question).slice(0, QUESTION_LENGTH);
 
-function loggedQuestion(root, issue) {
+const isAsk = ({ event, question }) => event === 'ask' && Boolean(question);
+
+function loggedEvents(root, issue) {
   const journal = currentJournal(root);
-  if (!journal) return null;
-  const asked = readEvents(eventsPathOf(journal)).events.filter((event) => event.event === 'ask' && String(event.issue) === String(issue) && event.question);
-  return asked.at(-1)?.question ?? null;
+  return journal ? readEvents(eventsPathOf(journal)).events.filter((event) => String(event.issue) === String(issue)) : [];
+}
+
+const loggedQuestion = (root, issue) => loggedEvents(root, issue).filter(isAsk).at(-1)?.question ?? null;
+
+/** The question this run's log has on `issue` with no answer after it, as `{question, at}`, or null; `last` is the newest answer of the chat there, whose own event may be missing. */
+function openInLog(root, issue, last) {
+  const newest = loggedEvents(root, issue).filter((event) => isAsk(event) || event.event === 'answered').at(-1);
+  if (!newest || !isAsk(newest) || (last && Date.parse(newest.ts) <= Date.parse(last.answeredAt))) return null;
+  return { question: newest.question, at: newest.ts };
 }
 
 const hasOption = ({ options }, words) => options.some((option) => oneLine(option) === oneLine(words));
@@ -46,26 +55,33 @@ export function settleQuestion(root, { issue, id, pressed }) {
   };
 }
 
-/** What words `said` in the chat on `issue` find in the state: the `open` question they answer, named by this run's log when that has a newer one, or null, with its `words` for the Lead and whether they are one of its options, and the `last` answer the chat gave there. */
+const newestOf = (kept, logged) => (isNewest(kept, logged) ? kept : { ...kept, question: logged, options: [] });
+
+function unkeptQuestion(root, issue, last) {
+  const asked = openInLog(root, issue, last);
+  return asked && { issue, title: '', options: [], ...asked };
+}
+
+/** What words `said` in the chat on `issue` find in the state: the `open` question they answer, named by this run's log when that has a newer one or none was kept, or null, with its `words` for the Lead and whether they are one of its options, and the `last` answer the chat gave there. */
 export function questionInChat({ root, stateDir, stateLock }, issue, said) {
   const data = readState(stateDir, stateLock);
   const [last = null] = chatAnswersIn(data, issue);
   const kept = questionIn(data, issue);
-  if (kept === null || kept.answeredBy !== undefined) return { open: null, last };
-  const logged = loggedQuestion(root, issue);
-  const open = isNewest(kept, logged) ? kept : { ...kept, question: logged, options: [] };
+  const open = kept === null ? unkeptQuestion(root, issue, last) : newestOf(kept, loggedQuestion(root, issue));
+  if (open === null || open.answeredBy !== undefined) return { open: null, last };
   return { open, words: wordsOf(open), isOption: hasOption(open, said), last };
 }
 
 const beforeOf = ({ answer, answeredAt }, at) => ({ before: answer, ...(Date.parse(at) < Date.parse(answeredAt) ? { crossed: true } : {}) });
 
-/** The words beside an answer of the bot, made `at`, whose question the chat has answered already: the question as `settleQuestion` gives it, `before` with the answer of the chat, and `crossed: true` when the bot had its answer before the chat's was recorded; null when it is for another question. */
+/** The words beside an answer of the bot, made `at`, whose question the chat has answered already: the question as `settleQuestion` gives it, `before` with the answer of the chat, and `crossed: true` when the bot had its answer before the chat's was recorded; null when it is for another question, as it is while this run's log has an open one the state does not hold. */
 export function lateAnswer({ root, stateDir, stateLock }, { issue, pressed, at }) {
   const data = readState(stateDir, stateLock);
   const given = chatAnswersIn(data, issue);
   const kept = questionIn(data, issue);
   const logged = loggedQuestion(root, issue);
-  if (given.length === 0 || (kept !== null && !isForOlder(kept, logged, pressed))) return null;
+  const isForNewer = kept === null ? openInLog(root, issue, given[0]) !== null : !isForOlder(kept, logged, pressed);
+  if (given.length === 0 || isForNewer) return null;
   const its = pressed === null ? undefined : given.find((question) => hasOption(question, pressed));
   if (its) return { ...wordsOf(its), ...beforeOf(its, at) };
   if (kept !== null || !isNewest(given[0], logged)) return null;
