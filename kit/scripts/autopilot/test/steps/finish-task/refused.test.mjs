@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { rmSync } from 'node:fs';
 import { worktreeFolder } from '../../support/sandbox.mjs';
-import { BRANCH, ISSUE, PR, TICKED, UNTICKED, assertUntouched, finishWorld, mergedPull } from './support.mjs';
+import { BRANCH, ISSUE, ITEMS, PR, PULLS, TICKED, UNTICKED, assertUntouched, finishWorld, mergedPull } from './support.mjs';
 
 let world;
 
@@ -78,3 +78,43 @@ for (const [name, text, says] of [['an empty file', '', /is empty, so nothing wa
     assertUntouched(world, assert);
   });
 }
+
+for (const column of ['In progress', 'In review', 'Ready for test', 'In test']) {
+  test(`TC-finish-task-08 a task with no begin event and its card in ${column} is refused as at work`, async () => {
+    world = await finishWorld({ begun: false });
+    world.github.board.set(ISSUE, column);
+
+    const answer = await world.finish();
+
+    assert.deepEqual([answer.ok, answer.reason], [false, `Issue ${ISSUE} is at work (${column}), so it was not finished.`]);
+    assert.deepEqual(world.comments(), []);
+    assert.equal(world.state(), 'OPEN');
+    assert.deepEqual(world.card(), [column, 'flutter']);
+    assert.deepEqual(world.rows(), [ISSUE]);
+    assert.deepEqual(world.ledger(), ['in use']);
+  });
+}
+
+test('TC-finish-task-08 a card that cannot be read refuses the task and changes nothing', async () => {
+  world = await finishWorld();
+  world.github.limitOut = true;
+  world.github.restFailures[ITEMS] = Array(5).fill('gh: Server Error (HTTP 500)');
+
+  const answer = await world.finish();
+
+  assert.equal(answer.ok, false);
+  assert.match(answer.reason, /^Issue 7012 has no card that could be read/);
+  assert.equal(world.state(), 'OPEN');
+  assert.deepEqual(world.comments(), []);
+  assert.deepEqual(world.rows(), [ISSUE]);
+});
+
+test('TC-finish-task-08 pull requests that cannot be read refuse a begun task and change nothing', async () => {
+  world = await finishWorld();
+  world.github.restFailures[PULLS] = ['gh: Server Error (HTTP 500)'];
+
+  const answer = await world.finish();
+
+  assert.deepEqual([answer.ok, answer.reason], [false, `The pull requests of ${BRANCH} could not be read, so issue ${ISSUE} was not finished.`]);
+  assertUntouched(world, assert);
+});

@@ -14,6 +14,9 @@ export const PR = 7205;
 export const TITLE = 'Pause an upload';
 export const BRANCH = 'flutter/pause-upload';
 export const EVIDENCE = 'Proved on the first run: 41 of 41 files moved.';
+export const ITEM_WRITE = 'gh api --method PATCH users/example-owner/projectsV2/1/items/507012 --input -';
+export const PULLS = `gh api --method GET repos/{owner}/{repo}/pulls -F head=example-owner:${BRANCH} -F state=all -F per_page=100`;
+export const ITEMS = 'gh api --method GET users/example-owner/projectsV2/1/items -F q=7012 -F per_page=100';
 export const READ = `gh api repos/{owner}/{repo}/issues/${ISSUE}`;
 export const CLOSE = `gh api --method PATCH repos/{owner}/{repo}/issues/${ISSUE} --input -`;
 export const TICKED = '## Done when\n\n- [x] AC1: it runs\n- [x] AC2: the first run ends in Done\n';
@@ -47,6 +50,7 @@ export async function finishWorld({ body = TICKED, pulls = { [PR]: mergedPull() 
     github,
     context,
     file,
+    events,
     worktree,
     edit: (text) => {
       const body = join(scratch, 'body.md');
