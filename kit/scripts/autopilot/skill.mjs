@@ -21,6 +21,7 @@
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
+//   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]
 //   node scripts/autopilot/skill.mjs log <event> [json]
 //   node scripts/autopilot/skill.mjs decide <text> [--for <role,...>]
 //   node scripts/autopilot/skill.mjs promotions
@@ -49,6 +50,7 @@ import { baseline, baselineState } from './baseline.mjs';
 import { checksStep } from './checks/step.mjs';
 import { cleanTree } from './gates.mjs';
 import { askStep } from './owner/ask.mjs';
+import { questionsAtStart } from './owner/questions/open.mjs';
 import { readyStep } from './owner/ready.mjs';
 import { waitStep } from './owner/wait.mjs';
 import { raiseToNormal } from './process-tree/priority.mjs';
@@ -146,10 +148,11 @@ async function start(context) {
   const checked = await checkService(service);
   warnings.push(...checked.warnings);
   const update = kitUpdate(context);
+  const questions = questionsAtStart(context);
   if (checked.usable) {
     if (!relay) await dropOldStops(context).catch((error) => warnings.push(`Old stop requests are not cleared: ${error.message}`));
     await reportLimits(service);
-    const notice = await service.notify([text(relay ? 'startRelay' : 'startEditor'), ...(update ? [kitUpdateText(update)] : [])].join('\n'));
+    const notice = await service.notify([text(relay ? 'startRelay' : 'startEditor'), ...questions.notice, ...(update ? [kitUpdateText(update)] : [])].join('\n'));
     if (notice === 'missing') warnings.push('The service has no /api/notices yet, so notices do not reach the owner: redeploy it.');
   }
   const decisions = prepareDecisions(root);
@@ -163,7 +166,7 @@ async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }
 
 async function next(stepContext) {

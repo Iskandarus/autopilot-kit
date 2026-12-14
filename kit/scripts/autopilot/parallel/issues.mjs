@@ -40,9 +40,9 @@ export function commentOnce(root, number, text, mark) {
   return true;
 }
 
-export function questionMark(question) {
-  return `question ${createHash('sha256').update(question).digest('hex').slice(0, 12)}`;
-}
+export const questionHash = (question) => createHash('sha256').update(question).digest('hex').slice(0, 12);
+
+export const questionMark = (question) => `question ${questionHash(question)}`;
 
 export function addLabel(root, number, label) {
   if (label === REOPENED_LABEL) {

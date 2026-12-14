@@ -1,7 +1,7 @@
 // What the owner did in the bot, read from the service as events: each is carried out, and only then acknowledged.
 
 import { cleanTree } from '../gates.mjs';
-import { askedQuestion } from '../owner/ask.mjs';
+import { settleQuestion } from '../owner/questions/open.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
@@ -10,6 +10,7 @@ import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { run } from '../shell.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, updateState } from './state.mjs';
+import { dropAnswered } from './state/questions.mjs';
 
 export const DECIDE = 'If this answer holds beyond its task, add it to the decisions files with decide (--for the roles it concerns) in one short line before going on.';
 
@@ -60,14 +61,14 @@ async function sendBack(context, event) {
 }
 
 async function answer(context, event, report) {
-  clearPostedOf(context.stateDir, event.issue, context.stateLock);
-  await moveTaskOrFail(context, event.issue, 'todo');
   const typed = event.data.kind ? event.data.kind === 'text' : (event.data.option ?? null) === null;
+  const settled = settleQuestion(context.root, { issue: event.issue, id: event.id, pressed: typed ? null : event.data.text });
+  const words = clearPostedOf(context.stateDir, event.issue, context.stateLock, settled);
+  await moveTaskOrFail(context, event.issue, 'todo');
   const heading = typed ? "Owner's answer (in Russian):" : "Owner's answer:";
   commentOnce(context.root, event.issue, `${heading}\n\n${event.data.text}`, `event ${event.id}`);
   logEvent(context.root, 'answered', { issue: event.issue });
-  const question = askedQuestion(context.root, event.issue);
-  report.answered.push({ issue: event.issue, answer: event.data.text, ...(question ? { question } : {}), decide: DECIDE });
+  report.answered.push({ issue: event.issue, answer: event.data.text, ...words, decide: DECIDE });
 }
 
 async function skip(context, event, report) {
@@ -90,12 +91,13 @@ async function limit(context, event) {
 
 const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
 
-async function carryOut(context, event, report) {
+async function carryOut(context, event, report, unacknowledged) {
   try {
     const handler = HANDLERS[event.kind];
     if (!handler) throw new Error(`Unknown event kind "${event.kind}".`);
     await handler(context, event, report);
     await context.service.ack(event.id);
+    unacknowledged.delete(event.id);
   } catch (error) {
     report.failed.push({ id: event.id, kind: event.kind, issue: event.issue ?? null, reason: error.message.replace(/\s+/g, ' ').slice(0, 300) });
   }
@@ -106,14 +108,16 @@ export async function handleEvents(context) {
   const report = { notes: [], merged: [], notMerged: [], answered: [], skipped: [], failed: [] };
   let lastSeen = 0;
   const pending = await context.service.pendingEvents();
+  const unacknowledged = new Set(pending.map(({ id }) => id));
   while (pending.length > 0 && context.canWait()) {
     const event = pending.shift();
-    await carryOut(context, event, report);
+    await carryOut(context, event, report, unacknowledged);
     lastSeen = Math.max(lastSeen, event.id);
   }
-  for (const event of pending.filter(({ kind }) => kind === 'stop')) await carryOut(context, event, report);
+  for (const event of pending.filter(({ kind }) => kind === 'stop')) await carryOut(context, event, report, unacknowledged);
   const kept = keep(() => updateState(context.stateDir, (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
+    dropAnswered(data, unacknowledged);
   }, context.stateLock));
   const notReached = pending.filter(({ kind }) => kind !== 'stop').map(({ id, kind, issue }) => ({ id, kind, issue: issue ?? null }));
   return { ...report, ...(notReached.length > 0 ? { notReached } : {}), ...kept };
