@@ -2,6 +2,7 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { arrange as arrangeGateBaseline } from '../gate-baseline/support.mjs';
+import { config } from '../../../config/active.mjs';
 import { openServices } from '../../support/fake-service.mjs';
 import { arrange as arrangeReady } from './support.mjs';
 
@@ -19,8 +20,10 @@ test('TC-ready-setup-throws-01 a ready setup that throws leaves no service liste
 });
 
 test('TC-ready-setup-throws-01 a gate-baseline setup that throws leaves no service listening', async () => {
+  const before = config();
   await assert.rejects(arrangeGateBaseline({ remote: true, get script() { throw new Error('setup boom'); } }), BOOM);
   assert.deepEqual(openServices(), []);
+  assert.equal(config(), before);
 });
 
 test('TC-ready-setup-throws-02 a ready arrange holds its service until it is closed and answers the same keys', async () => {
