@@ -1,6 +1,6 @@
 // The fake's REST pull requests from the model's, as GitHub answers them: one by its number, its files page by page, and the list filtered as GitHub does,
 // where a head of <owner>:<branch> picks the branch, a head without the owner is ignored, and the state is open unless asked; the newest created comes first.
-// A model pull request holds gh's words (state OPEN, CLOSED or MERGED, mergeable MERGEABLE, CONFLICTING or UNKNOWN), its head commit, files, body, closes and created date.
+// A model pull request holds gh's words (state OPEN, CLOSED or MERGED, mergeable MERGEABLE, CONFLICTING or UNKNOWN), its head commit, the sha of its merge, files, body, closes and created date.
 
 import { config } from '../../../../config/active.mjs';
 import { httpError, json, pullUrl } from '../answers.mjs';
@@ -24,6 +24,7 @@ const listItem = (number, pull) => ({
   number: Number(number),
   state: stateOf(pull),
   merged_at: mergedAt(pull),
+  merge_commit_sha: pull.sha ?? null,
   created_at: createdAt(number, pull),
   html_url: pullUrl(number),
   head: { ref: pull.branch, sha: pull.head ?? 'feed000', label: `${ownerName()}:${pull.branch}` },

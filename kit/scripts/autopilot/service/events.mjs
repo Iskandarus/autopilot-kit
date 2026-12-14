@@ -8,7 +8,7 @@ import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
-import { readCarried, setCarried } from './state/carried.mjs';
+import { mergeKey, readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
 
 export { DECIDE };
@@ -125,7 +125,14 @@ async function carryOut(context, event, step) {
   }
 }
 
-/** Carries out and acknowledges the owner's events, only a stop or one carried out before once the state cannot be read or the waits are used up, and answers `{owner, settle}`: the report with the rest in `notReached`, and `settle(answer)`, the closing write for the very end of the step, with `stateNotKept` in the answer when it failed. */
+const oncePerPull = (merged) => merged.filter((entry) => !entry.onGitHub || !merged.some(({ pr, onGitHub }) => pr === entry.pr && !onGitHub));
+
+function mergesLeftOf(pending, { failed }, notReached) {
+  const left = new Set([...failed.filter(({ carriedOut }) => !carriedOut), ...notReached].map(({ id }) => id));
+  return pending.filter(({ kind, id }) => kind === 'merge' && left.has(id)).map(({ issue, pr }) => ({ issue, pr }));
+}
+
+/** Carries out and acknowledges the owner's events, only a stop or one carried out before once the state cannot be read or the waits are used up, and answers `{owner, mergesLeft, settle}`: the report with the rest in `notReached`, the `{issue, pr}` of the merges still to carry out, and `settle(answer)`, the closing write for the very end of the step, which settles the merges on GitHub the answer names too, with `stateNotKept` in the answer when it failed. */
 export async function handleEvents(context) {
   const pending = await context.service.pendingEvents();
   const { value: carried = new Map(), unread } = tryRead(() => readCarried(context.stateDir, context.stateLock));
@@ -139,6 +146,7 @@ export async function handleEvents(context) {
     else notReached.push({ id: event.id, kind: event.kind, issue: event.issue ?? null });
     if (inReach) lastSeen = Math.max(lastSeen, event.id);
   }
+  step.report.merged = oncePerPull(step.report.merged);
   const close = (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
     dropAnswered(data, step.unacknowledged);
@@ -146,7 +154,11 @@ export async function handleEvents(context) {
   };
   return {
     owner: { ...step.report, ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
-    settle: (answer) => ({ ...answer, ...keep(() => updateState(context.stateDir, close, context.stateLock)) }),
+    mergesLeft: mergesLeftOf(pending, step.report, notReached),
+    settle: (answer) => {
+      for (const { pr } of answer.merged.filter(({ onGitHub }) => onGitHub)) step.closing.set(mergeKey(pr), null);
+      return { ...answer, ...keep(() => updateState(context.stateDir, close, context.stateLock)) };
+    },
   };
 }
 
