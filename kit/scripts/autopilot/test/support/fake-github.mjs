@@ -152,14 +152,14 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
   function git(args, cwd) {
     const line = args.join(' ');
     const { raw, dirtyRecords, editedPaths } = dirtOf(cwd);
-    if (line === 'status --porcelain' && cwd && resolve(cwd) in model.dirtyIn) return ok(raw);
+    if (line === 'status --porcelain --untracked-files=normal' && cwd && resolve(cwd) in model.dirtyIn) return ok(raw);
     if (line === 'worktree list --porcelain') return worktreeList(cwd);
     if (line === 'status --short' && model.worktrees[cwd]) return ok(model.worktrees[cwd].status ?? '');
     if (line === 'diff --stat origin/main...HEAD' && model.worktrees[cwd]) return ok(model.worktrees[cwd].diff ?? '');
     if (line === 'branch --show-current') return ok((cwd && model.branches[resolve(cwd)]) ?? model.branch);
-    if (line === 'status --porcelain -z --no-renames') return ok(dirtyRecords());
+    if (line === 'status --porcelain -z --no-renames --untracked-files=normal') return ok(dirtyRecords());
     if (line === '-c diff.autoRefreshIndex=true -c diff.relative=false diff --name-only -z') return ok(editedPaths());
-    if (line === 'status --porcelain') return ok(model.dirty === true ? ' M app/lib/main.dart' : model.dirty || '');
+    if (line === 'status --porcelain --untracked-files=normal') return ok(model.dirty === true ? ' M app/lib/main.dart' : model.dirty || '');
     if (line === 'rev-parse HEAD' && model.head) return ok(model.head);
     const tree = /^rev-parse (\S+)\^\{tree\}$/.exec(line);
     if (tree) return treeOf(tree[1] === 'HEAD' ? model.head : tree[1], line);
