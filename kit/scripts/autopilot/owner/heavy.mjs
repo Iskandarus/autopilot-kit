@@ -4,6 +4,7 @@ import { runOneAsync } from '../checks/run.mjs';
 import { claimMinutes } from '../gates.mjs';
 import { cpuPlace, heldByParent, noPlaceFor, placeFields, runWithin, takePlace } from '../heavy/run/places.mjs';
 import { runHeavyChecks } from '../heavy/run/remote.mjs';
+import { runShort } from '../heavy/run/short.mjs';
 import { openQueue } from '../resources/queue.mjs';
 
 export const WRAPPED_REFUSAL = 'ready queues its heavy checks itself and must be called without resources run: its parent process holds a cpu place, so its own place would wait behind it forever. Call ready again on its own, in the background.';
@@ -22,17 +23,21 @@ function openPlaces(context, { step, joinsParent = false }) {
   }
 }
 
-/** Runs `check` in a place of its own claimed for what its history says it takes, kept by a heartbeat however long it runs, and released as soon as it ends, or with no queue in the place its parent holds; an abort of `signal` ends the wait and the run. */
+/** Runs `check` in a place of its own claimed for what its history says it takes, kept by a heartbeat however long it runs, and released as soon as it ends, or with no queue in the place its parent holds; a check marked `short` goes first in a short place; an abort of `signal` ends the wait and the run. */
 async function runInPlace(queue, task, check, plan, signal) {
   const run = () => runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons, signal });
   if (!queue) return run();
-  let place;
-  try {
-    place = await takePlace(queue, cpuPlace(named(task, check, plan)), { signal });
-  } catch (error) {
-    return { refusal: noPlaceFor(task.step, check.name, error.message), why: error.message };
-  }
-  return runWithin(place, run, signal);
+  const exclusive = async () => {
+    let place;
+    try {
+      place = await takePlace(queue, cpuPlace(named(task, check, plan)), { signal });
+    } catch (error) {
+      return { refusal: noPlaceFor(task.step, check.name, error.message), why: error.message };
+    }
+    return runWithin(place, run, signal);
+  };
+  if (!check.short) return exclusive();
+  return runShort(queue, named(task, check, plan), check, { log: plan.log, history: plan.history, lessons: plan.lessons, signal, exclusive });
 }
 
 /** Runs `plan.heavy` after the cheap checks in `plan.log`, remotely as `plan.remote` chooses, else one place each, stopping at the first that fails unless `plan.toEnd`; `task` is `{ step, what, joinsParent? }`, the step and how its places name it. Answers the failures and the runs, or `{ refusal, why, runs }` when a place was not given or the cloud alone was to run a check and gave no verdict, `runs` holding those before it, with `remote` and `stopped` as the choice gives them. */

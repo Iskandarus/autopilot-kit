@@ -20,7 +20,7 @@ export const GATES = [
 ];
 
 /** The sandbox project with `ruff check .` cheap, `pytest -q` and `node --test`: in the mode `runOn` when given, with room in the cloud for `vcpuAtOnce`, with the checks of `local` and `cheap` marked so, and then changed by `change`. */
-export function modeConfig({ runOn, remote = true, local = [], cheap = [], vcpuAtOnce, change = () => {} } = {}) {
+export function modeConfig({ runOn, remote = true, local = [], cheap = [], short = [], vcpuAtOnce, change = () => {} } = {}) {
   const raw = remote ? remoteConfig() : sandboxConfig();
   const { checks } = raw.checks.areas[0];
   checks.push({ run: ['node', '--test'] });
@@ -29,6 +29,7 @@ export function modeConfig({ runOn, remote = true, local = [], cheap = [], vcpuA
     const name = check.run.join(' ');
     if (local.includes(name)) check.local = true;
     if (cheap.includes(name)) check.cheap = true;
+    if (short.includes(name)) check.short = true;
   }
   if (vcpuAtOnce) raw.remote.vcpuAtOnce = vcpuAtOnce;
   if (runOn) raw.checks.runOn = runOn;
