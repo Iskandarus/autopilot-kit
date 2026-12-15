@@ -1,4 +1,4 @@
-// The board of the fake GitHub: its fields and cards behind gh project and gh api graphql. A rewrite of a field's options gives them new ids and drops the value of every card, as the real API does; the modes on the model are what else the API might do.
+// The board of the fake GitHub: its fields and cards behind gh project and gh api graphql. A rewrite of a field's options gives them new ids and drops the value of every card, as the real API does; the modes on the model are what else the API might do, and unarchiveRefusal refuses the unarchive of a card with its text.
 
 import { config } from '../../../config/active.mjs';
 import { httpError } from '../rest/answers.mjs';
@@ -218,11 +218,20 @@ export function fakeBoard(model, journal) {
 
   const links = fakeLinks(model, journal);
 
+  function unarchive({ item }) {
+    if (model.unarchiveRefusal) return refused(model.unarchiveRefusal);
+    const number = Number(item.replace('ITEM-', ''));
+    model.archived.delete(number);
+    journal.push(`card ${number} unarchived`);
+    return json({ data: { unarchiveProjectV2Item: { item: { id: item } } } });
+  }
+
   function graphql(input) {
     if (model.limitOut) return refused(LIMIT_OUT);
     const { query, variables } = JSON.parse(input);
     const linked = links(query, variables);
     if (linked) return linked;
+    if (query.includes('unarchiveProjectV2Item(')) return unarchive(variables);
     if (query.includes('updateProjectV2Field(')) return rewrite(variables);
     if (query.includes('updateProjectV2ItemFieldValue(')) return restoreBatch(variables);
     if (query.includes('createProjectV2Field(')) return createField(variables);

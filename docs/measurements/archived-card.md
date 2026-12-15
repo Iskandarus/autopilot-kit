@@ -23,6 +23,8 @@ A retry cannot help and the cause is not a fault of the call, so a task that is 
 
 The fake board of the tests answers a write to an archived card with the same two texts as GitHub (`ARCHIVED_REST` and `ARCHIVED_GRAPHQL` in `test/support/board/fake-board.mjs`), so a test of a write that forgot to read first fails as the real call would, not silently.
 
+A press of the owner that says the task goes on (a Merge that leaves its issue open, a Send back, an answer in the bot) brings an archived card out of the archive with `unarchiveProjectV2Item` before it moves it, and its entry says `cardUnarchived: true`; `status` and `begin` still leave an archived card as it is.
+
 ## Limits
 
 One card and one repository were measured, and only the Status field was written. The answers are GitHub's today and could change in wording; the kit therefore reads the archived flag of the card and does not match on these texts.
