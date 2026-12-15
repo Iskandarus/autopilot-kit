@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { BRANCH, ISSUE, ON_GITHUB, PR, PRESSED, mergedWorld } from '../merged-on-github/support.mjs';
 
-const CONTAINED = `git merge-base --is-ancestor ${BRANCH}`;
+const CONTAINED = `git merge-base --is-ancestor refs/heads/${BRANCH}`;
 
 let world;
 
