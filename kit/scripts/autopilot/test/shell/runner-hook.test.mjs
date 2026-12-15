@@ -1,6 +1,6 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { replacePause, replaceRunner, run, runAsync, wrapRunner } from '../../shell.mjs';
+import { replaceRunner, run, runAsync, wrapRunner } from '../../shell.mjs';
 
 const ok = (stdout) => ({ ok: true, status: 0, timedOut: false, stdout, stderr: '' });
 const limited = { ok: false, status: 1, timedOut: false, stdout: '', stderr: 'API rate limit exceeded' };
@@ -61,32 +61,52 @@ test('TC-runner-hook-02 wrappers unwrap out of order and a second unwrap changes
   }
 });
 
-test('TC-runner-hook-03 a wrapper passing through sees every retry and the pauses are the kit own', () => {
-  const pauses = [];
-  const record = [];
+const settle = () => new Promise((done) => setImmediate(done));
+
+test('TC-runner-hook-03 a wrapper over the real runner keeps the kit waits of 60 s and 120 s', async () => {
   let calls = 0;
-  const previous = replaceRunner(() => ((calls += 1) <= 2 ? limited : ok('done')));
-  const unwrap = wrapRunner(recording('W', record));
-  const previousPause = replacePause((ms) => pauses.push(ms));
+  const waits = [];
+  const unwrap = wrapRunner(() => ((calls += 1) <= 2 ? limited : ok('done')));
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const fakeClock = globalThis.setTimeout;
+  const setTimer = mock.method(globalThis, 'setTimeout', (action, ms) => {
+    waits.push(ms);
+    return fakeClock(action, ms);
+  });
   try {
-    const result = run('gh', ['api', 'x']);
+    const pending = runAsync('gh', ['api', 'x']);
+    await settle();
+    mock.timers.tick(60000);
+    await settle();
+    mock.timers.tick(120000);
+    const result = await pending;
+    assert.deepEqual(waits, [60000, 120000]);
+    assert.equal(calls, 3);
     assert.equal(result.ok, true);
-    assert.equal(record.length, 3);
-    assert.deepEqual(pauses, [60000, 120000]);
   } finally {
-    replacePause(previousPause);
+    setTimer.mock.restore();
+    mock.timers.reset();
     unwrap();
-    replaceRunner(previous);
   }
 });
 
-test('TC-runner-hook-03 a replaceRunner fake alone still waits for nothing', () => {
+test('TC-runner-hook-03 a replaceRunner fake alone sets no timer and the third call is ok', async () => {
   let calls = 0;
+  const waits = [];
   const previous = replaceRunner(() => ((calls += 1) <= 2 ? limited : ok('done')));
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const setTimer = mock.method(globalThis, 'setTimeout', (action, ms) => {
+    waits.push(ms);
+    action();
+  });
   try {
-    assert.equal(run('gh', ['api', 'x']).ok, true);
+    const result = await runAsync('gh', ['api', 'x']);
+    assert.deepEqual(waits, []);
     assert.equal(calls, 3);
+    assert.equal(result.ok, true);
   } finally {
+    setTimer.mock.restore();
+    mock.timers.reset();
     replaceRunner(previous);
   }
 });
@@ -94,7 +114,7 @@ test('TC-runner-hook-03 a replaceRunner fake alone still waits for nothing', () 
 test('TC-runner-hook-04 runAsync goes through the wrapper too', async () => {
   const record = [];
   const previous = replaceRunner(() => ok('base'));
-  const unwrap = wrapRunner((next, command, args, options) => {
+  const unwrap = wrapRunner((_next, command) => {
     record.push(command);
     return ok('wrapped');
   });
