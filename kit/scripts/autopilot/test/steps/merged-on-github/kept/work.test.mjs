@@ -94,13 +94,13 @@ test('a worktree the tidy-up kept stays when the owner presses the old card afte
   assert.deepEqual([world.folderStays(), world.branchDeleted(), pullReads()], [true, false, 1]);
 });
 
-test('a press on a card merged before reads no pull request when the branch is gone', async (t) => {
+test('a press on a card merged before reads its pull request once when the branch is gone', async (t) => {
   wrapRunner(t, (answer, { line }) => (line === LOOKUP ? refusedCommand('') : answer()));
   press(PRESSED_LATE);
 
   const result = await world.next();
 
-  assert.deepEqual([result.merged, pullReads()], [[MERGED_BEFORE], 0]);
+  assert.deepEqual([result.merged, pullReads()], [[MERGED_BEFORE], 1]);
 });
 
 test('a press on a card merged before whose check fails stays an event until the next next', async () => {
@@ -125,6 +125,6 @@ test('a press that merged the pull request itself removes the worktree without t
 
   const result = await world.next();
 
-  assert.deepEqual([result.merged[0].pr, world.branchDeleted(), pullReads()], [PR, true, 0]);
+  assert.deepEqual([result.merged[0].pr, world.branchDeleted(), pullReads()], [PR, true, 1]);
   assert.equal(world.github.commands.some((line) => line.startsWith(LISTING) || line.startsWith(CONTAINED)), false);
 });
