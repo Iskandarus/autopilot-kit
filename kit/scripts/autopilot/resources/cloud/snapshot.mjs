@@ -13,8 +13,11 @@ function git(root, args, env) {
   return result.stdout.trim();
 }
 
+/** An entry of `secretFiles` read without its "." and empty segments, "." when nothing is left. */
+const plainEntry = (entry) => entry.split('/').filter((segment) => segment !== '' && segment !== '.').join('/') || '.';
+
 /** The pathspecs of `secretFiles` with `magic`, as paths from the root of the worktree with no pattern in them, in any letter case. */
-const secretSpecs = (secretFiles, magic) => secretFiles.map((path) => `:(top,literal,icase${magic})${path.replace(/\/+$/, '')}`);
+const secretSpecs = (secretFiles, magic) => secretFiles.map((entry) => `:(top,literal,icase${magic})${plainEntry(entry)}`);
 
 /** The hash of the tree of the worktree at `root` with every file git does not ignore and none of `secretFiles`, staged, committed or on disk; throws with git's line when it cannot be made. */
 export function worktreeTree(root, secretFiles = []) {

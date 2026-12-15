@@ -13,15 +13,15 @@ afterEach(() => restoreRunner());
 const SECRET_FILES = ['.env', 'app/dart_defines.json'];
 const SECRETS = { '.env': 'TOKEN=not-for-the-cloud', 'app/dart_defines.json': '{"KEY":"not-for-the-cloud"}' };
 
-/** The repository of the cases with `secretFiles` naming both secret files and git's letter case rules of Linux. */
-function secretWorld() {
-  const folders = world({ project: { secretFiles: SECRET_FILES } });
+/** The repository of the cases with `secretFiles` naming both secret files unless given and git's letter case rules of Linux. */
+function secretWorld(secretFiles = SECRET_FILES) {
+  const folders = world({ project: { secretFiles } });
   git(folders.root, 'config', 'core.ignorecase', 'false');
   return folders;
 }
 
-/** The paths of the upload that name a file of `secretFiles` in any letter case. */
-const secretsIn = (files) => [...files.keys()].filter((path) => SECRET_FILES.includes(path.toLowerCase()));
+/** The paths of the upload that name one of `names` in any letter case. */
+const secretsIn = (files, names = SECRET_FILES) => [...files.keys()].filter((path) => names.includes(path.toLowerCase()));
 
 async function uploadOf(root, api) {
   const before = gitState(root);
@@ -68,4 +68,30 @@ test('TC-run-in-the-cloud-05 a secret file committed to HEAD does not go, and HE
 
   assert.deepEqual(secretsIn(files), []);
   assert.equal(git(root, 'show', 'HEAD:.env'), SECRETS['.env']);
+});
+
+test('TC-run-in-the-cloud-05 an entry with "." or empty segments keeps its file out, staged, committed and changed on disk', async () => {
+  const { root, api } = secretWorld(['./.env', 'app//x.json']);
+  writeFiles(root, { 'app/x.json': '{"KEY":"committed"}' });
+  git(root, 'add', 'app/x.json');
+  git(root, 'commit', '-q', '-m', 'secret');
+  writeFiles(root, { 'app/x.json': '{"KEY":"changed"}' });
+  git(root, 'add', '.env');
+
+  const files = await uploadOf(root, api);
+
+  assert.deepEqual(secretsIn(files, ['.env', 'app/x.json']), []);
+  assert.ok(files.has('api/new_test.py'));
+});
+
+test('TC-run-in-the-cloud-05 an entry with a "." segment keeps its file out, committed and new on disk', async () => {
+  const { root, api } = secretWorld(['.//.env', 'app/./x.json']);
+  git(root, 'add', '.env');
+  git(root, 'commit', '-q', '-m', 'secret');
+  writeFiles(root, { 'app/x.json': '{"KEY":"new"}' });
+
+  const files = await uploadOf(root, api);
+
+  assert.deepEqual(secretsIn(files, ['.env', 'app/x.json']), []);
+  assert.ok(files.has('api/new_test.py'));
 });
