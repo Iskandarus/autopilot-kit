@@ -15,6 +15,8 @@ const press = () => world.service.addEvent('merge', { issue: ISSUE, pr: PR, data
 
 const isClosingRead = ({ options }) => (options?.input ?? '').includes('closingIssuesReferences');
 
+const isPullRead = ({ line }) => line === `gh api repos/{owner}/{repo}/pulls/${PR}`;
+
 test('TC-merged-on-github-06 a merge event whose issue is closed already is in merged of the first next, tidied once and not in removed', async () => {
   world = await mergedWorld();
   press();
@@ -28,12 +30,12 @@ test('TC-merged-on-github-06 a merge event whose issue is closed already is in m
   assert.deepEqual([world.rows(), world.logged()], [[], [[ISSUE, PR]]]);
 });
 
-for (const [name, issue, lists] of [['with the issue of its card', ISSUE, 0], ['made by text, without an issue', null, 1]]) {
+for (const [name, issue, lists, isRefused] of [['with the issue of its card', ISSUE, 0, isPullRead], ['made by text, without an issue', null, 1, isClosingRead]]) {
   test(`TC-merged-on-github-06 a merge event ${name} that fails keeps the task to itself until the next next`, async (t) => {
     world = await mergedWorld();
     const event = world.service.addEvent('merge', { issue, pr: PR, data: PRESSED });
     let refusing = true;
-    wrapRunner(t, (answer, call) => (refusing && isClosingRead(call) ? refusedCommand('refused by the test') : answer()));
+    wrapRunner(t, (answer, call) => (refusing && isRefused(call) ? refusedCommand('refused by the test') : answer()));
 
     const failed = await world.next();
 

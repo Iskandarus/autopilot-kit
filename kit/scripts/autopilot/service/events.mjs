@@ -22,14 +22,23 @@ async function keepOpen(context, event, issue) {
   return { stillOpen: true, status: step };
 }
 
-async function settle(context, event, issue, pull) {
-  if (!pull.issues.includes(issue) && issueState(context.root, issue).open) return keepOpen(context, event, issue);
+async function settle(context, event, { issue, stillOpen }) {
+  if (stillOpen) return keepOpen(context, event, issue);
   const finished = await finishTask(context, issue);
   setHandedOverFrom(context.stateDir, issue, null, context.stateLock);
   return closedKeys(finished, markTask(issue, { lock: context.ledgerLock }));
 }
 
-const workLeft = ({ root }, { pr }, branch) => unmergedWork(root, branch, { pr, head: () => pullRead(root, pr).head });
+/** The pull request, the issue of the merge and whether it stays open; the closing issues by GraphQL only for an open issue or none named. */
+function readMerge({ root }, { pr, issue }) {
+  const pull = pullRead(root, pr);
+  if (issue && !issueState(root, issue).open) return { pull, issue, stillOpen: false };
+  const closes = closingPullRequest(root, pr).issues;
+  const taskIssue = issue ?? closes[0] ?? null;
+  return { pull, issue: taskIssue, stillOpen: taskIssue !== null && !closes.includes(taskIssue) };
+}
+
+const workLeft = ({ root }, { pr }, { branch, head }) => unmergedWork(root, branch, { pr, head: () => head });
 
 async function merge(context, event, report) {
   const { ok, refusal, reason, sha } = event.data;
@@ -38,10 +47,10 @@ async function merge(context, event, report) {
     report.notMerged.push({ pr: event.pr, issue: event.issue, refusal, reason });
     return;
   }
-  const pull = closingPullRequest(context.root, event.pr);
-  const issue = event.issue ?? pull.issues[0] ?? null;
-  const folders = tidyFolders(context.root, pull.branch, ok ? undefined : () => workLeft(context, event, pull.branch));
-  const settled = issue ? await settle(context, event, issue, pull) : {};
+  const read = readMerge(context, event);
+  const { issue } = read;
+  const folders = tidyFolders(context.root, read.pull.branch, ok ? undefined : () => workLeft(context, event, read.pull));
+  const settled = issue ? await settle(context, event, read) : {};
   if (issue) logMerged(context.root, issue, event.pr);
   report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
