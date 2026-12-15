@@ -12,14 +12,14 @@ const ISSUE = 7501;
 const REFUSED = 'API rate limit exceeded';
 const NAMED = new RegExp(`GraphQL limit is spent.*${RESET_LOCAL}`);
 
-function arrange(options) {
-  fakeGitHub({ board: { [ISSUE]: 'In test' }, issues: { [ISSUE]: { state: 'OPEN', labels: [] } }, ...options });
+function arrange({ projectsOn = 'users', ...options }) {
+  fakeGitHub({ board: { [ISSUE]: 'In test' }, issues: { [ISSUE]: { state: 'OPEN', labels: [] } }, ...options }).projectsOn = projectsOn;
   const folder = mainFolder();
   return { ...folder, stateDir: join(folder.root, '.autopilot') };
 }
 
 const takeWith = (options) => steps['test-take'](arrange({ itemListRefusal: REFUSED, ...options }), ['desktop']);
-const doneWith = (options) => steps['test-done'](arrange({ itemReadRefusal: REFUSED, agents: { [ISSUE]: 'qa-desktop' }, ...options }), ['desktop', String(ISSUE), 'pass']);
+const doneWith = (options) => steps['test-done'](arrange({ projectsOn: null, itemReadRefusal: REFUSED, agents: { [ISSUE]: 'qa-desktop' }, ...options }), ['desktop', String(ISSUE), 'pass']);
 const nextWith = (options) => queue(arrange({ rowsReadRefusal: REFUSED, ...options }).root, [{ issue: ISSUE, title: 'Task', status: 'todo' }]).warning;
 
 test('TC-rate-limit-step-05 test-take refused on the limit keeps the old text and names the spent limit with the reset', async () => {

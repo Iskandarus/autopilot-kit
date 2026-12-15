@@ -60,6 +60,7 @@ test('TC-rate-limit-own-counter-01 test-take refused with unknown owner type nam
 
 test('TC-rate-limit-own-counter-01 test-done gets the same sentence', async () => {
   const folder = world({ itemReadRefusal: OPAQUE, agents: { [ISSUE]: 'qa-desktop' } });
+  github.projectsOn = null;
 
   const result = await steps['test-done'](folder, ['desktop', String(ISSUE), 'pass']);
 

@@ -4,8 +4,10 @@ import { AGENT_FIELD, NO_AGENT, roleOfBranch } from '../agent.mjs';
 import { deviceNeed, mixedLevels, readCases } from '../cases.mjs';
 import { TEST_ON_FIELD, assignTestOn } from '../fields/test-on.mjs';
 import { readItemSelect } from '../fields/select.mjs';
+import { readProject } from '../../gh-rest/cards.mjs';
+import { readRestValues } from '../card/open.mjs';
 import { issueBody } from '../issues.mjs';
-import { graphqlCard } from '../card/graphql.mjs';
+import { STATUS_FIELD, graphqlCard, graphqlCardOrThrow } from '../card/graphql.mjs';
 import { STATUS, statusByIssue } from '../project.mjs';
 import { assignAgent, moveTask } from '../tasks.mjs';
 import { logEvent } from '../../run/events.mjs';
@@ -15,13 +17,47 @@ import { standingOf } from './verdicts.mjs';
 
 export const TESTING = [STATUS.readytest, STATUS.test];
 
-function withFields(root, issue, { itemId, status }) {
-  return { issue, status, agent: readItemSelect(root, itemId, AGENT_FIELD), testOn: readItemSelect(root, itemId, TEST_ON_FIELD) };
+const NAMES = [STATUS_FIELD, AGENT_FIELD, TEST_ON_FIELD];
+const TESTING_ROWS = ['readytest', 'test'];
+
+function boardFields(root, issue, { itemId, status, archived }) {
+  if (archived) return { issue, status, archived: true };
+  return { issue, status, archived: false, agent: readItemSelect(root, itemId, AGENT_FIELD), testOn: readItemSelect(root, itemId, TEST_ON_FIELD) };
 }
 
-/** Every card in Ready for test or In test with its fields; throws when the board cannot be read. */
-export function testCards(root) {
-  return [...statusByIssue(root)].filter(([, card]) => TESTING.includes(card.status)).map(([issue, card]) => withFields(root, issue, card));
+/** The card of the issue with its column, Agent and Test on, from one read through REST or, when REST does not show it, from GraphQL; null when it has no card; throws when it cannot be read. */
+function cardWith(root, project, issue) {
+  const rest = readRestValues(root, project, issue, NAMES);
+  if (rest) return { issue, archived: rest.archived, status: rest.values[STATUS_FIELD] ?? '', agent: rest.values[AGENT_FIELD], testOn: rest.values[TEST_ON_FIELD] };
+  const card = graphqlCardOrThrow(root, issue);
+  return card ? boardFields(root, issue, card) : null;
+}
+
+/** Every card in Ready for test or In test with its fields, read from the whole board by GraphQL; throws when the board cannot be read. */
+function wholeBoard(root) {
+  return [...statusByIssue(root)].filter(([, card]) => TESTING.includes(card.status)).map(([issue, card]) => boardFields(root, issue, card));
+}
+
+async function roadmapRows(service) {
+  try {
+    return service ? await service.roadmap() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The cards in Ready for test or In test: of the roadmap rows in those columns, each read through REST, or of the whole board by GraphQL when the service gives no roadmap; throws when a card cannot be read, an archived card is left out. */
+export async function testCards({ root, service }) {
+  const rows = await roadmapRows(service);
+  if (!rows) return wholeBoard(root).filter((card) => !card.archived);
+  const project = readProject(root);
+  const issues = [...new Set(rows.filter((row) => TESTING_ROWS.includes(row.status)).map((row) => Number(row.issue)))];
+  const cards = issues.map((issue) => {
+    const card = cardWith(root, project, issue);
+    if (!card) throw new Error(`issue ${issue} has no card on the project board`);
+    return card;
+  });
+  return cards.filter((card) => !card.archived && TESTING.includes(card.status));
 }
 
 /** The cards of the rows in Ready for test or In test with their fields, from the batched read of the rows' issues. */
@@ -32,9 +68,15 @@ export function testCardsOfRows(read, rows) {
   });
 }
 
+/** The issue's card with its column, Agent and Test on through REST, or by GraphQL when REST does not show it; null when it has none; throws when it cannot be read. */
+export function readCardWith(root, issue) {
+  return cardWith(root, readProject(root), Number(issue));
+}
+
+/** The issue's card with its fields as GraphQL reads it, or null when that read fails or the issue has none. */
 export function cardOf(root, issue) {
   const card = graphqlCard(root, issue);
-  return card ? withFields(root, Number(issue), card) : null;
+  return card ? boardFields(root, Number(issue), card) : null;
 }
 
 /** Moves the card when `step` is given and sets the fields given; answers with what each change said. */

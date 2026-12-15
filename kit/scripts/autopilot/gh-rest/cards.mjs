@@ -46,12 +46,18 @@ export function findCard(root, project, issue) {
   return card ?? null;
 }
 
-/** The name of the option the card holds in the field, or null when it is empty. */
-export function readValue(root, project, itemId, field) {
-  const item = restRead(root, `${project.path}/items/${itemId}`, { fields: field.id });
-  const entry = (item.fields ?? []).find((candidate) => String(candidate.id) === String(field.id));
-  return entry?.value ? textOf(entry.value.name) : null;
+/** The names of the options the card holds in the fields, a Map by field id with null for an empty one, from one read of the item. */
+export function readValues(root, project, itemId, fields) {
+  const item = restRead(root, `${project.path}/items/${itemId}`, { fields: fields.map((field) => field.id).join(',') });
+  const held = item.fields ?? [];
+  return new Map(fields.map((field) => {
+    const entry = held.find((candidate) => String(candidate.id) === String(field.id));
+    return [field.id, entry?.value ? textOf(entry.value.name) : null];
+  }));
 }
+
+/** The name of the option the card holds in the field, or null when it is empty. */
+export const readValue = (root, project, itemId, field) => readValues(root, project, itemId, [field]).get(field.id);
 
 /** Writes the fields of the card, `[{id, value}]` with an option id or null to clear; throws with gh's error. */
 export function writeFields(root, project, itemId, fields) {

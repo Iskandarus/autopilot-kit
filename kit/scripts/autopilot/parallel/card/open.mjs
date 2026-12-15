@@ -1,7 +1,7 @@
 // A card opened once for a step: through REST when GitHub shows it there and it is not archived, else as the GraphQL read of the issue's card tells it.
 // An opened card is `{number, card, url}` or, when REST could not be asked, `{number, error, url}`; `card` is null for an issue with no card, and `url` is the issue's URL when the step knows it.
 
-import { fieldNamed, findCard, readProject, readValue } from '../../gh-rest/cards.mjs';
+import { fieldNamed, findCard, readProject, readValue, readValues } from '../../gh-rest/cards.mjs';
 import { STATUS_FIELD, graphqlCard, graphqlCardOrThrow, projectNumber } from './graphql.mjs';
 
 function restCard(root, number) {
@@ -51,4 +51,14 @@ export function readCard(root, number) {
   } catch {
     return null;
   }
+}
+
+/** The options an issue's card holds in the fields called `names` as `{archived, itemId, values}` from one read through REST, or null when REST does not show the card; the project is the one `readProject` gave, or null. */
+export function readRestValues(root, project, number, names) {
+  const item = project ? findCard(root, project, number) : null;
+  if (!item) return null;
+  const fields = names.map((name) => ({ name, field: fieldNamed(project, name) }));
+  if (!fields.find(({ name, field }) => name === STATUS_FIELD && field)) throw new Error(`Project ${projectNumber()} has no ${STATUS_FIELD} field.`);
+  const held = readValues(root, project, item.id, fields.flatMap(({ field }) => (field ? [field] : [])));
+  return { archived: Boolean(item.archived_at), itemId: item.node_id, values: Object.fromEntries(fields.map(({ name, field }) => [name, field ? held.get(field.id) : null])) };
 }
