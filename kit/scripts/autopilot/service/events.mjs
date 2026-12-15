@@ -15,6 +15,7 @@ import { logEvent } from '../run/events.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
 import { mergeKey, readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
+import { dropSentBack, keepSentBack, keptSentBack } from './state/sent-back.mjs';
 
 export { DECIDE };
 
@@ -70,8 +71,9 @@ async function merge(context, event, report) {
 }
 
 async function sendBack(context, event, report) {
-  clearPostedOf(context.stateDir, event.issue, context.stateLock);
-  const { merged, closedBy } = reopenSentBack(context, event);
+  const kept = clearPostedOf(context.stateDir, event.issue, context.stateLock, (data) => keptSentBack(data, event));
+  const keep = (entry) => keepSentBack(context.stateDir, event, entry, context.stateLock);
+  const { merged, closedBy } = reopenSentBack(context, event, { merged: kept, keep });
   if (closedBy) {
     report.sentBack.push({ issue: event.issue, pr: event.pr, closedBy });
     return;
@@ -197,6 +199,7 @@ export async function handleEvents(context) {
   const close = (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
     dropAnswered(data, step.unacknowledged);
+    dropSentBack(data, pending, step.unacknowledged);
     setCarried(data, step.closing);
   };
   return {
