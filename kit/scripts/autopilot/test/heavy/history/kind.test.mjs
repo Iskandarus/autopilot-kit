@@ -62,6 +62,18 @@ test('TC-one-queue-one-history-06 the word after a long option is its value and 
   assert.equal(kind(['tool', '--token', 'abc']), 'run: tool --token **');
 });
 
+test('TC-one-queue-one-history-06 the word after any option is its value and a setting is never a folder', () => {
+  assert.equal(kind(['curl', '-u', 'user:pa/ss', 'https://example.test/api']), 'run: curl -u **');
+  assert.equal(kind(['curl', '-s', '-o', 'out/a.json', 'https://example.test/api']), 'run: curl -s **');
+  assert.equal(kind(['msbuild', '/p:Out=bin/x', 'app/x.sln']), 'run: msbuild app/*');
+  assert.equal(kind(['node', 'C:/repo/x.mjs']), 'run: node C:/repo/x.mjs');
+});
+
+test('TC-one-queue-one-history-06 the command text of bun, tsx and deno eval gives no kind', () => {
+  const lines = [['bun', '-e', '1'], ['bun', '--print', '1'], ['tsx', '-p', '1'], ['tsx', '--eval=1'], ['deno', 'eval', '1']];
+  assert.deepEqual(lines.map((line) => kind(line)), Array(lines.length).fill(null));
+});
+
 const SECRET = 's3cr3t';
 const withSecrets = [
   ['a long option', ['python', '-m', 'pytest', '--token', 'abc', 'tests/unit/'], 'abc', 'run: python -m pytest tests/unit/**'],
@@ -69,6 +81,12 @@ const withSecrets = [
   ['a header after a short option', ['curl', '-H', `Authorization: Bearer ${SECRET}`, 'https://example.test/api'], SECRET, 'run: curl -H **'],
   ['node -e', ['node', '-e', `fetch('https://example.test/${SECRET}/a.json')`], SECRET, undefined],
   ['python -c', ['python', '-c', `print('${SECRET}')`], SECRET, undefined],
+  ['a header with a path after a short option', ['curl', '-s', '-H', `X-Token: ${SECRET}/x`, 'https://example.test/api'], SECRET, 'run: curl -s **'],
+  ['a plain value after a short option', ['curl', '-H', SECRET], SECRET, 'run: curl -H **'],
+  ['a path value after the first long option', ['tool', '--token', `${SECRET}/x`], SECRET, 'run: tool --token **'],
+  ['a variable given with =', ['make', 'deploy', `TOKEN=${SECRET}/x`], SECRET, 'run: make deploy **'],
+  ['a property given with a slash option', ['msbuild', `/p:Token=${SECRET}`, 'x.sln'], SECRET, 'run: msbuild *'],
+  ['tsx -e', ['tsx', '-e', `console.log('${SECRET}/x')`], SECRET, undefined],
 ];
 
 for (const [name, line, secret, expected] of withSecrets) {
