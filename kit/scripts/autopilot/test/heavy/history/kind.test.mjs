@@ -75,6 +75,12 @@ test('TC-one-queue-one-history-06 the command text of bun, tsx and deno eval giv
 });
 
 const SECRET = 's3cr3t';
+
+test('TC-one-queue-one-history-06 Windows PowerShell running a file has a kind with no value of an option', () => {
+  assert.equal(kind(['powershell', '-File', 'x.ps1', '-Token', `${SECRET}/x`]), 'run: powershell -F *');
+  assert.equal(kind(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-file:', 'deploy.ps1', '-Token', SECRET]), 'run: powershell -N **');
+});
+
 const withSecrets = [
   ['a long option', ['python', '-m', 'pytest', '--token', 'abc', 'tests/unit/'], 'abc', 'run: python -m pytest tests/unit/**'],
   ['a long option with a path in its value', ['python', '-m', 'pytest', '--token', `${SECRET}/x`, 'tests/unit/'], SECRET, 'run: python -m pytest tests/unit/**'],
@@ -97,6 +103,13 @@ const withSecrets = [
   ['an encoded command after -enc of PowerShell', ['powershell', '-enc', SECRET], SECRET, undefined],
   ['deno eval after a global option', ['deno', '-q', 'eval', `console.log('${SECRET}/x')`], SECRET, undefined],
   ['a variable given in place of the program', [`TOKEN=${SECRET}`, 'node', 'x.mjs'], SECRET, undefined],
+  ['a command text of Windows PowerShell after an option and no -File', ['powershell', '-NoProfile', `& ./deploy.ps1 -Token ${SECRET}`], SECRET, undefined],
+  ['the words of Windows PowerShell with no -File', ['powershell', 'echo', SECRET], SECRET, undefined],
+  ['a command text of Windows PowerShell with no option', ['powershell', `echo ${SECRET}/x`], SECRET, undefined],
+  ['a -File of Windows PowerShell after its command text', ['powershell', `echo ${SECRET}/x`, '-File'], SECRET, undefined],
+  ['a command text after cmd /c glued to an earlier switch', ['cmd', '/q/c', `echo ${SECRET}/x`], SECRET, undefined],
+  ['a command text after cmd /c glued to a switch with a value', ['cmd', '/v:on/c', `echo ${SECRET}/x`], SECRET, undefined],
+  ['a command text after -Command: of PowerShell', ['pwsh', '-Command:', `echo ${SECRET}/x`], SECRET, undefined],
 ];
 
 for (const [name, line, secret, expected] of withSecrets) {
