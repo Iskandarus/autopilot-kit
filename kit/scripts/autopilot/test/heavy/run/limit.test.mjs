@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { historyKey } from '../../../heavy/history/store.mjs';
-import { recorderOf } from '../../../heavy/run/record.mjs';
+import { runHooks } from '../../../heavy/run/record.mjs';
 import { runQueued } from '../../../resources/run.mjs';
 import { historyLines, runsByCheck } from '../../resources/history/lines.mjs';
 
@@ -16,7 +16,8 @@ function setup(overrides = {}) {
   const parts = stores();
   const err = [];
   const deps = { queue: parts.queue, launch: fake.launch, endTree: fake.endTree, err: (text) => err.push(text) };
-  const options = { place, command: 'node', args: ['--test'], limitMs: 35 * MINUTE, onEnd: recorderOf({ check, history: parts.history, lessons: parts.lessons, limitMs: 35 * MINUTE }) };
+  const { lines, onEnd } = runHooks({ check, history: parts.history, lessons: parts.lessons, limitMs: 35 * MINUTE, now: parts.clock.now });
+  const options = { place, command: 'node', args: ['--test'], limitMs: 35 * MINUTE, lines, onEnd };
   return { ...fake, ...parts, deps, options, err, dir: join(parts.folder, 'queue') };
 }
 

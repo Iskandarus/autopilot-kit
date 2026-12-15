@@ -25,12 +25,11 @@ const redStoreOf = (lessons) => (lessons?.file ? openRed(join(dirname(lessons.fi
 
 const isFullRun = (check) => !(check.args ?? []).some(isTestFile);
 
-/** The function that takes the end of a run `{ code, error, timedOut, stopped, ms, output }`: its run in `history`, then a lesson and its red files; a run a signal stopped or one a short place cut teaches nothing. */
-export function recorderOf({ check, history = null, lessons = null, red = redStoreOf(lessons), limitMs = check.timeoutMs, short = false, now = Date.now }) {
+/** The function that takes the end of a run `{ code, error, timedOut, stopped, ms, output }`: a lesson and its red files; a run a signal stopped or one a short place cut teaches nothing. */
+export function recorderOf({ check, lessons = null, red = redStoreOf(lessons), limitMs = check.timeoutMs, short = false, now = Date.now }) {
   return ({ code, error = null, timedOut = false, stopped = false, ms, output = {} }) => {
     const end = { code, error, timedOut, stopped, ms, limitMs, short };
     const result = resultOf(end);
-    history?.record(check, { outcome: result, at: new Date(now()).toISOString(), ...finishedFields(end) });
     if (result === 'stopped' || result === 'overLimit') return;
     const full = isFullRun(check);
     const knownRed = full && red ? red.of(check) : [];
@@ -58,6 +57,6 @@ export function runHooks({ check, history = null, lessons = null, limitMs = chec
       },
       finished: (end) => run?.finish(finishedFields(end)),
     },
-    onEnd: recorderOf({ check, history: null, lessons, limitMs, short, now }),
+    onEnd: recorderOf({ check, lessons, limitMs, short, now }),
   };
 }

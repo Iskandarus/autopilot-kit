@@ -9,7 +9,7 @@ import { runOneAsync } from '../../../checks/run.mjs';
 import { checksConfigHash } from '../../../checks/record.mjs';
 import { historyKey, openHistory } from '../../../heavy/history/store.mjs';
 import { runsByCheck } from '../../resources/history/lines.mjs';
-import { MINUTE, check, entry, fakeRunner, fixedNow, tempFolder } from './support.mjs';
+import { MINUTE, check, entry, fakeRunner, fixedNow, recordRun, tempFolder } from './support.mjs';
 
 const folder = tempFolder();
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -20,7 +20,7 @@ const logOf = (name) => join(folder, `${name}.log`);
 test('TC-run-history-01 a run gets the limit that follows its passing history', () => {
   const history = openHistory({ dir: dirOf('one') });
   const node = check('node --test');
-  for (const minutes of [20, 25, 28, 22, 26]) history.record(node, entry('passed', minutes));
+  for (const minutes of [20, 25, 28, 22, 26]) recordRun(history, node, entry('passed', minutes));
   const { runner, calls } = fakeRunner([{ ok: true, status: 0, durationMs: 1000 }]);
   runChecks([node], logOf('one'), { runner, history, now: fixedNow() });
   assert.equal(calls[0].timeoutMs, 2100000);

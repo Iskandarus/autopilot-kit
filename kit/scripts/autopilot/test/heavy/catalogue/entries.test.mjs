@@ -6,12 +6,13 @@ import { catalogue } from '../../../heavy/catalogue/entries.mjs';
 import { main } from '../../../heavy/catalogue/runs.mjs';
 import { openHistory } from '../../../heavy/history/store.mjs';
 import { openLessons } from '../../../heavy/lessons/store.mjs';
+import { recordRun } from '../history/support.mjs';
 
 const COMMON = '<git-common-dir>';
 
 function historyOf28() {
   const history = openHistory({ dir: tempFolder() });
-  history.record(entryCheck, { outcome: 'passed', ms: 28 * MINUTE, at: '2026-12-08T00:00:00.000Z' });
+  recordRun(history, entryCheck, { outcome: 'passed', ms: 28 * MINUTE, at: '2026-12-08T00:00:00.000Z' });
   return history;
 }
 

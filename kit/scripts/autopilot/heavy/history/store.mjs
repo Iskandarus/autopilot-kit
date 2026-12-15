@@ -72,12 +72,6 @@ export function openHistory({ dir = resourcesDir(), repo = null, older = null, m
     /** The checks with a run that ended by itself or by its limit, as `<kind> :: <command>`, a free run by its kind alone, and those of the older file. */
     keys: () => [...new Set([...runs().filter((line) => line.kind && OUTCOMES.includes(line.result)).map((line) => (line.command === undefined ? line.kind : `${line.kind} :: ${line.command}`)), ...(older ? Object.keys(readOlder(older)) : [])])],
     start,
-    /** Writes one run of `check` that ended at `entry.at` after `entry.ms` with `entry.outcome`, both its lines at once. */
-    record(check, { outcome, ms, at, ...end }) {
-      const time = Date.parse(at);
-      const run = start(check, {}, () => (Number.isFinite(time) ? time : now()));
-      return run.written && run.finish({ result: outcome, ms, ...end });
-    },
   };
 }
 

@@ -8,6 +8,7 @@ import { openHistory } from '../../../heavy/history/store.mjs';
 import { limitOf } from '../../../heavy/lessons/apply.mjs';
 import { main } from '../../../heavy/lessons/lessons.mjs';
 import { openLessons } from '../../../heavy/lessons/store.mjs';
+import { recordRun } from '../history/support.mjs';
 import { MINUTE, capture, check, fakeRunner, fixedNow, tempFolder } from './support.mjs';
 
 const folder = tempFolder();
@@ -62,10 +63,10 @@ test('TC-lessons-applied-04 the limit is the larger of the lesson floor and the 
   const lessons = openLessons(file);
   lessons.record(unit, { result: timeout, what: 'timed out', at: 1 });
   const longest = openHistory({ dir: join(folder, 'four-long') });
-  longest.record(unit, { outcome: 'passed', ms: 40 * MINUTE, at });
+  recordRun(longest, unit, { outcome: 'passed', ms: 40 * MINUTE, at });
   assert.equal(limitOf(unit, { history: longest, lessons }), 50 * MINUTE);
   const shorter = openHistory({ dir: join(folder, 'four-short') });
-  shorter.record(unit, { outcome: 'passed', ms: 20 * MINUTE, at });
+  recordRun(shorter, unit, { outcome: 'passed', ms: 20 * MINUTE, at });
   assert.equal(limitOf(unit, { history: shorter, lessons }), 45 * MINUTE);
   const { runner, calls } = fakeRunner([{ ok: true, status: 0, durationMs: 38 * MINUTE }]);
   runChecks([unit], logOf('four'), { runner, lessons, now: fixedNow() });

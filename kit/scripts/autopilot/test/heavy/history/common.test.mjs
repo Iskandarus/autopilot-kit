@@ -7,7 +7,7 @@ import { after, test } from 'node:test';
 import { plainFolder } from '../../../heavy/catalogue/folder.mjs';
 import { historyKey, historyOf, openHistory } from '../../../heavy/history/store.mjs';
 import { runLines } from '../../resources/history/lines.mjs';
-import { MINUTE, check, entry, tempFolder } from './support.mjs';
+import { MINUTE, check, entry, recordRun, tempFolder } from './support.mjs';
 
 const folder = realpathSync(tempFolder());
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -24,7 +24,7 @@ test('TC-run-history-06 the runs sit in the machine\'s history under the reposit
   git(first, 'commit', '-q', '--allow-empty', '-m', 'start');
   git(first, 'worktree', 'add', '-q', second, '-b', 'other');
   const node = check('node --test');
-  assert.equal(historyOf(first).record(node, entry('passed', 28)), true);
+  assert.equal(recordRun(historyOf(first), node, entry('passed', 28)), true);
   assert.equal(historyOf(second).limit(node, 30 * MINUTE), 35 * MINUTE);
   const finished = runLines(process.env.AUTOPILOT_RESOURCES_DIR).filter(({ event }) => event === 'finished');
   assert.deepEqual(finished.map(({ repo, kind, command, result }) => ({ repo, kind, command, result })), [{ repo: plainFolder(first), kind: 'node --test', command: 'node --test', result: 'passed' }]);
@@ -47,15 +47,15 @@ const CLOUD_MACHINE = 'aws/123456789012/us-east-1';
 test('TC-one-queue-one-history-04 a pass recorded from a second worktree raises the limit the first one reads', () => {
   const { first, second, dir } = repository('pass');
   const node = check('node --test');
-  historyOf(second, { dir }).record(node, entry('passed', 28));
+  recordRun(historyOf(second, { dir }), node, entry('passed', 28));
   assert.equal(historyOf(first, { dir }).limit(node, 30 * MINUTE), 35 * MINUTE);
 });
 
 const OTHERS = [
-  ['under another repository', ({ dir }, node) => openHistory({ dir, repo: 'd:/elsewhere/other' }).record(node, entry('passed', 28))],
-  ['under another command', ({ second, dir }) => historyOf(second, { dir }).record(check('node --test', 30, 'node', ['--test', 'a.mjs']), entry('passed', 28))],
+  ['under another repository', ({ dir }, node) => recordRun(openHistory({ dir, repo: 'd:/elsewhere/other' }), node, entry('passed', 28))],
+  ['under another command', ({ second, dir }) => recordRun(historyOf(second, { dir }), check('node --test', 30, 'node', ['--test', 'a.mjs']), entry('passed', 28))],
   ['on the cloud', ({ second, dir }, node) => historyOf(second, { dir }).start(node, { machine: CLOUD_MACHINE, resource: `cloud:${CLOUD_MACHINE}` }).finish({ result: 'passed', ms: 28 * MINUTE })],
-  ...['overLimit', 'stopped', 'timedOut'].map((outcome) => [`with ${outcome}`, ({ second, dir }, node) => historyOf(second, { dir }).record(node, entry(outcome, 28))]),
+  ...['overLimit', 'stopped', 'timedOut'].map((outcome) => [`with ${outcome}`, ({ second, dir }, node) => recordRun(historyOf(second, { dir }), node, entry(outcome, 28))]),
 ];
 
 for (const [label, write] of OTHERS) {
@@ -75,13 +75,13 @@ test('TC-one-queue-one-history-04 the older history.json counts only while the o
   writeFileSync(file, `${JSON.stringify({ [historyKey(node)]: [entry('passed', 28)] }, null, 2)}\n`);
   const before = readFileSync(file);
   assert.equal(historyOf(first, { dir }).limit(node, 30 * MINUTE), 35 * MINUTE);
-  historyOf(second, { dir }).record(node, entry('passed', 10));
+  recordRun(historyOf(second, { dir }), node, entry('passed', 10));
   assert.equal(historyOf(first, { dir }).limit(node, 30 * MINUTE), 30 * MINUTE);
   assert.deepEqual(readFileSync(file), before);
 });
 
 test('TC-one-queue-one-history-04 a recorded run writes no history.json where there was none', () => {
   const { first, second, dir } = repository('absent');
-  historyOf(second, { dir }).record(check('node --test'), entry('passed', 10));
+  recordRun(historyOf(second, { dir }), check('node --test'), entry('passed', 10));
   assert.equal(existsSync(join(first, '.git', 'autopilot', 'heavy', 'history.json')), false);
 });
