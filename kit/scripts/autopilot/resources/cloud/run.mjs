@@ -101,10 +101,10 @@ const placeOf = ({ holder, agent, project, what }, { queue, env, words, minutes 
 }).filter(([, value]) => value !== undefined));
 
 /** Runs `words` in the cloud as `options` of `run cloud` say, `minutes` being those of `--minutes`, and answers its exit code; throws NotForCloud before anything starts for a run that cannot go. */
-export async function runInCloud({ options, minutes, words }, { queue, signal = new AbortController().signal, env = process.env, cwd = process.cwd(), config: given, clock = realClock, write = (text) => process.stdout.write(text), err }) {
+export async function runInCloud({ options, minutes, words }, { queue, signal = new AbortController().signal, env = process.env, cwd = process.cwd(), clock = realClock, write = (text) => process.stdout.write(text), err }) {
   const folder = resolve(cwd, options.cwd ?? '.');
   const { root, main, common } = repositoryOf(folder);
-  const config = given ?? projectConfig(main);
+  const config = projectConfig(main);
   refuseProject(config);
   const inside = relative(root, folder).split(/[\\/]/).filter(Boolean).join('/');
   refuseCommand(words, inside);

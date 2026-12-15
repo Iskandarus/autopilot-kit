@@ -153,7 +153,7 @@ function cloudRun(options, { queue, signal, env, err, deps }) {
   const { minutes } = kindOf(options, CLOUD_RUN);
   for (const name of ['run', 'below-normal', 'exclusive', 'shared', 'pid']) if (options[name] !== undefined) throw new UsageError(`--${name} is not given with run cloud`);
   if (!options.tail?.length) throw new UsageError('run takes the command after --');
-  return runInCloud({ options, minutes, words: options.tail }, { queue, signal, env, err, cwd: deps.cwd, config: deps.config, clock: deps.cloudClock, write: deps.write });
+  return runInCloud({ options, minutes, words: options.tail }, { queue, signal, env, err, cwd: deps.cwd, clock: deps.cloudClock, write: deps.write });
 }
 
 /** The root of the worktree `folder` is in, or `folder` itself outside a repository. */
@@ -227,7 +227,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
   throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat, list or history`);
 }
 
-/** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests, and for `run cloud` the configuration, the clock of the run and the writer of its log. */
+/** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests, and for `run cloud` the clock of the run and the writer of its log. */
 export async function main(argv, deps = {}) {
   const env = deps.env ?? process.env;
   const out = deps.out ?? ((text) => process.stdout.write(`${text}\n`));
