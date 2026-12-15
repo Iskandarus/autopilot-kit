@@ -1,4 +1,4 @@
-// A Send back the owner pressed, its words posted before its card is read or written: on a task whose issue is closed, as a merge on GitHub leaves it, the merged pull request tidied as a merge is and the issue opened again, unless another pull request than the one it names closed it; and the row the roadmap no longer holds.
+// A Send back the owner pressed, its words posted before its card or what closed its issue is read: on a task whose issue is closed, as a merge on GitHub leaves it, the merged pull request tidied as a merge is and the issue opened again, unless another pull request than the one it names closed it; and the row the roadmap no longer holds.
 
 import { pullRead } from '../../gh-rest/pulls.mjs';
 import { closingPullOf, commentOnce, issueState, issueView, reopenIssue } from '../issues.mjs';
@@ -23,21 +23,18 @@ function otherCloser(root, { issue, pr }) {
 }
 
 function keepClosed(root, event, closedBy) {
-  postWords(root, event);
   commentOnce(root, event.issue, `The send back of PR #${event.pr} came after PR #${closedBy} closed this issue, so the issue stays closed.`, `event ${event.id} closed by`);
   return { closedBy };
 }
 
-/** Posts the words of the event; a closed issue that another pull request than the event's closed stays closed with a line naming it in `closedBy`, any other is opened again after its merged pull request is tidied, with the entry of `merged` when that pull request was merged; throws at the first step that fails. */
+/** Posts the words of the event first; a closed issue that another pull request than the event's closed stays closed with a line naming it in `closedBy`, any other is opened again after its merged pull request is tidied, with the entry of `merged` when that pull request was merged; throws at the first step that fails. */
 export function reopenSentBack({ root }, event) {
-  if (issueState(root, event.issue).open) {
-    postWords(root, event);
-    return {};
-  }
+  const { open } = issueState(root, event.issue);
+  postWords(root, event);
+  if (open) return {};
   const closedBy = otherCloser(root, event);
   if (closedBy !== null) return keepClosed(root, event, closedBy);
   const folders = event.pr ? tidyMerged(root, event.pr) : null;
-  postWords(root, event);
   reopenIssue(root, event.issue);
   if (!folders) return {};
   return { merged: { pr: event.pr, issue: event.issue, sha: null, ...folders, stillOpen: true, status: 'todo', mergedBefore: true, sentBack: true } };

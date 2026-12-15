@@ -81,7 +81,7 @@ for (const { name, archived, arrange } of EXAMPLES) {
   });
 }
 
-test('TC-send-back-other-pr-closed-04 a Send back whose read of what closed the issue is refused leaves the issue closed and the event waiting, and the next next ends it', async () => {
+test('TC-send-back-other-pr-closed-04 a Send back whose read of what closed the issue is refused leaves the issue closed with the words on it once and the event waiting, and the next next ends it', async () => {
   world = await archivedWorld({ archived: false });
   const event = sendBack(world);
   mergeOther(world);
@@ -95,6 +95,7 @@ test('TC-send-back-other-pr-closed-04 a Send back whose read of what closed the 
   assert.equal(world.acked(event), false);
   assert.deepEqual(world.issue(), ['CLOSED', []]);
   assert.deepEqual(patches(world), []);
+  assert.deepEqual(posted(world), [1, 0]);
   assert.deepEqual(cardWrites(world.github.commands), []);
   assert.deepEqual(failed.merged, []);
   assert.equal(world.row(), 'owner');
