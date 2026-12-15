@@ -36,7 +36,7 @@
 //   node scripts/autopilot/skill.mjs cleanup <session id>
 //   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
 //   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
-//   node scripts/autopilot/skill.mjs issue <issue>
+//   node scripts/autopilot/skill.mjs issue <issue> [--card]
 //   node scripts/autopilot/skill.mjs comment <issue> --body-file <file>
 //   node scripts/autopilot/skill.mjs edit-body <issue> --body-file <file>
 //   node scripts/autopilot/skill.mjs read <endpoint> [--param name=value ...]
