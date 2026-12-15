@@ -20,6 +20,7 @@ The kit is what a project installs to run the Claude Code autopilot; [README.md]
 - **Check a new regression test against the code as it was**: undo the fix, watch the test fail, put the fix back.
 - **A test leaves the temp folder as it found it.** A test that makes folders there imports `kit/scripts/autopilot/test/support/temp.mjs` or the sandbox before anything else; the `node --test` check fails on a leftover.
 - **Tests stay offline and machine-independent**: no network, no real GitHub, no signed-in account. A live check lives in `kit/scripts/autopilot/live/`, is run by name and says in its header what it needs.
+- **This repository's regression rule**: before a merge the ready gate runs the form check and the tests for this computer here and the full suite in the cloud; before a release tag the same check runs on the commit that gets the tag, and a passed gate on the same tree counts; there is no catalogue regression. The release steps are in [docs/ops/releases.md](docs/ops/releases.md).
 
 ## The kit and its releases
 
