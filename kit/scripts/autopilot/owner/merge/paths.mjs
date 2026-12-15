@@ -1,6 +1,4 @@
 // The paths only the owner merges: the floor built into the kit, the security paths of the configuration and its autoMerge.ownerPaths.
-// An entry ending in "/" is a folder, any other an exact path; letter case is ignored, as Windows ignores it.
-// A path not in the plain form git prints, or an entry or hooks folder the matcher cannot parse, fails closed: an owner path.
 
 import { CONFIG_FILE } from '../../config/fields.mjs';
 import { matchesPattern, parsePattern } from '../../config/patterns.mjs';
@@ -11,14 +9,14 @@ export const OWN_PATHS = 'autoMerge.ownerPaths';
 export const NOT_PLAIN = 'a path not in the plain form git prints';
 
 /** The entries of the floor no configuration lowers, the kit lock and the hooks folder aside. */
-export const FLOOR_ENTRIES = Object.freeze([CONFIG_FILE, LOCK_FILE, 'CLAUDE.md', '.claude/', '.github/', '.mcp.json', '.gitignore']);
+const FLOOR_ENTRIES = Object.freeze([CONFIG_FILE, LOCK_FILE, 'CLAUDE.md', '.claude/', '.github/', '.mcp.json', '.gitignore']);
 
 const lower = (text) => text.toLowerCase();
 
 const plainSegment = (segment) => segment !== '' && segment === segment.trim() && !segment.endsWith('.');
 
 /** True for a path as git prints it unquoted: relative, with "/" between plain segments and no backslash or control character. */
-export const isPlainPath = (path) => typeof path === 'string' && !path.startsWith('"') && !/[\\\x00-\x1f\x7f]/.test(path) && path.split('/').every(plainSegment);
+const isPlainPath = (path) => typeof path === 'string' && !path.startsWith('"') && !/[\\\x00-\x1f\x7f]/.test(path) && path.split('/').every(plainSegment);
 
 function entryRule(group, entry) {
   const pattern = lower(entry);
