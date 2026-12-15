@@ -4,6 +4,7 @@ import { DECIDE, takePress } from '../owner/questions/answer.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { pullRead } from '../gh-rest/pulls.mjs';
+import { addSentBackRow, postWords, reopenSentBack } from '../parallel/finish/sent-back.mjs';
 import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
 import { unmergedWork } from '../parallel/finish/unmerged.mjs';
 import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
@@ -55,11 +56,14 @@ async function merge(context, event, report) {
   report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
 
-async function sendBack(context, event) {
+async function sendBack(context, event, report) {
   clearPostedOf(context.stateDir, event.issue, context.stateLock);
+  const merged = reopenSentBack(context, event);
   addLabel(context.root, event.issue, REOPENED_LABEL);
-  await moveTaskOrFail(context, event.issue, 'todo');
-  commentOnce(context.root, event.issue, `Owner: send back (in Russian):\n\n${event.data.text}`, `event ${event.id}`);
+  const moved = await moveTaskOrFail(context, event.issue, 'todo');
+  if (!moved.row) await addSentBackRow(context, event.issue);
+  postWords(context.root, event);
+  if (merged) report.merged.push(merged);
   logEvent(context.root, 'sent_back', { issue: event.issue });
 }
 
@@ -140,12 +144,14 @@ async function carryOut(context, event, step) {
 
 const oncePerPull = (merged) => merged.filter((entry) => !entry.onGitHub || !merged.some(({ pr, onGitHub }) => pr === entry.pr && !onGitHub));
 
+const TAKES_MERGED = ['merge', 'send_back'];
+
 function mergesLeftOf(pending, { failed }, notReached) {
   const left = new Set([...failed.filter(({ carriedOut }) => !carriedOut), ...notReached].map(({ id }) => id));
-  return pending.filter(({ kind, id }) => kind === 'merge' && left.has(id)).map(({ issue, pr }) => ({ issue, pr }));
+  return pending.filter(({ kind, id }) => TAKES_MERGED.includes(kind) && left.has(id)).map(({ issue, pr }) => ({ issue, pr }));
 }
 
-/** Carries out and acknowledges the owner's events, only a stop or one carried out before once the state cannot be read or the waits are used up, and answers `{owner, mergesLeft, settle}`: the report with the rest in `notReached`, the `{issue, pr}` of the merges still to carry out, and `settle(answer)`, the closing write for the very end of the step, which settles the merges on GitHub the answer names too, with `stateNotKept` in the answer when it failed. */
+/** Carries out and acknowledges the owner's events, only a stop or one carried out before once the state cannot be read or the waits are used up, and answers `{owner, mergesLeft, settle}`: the report with the rest in `notReached`, the `{issue, pr}` of the merges and the send backs still to carry out, and `settle(answer)`, the closing write for the very end of the step, which settles the merges on GitHub the answer names too, with `stateNotKept` in the answer when it failed. */
 export async function handleEvents(context) {
   const pending = await context.service.pendingEvents();
   const { value: carried = new Map(), unread } = tryRead(() => readCarried(context.stateDir, context.stateLock));
