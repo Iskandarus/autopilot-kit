@@ -108,3 +108,25 @@ test('TC-relay-lock-reused-pid-06 the process list hands its limit to the comman
   assert.equal(asked[0].timeout, 30000);
   assert.equal('timeout' in asked[1], false);
 });
+
+const rowJson = (commandLine) => `[{"ProcessId":10,"ParentProcessId":1,"Name":"bash.exe","CommandLine":"${commandLine}","Created":"2026-12-15T10:00:00.0000000Z"}]`;
+const fakeExec = (out) => () => Buffer.from(out);
+
+test('TC-process-list-control-chars-01 a command line with raw control characters is read as it was', () => {
+  const texts = ['bash -c "a\nb"', 'x\r\ny', 'a\tb', 'a\u001b[0m', 'a\u0000b'];
+  for (const text of texts) {
+    const escaped = text.replace(/"/g, '\\"');
+    assert.deepEqual(snapshot({ exec: fakeExec(rowJson(escaped)) }), [{ pid: 10, ppid: 1, name: 'bash.exe', commandLine: text, created: '2026-12-15T10:00:00.0000000Z' }]);
+  }
+});
+
+test('TC-process-list-control-chars-02 an output without control characters is read as before, and one object is a list of one', () => {
+  const row = { pid: 10, ppid: 1, name: 'bash.exe', commandLine: 'node --test "a b"', created: '2026-12-15T10:00:00.0000000Z' };
+  const list = rowJson('node --test \\"a b\\"');
+  assert.deepEqual(snapshot({ exec: fakeExec(list) }), [row]);
+  assert.deepEqual(snapshot({ exec: fakeExec(list.slice(1, -1)) }), [row]);
+});
+
+test('TC-process-list-control-chars-03 an output that is cut short still throws a SyntaxError', () => {
+  assert.throws(() => snapshot({ exec: fakeExec('[{"ProcessId":10,') }), SyntaxError);
+});
