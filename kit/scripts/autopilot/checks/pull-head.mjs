@@ -8,7 +8,7 @@ import { gitAnswer } from './reuse.mjs';
 const READ_AGAIN_MS = 5000;
 const READS_AGAIN = 3;
 
-const short = (commit) => commit.slice(0, 12);
+export const short = (commit) => commit.slice(0, 12);
 
 const pushedHead = (folder, branch) => gitAnswer(['rev-parse', `refs/remotes/origin/${branch}`], folder);
 

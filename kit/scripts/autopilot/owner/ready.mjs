@@ -1,7 +1,7 @@
 // The ready step: the gates a pull request passes before the owner sees it, the cheap ones before the heavy checks queue for the processor, then, while the checked commit is still the head of the pull request, the card in the bot, or with --solo only the board, for a chat alone; a card whose checks passed in a clean worktree at the head but which was not posted runs every gate but the checks on the next call for the same head.
 
 import { beginGate, recordGate } from '../checks/covers.mjs';
-import { headRefusal, replacedHead, settledPull } from '../checks/pull-head.mjs';
+import { headRefusal, replacedHead, settledPull, short } from '../checks/pull-head.mjs';
 import { OBJECT_ID, checksConfigHash } from '../checks/record.mjs';
 import { cleanHeadTree, reusableChecks } from '../checks/reuse.mjs';
 import { readyChoice } from '../heavy/run/remote.mjs';
@@ -103,8 +103,6 @@ async function passCardGates(context, number, pr, posted, head, solo) {
   return { ...gated, ...keep(() => markChecked(context.stateDir, posted, mark, context.stateLock)) };
 }
 
-const short = (commit) => commit.slice(0, 12);
-
 const cardKey = (number, pr, head) => `card ${number} ${pr} ${head}`;
 
 /** Why no card goes out for the `checked` head of pull request `pr`: another head took its place, or the pull request could not be read again and the step `again` is called again; null when the head stays. */
@@ -151,7 +149,7 @@ async function postCard({ root, service, stateDir, stateLock }, number, pr, post
 async function botHandOver(context, number, pr, posted, split, gated) {
   const { root } = context;
   const { reused, remote } = gated;
-  const { headMoved, failed, ...marked } = wasPosted(context.stateDir, posted, context.stateLock) ? {} : await postCard(context, number, pr, posted, split, { reused, checked: gated.pull?.head });
+  const { headMoved, failed, ...marked } = wasPosted(context.stateDir, posted, context.stateLock) ? {} : await postCard(context, number, pr, posted, split, { reused, checked: gated.pull.head });
   if (headMoved) return headMoved;
   if (failed) return { ...failed, ...withNotKept(gated) };
   removeLabel(root, number, REOPENED_LABEL);
