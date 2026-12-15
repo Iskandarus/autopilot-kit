@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { endedLine } from './names.mjs';
 import { endAndAwaitGone, endAndAwaitHolders, endOrphan, GONE_BOUND_MS } from './end.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('./supervise.mjs', import.meta.url));
@@ -61,7 +62,7 @@ function answerOf(result, pidFile, waits) {
   }
   if (outcome.timedOut) {
     const ended = endAndAwaitGone(pidFile, waits);
-    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${survivorLine(ended)}` };
+    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${survivorLine(ended)}` };
   }
   if (outcome.heldOpen) return endHeldOpen(outcome, waits);
   return { ok: outcome.status === 0, ...outcome };

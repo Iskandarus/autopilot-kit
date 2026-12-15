@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from '../config/active.mjs';
 import { limitOf } from '../heavy/lessons/apply.mjs';
+import { endedLine } from '../process-tree/names.mjs';
 import { tellCheckRefusal } from '../process-tree/priority.mjs';
 import { run, runAsync } from '../shell.mjs';
 
@@ -57,12 +58,14 @@ function finish(check, begun, result, log, { history, lessons, now }) {
   const ranMs = result.durationMs ?? now() - started;
   if (!result.stopped) history?.record(check, { outcome: outcomeName(result), ms: Math.max(0, Math.round(result.timedOut ? timeoutMs : ranMs)), at: new Date(now()).toISOString() });
   const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
-  appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
+  const line = endedLine(result.ended);
+  const named = line && !result.stderr.includes(line) ? line : '';
+  appendFileSync(log, `$ ${command} ${args.join(' ')}\n${result.stdout}${result.stderr}${named}\n=> ${name} ${outcomeOf(result, timeoutMs, ranMs)}${left}\n\n`);
   lessons?.record(check, { result, leftovers, limitMs: timeoutMs, stopped: result.stopped === true, what: `${outcomeOf(result, timeoutMs, ranMs)}${left}`, at: now() });
   return {
     failed: !result.ok || leftovers.length > 0,
     timedOut: !result.ok && Boolean(result.timedOut),
-    row: { name, command: commandLine({ command, args }), exitCode: result.status ?? null, durationMs: Math.max(0, Math.round(ranMs)), ...(result.timedOut ? { timedOut: true } : {}), ...(leftovers.length > 0 ? { leftovers } : {}) },
+    row: { name, command: commandLine({ command, args }), exitCode: result.status ?? null, durationMs: Math.max(0, Math.round(ranMs)), ...(result.timedOut ? { timedOut: true } : {}), ...(result.ended?.length > 0 ? { ended: result.ended } : {}), ...(leftovers.length > 0 ? { leftovers } : {}) },
   };
 }
 
