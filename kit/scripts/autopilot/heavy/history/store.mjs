@@ -83,8 +83,6 @@ export function openHistory({ dir = resourcesDir(), repo = null, older = null, m
 
 const commonDirOf = (folder) => git(['rev-parse', '--path-format=absolute', '--git-common-dir'], folder);
 
-export const historyFile = (folder) => join(commonDirOf(folder), 'autopilot', 'heavy', 'history.json');
-
 function tried(action) {
   try {
     return action();

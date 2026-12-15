@@ -6,11 +6,8 @@ import { openHistory } from './history.mjs';
 import { once } from './files.mjs';
 import { appendToMonth, monthOf, monthsFolder } from './months.mjs';
 
-export const RUN_EVENTS = ['started', 'finished'];
 const STARTED_FIELDS = ['repo', 'project', 'holder', 'agent', 'kind', 'command', 'commit', 'machine', 'resource', 'place'];
 const FINISHED_FIELDS = ['result', 'exitCode', 'ms', 'limitMs', 'short', 'capacity', 'containerMs'];
-
-export const isRunLine = (line) => RUN_EVENTS.includes(line?.event);
 
 const writeError = (text) => process.stderr.write(`${text}\n`);
 
