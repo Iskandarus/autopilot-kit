@@ -38,13 +38,7 @@ export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', '.claude/agent
 
 /** The image of the remote section of the project's configuration, or null when it has none. */
 export function remoteImage(root) {
-  if (!existsSync(join(root, CONFIG_FILE))) return null;
-  try {
-    return loadConfig(root).remote?.image ?? null;
-  } catch (error) {
-    if (error instanceof ConfigError) return null;
-    throw error;
-  }
+  return existsSync(join(root, CONFIG_FILE)) ? loadConfig(root).remote?.image ?? null : null;
 }
 
 /** The creator's team record and the paths it lists, or none when the project has no record. */
