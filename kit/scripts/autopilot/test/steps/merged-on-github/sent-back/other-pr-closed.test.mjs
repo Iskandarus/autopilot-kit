@@ -55,6 +55,18 @@ function assertEndedByOther(built, event, result, archived) {
   assert.deepEqual([built.archived(), built.card()[0]], archived ? [true, 'Waiting for owner'] : [false, 'Done']);
 }
 
+/** Asserts a second next fails nothing, posts nothing and sends no PATCH of the issue. */
+async function assertQuietAgain(built) {
+  const comments = built.comments().length;
+
+  const again = await built.next();
+
+  assert.deepEqual(again.failed, []);
+  assert.deepEqual(patches(built), []);
+  assert.equal(built.comments().length, comments);
+  assert.deepEqual(built.issue(), ['CLOSED', []]);
+}
+
 const EXAMPLES = [
   { name: 'that failed once on its archived card, the unarchive still refused', archived: true, arrange: failedOnce },
   { name: 'that failed once on its archived card, the unarchive answered again', archived: true, arrange: answeredAgain },
@@ -70,18 +82,11 @@ for (const { name, archived, arrange } of EXAMPLES) {
     const result = await world.next();
 
     assertEndedByOther(world, event, result, archived);
-    const comments = world.comments().length;
-
-    const again = await world.next();
-
-    assert.deepEqual(again.failed, []);
-    assert.deepEqual(patches(world), []);
-    assert.equal(world.comments().length, comments);
-    assert.deepEqual(world.issue(), ['CLOSED', []]);
+    await assertQuietAgain(world);
   });
 }
 
-test('TC-send-back-other-pr-closed-04 a Send back whose read of what closed the issue is refused leaves the issue closed with the words on it once and the event waiting, and the next next ends it', async () => {
+test('TC-send-back-other-pr-closed-04 a Send back whose read of what closed the issue is refused leaves the issue closed with the words on it once and the event waiting, and the next next ends it with nothing after', async () => {
   world = await archivedWorld({ archived: false });
   const event = sendBack(world);
   mergeOther(world);
@@ -104,4 +109,5 @@ test('TC-send-back-other-pr-closed-04 a Send back whose read of what closed the 
   const result = await world.next();
 
   assertEndedByOther(world, event, result, false);
+  await assertQuietAgain(world);
 });
