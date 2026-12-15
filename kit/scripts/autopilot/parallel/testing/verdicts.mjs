@@ -24,7 +24,7 @@ const sinceReopen = (events) => events.slice(events.findLastIndex((event) => eve
 const isVerdict = (event) => event.event === 'qa' && qaGroups().includes(event.group) && ['pass', 'fail'].includes(event.result);
 
 export function patchIdOf(folder, head) {
-  const diff = run('git', ['diff', `origin/main...${head}`], { cwd: folder });
+  const diff = run('git', ['diff', `refs/remotes/origin/main...${head}`], { cwd: folder });
   if (!diff.ok || diff.stdout.trim() === '') return null;
   const id = run('git', ['patch-id', '--stable'], { cwd: folder, input: diff.stdout });
   return id.ok ? id.stdout.trim().split(/\s+/)[0] || null : null;

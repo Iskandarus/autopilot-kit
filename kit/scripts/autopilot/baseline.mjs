@@ -29,7 +29,7 @@ function broughtToMain(root) {
 export function baselineState(context) {
   const { root } = context;
   run('git', ['fetch', 'origin'], { cwd: root });
-  const head = run('git', ['rev-parse', 'origin/main'], { cwd: root });
+  const head = run('git', ['rev-parse', 'refs/remotes/origin/main'], { cwd: root });
   if (!head.ok) return { baselineNeeded: true, sha: null };
   const sha = head.stdout.trim();
   const { value: green, unread } = greenRecorded(context, sha);
@@ -47,7 +47,7 @@ export async function baseline(context) {
   if (changedFiles(root)?.length !== 0) return { ok: false, result: 'refused', reason: 'The main folder must be clean to check main.' };
   const pulled = run('git', ['pull', '--ff-only'], { cwd: root });
   if (!pulled.ok) return { ok: false, result: 'refused', reason: `The main folder could not be updated: ${pulled.stderr.trim() || 'git pull --ff-only failed'}.` };
-  const sha = git(['rev-parse', 'origin/main'], root);
+  const sha = git(['rev-parse', 'refs/remotes/origin/main'], root);
   const { value: green, unread } = greenRecorded(context, sha);
   if (unread) return { ok: false, result: 'refused', reason: `Not checked: ${unread}. Call baseline again.` };
   if (green) return { ok: true, result: 'skipped', sha };

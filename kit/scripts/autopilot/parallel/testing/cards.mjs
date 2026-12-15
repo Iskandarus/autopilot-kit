@@ -96,7 +96,7 @@ export async function toReview(context, issue, task) {
 }
 
 function changedPaths(task) {
-  const listed = task ? run('git', ['diff', '--name-only', 'origin/main...HEAD'], { cwd: task.worktree }) : null;
+  const listed = task ? run('git', ['diff', '--name-only', 'refs/remotes/origin/main...HEAD'], { cwd: task.worktree }) : null;
   return listed?.ok ? listed.stdout.split('\n').map((line) => line.trim()).filter(Boolean) : [];
 }
 

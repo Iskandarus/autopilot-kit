@@ -55,7 +55,7 @@ export function untickedItems(body) {
 
 export function containsMain(folder) {
   git(['fetch', 'origin'], folder);
-  return run('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD'], { cwd: folder }).ok;
+  return run('git', ['merge-base', '--is-ancestor', 'refs/remotes/origin/main', 'HEAD'], { cwd: folder }).ok;
 }
 
 export function logPath(folder, name) {
