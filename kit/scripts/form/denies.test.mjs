@@ -78,8 +78,8 @@ const allowed = [
   'git config user.name',
   'git worktree add --no-track -b ops/x C:/work/example-wt/ops-x origin/main',
   'git rebase origin/main',
-  'node scripts/autopilot/skill.mjs ready 369 412',
-  'node scripts/autopilot/skill.mjs checks 369',
+  'node scripts/autopilot/skill.mjs ready 12 34',
+  'node scripts/autopilot/skill.mjs checks 12',
 ];
 
 test('the deny list lets through the pushes, commits and reads the Lead and the authors run', () => {
