@@ -1,7 +1,7 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold and the bans the project lifts.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold, the bans the project lifts and the merges without the owner's press.
 
 import { GROUP, KIND } from './devices/lists.mjs';
-import { folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
+import { flag, folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MODELS = ['haiku', 'sonnet', 'opus'];
@@ -68,6 +68,25 @@ function liftedBan(value, field) {
 }
 
 export const liftedBans = (value = []) => [...new Set(list(value, 'liftedBans', liftedBan, { empty: true }))];
+
+export const AUTO_MERGE_OFF = Object.freeze({ enabled: false, maxChangedLines: 200, ownerPaths: Object.freeze([]) });
+
+function ownerPath(value, field) {
+  folder(value, field);
+  if (value.includes('*')) refuse(field, 'is not a path or a folder/');
+  return value;
+}
+
+/** The optional `autoMerge`: off, at most 200 changed lines and no owner paths of the project's own unless set. */
+export function autoMerge(value) {
+  if (value === undefined) return { ...AUTO_MERGE_OFF, ownerPaths: [] };
+  object(value, 'autoMerge', ['enabled', 'maxChangedLines', 'ownerPaths']);
+  return {
+    enabled: value.enabled === undefined ? AUTO_MERGE_OFF.enabled : flag(value.enabled, 'autoMerge.enabled'),
+    maxChangedLines: value.maxChangedLines === undefined ? AUTO_MERGE_OFF.maxChangedLines : whole(value.maxChangedLines, 'autoMerge.maxChangedLines'),
+    ownerPaths: list(value.ownerPaths ?? [], 'autoMerge.ownerPaths', ownerPath, { empty: true }),
+  };
+}
 
 /** What `start` prints for the skill: the roles with their folders, model and review, the testers, the security paths and the secret files. */
 export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets }) => ({
