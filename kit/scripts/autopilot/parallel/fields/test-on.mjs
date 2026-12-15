@@ -1,19 +1,19 @@
 // The card's Test on field says what is still left to check; empty means nothing is left.
 
 import { config } from '../../config/active.mjs';
+import { BOTH_TEST_ON, GROUP, TEST_ON_BY_GROUP } from '../../config/devices/lists.mjs';
 import { reasonOf } from '../card/write.mjs';
 import { addOptions, createSelectField } from './options.mjs';
 import { findField, readSelect, trySetSelect } from './select.mjs';
 
 export const TEST_ON_FIELD = 'Test on';
-export const TEST_ON_OPTIONS = ['Desktop', 'Mobile', 'Both'];
+export const TEST_ON_OPTIONS = [TEST_ON_BY_GROUP[GROUP.DESKTOP], TEST_ON_BY_GROUP[GROUP.MOBILE], BOTH_TEST_ON];
 export const TEST_ON_DESCRIPTIONS = { Desktop: 'Still to check on Windows', Mobile: 'Still to check on the Android emulator', Both: 'Still to check on Windows and on the Android emulator', Browser: 'Still to check in the browser' };
 const NOTHING_LEFT = 'none';
-const BROWSER_OPTION = 'Browser';
 const FLAG = '--test-on';
 
 /** The options the board offers: Browser joins them when `testers` names a browser group. */
-export const testOnOptions = () => (config().testers.browser ? [...TEST_ON_OPTIONS, BROWSER_OPTION] : TEST_ON_OPTIONS);
+export const testOnOptions = () => (config().testers[GROUP.BROWSER] ? [...TEST_ON_OPTIONS, TEST_ON_BY_GROUP[GROUP.BROWSER]] : TEST_ON_OPTIONS);
 
 /** Whether the configuration names a tester, the only case the board needs Test on. */
 export const hasTesters = () => Object.keys(config().testers).length > 0;
