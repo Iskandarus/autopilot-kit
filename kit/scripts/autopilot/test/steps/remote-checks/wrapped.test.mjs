@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { heldByParent } from '../../../heavy/run/places.mjs';
+import { parentPlace } from '../../../heavy/run/places.mjs';
 import { WRAPPED_REFUSAL } from '../../../owner/heavy.mjs';
 import { PLACE_VARIABLE } from '../../../resources/run.mjs';
 import { queueFolder, readHistory, readState, request, setup } from '../../resources/support.mjs';
@@ -48,7 +48,7 @@ test('TC-checks-remote-07 the key of a place finds a parent only while that plac
   const { queue } = setup();
   const [first, second] = ['first', 'second'].map((holder) => queue.enqueue(request(holder)).key);
   const device = queue.enqueue(request('device', { resource: 'emulator-5554' })).key;
-  const found = (key, asked = queue) => heldByParent(asked, { [PLACE_VARIABLE]: key });
+  const found = (key, asked = queue) => parentPlace(asked, { [PLACE_VARIABLE]: key }) !== null;
 
   assert.deepEqual([found(first), found(second), found(device), found(''), found(undefined)], [true, false, false, false, false]);
   assert.equal(found(first, setup().queue), false);

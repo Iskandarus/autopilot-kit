@@ -7,7 +7,7 @@ import { openHistory } from '../../../heavy/history/store.mjs';
 import { main } from '../../../heavy/lessons/lessons.mjs';
 import { failedFilesOf } from '../../../heavy/lessons/red.mjs';
 import { openLessons } from '../../../heavy/lessons/store.mjs';
-import { recorderOf, seenCheck } from '../../../heavy/run/record.mjs';
+import { runHooks, seenCheck } from '../../../heavy/run/record.mjs';
 import { capture, check, fixedNow, tempFolder } from './support.mjs';
 
 const folder = tempFolder();
@@ -18,16 +18,22 @@ const RED_OUTPUT = 'not ok 3 - kit/scripts/a.test.mjs\n  ---\nnot ok 7 - kit/scr
 function recording(name) {
   const dir = join(folder, name);
   const lessons = openLessons(join(dir, 'lessons.json'));
-  const history = openHistory(join(dir, 'history.json'));
+  const history = openHistory({ dir });
   const unit = check('unit tests');
   const now = fixedNow();
+  const ended = (ran, end) => {
+    const { lines, onEnd } = runHooks({ check: ran, history, lessons, now });
+    lines.started({ holder: 'red', resource: 'cpu', key: 'red' });
+    lines.finished(end);
+    onEnd(end);
+  };
   return {
     dir,
     lessons,
     history,
-    full: (code, stdout = '') => recorderOf({ check: unit, history, lessons, now })({ code, ms: 1000, output: { stdout } }),
-    ran: (args, code, stdout = '') => recorderOf({ check: { ...unit, args }, history, lessons, now })({ code, ms: 1000, output: { stdout } }),
-    alone: (file, code) => recorderOf({ check: seenCheck('node', ['--test', file]), history, lessons, now })({ code, ms: 1000, output: {} }),
+    full: (code, stdout = '') => ended(unit, { code, ms: 1000, output: { stdout } }),
+    ran: (args, code, stdout = '') => ended({ ...unit, args }, { code, ms: 1000, output: { stdout } }),
+    alone: (file, code) => ended(seenCheck('node', ['--test', file]), { code, ms: 1000, output: {} }),
   };
 }
 

@@ -1,12 +1,11 @@
 import { MINUTE, fakeChild, stores, until } from './support.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { historyKey } from '../../../heavy/history/store.mjs';
-import { recorderOf } from '../../../heavy/run/record.mjs';
+import { runHooks } from '../../../heavy/run/record.mjs';
 import { runQueued } from '../../../resources/run.mjs';
-import { historyLines } from '../../resources/history/lines.mjs';
+import { historyLines, runsByCheck } from '../../resources/history/lines.mjs';
 
 const check = { name: 'node --test', command: 'node', args: ['--test'], timeoutMs: 30 * MINUTE };
 const place = { resource: 'cpu', exclusive: true, holder: 'limited', what: 'a check', minutes: 40, pid: process.pid };
@@ -17,7 +16,8 @@ function setup(overrides = {}) {
   const parts = stores();
   const err = [];
   const deps = { queue: parts.queue, launch: fake.launch, endTree: fake.endTree, err: (text) => err.push(text) };
-  const options = { place, command: 'node', args: ['--test'], limitMs: 35 * MINUTE, onEnd: recorderOf({ check, history: parts.history, lessons: parts.lessons, limitMs: 35 * MINUTE }) };
+  const { lines, onEnd } = runHooks({ check, history: parts.history, lessons: parts.lessons, limitMs: 35 * MINUTE, now: parts.clock.now });
+  const options = { place, command: 'node', args: ['--test'], limitMs: 35 * MINUTE, lines, onEnd };
   return { ...fake, ...parts, deps, options, err, dir: join(parts.folder, 'queue') };
 }
 
@@ -29,7 +29,7 @@ test('TC-queued-run-limit-01 a run that ends by itself before its limit answers 
   assert.equal(await running, 0);
   assert.deepEqual(run.ended, []);
   assert.deepEqual(releasedAs(run.dir), ['done']);
-  const [entry, ...rest] = JSON.parse(readFileSync(join(run.folder, 'history.json'), 'utf8'))[historyKey(check)];
+  const [entry, ...rest] = runsByCheck(run.dir)[historyKey(check)];
   assert.deepEqual([entry.outcome, rest.length], ['passed', 0]);
   assert.ok(entry.ms >= 28 * MINUTE && entry.ms <= 29 * MINUTE, String(entry.ms));
 });
@@ -41,7 +41,7 @@ test('TC-queued-run-limit-02 a run past its limit has its tree ended once, answe
   assert.deepEqual(run.ended, [777]);
   assert.deepEqual(releasedAs(run.dir), ['failed']);
   assert.deepEqual(run.queue.list(), []);
-  const [entry] = JSON.parse(readFileSync(join(run.folder, 'history.json'), 'utf8'))[historyKey(check)];
+  const [entry] = runsByCheck(run.dir)[historyKey(check)];
   assert.equal(entry.outcome, 'timedOut');
   assert.deepEqual(run.lessons.list().map((lesson) => [lesson.kind, lesson.check, lesson.count]), [['timeout', 'node --test', 1]]);
   assert.equal(run.clock.now(), 35 * MINUTE);

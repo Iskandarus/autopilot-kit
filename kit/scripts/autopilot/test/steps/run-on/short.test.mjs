@@ -9,6 +9,8 @@ import { useConfig } from '../../../config/active.mjs';
 import { C4, HOLDER, MINUTE, ownLines, writeJson } from '../ready/support.mjs';
 import { json } from '../../checks/remote/support.mjs';
 import { PYTEST } from '../remote-gates/support.mjs';
+import { openHistory } from '../../../heavy/history/store.mjs';
+import { runLines, runsByCheck } from '../../resources/history/lines.mjs';
 import { GATES, modeConfig, modeWorld } from './support.mjs';
 import { logsText, otherSessions, placesOf, settle, slowChecks } from './short-support.mjs';
 
@@ -33,6 +35,8 @@ const storeOf = (name) => {
   const file = join(world.github.commonDir, 'autopilot', 'heavy', name);
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 };
+
+const runsOnDisk = () => runsByCheck(world.queued.dir);
 
 const placeLines = () => ownLines(world.queued.dir).filter(({ what }) => what.endsWith(`: ${PYTEST}`));
 
@@ -72,7 +76,7 @@ for (const { gate, call, place } of GATES) {
     assert.equal(calls.length, 1);
   });
 
-  test(`TC-short-local-check-04 ${gate} runs a short check that passes the 3 min once more in an exclusive place and is green`, async () => {
+  test(`TC-short-local-check-04 ${gate} runs a short check that passes the 3 min once more in an exclusive place and is green, both runs in the history and only the second counted`, async () => {
     world = await marked(limit(15));
     const { queued } = world;
     const calls = slowChecks(queued.clock, { [PYTEST]: [{ minutes: 5 }, { minutes: 5 }] });
@@ -87,7 +91,11 @@ for (const { gate, call, place } of GATES) {
     const log = logsText(world.github);
     assert.ok(log.includes(`\n${SHORT_LIMIT_LINE}\n`), log);
     assert.ok(log.includes(`\n${AGAIN_LINE}\n`), log);
-    assert.deepEqual(storeOf('history.json')[KEY].map(({ outcome }) => outcome), ['passed']);
+    const finished = runLines(queued.dir).filter(({ event, kind }) => event === 'finished' && kind === PYTEST);
+    assert.deepEqual(finished.map(({ result, short: wasShort, ms }) => [result, wasShort ?? false, ms]), [['overLimit', true, 3 * MINUTE], ['passed', false, 5 * MINUTE]]);
+    const history = openHistory({ dir: queued.dir, repo: finished[0].repo });
+    assert.equal(history.limit({ name: PYTEST, command: 'pytest', args: ['-q'] }, 3 * MINUTE), 7 * MINUTE);
+    assert.deepEqual(runsOnDisk()[KEY].map(({ outcome }) => outcome), ['passed']);
     assert.equal(Object.keys(storeOf('lessons.json')).length, 0);
   });
 }
@@ -147,7 +155,7 @@ test('TC-short-local-check-04 with a usual limit of 2 min a timeout of the short
   assert.equal(result.ok, false);
   assert.deepEqual(calls.map(({ timeoutMs }) => timeoutMs), [2 * MINUTE]);
   assert.deepEqual(placeLines().filter(({ event }) => event === 'joined').length, 1);
-  assert.deepEqual(storeOf('history.json')[KEY].map(({ outcome }) => outcome), ['timedOut']);
+  assert.deepEqual(runsOnDisk()[KEY].map(({ outcome }) => outcome), ['timedOut']);
   assert.doesNotMatch(logsText(world.github), /passed the short limit/);
 });
 
@@ -173,7 +181,7 @@ test('TC-short-local-check-05 inside a place its caller holds a marked check tha
 
   assert.equal(result.ok, false);
   assert.match(result.reason, /pytest -q \(timed out\)/);
-  assert.deepEqual(storeOf('history.json')[KEY].map(({ outcome }) => outcome), ['timedOut']);
+  assert.deepEqual(runsOnDisk()[KEY].map(({ outcome }) => outcome), ['timedOut']);
 });
 
 test('TC-short-local-check-05 a signal during the short run stops the gate with no second place and no record', async () => {
@@ -186,7 +194,7 @@ test('TC-short-local-check-05 a signal during the short run stops the gate with 
   assert.equal(calls.length, 1);
   assert.deepEqual(placeLines().map(({ event, outcome }) => [event, outcome ?? null]), [['joined', null], ['admitted', null], ['ended', 'stopped']]);
   assert.equal(existsSync(world.recordFile()), false);
-  assert.equal(KEY in storeOf('history.json'), false);
+  assert.equal(KEY in runsOnDisk(), false);
 });
 
 const NODE_LINE = 'node --test';

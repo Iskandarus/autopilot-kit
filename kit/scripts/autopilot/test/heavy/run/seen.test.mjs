@@ -2,18 +2,18 @@ import { MINUTE, until } from './support.mjs';
 import { cli, historyOnDisk } from './cli.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { historyLines } from '../../resources/history/lines.mjs';
+import { historyLines, runLines } from '../../resources/history/lines.mjs';
 
 const endedOutcomes = (parts) => historyLines(parts.dir).filter((line) => line.event === 'ended').map((line) => line.outcome);
 
 test('TC-queued-run-limit-04 a run without --run has no limit: it is not ended after 10 hours and answers its own code', async () => {
-  const run = cli(['run', 'cpu', '--holder', 'plain', '--', 'node', '-e', '1']);
+  const run = cli(['run', 'cpu', '--holder', 'plain', '--', 'node', 'build.mjs']);
   const running = run.run();
   await until(() => run.clock.now() >= 600 * MINUTE, 'the clock passing 10 hours');
   run.child.emit('exit', 7);
   assert.equal(await running, 7);
   assert.deepEqual(run.ended, []);
-  assert.deepEqual(Object.keys(historyOnDisk(run)), ['run: node -e 1 :: node -e 1']);
+  assert.deepEqual(Object.keys(historyOnDisk(run)), ['run: node build.mjs']);
 });
 
 test('a run named by --run gets the effective limit of its entry and is ended past it', async () => {
@@ -34,7 +34,7 @@ test('TC-queued-run-limit-05 a seen run that fails by its method leaves a lesson
   missing.child.emit('exit', 1);
   assert.equal(await first, 1);
   assert.deepEqual(missing.lessons.list().map((lesson) => [lesson.kind, lesson.check, lesson.count]), [['missing-tool', 'run: flutter test', 1]]);
-  assert.deepEqual(historyOnDisk(missing)['run: flutter test :: flutter test'].map((entry) => entry.outcome), ['failed']);
+  assert.deepEqual(historyOnDisk(missing)['run: flutter test **'].map((entry) => entry.outcome), ['failed']);
 
   const tests = cli(['run', 'cpu', '--holder', 'seen', '--', 'flutter', 'test']);
   const second = tests.run();
@@ -43,10 +43,10 @@ test('TC-queued-run-limit-05 a seen run that fails by its method leaves a lesson
   tests.child.emit('exit', 1);
   assert.equal(await second, 1);
   assert.deepEqual(tests.lessons.list(), []);
-  assert.deepEqual(historyOnDisk(tests)['run: flutter test :: flutter test'].map((entry) => entry.outcome), ['failed']);
+  assert.deepEqual(historyOnDisk(tests)['run: flutter test **'].map((entry) => entry.outcome), ['failed']);
 });
 
-test('TC-queued-run-limit-06 a run stopped by a signal answers 130, is released stopped and records neither history nor lesson', async () => {
+test('TC-queued-run-limit-06 a run stopped by a signal answers 130, is released stopped, stands in the history as stopped, counts in no limit and records no lesson', async () => {
   const stop = new AbortController();
   const run = cli(['run', 'cpu', '--holder', 'stopped', '--', 'flutter', 'test'], { deps: { signal: stop.signal } });
   const running = run.run();
@@ -55,7 +55,12 @@ test('TC-queued-run-limit-06 a run stopped by a signal answers 130, is released 
   assert.equal(await running, 130);
   assert.deepEqual(run.ended, [4242]);
   assert.deepEqual(endedOutcomes(run), ['stopped']);
+  const finished = runLines(run.dir).filter((line) => line.event === 'finished');
+  assert.deepEqual(finished.map(({ kind, result, exitCode }) => ({ kind, result, exitCode })), [{ kind: 'run: flutter test **', result: 'stopped', exitCode: null }]);
+  assert.ok(finished[0].ms >= 2 * MINUTE, String(finished[0].ms));
   assert.deepEqual(historyOnDisk(run), {});
+  assert.deepEqual(finished.filter(({ kind }) => kind === 'run: flutter test **').map(({ result }) => result), ['stopped']);
+  assert.equal(run.history.limit({ kind: 'run: flutter test **' }, 30 * MINUTE), 30 * MINUTE);
   assert.deepEqual(run.lessons.list(), []);
 });
 

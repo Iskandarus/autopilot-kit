@@ -1,18 +1,18 @@
 // The command every session and agent on the machine uses to take its turn on a shared resource; the reference of the autopilot skill, references/resources.md, says how.
 //   join <resource> [place options]   waits for the turn and prints the place as JSON
-//   run <resource> [place options] [--below-normal] [--cwd <folder>] -- <command> [args...]
+//   run <resource> [place options] [--below-normal] [--cwd <folder>] [--kind <name>] -- <command> [args...]
 //   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main]   the command, args and priority come from the catalogue of runs
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
 //   list [--json] [--resource <resource>]
 // Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone.
 // On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it.
 
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config as activeConfig } from '../config/active.mjs';
 import { ConfigMissing } from '../config/load.mjs';
 import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
-import { recorderOf, seenCheck } from '../heavy/run/record.mjs';
+import { runHooks, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
 import { isCloud } from './cloud/rules.mjs';
@@ -22,7 +22,7 @@ import { OUTCOMES } from './rules.mjs';
 import { STOPPED_CODE, oneAttemptMessage, runQueued } from './run.mjs';
 import { resourcesDir } from './store.mjs';
 
-const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run'];
+const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind'];
 const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
@@ -128,7 +128,7 @@ function catalogueConfig(deps) {
   }
 }
 
-function namedFrom(options, deps, env) {
+function namedFrom(options, deps, env, opened) {
   if (options.tail?.length) throw new UsageError('--run and a command after -- cannot be given together');
   const config = catalogueConfig(deps);
   const processFolder = deps.cwd ?? process.cwd();
@@ -136,10 +136,19 @@ function namedFrom(options, deps, env) {
   try {
     return namedRun(
       { name: options.run, folder: options.cwd, main: Boolean(options.main) },
-      { config, mainRoot, processFolder, ...storesOf(deps, mainRoot, env) },
+      { config, mainRoot, processFolder, ...storesOf(deps, mainRoot, env, opened) },
     );
   } catch (error) {
     throw error instanceof NamedRunError ? new UsageError(error.message) : error;
+  }
+}
+
+/** The root of the worktree `folder` is in, or `folder` itself outside a repository. */
+function rootOf(folder) {
+  try {
+    return git(['rev-parse', '--show-toplevel'], folder) || folder;
+  } catch {
+    return folder;
   }
 }
 
@@ -159,21 +168,22 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     if (options.short && options.run !== undefined) throw new UsageError('--short and --run cannot be given together');
     if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
     const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}), ...(deps.endTree ? { endTree: deps.endTree } : {}), err };
+    const opened = { dir: queue.dir, now: queue.now };
     if (options.run !== undefined) {
-      const named = namedFrom(options, deps, env);
+      if (options.kind !== undefined) throw new UsageError('--kind names a command given after --, not a run of the catalogue');
+      const named = namedFrom(options, deps, env, opened);
       const place = { ...placeOf(options, resource, env), what: options.what ?? named.name };
-      const { history, lessons } = storesOf(deps, named.cwd, env);
-      return runQueued({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, onEnd: recorderOf({ check: named.check, history, lessons, limitMs: named.limitMs }) }, extra);
+      const { history, lessons } = storesOf(deps, named.cwd, env, opened);
+      const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, now: queue.now });
+      return runQueued({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, lines, onEnd }, extra);
     }
     if (!options.tail?.length) throw new UsageError('run takes the command after --');
     const [program, ...args] = options.tail;
-    const check = seenCheck(program, args);
-    const { history, lessons } = storesOf(deps, options.cwd ?? deps.cwd ?? process.cwd(), env);
-    const record = recorderOf({ check, history, lessons });
-    const onEnd = (end) => {
-      if (!(options.short && end.timedOut)) record(end);
-    };
-    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, onEnd }, extra);
+    const folder = resolve(deps.cwd ?? process.cwd(), options.cwd ?? '.');
+    const check = seenCheck(program, args, { cwd: folder, root: rootOf(folder), given: options.kind });
+    const { history, lessons } = storesOf(deps, folder, env, opened);
+    const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), now: queue.now });
+    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, lines, onEnd }, extra);
   }
   if (command === 'list') {
     const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);
