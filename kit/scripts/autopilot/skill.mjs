@@ -39,6 +39,7 @@
 //   node scripts/autopilot/skill.mjs issue <issue>
 //   node scripts/autopilot/skill.mjs comment <issue> --body-file <file>
 //   node scripts/autopilot/skill.mjs edit-body <issue> --body-file <file>
+//   node scripts/autopilot/skill.mjs read <endpoint> [--param name=value ...]
 //   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
 //   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
 //   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
@@ -61,6 +62,7 @@ import { pushStep } from './push/step.mjs';
 import { commentOnce, setDependency } from './parallel/issues.mjs';
 import { issueStep } from './issues/read.mjs';
 import { commentStep, editBodyStep } from './issues/write.mjs';
+import { readStep } from './read-github/step.mjs';
 import { hideCommentStep } from './parallel/links/hide-comment.mjs';
 import { subissueStep } from './parallel/links/subissue.mjs';
 import { rateLimitStep } from './parallel/graphql-limit/read.mjs';
@@ -309,6 +311,7 @@ export const steps = {
   issue: async (context, args) => issueStep(context, args),
   comment: async (context, args) => commentStep(context, args),
   'edit-body': async (context, args) => editBodyStep(context, args),
+  read: async (context, args) => readStep(context, args),
   'hide-comment': async (context, args) => hideCommentStep(context, args),
   settled: async (context, args) => settledStep(context, args),
   continue: async (context, args) => continueStep(context, args),
