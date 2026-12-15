@@ -6,13 +6,17 @@ export const KIND_PREFIX = 'run: ';
 
 const SUFFIXES = /\.(?:exe|cmd|bat)$/;
 const INTERPRETERS = ['node', 'python', 'python3', 'py', 'deno', 'bun', 'ruby', 'perl', 'bash', 'sh', 'zsh', 'pwsh', 'powershell', 'tsx'];
+
+/** Matches an option written as any leading part of one of `names`, after `-`, `--` or `/`, as PowerShell takes it. */
+const shortened = (names) => ({ test: (word) => { const written = /^(?:--?|\/)(\w+)$/.exec(word)?.[1].toLowerCase(); return written !== undefined && names.some((name) => name.startsWith(written)); } });
+
 const COMMAND_TEXT = [
   { program: /^(?:bash|sh|zsh|dash)$/, option: /^-[a-z]*c[a-z]*$/i },
-  { program: /^cmd$/, option: /^\/[ck]$/i },
-  { program: /^(?:powershell|pwsh)$/, option: /^-(?:c|command|ec|encodedcommand|commandwithargs|cwa)$/i },
+  { program: /^cmd$/, option: /^\/[ck]/i },
+  { program: /^(?:powershell|pwsh)$/, option: shortened(['commandwithargs', 'encodedcommand', 'ec', 'cwa']) },
   { program: /^(?:node|bun|tsx)$/, option: /^(?:-[ep]{1,2}|--eval|--print)(?:=|$)/ },
   { program: /^(?:python[\d.]*|py)$/, option: /^-[bBdEhiIOPqsSuvVx]*c/ },
-  { program: /^deno$/, first: /^eval$/ },
+  { program: /^deno$/, option: /^eval$/ },
   { program: /^ruby$/, option: /^-[acdlnpsSvwWy]*e/ },
   { program: /^perl$/, option: /^-[acdlnpsStTuUvwWX]*[eE]/ },
 ];
@@ -85,7 +89,7 @@ function folderOf(word, cwd, root) {
   return under(relative.split('/').slice(0, -1).join('/'), '*');
 }
 
-const hasCommandText = (name, words) => COMMAND_TEXT.some(({ program, option, first }) => program.test(name) && (first ? first.test(words[0] ?? '') : words.some((word) => option.test(word))));
+const hasCommandText = (name, words) => COMMAND_TEXT.some(({ program, option }) => program.test(name) && words.some((word) => option.test(word)));
 
 /** The words of `words` that stand before the first path or option and look like a name; after a leading option, only an interpreter goes on. */
 function leadingWords(words, interpreter) {

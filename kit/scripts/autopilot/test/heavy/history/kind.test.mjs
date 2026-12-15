@@ -91,6 +91,11 @@ const withSecrets = [
   ['a header glued to the first short option', ['curl', `-HX-Token:${SECRET}`, 'https://example.test/api'], SECRET, 'run: curl -H **'],
   ['a value after : of the first long option', ['tool', `--token:${SECRET}/x`], SECRET, 'run: tool --token **'],
   ['a value after : of the first short option', ['tool', `-t:${SECRET}`], SECRET, 'run: tool -t **'],
+  ['a command text glued to cmd /c', ['cmd', `/cecho ${SECRET}`], SECRET, undefined],
+  ['a command text after a later cmd /k glued to it', ['cmd.exe', '/d', `/ktool ${SECRET}/x`], SECRET, undefined],
+  ['a command text after a shortened -Command of PowerShell', ['pwsh', '-com', `echo ${SECRET}/x`], SECRET, undefined],
+  ['an encoded command after -enc of PowerShell', ['powershell', '-enc', SECRET], SECRET, undefined],
+  ['deno eval after a global option', ['deno', '-q', 'eval', `console.log('${SECRET}/x')`], SECRET, undefined],
 ];
 
 for (const [name, line, secret, expected] of withSecrets) {
