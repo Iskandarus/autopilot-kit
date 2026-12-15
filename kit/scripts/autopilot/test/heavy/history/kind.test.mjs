@@ -1,5 +1,6 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { kindOf } from '../../../heavy/history/kind.mjs';
 import { cli } from '../run/cli.mjs';
@@ -81,6 +82,18 @@ test('TC-one-queue-one-history-06 Windows PowerShell running a file has a kind w
   assert.equal(kind(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-file:', 'deploy.ps1', '-Token', SECRET]), 'run: powershell -N **');
 });
 
+test('TC-kind-cmd-r-powershell-switch-04 Windows PowerShell keeps a kind with each option that takes a value before -File', () => {
+  assert.equal(kind(['powershell', '-ep', 'Bypass', '-File', 'x.ps1']), 'run: powershell -e Bypass **');
+  assert.equal(kind(['powershell', '-ExecutionPolicy', 'Bypass', '-file:', 'deploy.ps1']), 'run: powershell -E Bypass **');
+  const line = ['powershell', '-NoProfile', '-WindowStyle', 'Hidden', '-Version', '5.1', '-PSConsoleFile', 'c.psc1', '-InputFormat', 'Text', '-OutputFormat', 'Text', '-ConfigurationName', 'x', '-File', 'x.ps1', '-Token', SECRET];
+  assert.equal(kind(line), 'run: powershell -N **');
+});
+
+test('TC-kind-cmd-r-powershell-switch-05: the agreed PowerShell examples keep their kind', () => {
+  assert.equal(kind(['powershell', '-File', 'x.ps1', '-Token', `${SECRET}/x`]), 'run: powershell -F *');
+  assert.equal(kind(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-file:', 'deploy.ps1', '-Token', SECRET]), 'run: powershell -N **');
+});
+
 const withSecrets = [
   ['a long option', ['python', '-m', 'pytest', '--token', 'abc', 'tests/unit/'], 'abc', 'run: python -m pytest tests/unit/**'],
   ['a long option with a path in its value', ['python', '-m', 'pytest', '--token', `${SECRET}/x`, 'tests/unit/'], SECRET, 'run: python -m pytest tests/unit/**'],
@@ -126,6 +139,32 @@ for (const [name, line, secret, expected] of withSecrets) {
   });
 }
 
+const withSecretsAfterSwitch = [
+  ['a command text after cmd /r, the same as /c', ['cmd', '/r', `echo ${SECRET}/x`], SECRET, undefined],
+  ['a command text after cmd /d/r glued', ['cmd', '/d/r', `echo ${SECRET}/x`], SECRET, undefined],
+  ['a command text glued to cmd /r', ['cmd', `/recho ${SECRET}/x`], SECRET, undefined],
+  ['a command text after cmd.exe /D /R in capitals', ['cmd.exe', '/D', '/R', `echo ${SECRET}/x`], SECRET, undefined],
+  ['a command text after a switch before -File of Windows PowerShell', ['powershell', '-NoProfile', `echo ${SECRET}/x`, '-File', 'x.ps1'], SECRET, undefined],
+  ['a command text after -NonInteractive before -File of powershell.exe', ['powershell.exe', '-NonInteractive', `echo ${SECRET}/x`, '-File', 'x.ps1'], SECRET, undefined],
+  ['a stray word after the value of -ExecutionPolicy before -File', ['powershell', '-ExecutionPolicy', 'Bypass', `echo ${SECRET}/x`, '-File', 'x.ps1'], SECRET, undefined],
+  ['a word after an option of Windows PowerShell that is not listed', ['powershell', '-Foo', SECRET, '-File', 'x.ps1'], SECRET, undefined],
+  ['a word after -NoLogo before -File', ['powershell', '-NoLogo', SECRET, '-File', 'x.ps1'], SECRET, undefined],
+];
+
+for (const [name, line, secret, expected] of withSecretsAfterSwitch) {
+  test(`TC-kind-cmd-r-powershell-switch-01 TC-kind-cmd-r-powershell-switch-02 TC-kind-cmd-r-powershell-switch-03: no value of an option gets into a run line of resources run: ${name}`, async () => {
+    const run = cli(['run', 'cpu', '--holder', 'kinds', '--', ...line]);
+    const running = run.run();
+    await until(() => run.child.listenerCount('exit') > 0, 'the start of the command');
+    run.child.emit('exit', 0);
+    assert.equal(await running, 0);
+    const lines = runLines(run.dir);
+    assert.deepEqual(lines.map(({ event, kind: named }) => [event, named]), [['started', expected], ['finished', expected]]);
+    assert.equal(JSON.stringify(lines).includes(secret), false);
+    assert.equal('command' in lines[1], false);
+  });
+}
+
 test('TC-one-queue-one-history-06 --kind names the kind of a shell command in its run lines', async () => {
   const run = cli(['run', 'cpu', '--holder', 'kinds', '--kind', 'looks suite', '--', 'bash', '-c', 'cd app && flutter test']);
   const running = run.run();
@@ -133,4 +172,10 @@ test('TC-one-queue-one-history-06 --kind names the kind of a shell command in it
   run.child.emit('exit', 0);
   assert.equal(await running, 0);
   assert.deepEqual(runLines(run.dir).map(({ kind: named }) => named), ['run: looks suite', 'run: looks suite']);
+});
+
+test('TC-kind-cmd-r-powershell-switch-06 the kind paragraph of resources.md names the PowerShell commands that get a kind', () => {
+  const doc = readFileSync(new URL('../../../../../.claude/skills/autopilot/references/resources.md', import.meta.url), 'utf8');
+  const paragraph = doc.split('\n').find((line) => line.startsWith('- **The kind.**'));
+  for (const word of ['cmd /r', '-ExecutionPolicy', '-ep', '-WindowStyle', '-Version', '-PSConsoleFile', '-InputFormat', '-OutputFormat', '-ConfigurationName', 'with no `-File` after its options alone']) assert.ok(paragraph.includes(word), word);
 });

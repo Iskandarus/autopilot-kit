@@ -12,7 +12,7 @@ const shortened = (names) => ({ test: (word) => { const written = /^(?:--?|\/)(\
 
 const COMMAND_TEXT = [
   { program: /^(?:bash|sh|zsh|dash)$/, option: /^-[a-z]*c[a-z]*$/i },
-  { program: /^cmd$/, option: /^(?:\/\w(?::\w+)?)*\/[ck]/i },
+  { program: /^cmd$/, option: /^(?:\/\w(?::\w+)?)*\/[ckr]/i },
   { program: /^(?:powershell|pwsh)$/, option: shortened(['commandwithargs', 'encodedcommand', 'ec', 'cwa']) },
   { program: /^(?:node|bun|tsx)$/, option: /^(?:-[ep]{1,2}|--eval|--print)(?:=|$)/ },
   { program: /^(?:python[\d.]*|py)$/, option: /^-[bBdEhiIOPqsSuvVx]*c/ },
@@ -91,10 +91,12 @@ function folderOf(word, cwd, root) {
 
 const FILE = shortened(['file']);
 
-/** True when Windows PowerShell runs a file: `-File` comes before any word that is neither an option nor the word after one. */
+const VALUED = shortened(['executionpolicy', 'ep', 'windowstyle', 'version', 'psconsolefile', 'inputformat', 'outputformat', 'configurationname']);
+
+/** True when Windows PowerShell runs a file: `-File` comes before any word that is neither an option nor the value of an option that takes one. */
 const runsFile = (words) => {
   const at = words.findIndex((word) => FILE.test(word));
-  return at >= 0 && words.slice(0, at).every((word, index) => isOption(word) || (index > 0 && isOption(words[index - 1])));
+  return at >= 0 && words.slice(0, at).every((word, index) => isOption(word) || (index > 0 && VALUED.test(words[index - 1])));
 };
 
 const hasCommandText = (name, words) => (name === 'powershell' && !runsFile(words)) || COMMAND_TEXT.some(({ program, option }) => program.test(name) && words.some((word) => option.test(word)));
