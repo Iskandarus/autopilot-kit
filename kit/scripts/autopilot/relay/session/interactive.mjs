@@ -7,6 +7,7 @@ import { mainFolderOf } from '../../analyze/read/folders.mjs';
 import { runFolder } from '../../run/journal.mjs';
 import { endOfExit } from '../ends/classify.mjs';
 import { hostedWindows } from '../window/hosted.mjs';
+import { mcpArgs } from '../mcp/servers.mjs';
 import { claudeArgs } from '../window/launch.mjs';
 import { recordsFolder } from '../window/records.mjs';
 import { limitHitReason } from './limits.mjs';
@@ -97,7 +98,9 @@ function keepTranscript(runs, id, main) {
 export async function runInteractiveSession({ root, name, host = hostedWindows({ folder: recordsFolder(root) }), clock = REAL_CLOCK, idleMs, env, model = null, settings = SETTINGS, log = () => {} }, id, prompt) {
   const runs = runFolder(root);
   const transcripts = transcriptsOf(mainFolderOf(root), id);
-  const args = claudeArgs({ name, id, prompt: promptArg(runs, id, prompt), settings, model });
+  const { args: mcp, problem } = mcpArgs(root);
+  if (problem) log({ event: 'mcp_list', session: id, problem });
+  const args = claudeArgs({ name, id, prompt: promptArg(runs, id, prompt), settings, model, mcp });
   const window = host.open({ title: name, command: 'claude', args, cwd: root, env: interactiveEnv(env), id });
   const onLost = () => log({ event: 'remote_control_lost', session: id });
   const outcome = await watch(window, transcripts, { clock, idleMs, onLost });
