@@ -7,6 +7,7 @@ import { parsePattern } from '../config/patterns.mjs';
 import { git, lastLine, run } from '../shell.mjs';
 import { pathKey, worktreesDir, worktreesFolder } from './worktrees/folder.mjs';
 import { clearGoneRecords } from './worktrees/gone.mjs';
+import { mergedBranchRefusal } from './worktrees/merged.mjs';
 import { ownershipRefusal, reopenRefusal } from './worktrees/ownership.mjs';
 import { branchRecord, isRegistered, worktreeRecords } from './worktrees/records.mjs';
 
@@ -77,7 +78,15 @@ function readRecords(root) {
   }
 }
 
-/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused, holds a folder git does not register, or is not the branch's own worktree of this project; the branch's own records whose folder is gone are removed first, and a locked one or another's record at the path is refused. */
+/** The arguments of git worktree add after `add`: the local branch, else the branch only on origin unless it was merged there, else a new branch at origin/main. */
+function startOf(root, branch, path) {
+  if (refExists(root, `refs/heads/${branch}`)) return { args: [path, branch] };
+  if (!refExists(root, `refs/remotes/origin/${branch}`)) return { args: ['--no-track', '-b', branch, path, 'refs/remotes/origin/main'] };
+  const reason = mergedBranchRefusal(root, branch);
+  return reason ? { reason } : { args: ['-b', branch, path, `refs/remotes/origin/${branch}`] };
+}
+
+/** Opens the branch's worktree: where git has it, else in the worktree folder; answers `{ reason }` and changes nothing when the folder is refused, holds a folder git does not register, or is not the branch's own worktree of this project, or the branch stands only on origin where its pull request merged it; the branch's own records whose folder is gone are removed first, and a locked one or another's record at the path is refused. */
 export function openWorktree(root, branch) {
   const folder = worktreesFolder(root);
   if (folder.reason) return { reason: folder.reason };
@@ -92,11 +101,11 @@ export function openWorktree(root, branch) {
   }
   const blocked = clearGoneRecords(root, records, path, branch);
   if (blocked) return { reason: blocked };
-  mkdirSync(folder.dir, { recursive: true });
   git(['fetch', 'origin'], root);
-  if (refExists(root, `refs/heads/${branch}`)) git(['worktree', 'add', path, branch], root);
-  else if (refExists(root, `refs/remotes/origin/${branch}`)) git(['worktree', 'add', '-b', branch, path, `refs/remotes/origin/${branch}`], root);
-  else git(['worktree', 'add', '--no-track', '-b', branch, path, 'refs/remotes/origin/main'], root);
+  const start = startOf(root, branch, path);
+  if (start.reason) return { reason: start.reason };
+  mkdirSync(folder.dir, { recursive: true });
+  git(['worktree', 'add', ...start.args], root);
   copyUntracked(root, path);
   excludeScratch(path);
   for (const dependency of config().dependencies) {
