@@ -27,14 +27,8 @@ Everything else is an ordinary fault and waits for its release. When in doubt, t
 Done by `ops` in a worktree on a branch of its own, `ops/<slug>`, from the task "Release the kit as v13", after the owner's yes to the number and the time.
 
 1. Check that `main` holds every fix of the branch of the release before. The command is `git cherry -v origin/main origin/release/v12.1 v12.1`, with the number of the last release in the place of `v12.1`; with no such branch there is nothing to check. A line that starts with `-` is in `main` by its content. For a line that starts with `+` (a pick that had a conflict), the commit named by its `cherry picked from` line must be in `main`; `git log -1 --format=%B <the commit of the line>` shows the message, whose last line names that commit: `git merge-base --is-ancestor <that commit> origin/main` answers with exit code 0, or the pull request of the pick says why `main` does not need it.
-2. Run the full suite on this computer, green, on the commit that gets the tag. The cloud runs on Linux and does not catch what goes wrong only on Windows in a test that runs on both, so this run is never left to the cloud. From the root of the repository:
-
-    ```
-    node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role>" --project autopilot-kit --what "the suite before a tag" --minutes 20 -- node --test "kit/scripts/**/*.test.mjs"
-    ```
-
-    The command runs `node --test` itself in a cpu place of this computer and sends nothing to the cloud, whatever `checks.runOn` says. The tests that skip off Windows run too.
-3. Run the form check: `node kit/scripts/check-repo-form.mjs`.
+2. Check the commit that gets the tag as a merge is checked, no more and no less: the form check and the tests that run on this computer only (the check `node --test (this computer only)`) run here, and the full suite runs in the cloud on that commit; `node scripts/autopilot/skill.mjs checks <task>` runs all three. A passed gate counts in place of a new run when the tree of the commit equals the tree of the gate's head. No full suite runs on this computer for a release. This leaves one thing uncaught: a test that runs on both systems but fails only on Windows is not caught before a tag, as it is not before a merge.
+3. Run the form check by hand when step 2 was covered by a gate: `node kit/scripts/check-repo-form.mjs`.
 4. Cut the annotated tag on `main`, after the owner's yes: `git tag -a v13 -m "Kit release v13"`. The first line of its text says what the release is; a released tag is never moved.
 5. The main chat pushes the tag: `git push origin v13`.
 6. Move the install of this repository to the new tag, on a branch of its own through a pull request: `node scripts/autopilot/kit/kit.mjs update --ref v13`. It rewrites the kit files at the root and `autopilot-kit.lock.json`, and is never done by hand; the commit holds the files it changed and the lock.
@@ -49,7 +43,7 @@ An urgent fix goes ahead of the queue and out as a patch release of its own, cut
 3. **The pick.** `git cherry-pick -x <the squashed commit of the fix on main>`; `-x` writes the line `cherry picked from commit ...` that the check before a planned release reads.
    - A pick with no conflict is the change the owner has merged already and needs no second pull request.
    - A pick that conflicts, or a fault that `main` no longer has, goes through a pull request into `release/v12.1`, which the owner merges on GitHub; its text says why.
-4. **The checks.** On the head of the branch, the very commit that gets the tag: the full suite on this computer and the form check, as steps 2 and 3 of a planned release.
+4. **The checks.** On the head of the branch, the very commit that gets the tag: the checks of steps 2 and 3 of a planned release.
 5. **The tag**, after the owner's yes to the number and the time: `git tag -a v12.1.1 -m "<what was repaired>" -m "Needed by: <who the fault harms>. Others may wait for the next planned release."`. The first line says what was repaired, and one line says whom it is for. The main chat pushes the branch and the tag.
 6. **The second urgent fix** goes the same way onto the same branch, on top of the first, and gets `v12.1.2`.
 7. **Who updates.** Only the projects the fault harms move to the patch release; the others go straight to the next planned one. `start` of a project names every newer tag, and the team files the task to move to it. Nothing of the kit reads the text of a tag yet, so the first step of that task is to read it: `git fetch --no-tags <source> refs/tags/v12.1.1`, where `<source>` is the `source` of the project's `autopilot-kit.lock.json`, and then `git cat-file -p FETCH_HEAD`, which prints the text and leaves no tag in the project (`git ls-remote` gives no text). When the fault does not harm the project, the Lead closes the task. This repository moves its own install the same way as in step 6 of a planned release, when the fault harms it.
