@@ -2,14 +2,13 @@
 
 import { NO_AGENT } from '../agent.mjs';
 import { config } from '../../config/active.mjs';
+import { BOTH_TEST_ON, TEST_ON_BY_GROUP as TEST_ON } from '../../config/devices/lists.mjs';
 import { DEVICE_GROUPS, qaGroups } from '../qa/folder.mjs';
 
 export { DEVICE_GROUPS, qaGroups };
 
 export const TESTERS_PER_GROUP = 1;
 
-const TEST_ON = { desktop: 'Desktop', mobile: 'Mobile', browser: 'Browser' };
-const BOTH_TEST_ON = 'Both';
 const NOTHING_LEFT = 'none';
 const AGENT_PREFIX = 'qa-';
 const BOTH_AGENT = 'qa-both';

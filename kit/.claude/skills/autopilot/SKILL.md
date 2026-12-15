@@ -176,7 +176,7 @@ Keep the Agent field of the card (see The board) in step with who works: `begin`
 
 ### The testers
 
-The testers are the `agent` of each group of `testers` (the groups are `desktop` and `mobile`), one per group, and at most one of each group runs at a time; what they share is in [docs/workflow/autopilot/testers.md](../../../docs/workflow/autopilot/testers.md).
+The testers are the `agent` of each group of `testers` (the groups are `desktop` and `mobile`), one per group, and at most one of each group runs at a time; what they share is in [docs/workflow/autopilot/testers.md](../../../docs/workflow/autopilot/testers.md). A project has one `deviceCheck`, and its kind serves one group of testers, so testers of two groups that each need a device at once is a known limit.
 
 - **Starting one.** When `next` names a group in `testersToStart`, start that group's tester in the background with no card in the prompt: its first step is `test-take <group>`, which picks the card by a rule in code (half-checked cards first, then the order of arrival, only a card that still needs the group), brings the branch onto `origin/main` and pushes it, moves the card to In test and names the tester in Agent. With nothing to take, the tester ends. Both groups may take one card, and Agent names the agent for both groups.
 - **A conflict.** A card whose branch conflicts on that rebase goes to Todo with the `reopened` label, the author's role in Agent and a `conflict` round, and the next card is handed out: `begin` it with its branch and start the author to rebase.

@@ -7,6 +7,7 @@ import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { remoteSection } from '../checks/remote/section.mjs';
+import { DEVICE_KINDS, KIND, TESTER_GROUPS, unknownKindReason } from './devices/lists.mjs';
 import { ROLE_KEYS, liftedBans, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
@@ -14,7 +15,6 @@ export { CONFIG_FILE, ConfigError, ConfigMissing };
 const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
 const NAME = /^[a-z][a-z0-9-]*$/;
 const WEB_URL = /^https?:\/\/\S+$/;
-const DEVICE_KINDS = ['emulator', 'browser', 'none'];
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/;
 
 const variable = (value, field) => text(value, field, VARIABLE);
@@ -138,14 +138,14 @@ function step(value, field, keys) {
 
 function deviceCheck(value) {
   object(value, 'deviceCheck', ['kind', 'serial', 'url']);
-  if (!DEVICE_KINDS.includes(value.kind)) refuse('deviceCheck.kind', 'must be emulator, browser or none');
-  if (value.kind !== 'browser' && value.url !== undefined) refuse('deviceCheck.url', 'is used only with kind browser');
-  if (value.kind === 'none') return { kind: 'none' };
-  if (value.kind === 'browser') {
+  if (!DEVICE_KINDS.includes(value.kind)) refuse('deviceCheck.kind', unknownKindReason());
+  if (value.kind !== KIND.BROWSER && value.url !== undefined) refuse('deviceCheck.url', 'is used only with kind browser');
+  if (value.kind === KIND.NONE) return { kind: KIND.NONE };
+  if (value.kind === KIND.BROWSER) {
     if (value.serial !== undefined) refuse('deviceCheck.serial', 'is not used with kind browser');
-    return { kind: 'browser', url: text(value.url, 'deviceCheck.url', WEB_URL) };
+    return { kind: KIND.BROWSER, url: text(value.url, 'deviceCheck.url', WEB_URL) };
   }
-  return { kind: 'emulator', serial: text(value.serial, 'deviceCheck.serial') };
+  return { kind: KIND.EMULATOR, serial: text(value.serial, 'deviceCheck.serial') };
 }
 
 export const LEAD_DECISIONS = ['common', 'lead'];
@@ -166,7 +166,7 @@ export function validConfig(raw) {
   const checks = object(raw.checks, 'checks');
   const testCases = object(raw.testCases, 'testCases', ['folders', 'desktopPaths']);
   const worktrees = object(raw.worktrees, 'worktrees', ['folder', 'copy']);
-  const qa = object(raw.qa ?? {}, 'qa', ['desktop', 'mobile', 'browser']);
+  const qa = object(raw.qa ?? {}, 'qa', TESTER_GROUPS);
   const roleSet = roles(raw.roles);
   const agentSet = agents(raw.agents, Object.keys(roleSet));
   const device = deviceCheck(raw.deviceCheck);

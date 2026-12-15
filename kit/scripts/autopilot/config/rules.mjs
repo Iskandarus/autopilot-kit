@@ -1,5 +1,6 @@
 // The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once and the bans the project lifts.
 
+import { GROUP, KIND } from './devices/lists.mjs';
 import { folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -25,7 +26,7 @@ export function testers(value = {}, agents, roleNames, deviceKind) {
     const field = `testers.${group}`;
     text(group, field, NAME);
     if (roleNames.includes(group)) refuse(field, 'is also a role');
-    if (group === 'browser' && deviceKind !== 'browser') refuse(field, 'needs deviceCheck.kind browser');
+    if (group === GROUP.BROWSER && deviceKind !== KIND.BROWSER) refuse(field, 'needs deviceCheck.kind browser');
     object(tester, field, ['agent', 'description']);
     text(tester.agent, `${field}.agent`);
     if (!(tester.agent in agents)) refuse(`${field}.agent`, 'is not in agents');
