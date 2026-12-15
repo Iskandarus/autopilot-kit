@@ -59,7 +59,7 @@ test('TC-queued-run-limit-06 a run stopped by a signal answers 130, is released 
   assert.deepEqual(finished.map(({ kind, result, exitCode }) => ({ kind, result, exitCode })), [{ kind: 'run: flutter test **', result: 'stopped', exitCode: null }]);
   assert.ok(finished[0].ms >= 2 * MINUTE, String(finished[0].ms));
   assert.deepEqual(historyOnDisk(run), {});
-  assert.deepEqual(run.history.runs({ kind: 'run: flutter test **' }).map(({ outcome }) => outcome), ['stopped']);
+  assert.deepEqual(finished.filter(({ kind }) => kind === 'run: flutter test **').map(({ result }) => result), ['stopped']);
   assert.equal(run.history.limit({ kind: 'run: flutter test **' }, 30 * MINUTE), 30 * MINUTE);
   assert.deepEqual(run.lessons.list(), []);
 });

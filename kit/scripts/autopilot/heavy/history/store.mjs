@@ -33,6 +33,9 @@ function readOlder(file) {
 
 const entryOf = (line) => ({ outcome: line.result, ms: line.ms, at: line.at });
 
+/** The last 20 of the finished `lines` that passed, failed or timed out, as `{ outcome, ms, at }`, oldest first. */
+export const recentRuns = (lines) => lines.filter((line) => OUTCOMES.includes(line.result)).slice(-KEPT_PER_KEY).map(entryOf);
+
 const ownRun = ({ repo, machine }) => (line) => (line.repo ?? null) === repo && line.machine === machine && !isCloud(line.resource ?? '') && Number.isFinite(line.ms);
 
 /**
@@ -53,7 +56,7 @@ export function openHistory(where = {}) {
   };
   const entries = (check) => {
     const found = matching(check);
-    return found.length > 0 ? found.slice(-KEPT_PER_KEY).map(entryOf) : older ? (readOlder(older)[historyKey(check)] ?? []) : [];
+    return found.length > 0 ? recentRuns(found) : older ? (readOlder(older)[historyKey(check)] ?? []) : [];
   };
   const start = (check, extra = {}, clock = now) => {
     const run = startRun(dir, { repo: repo ?? undefined, ...fields, ...runNameOf(check), commit: commitOf(), machine, ...extra }, { now: clock });

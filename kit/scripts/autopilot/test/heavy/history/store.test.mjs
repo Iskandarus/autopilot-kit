@@ -25,3 +25,12 @@ test('two checks with the same name and other args keep separate histories', () 
   assert.equal(history.limit(whole, 30 * MINUTE), 35 * MINUTE);
   assert.equal(history.limit(single, 30 * MINUTE), 30 * MINUTE);
 });
+
+test('stopped and cut runs leave the passes before them in the window of the limits', () => {
+  const history = openHistory({ dir: join(folder, 'window') });
+  const node = check('unit');
+  history.record(node, entry('passed', 28));
+  for (let index = 0; index < 20; index += 1) history.record(node, entry(index % 2 === 0 ? 'stopped' : 'overLimit', 1));
+  const reread = openHistory({ dir: join(folder, 'window') });
+  assert.deepEqual([reread.limit(node, 30 * MINUTE), reread.claim(node, 35 * MINUTE)], [35 * MINUTE, 35]);
+});
