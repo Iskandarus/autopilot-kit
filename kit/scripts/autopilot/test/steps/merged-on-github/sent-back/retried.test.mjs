@@ -124,7 +124,7 @@ test('the merged entry a failed Send back kept goes once its event is acknowledg
   assert.deepEqual(keptIssues(), []);
 });
 
-test('a later event of the same issue carried out drops the merged entry a failed Send back kept, so its retry is a plain send back', async () => {
+test('the merged entry a failed Send back kept stays while its event is pending, a note of its issue carried out beside it, and its retry answers it', async () => {
   world = await sentBackWorld(PRESSED_BEFORE_NEXT);
   const lift = failing(CARD_PATCH)(world);
   await world.next();
@@ -133,12 +133,24 @@ test('a later event of the same issue carried out drops the merged entry a faile
   const both = await world.next();
 
   assert.deepEqual([both.failed.map(({ kind }) => kind), both.notes.map(({ issue }) => issue)], [['send_back'], [ISSUE]]);
-  assert.deepEqual(keptIssues(), []);
+  assert.deepEqual(keptIssues(), [ISSUE]);
 
   lift();
   const result = await world.next();
 
-  assert.deepEqual([result.merged, result.sentBack, result.failed], [[], [{ issue: ISSUE, pr: PR }], []]);
-  assert.deepEqual([world.card()[0], world.acked()], ['Todo', true]);
+  assert.deepEqual([result.merged, result.sentBack, result.failed], [[SENT_BACK], undefined, []]);
+  assert.deepEqual([world.card()[0], world.acked(), keptIssues()], ['Todo', true, []]);
   assert.deepEqual(world.comments(), [POSTED, `Owner's note (in Russian):\n\n${AGAIN_WORDS}`]);
+});
+
+test('the merged entry a failed Send back kept goes once its event is no longer pending, though nothing acknowledged it here', async () => {
+  world = await sentBackWorld(PRESSED_BEFORE_NEXT);
+  failing(CARD_PATCH)(world);
+  await world.next();
+  assert.deepEqual(keptIssues(), [ISSUE]);
+  world.service.state.events.find(({ id }) => id === world.event.id).acked = true;
+
+  await world.next();
+
+  assert.deepEqual(keptIssues(), []);
 });

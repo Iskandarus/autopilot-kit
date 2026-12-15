@@ -199,7 +199,7 @@ export async function handleEvents(context) {
   const close = (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
     dropAnswered(data, step.unacknowledged);
-    dropSentBack(data, pending, step.unacknowledged);
+    dropSentBack(data, step.unacknowledged);
     setCarried(data, step.closing);
   };
   return {
