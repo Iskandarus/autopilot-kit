@@ -110,7 +110,7 @@ export function kindOf({ program, args = [], cwd, root = cwd, given }) {
   if (given !== undefined && given !== null && String(given).trim()) return `${KIND_PREFIX}${String(given).trim()}`;
   const name = programName(program);
   const words = args.filter((word) => word !== '--');
-  if (hasCommandText(name, words)) return null;
+  if (hasCommandText(name, words) || String(program).includes('=')) return null;
   const interpreter = INTERPRETERS.includes(name);
   const [first] = words;
   if (interpreter && first !== undefined && !isOption(first) && isPath(first) && !first.includes('*')) {

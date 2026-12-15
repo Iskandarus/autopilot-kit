@@ -96,6 +96,7 @@ const withSecrets = [
   ['a command text after a shortened -Command of PowerShell', ['pwsh', '-com', `echo ${SECRET}/x`], SECRET, undefined],
   ['an encoded command after -enc of PowerShell', ['powershell', '-enc', SECRET], SECRET, undefined],
   ['deno eval after a global option', ['deno', '-q', 'eval', `console.log('${SECRET}/x')`], SECRET, undefined],
+  ['a variable given in place of the program', [`TOKEN=${SECRET}`, 'node', 'x.mjs'], SECRET, undefined],
 ];
 
 for (const [name, line, secret, expected] of withSecrets) {
