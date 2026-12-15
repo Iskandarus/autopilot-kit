@@ -1,7 +1,7 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { cardOf } from '../../../parallel/testing/cards.mjs';
+import { readCardWith } from '../../../parallel/testing/cards.mjs';
 import { steps } from '../../../skill.mjs';
 import { isCardWrite } from '../../support/board/card-writes.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
@@ -28,10 +28,10 @@ const counts = () => ({ itemLists: github.itemLists, cardReads: github.cardReads
 test('TC-pack-autopilot-steps-01 begin, status, agent, test-on and the testers learn a card with one single-card read and no item list', async () => {
   await arrange();
   const reads = [];
-  const measure = async (name, call) => {
-    const before = github.cardReads;
+  const measure = async (name, call, counter = 'cardReads') => {
+    const before = github[counter];
     const result = await call();
-    reads.push([name, github.cardReads - before]);
+    reads.push([name, github[counter] - before]);
     return result;
   };
 
@@ -40,10 +40,10 @@ test('TC-pack-autopilot-steps-01 begin, status, agent, test-on and the testers l
   assert.equal((await measure('agent', () => steps.agent(context, [String(ISSUE), 'ops']))).ok, true);
   assert.equal((await measure('test-on', () => steps['test-on'](context, [String(ISSUE), 'Mobile']))).ok, true);
   github.board.set(ISSUE, 'Ready for test');
-  const card = await measure('cardOf', async () => cardOf(context.root, ISSUE));
+  const card = await measure('readCardWith', async () => readCardWith(context.root, ISSUE), 'graphqlCardReads');
 
   assert.equal(card.status, 'Ready for test');
-  assert.deepEqual(reads, [['begin', 1], ['status', 1], ['agent', 0], ['test-on', 0], ['cardOf', 1]]);
+  assert.deepEqual(reads, [['begin', 1], ['status', 1], ['agent', 0], ['test-on', 0], ['readCardWith', 0]]);
   assert.equal(counts().itemLists, 0);
 });
 
@@ -68,7 +68,7 @@ test('TC-pack-autopilot-steps-01 next reads the board once', async () => {
 test('TC-pack-autopilot-steps-02 an issue with no card reads an empty status and the step answers as before', async () => {
   await arrange({ board: {} });
 
-  assert.equal(cardOf(context.root, ISSUE), null);
+  assert.equal(readCardWith(context.root, ISSUE), null);
   const result = await steps.status(context, [String(ISSUE), 'blocked']);
 
   assert.equal(result.ok, true);
@@ -79,14 +79,15 @@ test('TC-pack-autopilot-steps-02 a single-card read that hits the rate limit rea
   await arrange();
   github.limitOut = true;
 
-  assert.equal(cardOf(context.root, ISSUE), null);
+  assert.equal(readCardWith(context.root, ISSUE).status, 'In progress');
+  assert.equal(github.graphqlCardReads, 0);
 });
 
 test('TC-pack-autopilot-steps-02 an issue on two projects reads the card of Project 1', async () => {
   await arrange();
   github.foreignCards[ISSUE] = [{ project: 7, status: 'Done' }];
 
-  assert.equal(cardOf(context.root, ISSUE).status, 'In progress');
+  assert.equal(readCardWith(context.root, ISSUE).status, 'In progress');
 });
 
 test('TC-pack-autopilot-steps-03 status on an archived card answers ok false with archived true and does not bring it back', async () => {

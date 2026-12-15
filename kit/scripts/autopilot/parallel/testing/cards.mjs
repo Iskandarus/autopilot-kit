@@ -7,7 +7,7 @@ import { readItemSelect } from '../fields/select.mjs';
 import { readProject } from '../../gh-rest/cards.mjs';
 import { readRestValues } from '../card/open.mjs';
 import { issueBody } from '../issues.mjs';
-import { STATUS_FIELD, graphqlCard, graphqlCardOrThrow } from '../card/graphql.mjs';
+import { STATUS_FIELD, graphqlCardOrThrow } from '../card/graphql.mjs';
 import { STATUS, statusByIssue } from '../project.mjs';
 import { assignAgent, moveTask } from '../tasks.mjs';
 import { logEvent } from '../../run/events.mjs';
@@ -71,12 +71,6 @@ export function testCardsOfRows(read, rows) {
 /** The issue's card with its column, Agent and Test on through REST, or by GraphQL when REST does not show it; null when it has none; throws when it cannot be read. */
 export function readCardWith(root, issue) {
   return cardWith(root, readProject(root), Number(issue));
-}
-
-/** The issue's card with its fields as GraphQL reads it, or null when that read fails or the issue has none. */
-export function cardOf(root, issue) {
-  const card = graphqlCard(root, issue);
-  return card ? boardFields(root, Number(issue), card) : null;
 }
 
 /** Moves the card when `step` is given and sets the fields given; answers with what each change said. */
