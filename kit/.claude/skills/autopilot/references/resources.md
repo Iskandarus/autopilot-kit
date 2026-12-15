@@ -2,7 +2,7 @@
 
 Every session and agent on one machine takes its turn on a shared resource through one command of the kit, in a live queue: it joins at the end of the resource's queue and is let in when its turn comes. Nobody edits the state file by hand or polls it.
 
-The command is `node ~/.claude/resources/resources.mjs`, the machine's copy described below, once an install or update of the kit has placed it, so a session of any project and any helper of its own use the same lock whatever kit the project has; `scripts/autopilot/resources/resources.mjs` of a project with the kit installed is the same command and writes the same files under the same lock. The state file and the history live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. The history of runs lives in `autopilot/heavy/history.json` of the repository's git common dir and the lessons in `autopilot/lessons.json` of it; when `AUTOPILOT_HEAVY_DIR` is set, `history.json`, `lessons.json` and `lessons.md` are directly in that folder. The variable moves only what `resources run` records: `runs.mjs`, `lessons.mjs` and the check gates read the files of the git common dir. A run that `run` records has its stdout and stderr piped: they are copied through to the terminal as they come, and the last 64 KB of each are kept for the lessons classifier. So the child sees no terminal: a tool may drop its colour and its progress output, and the interleaving of stdout and stderr is kept only per chunk.
+The command is `node ~/.claude/resources/resources.mjs`, the machine's copy described below, once an install or update of the kit has placed it, so a session of any project and any helper of its own use the same lock whatever kit the project has; `scripts/autopilot/resources/resources.mjs` of a project with the kit installed is the same command and writes the same files under the same lock. The state file and the history live in `~/.claude`, or in the folder named by `AUTOPILOT_RESOURCES_DIR` when it is set. Every run is written in that history too (see Runs below), and the lessons live in `autopilot/lessons.json` of the repository's git common dir; when `AUTOPILOT_HEAVY_DIR` is set, `lessons.json` and `lessons.md` are directly in that folder. The variable moves only the lessons `resources run` records: `lessons.mjs` and the check gates read those of the git common dir. A run that `run` records has its stdout and stderr piped: they are copied through to the terminal as they come, and the last 64 KB of each are kept for the lessons classifier. So the child sees no terminal: a tool may drop its colour and its progress output, and the interleaving of stdout and stderr is kept only per chunk.
 
 ## The machine's copy
 
@@ -24,7 +24,7 @@ The kit places its queue command once per machine, in `resources/` of the resour
 ## The command
 
 ```
-node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--cwd <folder>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--cwd <folder>] [--kind <name>] -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --project <name> --what "<which test files>" [--cwd <folder>] -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs join <resource> [--shared | --short | --alone] --holder <session> --agent "<role task>" --project <name> --what "<what>" --minutes <expected> [--pid <pid>]
 node scripts/autopilot/resources/resources.mjs heartbeat --key <key> [--minutes <n>]
@@ -50,7 +50,7 @@ node scripts/autopilot/resources/resources.mjs list [--json] [--resource <resour
 - `--alone` is for a run whose timings are the point: a measurement, a profile, an emulator drive that measures. It is an exclusive place with no short run beside it. A gate or a suite does not need it, since no verdict of theirs rests on a timing.
 - `--shared` is for a light run of more than 3 minutes that others may stand beside; it waits behind every exclusive place. Everything else is exclusive, the default.
 - `--short` and `--alone` are for `cpu` alone. `--short` with `--exclusive`, `--shared`, `--alone`, `--run` or more than 3 `--minutes`, and `--alone` with `--shared`, are refused with exit 2 and join nothing.
-- `run --short` ends its command with the whole process tree 3 minutes after its start, whatever smaller `--minutes` it was given, releases the place as `failed`, exits 124 and says to run it again without `--short`. That end is recorded neither in the history of runs nor as a lesson. `join --short` has no command to end: its place is dropped as `stale` 4 minutes after it was let in, and its process is left alone.
+- `run --short` ends its command with the whole process tree 3 minutes after its start, whatever smaller `--minutes` it was given, releases the place as `failed`, exits 124 and says to run it again without `--short`. Its run stands in the history as `overLimit`, which no limit counts, and no lesson is recorded. `join --short` has no command to end: its place is dropped as `stale` 4 minutes after it was let in, and its process is left alone.
 - A gate ends the short run of a check marked `"short": true` itself, with the 3 minute cap of its own runner and the whole process tree, not through `resources run --short`, so no exit code 124 reaches it: a run past the cap gives no verdict and goes once more in an exclusive place, so a check near 3 minutes runs twice. Mark a check so for a local check of a few test files whose recent passes stay under 2 minutes, never for a whole suite, a build or an analyze. The mark is refused beside `cheap`, in the mode `cloud`, in `hybrid` without `local` and on `checks.form`; adding or removing it keeps the records of `checks N` and the green commits, unlike `local`.
 - A copy of the command that answers `unknown option or missing value: --short` is older than short places: take `--shared` there.
 
@@ -134,6 +134,41 @@ A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `k
 - **When the copy or the deletion fails**, the queue goes on and its own line is still written. The command says it in one line on stderr, `resources history: the drain failed: <code> at <path>`, or `the sweep failed` for the deletion, and does not wait for a busy file there. A failed copy is tried again at the next write, so the line comes back at every write until its cause is gone; a failed deletion is tried again on the next UTC day.
 - **Reading it.** Take the month files you need and the whole lines of the single file from `offset` on, count a line found in both once, and sort by `at`: a month is not in the order of time, since a day's lines of the single file come in after the command's own. The command itself looks up a retry, a rejoin and the end of a place in the newest month, the one before it and those lines of the single file.
 
+### Runs
+
+Every run adds two lines to the same month files: `started` as its command starts and `finished` as it ends, joined by a key of their own, `run|<12 hex>`. That holds for a run of `baseline`, `checks N` and `ready`, of `resources run` (a short one too) and of the remote step in the cloud, with a place or without one: the form check, a `cheap` check and `baseline` with no `remote` section take no place, one place may hold several runs (the fallback of `baseline`, a gate inside a parent's `resources run`), and a gate inside a parent's place names that place. A process killed outright leaves only `started`.
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `at`, `event`, `key` | both | as on other lines; the key is the run's own |
+| `repo` | both | the main folder of the repository, with `/` and in lower case, which every worktree shares; absent outside a repository |
+| `project`, `holder`, `agent` | both | as on a place, when known |
+| `kind` | both | see below; absent when none can be told |
+| `command` | both | only for a check of the configuration: its command line, which is in git |
+| `commit` | both | the commit a gate checks, or `HEAD` of the folder of `resources run`; absent outside a repository |
+| `machine`, `resource`, `place` | both | where it ran; `resource` and `place`, the key of the place, are absent for a run with no place |
+| `result` | finished | `passed`, `failed`, `timedOut`, `stopped`, `overLimit` (the 3 minutes of a short place ended it) or `noVerdict` (a cloud run with no verdict) |
+| `exitCode`, `ms`, `limitMs` | finished | `ms` runs from the start of the command, the wait for a place left out; `exitCode` is null unless the command ended by itself |
+| `short` | finished | `true` for a run in a short place |
+| `capacity`, `containerMs` | finished, cloud | the provider of the last task, and its time from `startedAt` to `executionStoppedAt`, else `stoppedAt` |
+
+`finished` repeats the fields of `started`, so one line is enough for a reader. No reason text, output, environment or option value goes into a run line.
+
+- **The kind.** A check of the configuration is named as the gates name it. A free command with `--kind "<name>"` is `run: <name>`. Any other free command is `run: ` with the program (no folder, lower case, no `.exe`, `.cmd` or `.bat`), the words before its first path or option, with an option that stands right after the program, and its folders: relative to the root of the worktree, with `/`, sorted, each once; a file or a one-level glob gives `<folder>/*`, a folder or a `**` glob `<folder>/**`, and no path the working folder with `/**` (`**` at the root). A script right after its interpreter keeps its own name. Every other option, value and URL is left out, and a shell with a command text (`bash -c`, `cmd /c`, `powershell -Command`) has no kind unless one is given. So `node --test kit/a/x.test.mjs` and `node --test --test-reporter=spec .\kit\a\y.test.mjs` are both `run: node --test kit/a/*`, and `python -m pytest --token abc tests/unit/` is `run: python -m pytest tests/unit/**`.
+- **No run waits for its line.** A run line is appended with one write, without the lock of the queue and with no copy or deletion; those stay with the writes under the lock.
+- **The history never stops a run or a place.** A run line that cannot be written is dropped with one line on stderr, `resources history: a run was not written: <code> at <path>`. A line of a place that cannot be written after the state was is said the same way, `resources history: a line of a place was not written: <code> at <path>`, and the place stands. A history that cannot be read reads as empty: no retry is found, a vanished waiter joins again, and a limit is the configured one.
+- **The limits** read the `finished` lines of the same repository, kind and command that ran on this computer, as [quality.md](quality.md) says.
+
+Old and new side by side, on one state file, which does not change:
+
+| Who writes | Who reads | What happens |
+| --- | --- | --- |
+| this kit | an older kit's command | it looks only for `joined`, `rejoined` and `ended`, and passes over the lines of runs |
+| an older kit | this kit | its places have no run lines: they stand in the history and count in no limit |
+| the machine's copy of this kit, called in a project on an older kit | that project's gates | they keep their own `heavy/history.json` and limits; only its `runs.mjs` stops listing newly seen free runs |
+
+**Undo.** An install never puts an older copy over a newer one, so going back is by hand: remove `resources.mjs` and `autopilot-kit/` from `~/.claude/resources/`, then run `node scripts/autopilot/resources/machine/place.mjs` from a project on the older tag. Nothing is converted: the older command passes over the lines of runs, and the older gates find their `heavy/history.json` as it was left.
+
 ## Heavy runs
 
 `run cpu --run <name>` runs a check of the project's catalogue (the form check, `checks.always` and the areas' checks of `autopilot.config.json`): its command, arguments, priority and limit come from the catalogue, and it is recorded under the check's name. Its folder is the one `--cwd` names, or the folder the command is started in without it, and an area's check runs in its subfolder of that folder.
@@ -141,7 +176,7 @@ A `joined` line may carry `retryOf`, see above. Every line has `at`, `event`, `k
 - `--run` refuses the main folder of the repository, unless `--main` names it, because a check belongs to a task worktree. The main-folder check ignores letter case and the direction of slashes on every platform, so on Linux a folder that differs from the main folder only by case is refused too. The refusal is recorded as a `wrong-folder` lesson.
 - `--main` is given only with `--run`; without it, `run` refuses the option.
 - `--run` and a command after `--` cannot be given together.
-- A plain `run ... -- <command>` is not checked against any folder and gets no limit: it is only recorded, as `run: <command line>`, and is listed by `runs.mjs` with no limit.
+- A plain `run ... -- <command>` is not checked against any folder and gets no limit: its run is written under its kind (see Runs above), its lessons under `run: <command line>`, and `runs.mjs` lists it by its kind with no limit. `--kind <name>` names the kind of a command whose spelling says nothing, such as a shell with a command text; it is refused beside `--run`.
 
 The limit of a named run and what the history and the lessons do with its end are in [quality.md](quality.md).
 
