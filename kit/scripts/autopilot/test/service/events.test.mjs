@@ -51,8 +51,8 @@ test('a send back comments on the issue, reopens it and puts the card in Todo', 
   assert.equal(github.board.get(ISSUE), 'Todo');
   assert.equal(service.state.rows[0].status, 'todo');
   assert.deepEqual(result.reopened.map((row) => row.issue), [ISSUE]);
-  before(`board ${ISSUE} Todo`, `comment ${ISSUE}`);
-  before(`comment ${ISSUE}`, 'ack 1');
+  before(`comment ${ISSUE}`, `board ${ISSUE} Todo`);
+  before(`board ${ISSUE} Todo`, 'ack 1');
 });
 
 test('an answer goes on the issue and the task goes back to Todo', async () => {
@@ -144,14 +144,14 @@ test('an event is acknowledged only once it is carried out, and is tried again o
   assert.deepEqual(posted(), [[ISSUE, "Owner's answer (in Russian):\n\nYes."]]);
 });
 
-test('a board step that fails once is tried again, and the comment comes after it exactly once', async () => {
+test('a board step that fails once is tried again, and the comment comes before it exactly once', async () => {
   github.failing.add(REST_CARD_WRITE);
   service.addEvent('send_back', { issue: ISSUE, pr: PR, data: { text: 'Rename the button.' } });
 
   const first = await steps.next(context);
 
   assert.match(first.failed[0].reason, /did not move to Todo/);
-  assert.deepEqual(posted(), []);
+  assert.deepEqual(posted(), [[ISSUE, 'Owner: send back (in Russian):\n\nRename the button.']]);
   assert.equal(service.state.events[0].acked, false);
 
   github.failing.clear();

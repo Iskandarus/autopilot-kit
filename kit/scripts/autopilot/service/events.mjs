@@ -5,7 +5,7 @@ import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { readCardOrThrow } from '../parallel/card/open.mjs';
 import { pullRead } from '../gh-rest/pulls.mjs';
-import { addSentBackRow, postWords, reopenSentBack } from '../parallel/finish/sent-back.mjs';
+import { addSentBackRow, reopenSentBack } from '../parallel/finish/sent-back.mjs';
 import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
 import { unmergedWork } from '../parallel/finish/unmerged.mjs';
 import { finishTask, moveTaskOrFail, stepOf } from '../parallel/tasks.mjs';
@@ -72,7 +72,6 @@ async function sendBack(context, event, report) {
   addLabel(context.root, event.issue, REOPENED_LABEL);
   const moved = await moveTaskOrFail(context, event.issue, 'todo');
   if (!moved.row) await addSentBackRow(context, event.issue);
-  postWords(context.root, event);
   if (merged) report.merged.push(merged);
   logEvent(context.root, 'sent_back', { issue: event.issue });
 }
