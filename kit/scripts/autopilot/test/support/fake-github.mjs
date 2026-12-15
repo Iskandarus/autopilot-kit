@@ -1,6 +1,7 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
 // With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system, under the cut of its caller or, when realLsRemote is a number, under that many ms.
 // The REST calls are answered by ./rest/dispatch.mjs, with restFailures as it says, and kept with their stdin in restCalls; the REST of Projects is in ./rest/routes/projects.mjs, which says what projectsOn, searchOmits and extraItems do.
+// With probe = {exit, stdout, stderr, timedOut} the probe gh api graphql -i answers that, a refusal without headers by default; the lookup of the git common dir is not kept in commands.
 // With limitOut every GraphQL and gh project call is refused and REST answers; writesRefused refuses the writes of both, a PATCH of a project item with 403.
 // The GraphQL read of the issues a pull request closes answers from its closes; a gh issue or gh pr command is refused, as no step sends one.
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
@@ -24,6 +25,7 @@ import { fakeRest } from './rest/dispatch.mjs';
 
 export { issueUrl, pullUrl };
 
+const COMMON_DIR_LINE = 'git rev-parse --path-format=absolute --git-common-dir';
 const refused = (line) => ({ ok: false, status: 1, timedOut: false, stdout: '', stderr: `refused by the test: ${line}` });
 const outOfTime = () => ({ ok: false, status: null, timedOut: true, stdout: '', stderr: '' });
 
@@ -31,7 +33,7 @@ const isClosingRead = (input) => (input ?? '').includes('closingIssuesReferences
 
 const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a fake issue)\n';
 
-export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, itemListRefusal = null, itemReadRefusal = null, rowsReadRefusal = null, restFailures = {}, foreignCards = {}, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
+export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, probe = { exit: 1, stdout: '' }, itemListRefusal = null, itemReadRefusal = null, rowsReadRefusal = null, restFailures = {}, foreignCards = {}, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
   const model = {
     issues,
     board: new Map(Object.entries(board).map(([number, status]) => [Number(number), status])),
@@ -74,6 +76,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     archived: new Set(),
     foreignCards,
     rateLimitAnswer: rateLimit,
+    probe,
     itemListRefusal,
     itemReadRefusal,
     rowsReadRefusal,
@@ -225,9 +228,15 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     return json({});
   }
 
+  function probeRoute() {
+    const { exit = 0, stdout = '', stderr = '', timedOut = false } = model.probe;
+    return { ok: exit === 0 && !timedOut, status: timedOut ? null : exit, timedOut, stdout, stderr };
+  }
+
   function gh(args, input) {
     if (args[0] === 'project') return fields.project(args.slice(1));
     if (args[0] === 'api' && args.includes('query=@-')) return fields.card(Number(args.at(-1).replace('number=', '')));
+    if (args[0] === 'api' && args[1] === 'graphql' && args.includes('-i')) return probeRoute();
     if (args[0] === 'api' && args[1] === 'graphql' && isClosingRead(input)) return closingRead(input);
     if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isRowsRead(input)) return rowsRead(input);
     if (args[0] === 'api' && args[1] === 'graphql') return fields.graphql(input);
@@ -245,7 +254,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
 
   replaceRunner((command, args, options = {}) => {
     const line = [command, ...args].join(' ');
-    model.commands.push(line);
+    if (line !== COMMON_DIR_LINE) model.commands.push(line);
     model.folders.push({ line, cwd: options.cwd });
     if ([...model.failing].some((prefix) => line.startsWith(prefix))) return refused(line);
     if ([...model.timingOut].some((prefix) => line.startsWith(prefix))) return outOfTime();
