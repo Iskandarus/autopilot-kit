@@ -1,6 +1,8 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { chmodSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { ConfigError, loadConfig } from '../../../config/load.mjs';
 import { FLOOR } from '../../../owner/merge/paths.mjs';
@@ -102,4 +104,16 @@ test('the owner paths are those of origin/main, and every path is one when its l
   const { root: none } = mainFolder();
   gitIn(none, ['init', '-q', '-b', 'main']);
   assert.deepEqual(mergedOwnerPaths(none)('docs/a.md'), { group: FLOOR, entry: 'autopilot.config.json' });
+});
+
+test('a lock missing on origin/main adds no owner paths, and a lock there that cannot be read makes every path one', () => {
+  const lock = { 'autopilot-kit.lock.json': JSON.stringify({ files: { 'scripts/x.mjs': 'a' } }) };
+  const unlocked = repository({ main: configFile(undefined), branch: lock });
+  assert.equal(mergedOwnerPaths(unlocked)('scripts/x.mjs'), null);
+  const unreadable = repository({ main: { ...configFile(undefined), ...lock }, branch: {} });
+  const blob = gitIn(unreadable, ['rev-parse', `${MERGED_REF}:autopilot-kit.lock.json`]).toString().trim();
+  const object = join(unreadable, '.git', 'objects', blob.slice(0, 2), blob.slice(2));
+  chmodSync(object, 0o644);
+  rmSync(object);
+  assert.deepEqual(mergedOwnerPaths(unreadable)('docs/a.md'), { group: FLOOR, entry: 'autopilot-kit.lock.json' });
 });

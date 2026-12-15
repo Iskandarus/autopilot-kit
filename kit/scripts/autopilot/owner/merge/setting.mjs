@@ -16,6 +16,12 @@ function merged(root, file) {
   return shown.ok ? shown.stdout : null;
 }
 
+/** True when origin/main holds the file, false when it does not, null when git cannot tell. */
+function mergedHas(root, file) {
+  const listed = run('git', ['ls-tree', '--full-tree', '--name-only', MERGED_REF, '--', file], { cwd: root });
+  return listed.ok ? listed.stdout.trim() !== '' : null;
+}
+
 function mergedConfig(root) {
   try {
     const text = merged(root, CONFIG_FILE);
@@ -27,8 +33,10 @@ function mergedConfig(root) {
 
 /** The files the kit lock on origin/main lists: none without a lock there, null when the lock cannot be read. */
 function mergedLockFiles(root) {
+  const present = mergedHas(root, LOCK_FILE);
+  if (present !== true) return present === false ? [] : null;
   const text = merged(root, LOCK_FILE);
-  if (text === null) return [];
+  if (text === null) return null;
   try {
     const files = JSON.parse(text)?.files;
     return files !== null && typeof files === 'object' && !Array.isArray(files) ? Object.keys(files) : null;
