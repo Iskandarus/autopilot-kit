@@ -55,3 +55,35 @@ test('TC-review-verdict-06 a longer comment that quotes the old pass does not co
   assert.equal(read.reviewed, false);
   assert.equal(read.verdict, 'fail');
 });
+
+const EDITED_AT = '2026-12-15T11:00:00Z';
+
+test('TC-review-verdict-08 a fail edited to add a reason is not reviewed, the older pass does not count again', async () => {
+  await verdict(PR, 'pass', headNow());
+  await verdict(PR, 'fail', headNow());
+  it.github.comments.at(-1).body = `${it.github.comments.at(-1).body}\nReason: the tests are weak.`;
+  it.github.comments.at(-1).editedAt = EDITED_AT;
+
+  const read = reviewed();
+
+  assert.equal(read.reviewed, false);
+  assert.match(read.reason, /names no patch/);
+});
+
+test('TC-review-verdict-08 a fail edited into other text is not reviewed', async () => {
+  await verdict(PR, 'pass', headNow());
+  await verdict(PR, 'fail', headNow());
+  it.github.comments.at(-1).body = 'Looks fine to me.';
+  it.github.comments.at(-1).editedAt = EDITED_AT;
+
+  assert.equal(reviewed().reviewed, false);
+});
+
+test('TC-review-verdict-08 an edited comment older than the newest unedited verdict does not hide it', async () => {
+  await verdict(PR, 'fail', headNow());
+  it.github.comments.at(-1).body = 'Withdrawn.';
+  it.github.comments.at(-1).editedAt = EDITED_AT;
+  await verdict(PR, 'pass', headNow());
+
+  assert.equal(reviewed().reviewed, true);
+});

@@ -11,21 +11,21 @@ const CLAIM_LINE = /^(Review verdict: (pass|fail)|Head: .*|Patch: .*|By: .*)$/;
 const DIFFERS = 'the change differs from the reviewed one: review it again';
 
 const unreviewed = (reason, found = {}) => ({ reviewed: false, reason, ...found });
-const edited = (comment) => Date.parse(comment.updated_at) > Date.parse(comment.created_at);
+const edited = (comment) => !(Date.parse(comment.updated_at) <= Date.parse(comment.created_at));
 
 function claimOf(comment) {
   const text = (comment.body ?? '').trim();
-  const lines = text.split(/\r?\n/);
   const strict = VERDICT.exec(text);
-  if (strict && !edited(comment)) return { verdict: strict[1], head: strict[2], patch: strict[3] };
-  const loose = lines.every((line) => CLAIM_LINE.test(line)) ? /^Review verdict: (pass|fail)$/m.exec(text) : null;
-  return loose ? { verdict: loose[1], head: null, patch: null } : null;
+  const changed = edited(comment);
+  if (strict && !changed) return { verdict: strict[1], head: strict[2], patch: strict[3] };
+  const onlyClaimLines = text.split(/\r?\n/).every((line) => CLAIM_LINE.test(line));
+  const loose = onlyClaimLines ? /^Review verdict: (pass|fail)$/m.exec(text) : null;
+  return loose || changed ? { verdict: loose?.[1] ?? null, head: null, patch: null } : null;
 }
 
-/** The newest verdict of `login` as `{verdict, head, patch}`, patch null when the comment is edited or not the four fixed lines; null when there is none. */
-export function newestVerdict(comments, login) {
-  const own = comments.filter((comment) => comment.user?.login === login);
-  return own.map(claimOf).findLast(Boolean) ?? null;
+/** The newest claim of `login` as `{verdict, head, patch}`: the four fixed lines unedited, else verdict lines only or any comment edited after posting with patch null; null when there is none. */
+function newestVerdict(comments, login) {
+  return comments.filter((comment) => comment.user?.login === login).map(claimOf).findLast(Boolean) ?? null;
 }
 
 /** Fetches origin so refs/remotes/origin/main is current; the first line of the error when it fails, else null. */
