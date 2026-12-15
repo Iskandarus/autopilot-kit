@@ -120,6 +120,8 @@ A command that the signal n ended gives 128+n with no line (137 is SIGKILL, whic
 
 A known limit: a command that prints exactly such a line last and exits with 120, 121, 122 or 125 is taken as the entrypoint's, which costs one more run and never a wrong verdict.
 
+Known limit: in `run cloud` a program that is there but cannot run (EACCES, such as a script added to git without its executable bit) also ends with 127 and the entrypoint's line, and reads `the image could not start "<program>"`.
+
 The archive holds the committed files of one commit, or for `run cloud` the files of the worktree but those git ignores and those of `secretFiles` in any letter case, staged, committed or on disk, and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works. An image that needs more brings it itself.
 
 ### A check with ownTemp

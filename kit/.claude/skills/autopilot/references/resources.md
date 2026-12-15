@@ -97,6 +97,8 @@ Every place names its machine: this computer by its host name, or `aws/<account>
 - **What cannot go** is refused with exit 2 and its reason before anything starts, with no place and no call of AWS: a project with no `remote` section (`this project has no cloud: ...`) or with `checks.runOn` `local` (`this project sends nothing to the cloud: ...`); `cmd`, `powershell` and `pwsh`, which run only here; a word of the command that is a path of this computer (a drive, `/`, `\` or `~` at its start, also after the `=` of an option) or whose `..` leave the repository from the folder of the run; and `--short`, `--alone`, `--shared`, `--exclusive`, `--pid`, `--run` and `--below-normal`.
 - **The names of the account** are hidden in its output and its log as in those of a check (see The names of the account in [remote-checks.md](remote-checks.md)).
 
+Known limit: a `--cwd` reached through a junction, a `subst` drive or a short name is not refused up front, since the folder of the run then seems to leave the repository, and the run ends with no verdict; run it again from the real path.
+
 ## One attempt per place
 
 The resources named in `ONE_ATTEMPT` of `scripts/autopilot/resources/rules.mjs` give one attempt per place; today that is `['cpu']`, and only an exclusive place counts (a shared or short `cpu` place is none, an alone one is). The list lives in the kit and not in `autopilot.config.json` because the queue is one for the whole machine, so a per-project list could disagree about the same place. The reason: a failed heavy run that retried under its own place would make everyone behind it wait twice.
