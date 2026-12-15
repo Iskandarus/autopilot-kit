@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadConfig } from '../../../config/load.mjs';
-import { FLOOR, OWN_PATHS, ownerPaths, ownerPathsChanged } from '../../../owner/merge/paths.mjs';
+import { FLOOR, NOT_PLAIN, OWN_PATHS, ownerPaths, ownerPathsChanged } from '../../../owner/merge/paths.mjs';
 
 const SECTION_FIVE = ['autopilot-kit.json', 'kit/scripts/autopilot/config/', 'kit/scripts/autopilot/baseline.mjs', 'kit/scripts/autopilot/red-main/', 'kit/.claude/', 'kit/.github/', 'kit/docs/workflow/test-cases.md', 'docs/workflow/test-cases.md'];
 
@@ -58,4 +58,18 @@ test('without hooksPath the kit\'s hooks folder is on the floor, and a hooks fol
   assert.deepEqual(ownerPaths(bare)('.githooks/commit-msg'), { group: FLOOR, entry: '.githooks/' });
   assert.equal(ownerPaths(bare)('docs/x.md'), null);
   assert.equal(ownerPaths({ ...bare, hooksPath: '.' })('docs/x.md').group, FLOOR);
+});
+
+test('a path not in the plain form git prints is an owner path of the floor', () => {
+  const spellings = ['./CLAUDE.md', '/CLAUDE.md', 'docs/../CLAUDE.md', '.claude\\settings.json', 'CLAUDE.md ', ' docs/x.md', '"\\320\\244.md"', '', 'docs//x.md', 'docs/./x.md', 'docs/x.md/', 'CLAUDE.md.', 'docs/x\n.md', undefined];
+  for (const path of spellings) assert.deepEqual(match(path), { group: FLOOR, entry: NOT_PLAIN }, JSON.stringify(path));
+  assert.deepEqual(ownerPathsChanged(match, [{ from: './CLAUDE.md', path: 'docs/x' }, { path: '' }]), [{ path: './CLAUDE.md', group: FLOOR, entry: NOT_PLAIN }, { path: '', group: FLOOR, entry: NOT_PLAIN }]);
+});
+
+test('a hooks folder or an entry the matcher cannot parse makes every path an owner path, and never throws', () => {
+  const bare = { securityPaths: [], hooksPath: null, autoMerge: { ownerPaths: [] } };
+  assert.equal(ownerPaths({ ...bare, hooksPath: 'hooks/*' })('docs/x.md').group, FLOOR);
+  assert.equal(ownerPaths({ ...bare, hooksPath: 'hooks/../..' })('docs/x.md').group, FLOOR);
+  assert.deepEqual(ownerPaths({ ...bare, autoMerge: { ownerPaths: ['notes/*'] } })('docs/x.md'), { group: OWN_PATHS, entry: 'notes/*' });
+  assert.deepEqual(ownerPaths({ ...bare, hooksPath: './tools/./hooks/' })('tools/hooks/pre-push'), { group: FLOOR, entry: 'tools/hooks/' });
 });
