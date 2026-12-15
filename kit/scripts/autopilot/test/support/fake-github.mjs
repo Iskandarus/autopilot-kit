@@ -4,6 +4,7 @@
 // With probe = {exit, stdout, stderr, timedOut} the probe gh api graphql -i answers that, a refusal without headers by default; the lookup of the git common dir is not kept in commands.
 // With limitOut every GraphQL and gh project call is refused and REST answers; writesRefused refuses the writes of both, a PATCH of a project item with 403.
 // The GraphQL read of the issues a pull request closes answers from its closes; a gh issue or gh pr command is refused, as no step sends one.
+// The GraphQL read of what closed an issue last answers its closer: a pull request number, 'commit' or null, by default the newest merged pull request that closes it.
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only refs/remotes/origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
@@ -30,6 +31,7 @@ const refused = (line) => ({ ok: false, status: 1, timedOut: false, stdout: '', 
 const outOfTime = () => ({ ok: false, status: null, timedOut: true, stdout: '', stderr: '' });
 
 const isClosingRead = (input) => (input ?? '').includes('closingIssuesReferences');
+const isCloserRead = (input) => (input ?? '').includes('CLOSED_EVENT');
 
 const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a fake issue)\n';
 
@@ -202,6 +204,18 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     return json({ data: { repository: { pullRequest: found } } });
   }
 
+  const mergedCloser = (number) => Object.keys(model.pulls).map(Number).filter((pr) => model.pulls[pr].state === 'MERGED' && (model.pulls[pr].closes ?? []).includes(number)).sort((a, b) => b - a)[0] ?? null;
+
+  const closerNode = (closer) => (closer === 'commit' ? { __typename: 'Commit' } : closer ? { __typename: 'PullRequest', number: closer } : null);
+
+  function closerRead(input) {
+    const number = JSON.parse(input).variables.number;
+    const found = model.issues[number];
+    if (!found) return json({ data: { repository: { issue: null } } });
+    const closer = 'closer' in found ? found.closer : mergedCloser(number);
+    return json({ data: { repository: { issue: { timelineItems: { nodes: found.state === 'CLOSED' ? [{ closer: closerNode(closer) }] : [] } } } } });
+  }
+
   function createPull(input) {
     const { title, head, base, body } = JSON.parse(input);
     const number = Math.max(100, ...Object.keys(model.pulls).map(Number)) + 1;
@@ -240,6 +254,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (args[0] === 'api' && args.includes('query=@-')) return fields.card(Number(args.at(-1).replace('number=', '')));
     if (args[0] === 'api' && args[1] === 'graphql' && args.includes('-i')) return probeRoute();
     if (args[0] === 'api' && args[1] === 'graphql' && isClosingRead(input)) return closingRead(input);
+    if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isCloserRead(input)) return closerRead(input);
     if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isRowsRead(input)) return rowsRead(input);
     if (args[0] === 'api' && args[1] === 'graphql') return fields.graphql(input);
     if (args[0] === 'api') return rest(args, input) ?? apiCommand(args.slice(1), input);
