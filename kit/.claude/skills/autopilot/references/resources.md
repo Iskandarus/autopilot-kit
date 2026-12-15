@@ -176,7 +176,7 @@ Old and new side by side, on one state file, which does not change:
 - `--run` refuses the main folder of the repository, unless `--main` names it, because a check belongs to a task worktree. The main-folder check ignores letter case and the direction of slashes on every platform, so on Linux a folder that differs from the main folder only by case is refused too. The refusal is recorded as a `wrong-folder` lesson.
 - `--main` is given only with `--run`; without it, `run` refuses the option.
 - `--run` and a command after `--` cannot be given together.
-- A plain `run ... -- <command>` is not checked against any folder and gets no limit: its run is written under its kind (see Runs above), its lessons under `run: <command line>`, and `runs.mjs` lists it by its kind with no limit. `--kind <name>` names the kind of a command whose spelling says nothing, such as a shell with a command text; it is refused beside `--run`.
+- A plain `run ... -- <command>` is not checked against any folder and gets no limit: its run is written under its kind (see Runs above), its lessons under `run: <command line>`, and `runs.mjs` lists it by its kind, with no command, no arguments and no limit, since one kind stands for every spelling of the run. `--kind <name>` names the kind of a command whose spelling says nothing, such as a shell with a command text; it is refused beside `--run`.
 
 The limit of a named run and what the history and the lessons do with its end are in [quality.md](quality.md).
 

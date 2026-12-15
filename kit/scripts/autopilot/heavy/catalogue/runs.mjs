@@ -19,7 +19,8 @@ function commonDirOf(folder) {
 }
 
 const limitText = (entry) => (entry.seen ? 'no limit (seen)' : `limit ${entry.effectiveMinutes} min (configured ${entry.configuredMinutes})`);
-const line = (entry) => `${entry.name}  ${[entry.command, ...entry.args].join(' ')}  ${entry.folder}  ${limitText(entry)}  ${entry.priority ?? '-'}  ${entry.log ?? '-'}`;
+const commandText = (entry) => (entry.command ? [entry.command, ...entry.args].join(' ') : '-');
+const line = (entry) => `${entry.name}  ${commandText(entry)}  ${entry.folder}  ${limitText(entry)}  ${entry.priority ?? '-'}  ${entry.log ?? '-'}`;
 
 /** Prints the catalogue and answers the exit code; `deps` swaps the configuration, the stores and the output in tests. */
 export function main(argv, deps = {}) {

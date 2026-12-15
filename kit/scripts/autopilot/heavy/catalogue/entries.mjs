@@ -14,10 +14,7 @@ const KEY_SEPARATOR = ' :: ';
 
 function seenEntries(history, known) {
   const names = [...new Set((history?.keys() ?? []).map((key) => key.split(KEY_SEPARATOR)[0]))];
-  return names.filter((name) => name.startsWith(SEEN_PREFIX) && !known.has(name)).map((name) => {
-    const [command, ...args] = name.slice(SEEN_PREFIX.length).split(' ');
-    return { name, command, args, folder: 'as given', subfolder: '', ownTemp: false, configuredMinutes: null, effectiveMinutes: null, priority: null, log: null, seen: true };
-  });
+  return names.filter((name) => name.startsWith(SEEN_PREFIX) && !known.has(name)).map((name) => ({ name, command: null, args: [], folder: 'as given', subfolder: '', ownTemp: false, configuredMinutes: null, effectiveMinutes: null, priority: null, log: null, seen: true }));
 }
 
 /** Every check of `config` as an entry, in the order form, always, areas, then the runs `history` saw; `history` and `lessons` give the effective limit. */
