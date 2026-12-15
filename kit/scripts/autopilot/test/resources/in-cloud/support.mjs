@@ -4,10 +4,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from '../../../resources/resources.mjs';
+import { wrapRunner } from '../../../shell.mjs';
 import { REMOTE, git, twoCommits } from '../../checks/remote/support.mjs';
 import { sandboxConfig, writeConfig, writeFiles } from '../../config/support.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
 import { runLines } from '../history/lines.mjs';
+
+const CLOUD_TOOLS = ['git', 'aws'];
 
 export const PLACE = ['--holder', 'session-a', '--agent', 'core', '--project', 'example-sandbox'];
 
@@ -23,24 +26,28 @@ export function world({ remote = REMOTE, project = {} } = {}) {
 /** HEAD, the porcelain status and the bytes of the real index of the repository at `root`. */
 export const gitState = (root) => ({ head: git(root, 'rev-parse', 'HEAD'), index: readFileSync(join(root, '.git', 'index')).toString('base64'), status: git(root, 'status', '--porcelain') });
 
-/** Calls `run cloud` with `argv` after its place options on `clock` and answers the exit code, stdout, the lines of stderr and the processes it started here. */
+/** Calls `run cloud` with `argv` after its place options on `clock` and answers the exit code, stdout, the lines of stderr and the commands but git and aws it ran on this computer. */
 export async function runCloud(argv, { clock = fakeClock(), signal, ...deps } = {}) {
   let stdout = '';
   const stderr = [];
   const startedHere = [];
-  const code = await main(['run', 'cloud', ...PLACE, ...argv], {
-    write: (text) => { stdout += text; },
-    out: (text) => { stdout += `${text}\n`; },
-    err: (text) => stderr.push(text),
-    cloudClock: clock,
-    signal,
-    launch: (command, args) => {
-      startedHere.push([command, ...args]);
-      throw new Error('a run cloud starts nothing on this computer');
-    },
-    ...deps,
+  const unwrap = wrapRunner((next, command, args, options) => {
+    if (!CLOUD_TOOLS.includes(command)) startedHere.push([command, ...args]);
+    return next(command, args, options);
   });
-  return { code, stdout, stderr, last: stderr.at(-1), startedHere };
+  try {
+    const code = await main(['run', 'cloud', ...PLACE, ...argv], {
+      write: (text) => { stdout += text; },
+      out: (text) => { stdout += `${text}\n`; },
+      err: (text) => stderr.push(text),
+      cloudClock: clock,
+      signal,
+      ...deps,
+    });
+    return { code, stdout, stderr, last: stderr.at(-1), startedHere };
+  } finally {
+    unwrap();
+  }
 }
 
 /** The finished run lines in the machine's history of the test. */
