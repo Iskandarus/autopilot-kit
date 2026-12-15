@@ -12,7 +12,7 @@ import { run } from '../../shell.mjs';
 export const DEVICE_GROUPS = [GROUP.DESKTOP, GROUP.MOBILE];
 
 /** The tester groups of the project: Windows and Android always, the browser when `testers` names it. */
-export const qaGroups = () => (config().testers.browser ? [...DEVICE_GROUPS, GROUP.BROWSER] : DEVICE_GROUPS);
+export const qaGroups = () => (config().testers[GROUP.BROWSER] ? [...DEVICE_GROUPS, GROUP.BROWSER] : DEVICE_GROUPS);
 const COMMIT_NAME = /^[0-9A-Za-z][0-9A-Za-z._/-]*$/;
 
 export const qaFolderPath = (root, group) => join(worktreesDir(root), `qa-${group}`);
