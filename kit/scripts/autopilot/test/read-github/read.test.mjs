@@ -71,7 +71,7 @@ test('TC-read-github-02 a failed call answers ok false with gh\'s error line', a
 
 test('TC-read-github-05 an answer past the limit is cut on a character boundary with its size and a hint', async () => {
   const github = fakeGitHub();
-  github.lists = { 'pulls/55/comments': Array.from({ length: 3000 }, (_, id) => ({ id, body: 'я'.repeat(20) })) };
+  github.lists = { 'pulls/55/comments': Array.from({ length: 3000 }, (_, id) => ({ id, body: '\u044f'.repeat(20) })) };
   const full = Buffer.byteLength(JSON.stringify(github.lists['pulls/55/comments']));
 
   const result = await steps.read(mainFolder(), [`${REPO}/pulls/55/comments`]);
