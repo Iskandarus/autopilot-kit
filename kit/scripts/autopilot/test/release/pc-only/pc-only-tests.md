@@ -46,6 +46,7 @@ The tests that skip on a platform, without a `.git` or without a live variable, 
 |---|---|---|---|
 | `kit/scripts/autopilot/live/github/rest-reads.test.mjs` | `TC-rest-issue-calls-06` | no live variable | AUTOPILOT_LIVE_GITHUB is not set, and it reads the real repository |
 | `kit/scripts/autopilot/live/github/rest-reads.test.mjs` | `TC-rest-pull-reads-06` | no live variable | AUTOPILOT_LIVE_GITHUB is not set, and it reads the real repository |
+| `kit/scripts/autopilot/live/github/archived-card.test.mjs` | `TC-close-archived-card-04` | no live variable | AUTOPILOT_LIVE_ARCHIVED is not set, and it archives and writes a card of the real board |
 | `kit/scripts/autopilot/live/github/card-moves.test.mjs` | `TC-card-catches-up-12` | no live variable | AUTOPILOT_LIVE_CARD is not set, and it moves a card of the real board |
 | `kit/scripts/autopilot/live/github/graphql-headers.test.mjs` | `TC-rate-limit-own-counter-06` | no live variable | AUTOPILOT_LIVE_LIMIT is not set, and it reads the GraphQL endpoint of the real account |
 | `kit/scripts/autopilot/live/idle-cut.test.mjs` | `with the ceiling at 0 a session with a 15 minute agent` | no live variable | AUTOPILOT_LIVE_CLAUDE is not set, and it runs real claude sessions |

@@ -19,7 +19,7 @@ export function tidyFolders(root, branch, keptFor = () => null) {
   return { pulled, ...(stuck ? { worktreeNotRemoved: stuck } : {}) };
 }
 
-/** The keys of the entry for the marked ledger and, only when it was not cleared, the Agent of the card. */
-export const closedKeys = (agent, ledger) => (agent.ok ? { ledger } : { agent, ledger });
+/** The keys of the entry for the marked ledger, `cardArchived` for a card left as it stood and, only when it was not cleared, the Agent of the card. */
+export const closedKeys = ({ agent, archived }, ledger) => ({ ...(agent.ok ? {} : { agent }), ledger, ...(archived ? { cardArchived: true } : {}) });
 
 export const logMerged = (root, issue, pr) => logEvent(root, 'merged', { issue, pr });

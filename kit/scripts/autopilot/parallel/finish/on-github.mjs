@@ -39,9 +39,9 @@ async function endTask(context, issue, task, pull) {
   forgetMarks(context, issue);
   const folders = tidyFolders(root, task.branch, () => unmergedWork(root, task.branch, { pr: pull.pr, head: () => pull.head }));
   const ledger = markTask(issue, { lock: context.ledgerLock });
-  const { agent } = finishCard(context, issue);
+  const finished = finishCard(context, issue);
   logMerged(root, issue, pull.pr);
-  const entry = { pr: pull.pr, issue, sha: pull.sha, ...folders, ...closedKeys(agent, ledger), onGitHub: true };
+  const entry = { pr: pull.pr, issue, sha: pull.sha, ...folders, ...closedKeys(finished, ledger), onGitHub: true };
   keepReport(context, entry);
   await removeRow(context, issue);
   return entry;

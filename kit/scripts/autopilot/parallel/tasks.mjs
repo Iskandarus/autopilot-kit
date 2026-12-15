@@ -93,9 +93,10 @@ export async function handOverOrRetry(context, number, again, posted, { stateNot
   return { refusal: { ok: false, retry: true, reason: `The card of issue ${number} did not move to ${STATUS.owner}, and the owner has been told already. Call ${again} again; nothing is posted twice.` } };
 }
 
-/** Moves the card to Done and clears its Agent, with the outcome of that in `agent`; throws when the card did not move. */
+/** Moves the card to Done and clears its Agent, with the outcome of that in `agent`; an archived card is written with nothing and answers `archived: true`; throws when the card did not move. */
 export function finishCard({ root }, number) {
   const opened = openCard(root, number, issueView(root, number).url);
+  if (opened.card?.archived) return { agent: { ok: true }, archived: true };
   if (!trySetStatus(root, number, STATUS.done, opened)) throw new Error(`The card of issue ${number} did not move to Done.`);
   return { agent: trySetAgent(root, number, NO_AGENT, opened) };
 }
