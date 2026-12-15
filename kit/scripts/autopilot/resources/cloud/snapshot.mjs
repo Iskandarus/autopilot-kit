@@ -13,10 +13,10 @@ function git(root, args, env) {
   return result.stdout.trim();
 }
 
-/** The pathspecs that leave each of `secretFiles` out, as paths from the root of the worktree with no pattern in them. */
-const leftOut = (secretFiles) => secretFiles.map((path) => `:(top,literal,exclude)${path.replace(/\/+$/, '')}`);
+/** The pathspecs of `secretFiles` with `magic`, as paths from the root of the worktree with no pattern in them, in any letter case. */
+const secretSpecs = (secretFiles, magic) => secretFiles.map((path) => `:(top,literal,icase${magic})${path.replace(/\/+$/, '')}`);
 
-/** The hash of the tree of the worktree at `root` with every file git does not ignore, `secretFiles` left out unless git tracks them already; throws with git's line when it cannot be made. */
+/** The hash of the tree of the worktree at `root` with every file git does not ignore and none of `secretFiles`, staged, committed or on disk; throws with git's line when it cannot be made. */
 export function worktreeTree(root, secretFiles = []) {
   const real = git(root, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
   const temp = mkdtempSync(join(tmpdir(), 'autopilot-snapshot-'));
@@ -24,7 +24,8 @@ export function worktreeTree(root, secretFiles = []) {
     const index = join(temp, 'index');
     if (existsSync(real)) copyFileSync(real, index);
     const env = { ...process.env, GIT_INDEX_FILE: index, GIT_OPTIONAL_LOCKS: '0' };
-    git(root, ['add', '--all', '--', '.', ...leftOut(secretFiles)], env);
+    git(root, ['add', '--all', '--', '.', ...secretSpecs(secretFiles, ',exclude')], env);
+    if (secretFiles.length > 0) git(root, ['rm', '--cached', '-r', '-f', '-q', '--ignore-unmatch', '--', ...secretSpecs(secretFiles, '')], env);
     return git(root, ['write-tree'], env);
   } finally {
     rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
