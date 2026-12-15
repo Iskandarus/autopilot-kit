@@ -3,11 +3,12 @@
 import { DECIDE, takePress } from '../owner/questions/answer.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
+import { readCardOrThrow } from '../parallel/card/open.mjs';
 import { pullRead } from '../gh-rest/pulls.mjs';
 import { addSentBackRow, postWords, reopenSentBack } from '../parallel/finish/sent-back.mjs';
 import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
 import { unmergedWork } from '../parallel/finish/unmerged.mjs';
-import { finishTask, moveTaskOrFail } from '../parallel/tasks.mjs';
+import { finishTask, moveTaskOrFail, stepOf } from '../parallel/tasks.mjs';
 import { markTask } from '../leftovers/marks.mjs';
 import { logEvent } from '../run/events.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
@@ -30,26 +31,35 @@ async function settle(context, event, { issue, stillOpen }) {
   return closedKeys(finished, markTask(issue, { lock: context.ledgerLock }));
 }
 
-/** The pull request, the issue of the merge and whether it stays open; the closing issues by GraphQL only for an open issue or none named. */
-function readMerge({ root }, { pr, issue }) {
+/** The pull request, the issue of the merge, whether it stays open and, for a press after the merge, whether the issue it closes was opened again since; the closing issues by GraphQL only for an open issue or none named. */
+function readMerge({ root }, { pr, issue }, late) {
   const pull = pullRead(root, pr);
   if (issue && !issueState(root, issue).open) return { pull, issue, stillOpen: false };
   const closes = closingPullRequest(root, pr).issues;
   const taskIssue = issue ?? closes[0] ?? null;
-  return { pull, issue: taskIssue, stillOpen: taskIssue !== null && !closes.includes(taskIssue) };
+  const closesIt = taskIssue !== null && closes.includes(taskIssue);
+  const reopened = late && closesIt && (Boolean(issue) || issueState(root, taskIssue).open);
+  return { pull, issue: taskIssue, stillOpen: taskIssue !== null && !closesIt, reopened };
 }
+
+const stepNow = ({ root }, issue) => stepOf(readCardOrThrow(root, issue)?.status ?? '');
 
 const workLeft = ({ root }, { pr }, { branch, head }) => unmergedWork(root, branch, { pr, head: () => head });
 
 async function merge(context, event, report) {
   const { ok, refusal, reason, sha } = event.data;
-  if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   if (!ok && refusal !== 'merged') {
+    if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
     report.notMerged.push({ pr: event.pr, issue: event.issue, refusal, reason });
     return;
   }
-  const read = readMerge(context, event);
+  const read = readMerge(context, event, !ok);
   const { issue } = read;
+  if (read.reopened) {
+    report.merged.push({ pr: event.pr, issue, sha: null, stillOpen: true, status: stepNow(context, issue), mergedBefore: true });
+    return;
+  }
+  if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   const folders = tidyFolders(context.root, read.pull.branch, ok ? undefined : () => workLeft(context, event, read.pull));
   const settled = issue ? await settle(context, event, read) : {};
   if (issue) logMerged(context.root, issue, event.pr);
