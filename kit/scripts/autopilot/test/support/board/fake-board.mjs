@@ -233,6 +233,7 @@ export function fakeBoard(model, journal) {
 
   function card(number) {
     model.cardReads += 1;
+    model.graphqlCardReads += 1;
     if (model.limitOut) return refused(LIMIT_OUT);
     const own = cards().includes(number) ? [{ id: `ITEM-${number}`, isArchived: model.archived.has(number), project: { number: config().project.number }, fieldValueByName: model.board.get(number) ? { name: model.board.get(number) } : null }] : [];
     const foreign = (model.foreignCards[number] ?? []).map(({ project: projectNumber, status }) => ({ id: `OTHER-${number}`, isArchived: false, project: { number: projectNumber }, fieldValueByName: { name: status } }));
