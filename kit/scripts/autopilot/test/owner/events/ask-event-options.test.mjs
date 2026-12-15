@@ -1,12 +1,12 @@
-import { mainFolder } from '../support/sandbox.mjs';
+import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { RECOMMENDED_RU } from '../../service/texts.mjs';
-import { steps } from '../../skill.mjs';
-import { heldLock } from '../service/state/held-lock.mjs';
-import { fakeGitHub } from '../support/fake-github.mjs';
-import { fakeService } from '../support/fake-service.mjs';
-import { openJournal } from './support.mjs';
+import { RECOMMENDED_RU } from '../../../service/texts.mjs';
+import { steps } from '../../../skill.mjs';
+import { heldLock } from '../../service/state/held-lock.mjs';
+import { fakeGitHub } from '../../support/fake-github.mjs';
+import { fakeService } from '../../support/fake-service.mjs';
+import { openJournal } from '../support.mjs';
 
 const ISSUE = 7012;
 const TITLE = 'Pause an upload';

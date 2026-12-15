@@ -1,11 +1,11 @@
-import '../support/sandbox.mjs';
+import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { MARKER_FILE } from '../../relay/stop/marker.mjs';
-import { failure, replaceFs } from '../service/state/support.mjs';
-import { closing, relayHarness } from './support.mjs';
+import { MARKER_FILE } from '../../../relay/stop/marker.mjs';
+import { failure, replaceFs } from '../../service/state/support.mjs';
+import { closing, relayHarness } from '../support.mjs';
 
 const REASON = 'three sessions in a row handed nothing to the owner';
 const sessions = () => [1, 2, 3].map(() => ({ closing: closing('nothing_left', 0) }));
