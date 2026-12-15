@@ -73,3 +73,8 @@ test('a hooks folder or an entry the matcher cannot parse makes every path an ow
   assert.deepEqual(ownerPaths({ ...bare, autoMerge: { ownerPaths: ['notes/*'] } })('docs/x.md'), { group: OWN_PATHS, entry: 'notes/*' });
   assert.deepEqual(ownerPaths({ ...bare, hooksPath: './tools/./hooks/' })('tools/hooks/pre-push'), { group: FLOOR, entry: 'tools/hooks/' });
 });
+
+test('a segment with "~" and a digit, a second NTFS spelling of a name, is not plain, and other names with "~" stay plain', () => {
+  for (const path of ['CLAUDE~1/settings.json', '.claude/AGENTS~2/reviewer.md', 'docs/PROGRA~1.MD']) assert.deepEqual(match(path), { group: FLOOR, entry: NOT_PLAIN }, path);
+  for (const path of ['docs/x.md~', 'notes~/x.md', 'docs/a~b.md', 'docs/release-1.md']) assert.equal(match(path), null, path);
+});

@@ -13,9 +13,9 @@ const FLOOR_ENTRIES = Object.freeze([CONFIG_FILE, LOCK_FILE, 'CLAUDE.md', '.clau
 
 const lower = (text) => text.toLowerCase();
 
-const plainSegment = (segment) => segment !== '' && segment === segment.trim() && !segment.endsWith('.');
+const plainSegment = (segment) => segment !== '' && segment === segment.trim() && !segment.endsWith('.') && !/~[0-9]/.test(segment);
 
-/** True for a path as git prints it unquoted: relative, with "/" between plain segments and no backslash or control character. */
+/** True for a path as git prints it unquoted: relative, with "/" between plain segments and no backslash, control character or NTFS short name. */
 const isPlainPath = (path) => typeof path === 'string' && !path.startsWith('"') && !/[\\\x00-\x1f\x7f]/.test(path) && path.split('/').every(plainSegment);
 
 function entryRule(group, entry) {
