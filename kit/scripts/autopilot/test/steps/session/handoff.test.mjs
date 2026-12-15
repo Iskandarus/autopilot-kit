@@ -46,12 +46,12 @@ const answerWith = async (entries, variable, args = ['begun=1', 'next=1']) => {
 beforeEach(() => {
   process.env.CLAUDE_CODE_SESSION_ID = SESSION;
   delete process.env.AUTOPILOT_HANDOFF_TOKENS;
-  previous = undefined;
+  previous = null;
 });
 
 afterEach(() => {
   delete process.env.AUTOPILOT_HANDOFF_TOKENS;
-  if (previous) useConfig(previous);
+  useConfig(previous);
 });
 
 test('TC-handoff-by-context-01 the Lead context decides instead of the count: below the threshold it goes on, at it the session hands off, and a compaction still stops it', async () => {

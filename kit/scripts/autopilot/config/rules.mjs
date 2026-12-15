@@ -1,4 +1,4 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once and the bans the project lifts.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold and the bans the project lifts.
 
 import { GROUP, KIND } from './devices/lists.mjs';
 import { folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
