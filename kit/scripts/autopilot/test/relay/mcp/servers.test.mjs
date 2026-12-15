@@ -1,6 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { mcpArgs } from '../../../relay/mcp/servers.mjs';
@@ -98,4 +98,14 @@ for (const [text, problem] of [['{', '.mcp.json is not valid JSON'], ['{"mcpServ
 test('TC-relay-mcp-servers-03 the builders keep today\'s lists when no mcp arguments are given', () => {
   assert.deepEqual(sessionArgs(FIRST), TODAY_HEADLESS);
   assert.deepEqual(claudeArgs({ name: 'N', id: FIRST, prompt: 'P' }), TODAY_INTERACTIVE('P'));
+});
+
+test('TC-relay-mcp-servers-04 the measurement note exists and holds the before and the after figure', () => {
+  const root = new URL('../../../../../../', import.meta.url);
+  const note = new URL('docs/measurements/relay-mcp-servers.md', root);
+
+  assert.equal(existsSync(note), true);
+  const text = readFileSync(note, 'utf8');
+  assert.ok(text.includes('55415'));
+  assert.ok(text.includes('36702'));
 });
