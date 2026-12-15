@@ -61,6 +61,7 @@ test('without hooksPath the kit\'s hooks folder is on the floor, and a hooks fol
 });
 
 test('a path not in the plain form git prints is an owner path of the floor', () => {
+  assert.equal(match('docs/\u0424\u0430\u0439\u043b.md'), null);
   const spellings = ['./CLAUDE.md', '/CLAUDE.md', 'docs/../CLAUDE.md', '.claude\\settings.json', 'CLAUDE.md ', ' docs/x.md', '"\\320\\244.md"', '', 'docs//x.md', 'docs/./x.md', 'docs/x.md/', 'CLAUDE.md.', 'docs/x\n.md', undefined];
   for (const path of spellings) assert.deepEqual(match(path), { group: FLOOR, entry: NOT_PLAIN }, JSON.stringify(path));
   assert.deepEqual(ownerPathsChanged(match, [{ from: './CLAUDE.md', path: 'docs/x' }, { path: '' }]), [{ path: './CLAUDE.md', group: FLOOR, entry: NOT_PLAIN }, { path: '', group: FLOOR, entry: NOT_PLAIN }]);
