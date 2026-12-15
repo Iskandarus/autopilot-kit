@@ -1,3 +1,4 @@
+process.env.TZ = 'Asia/Tashkent';
 import { HOME, mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -67,9 +68,9 @@ test('TC-steps-in-russian-05 a baseline failure names flutter test and its log p
 });
 
 test('TC-steps-in-russian-05 the relay stop notices equal their templates with the placeholders filled', () => {
-  const at = '2026-10-18T15:02:00.000Z';
+  const resumeAt = Date.parse('2026-10-18T15:02:00.000Z');
 
-  assert.equal(stopNotice({ reason: 'plan limits low: 5h 12% left', resumeAt: Date.parse(at) }), text('relayStoppedResume', { reason: 'plan limits low: 5h 12% left', at }));
+  assert.equal(stopNotice({ reason: 'plan limits low: 5h 12% left', resumeAt }), text('relayStoppedResume', { reason: 'plan limits low: 5h 12% left', at: '18.10 20:02' }));
   assert.equal(stopNotice({ reason: 'plan limit reached: unknown', limit: true }), text('relayStoppedByHand', { reason: 'plan limit reached: unknown', command: RESUME_COMMAND }));
   assert.equal(stopNotice({ reason: 'stop requested' }), text('relayStopped', { reason: 'stop requested' }));
 });

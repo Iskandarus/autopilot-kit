@@ -1,8 +1,9 @@
+process.env.TZ = 'Asia/Tashkent';
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { NO_TRANSCRIPT } from '../../../relay/session/interactive.mjs';
-import { STOPPED_BY_OWNER, stoppedUntil } from '../../support/notices.mjs';
+import { STOPPED_BY_OWNER, stoppedUntil, tashkentTime } from '../../support/notices.mjs';
 import { readMark, steppedClock, texts } from '../limit-resume/support.mjs';
 import { relayHarness, until } from '../support.mjs';
 import { MINUTE, SECOND, closingText, drive, lead, turnEnd, typed } from './fake-window.mjs';
@@ -11,6 +12,7 @@ import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
 const FIRST = 'dddddddd-4444-4444-8444-444444444444';
 const SECOND_ID = 'eeeeeeee-5555-4555-8555-555555555555';
 const START = '2026-10-18T12:00:00.000Z';
+const REASON = 'plan limit reached: 5h, resets at 2026-10-18 19:00 (2026-10-18T14:00:00.000Z)';
 const AN_HOUR_AGO = () => new Date(Date.now() - 60 * MINUTE);
 
 let harness;
@@ -94,9 +96,9 @@ test('TC-relay-remote-control-03 a plan limit hit in the transcript ends the ses
 
   const line = relay.logged.find((entry) => entry.event === 'session');
   assert.deepEqual(line.limitHit, { window: '5h', resetsAt: '2026-10-18T14:00:00.000Z' });
-  assert.equal(line.cut, 'plan limit reached: 5h, resets at 2026-10-18T14:00:00.000Z');
+  assert.equal(line.cut, REASON);
   assert.equal(seen.mark.resumeAt, Date.parse('2026-10-18T14:02:00.000Z'));
-  assert.deepEqual(texts(harness), [stoppedUntil('plan limit reached: 5h, resets at 2026-10-18T14:00:00.000Z', '2026-10-18T14:02:00.000Z'), STOPPED_BY_OWNER]);
+  assert.deepEqual(texts(harness), [stoppedUntil(REASON, tashkentTime('2026-10-18T14:02:00.000Z')), STOPPED_BY_OWNER]);
   assert.equal(harness.host.opened.length, 1);
 });
 

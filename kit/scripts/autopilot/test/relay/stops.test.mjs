@@ -1,10 +1,11 @@
+process.env.TZ = 'Asia/Tashkent';
 import { HOME } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { MARKER_FILE } from '../../relay/stop/marker.mjs';
-import { RESUMING, STOPPED_BY_OWNER, heldByLimits, heldPattern, maskResets, stopped, stoppedUntil } from '../support/notices.mjs';
+import { RESUMING, STOPPED_BY_OWNER, heldByLimits, heldPattern, maskResets, stopped, stoppedUntil, tashkentStamp } from '../support/notices.mjs';
 import { steppedClock } from './limit-resume/support.mjs';
 import { closing, relayHarness } from './support.mjs';
 
@@ -21,7 +22,7 @@ afterEach(async () => {
 
 const empty = () => ({ closing: closing('nothing_left', 0) });
 
-const noticeTexts = () => harness.service.state.notices.map(({ text }) => maskResets(text.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z(?=[^Z]*$)/, '<time>')));
+const noticeTexts = () => harness.service.state.notices.map(({ text }) => maskResets(text).replace(/\d\d\.\d\d \d\d:\d\d(?=\D*$)/, '<time>'));
 const WAITS = (left) => heldByLimits([['5h', left]]);
 const STOPPED = STOPPED_BY_OWNER;
 
@@ -134,7 +135,7 @@ test('TC-batch-sessions-06 a session that failed on a plan limit is a stop on lo
 
   assert.equal(code, 0);
   assert.equal(harness.calls().length, 2);
-  assert.deepEqual(noticeTexts(), [stoppedUntil(`plan limit reached: 5h, resets at ${new Date(resetsAt * 1000).toISOString()}`, '<time>'), RESUMING, STOPPED]);
+  assert.deepEqual(noticeTexts(), [stoppedUntil(`plan limit reached: 5h, resets at ${tashkentStamp(new Date(resetsAt * 1000).toISOString())} (${new Date(resetsAt * 1000).toISOString()})`, '<time>'), RESUMING, STOPPED]);
 });
 
 test('TC-batch-sessions-06 a session that handed over 1 after two empty ones resets the count', async () => {
