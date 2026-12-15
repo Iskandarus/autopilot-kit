@@ -107,7 +107,7 @@ test('TC-tree-list-under-load-02 a listing that never answers within the bound s
 
 const GRANDCHILD = "import { spawn } from 'node:child_process'; import { renameSync, writeFileSync } from 'node:fs'; const g = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); writeFileSync('pids.part', JSON.stringify([process.pid, g.pid])); renameSync('pids.part', 'pids.json'); setInterval(() => {}, 1000);";
 
-test('TC-tree-names-04 a real check that outlives its limit has both its processes named and gone', { skip: process.platform !== 'win32' }, async () => {
+test('TC-tree-names-04 TC-tree-list-under-load-03 a real check that outlives its limit has both its processes named and gone', { skip: process.platform !== 'win32' }, async () => {
   const folder = mkdtempSync(join(TEMP, 'tree-names-'));
   writeFileSync(join(folder, 'check.mjs'), GRANDCHILD);
 
