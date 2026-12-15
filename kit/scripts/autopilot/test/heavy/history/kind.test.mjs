@@ -89,6 +89,11 @@ test('TC-kind-cmd-r-powershell-switch-04 Windows PowerShell keeps a kind with ea
   assert.equal(kind(line), 'run: powershell -N **');
 });
 
+test('TC-kind-cmd-r-powershell-switch-05: the agreed PowerShell examples keep their kind', () => {
+  assert.equal(kind(['powershell', '-File', 'x.ps1', '-Token', `${SECRET}/x`]), 'run: powershell -F *');
+  assert.equal(kind(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-file:', 'deploy.ps1', '-Token', SECRET]), 'run: powershell -N **');
+});
+
 const withSecrets = [
   ['a long option', ['python', '-m', 'pytest', '--token', 'abc', 'tests/unit/'], 'abc', 'run: python -m pytest tests/unit/**'],
   ['a long option with a path in its value', ['python', '-m', 'pytest', '--token', `${SECRET}/x`, 'tests/unit/'], SECRET, 'run: python -m pytest tests/unit/**'],
@@ -147,7 +152,7 @@ const withSecretsAfterSwitch = [
 ];
 
 for (const [name, line, secret, expected] of withSecretsAfterSwitch) {
-  test(`TC-kind-cmd-r-powershell-switch-01 and 02 and 03 no value of an option gets into a run line of resources run: ${name}`, async () => {
+  test(`TC-kind-cmd-r-powershell-switch-01, TC-kind-cmd-r-powershell-switch-02, TC-kind-cmd-r-powershell-switch-03: no value of an option gets into a run line of resources run: ${name}`, async () => {
     const run = cli(['run', 'cpu', '--holder', 'kinds', '--', ...line]);
     const running = run.run();
     await until(() => run.child.listenerCount('exit') > 0, 'the start of the command');
