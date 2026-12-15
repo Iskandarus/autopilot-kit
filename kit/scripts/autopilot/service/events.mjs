@@ -70,7 +70,11 @@ async function merge(context, event, report) {
 
 async function sendBack(context, event, report) {
   clearPostedOf(context.stateDir, event.issue, context.stateLock);
-  const merged = reopenSentBack(context, event);
+  const { merged, closedBy } = reopenSentBack(context, event);
+  if (closedBy) {
+    report.sentBack.push({ issue: event.issue, pr: event.pr, closedBy });
+    return;
+  }
   addLabel(context.root, event.issue, REOPENED_LABEL);
   const moved = await moveTaskOrFail(context, event.issue, 'todo');
   if (!moved.row) await addSentBackRow(context, event.issue);
