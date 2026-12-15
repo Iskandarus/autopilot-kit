@@ -18,7 +18,7 @@
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
 //   node scripts/autopilot/skill.mjs checks <issue>
-//   node scripts/autopilot/skill.mjs verdict <pr> pass|fail
+//   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
