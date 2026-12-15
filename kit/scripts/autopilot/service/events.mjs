@@ -17,11 +17,13 @@ import { dropAnswered } from './state/questions.mjs';
 
 export { DECIDE };
 
+const unarchivedOf = ({ cardUnarchived }) => (cardUnarchived ? { cardUnarchived } : {});
+
 async function keepOpen(context, event, issue) {
   const step = handedOverFrom(context.stateDir, issue, context.stateLock) === 'blocked' ? 'blocked' : 'todo';
-  await moveTaskOrFail(context, issue, step);
+  const moved = await moveTaskOrFail(context, issue, step);
   commentOnce(context.root, issue, `PR #${event.pr} is merged, and the issue stays open for the rest of its work.`, `event ${event.id}`);
-  return { stillOpen: true, status: step };
+  return { stillOpen: true, status: step, ...unarchivedOf(moved) };
 }
 
 async function settle(context, event, { issue, stillOpen }) {
@@ -72,7 +74,8 @@ async function sendBack(context, event, report) {
   addLabel(context.root, event.issue, REOPENED_LABEL);
   const moved = await moveTaskOrFail(context, event.issue, 'todo');
   if (!moved.row) await addSentBackRow(context, event.issue);
-  if (merged) report.merged.push(merged);
+  if (merged) report.merged.push({ ...merged, ...unarchivedOf(moved) });
+  else report.sentBack.push({ issue: event.issue, pr: event.pr ?? null, ...unarchivedOf(moved) });
   logEvent(context.root, 'sent_back', { issue: event.issue });
 }
 
@@ -109,9 +112,11 @@ async function limit(context, event) {
 
 const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
 
-const LISTS = ['notes', 'merged', 'notMerged', 'answered', 'skipped'];
+const LISTS = ['notes', 'merged', 'notMerged', 'answered', 'skipped', 'sentBack'];
 
 const emptyLists = () => Object.fromEntries(LISTS.map((name) => [name, []]));
+
+const withoutEmptySentBack = ({ sentBack, ...lists }) => (sentBack.length > 0 ? { ...lists, sentBack } : lists);
 
 const keyOf = ({ id }) => String(id);
 
@@ -190,7 +195,7 @@ export async function handleEvents(context) {
     setCarried(data, step.closing);
   };
   return {
-    owner: { ...step.report, ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
+    owner: { ...withoutEmptySentBack(step.report), ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
     mergesLeft: mergesLeftOf(pending, step.report, notReached),
     settle: (answer) => {
       for (const { pr } of answer.merged.filter(({ onGitHub }) => onGitHub)) step.closing.set(mergeKey(pr), null);

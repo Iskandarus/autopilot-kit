@@ -4,6 +4,7 @@ import { clearPosted, keep, setHandedOverFrom } from '../service/state.mjs';
 import { issueView } from './issues.mjs';
 import { NO_AGENT, roleOfBranch, trySetAgent } from './agent.mjs';
 import { openCard, columnOf } from './card/open.mjs';
+import { unarchiveCard } from './card/unarchive.mjs';
 import { STATUS, trySetStatus } from './project.mjs';
 
 export function stepOf(title) {
@@ -29,16 +30,18 @@ function leftColumn(root, { card }) {
   }
 }
 
-/** Moves the card to the column of `step`, opening it unless `handed` is its opened card; answers `opened` for the writes that follow. */
-export async function moveTask({ root, service }, number, step, handed) {
+/** Moves the card to the column of `step`, opening it unless `handed` is its opened card; an archived card is left as it is unless `unarchive` brings it back first; answers `opened` for the writes that follow. */
+export async function moveTask({ root, service }, number, step, handed, { unarchive = false } = {}) {
   const url = issueView(root, number).url;
   const opened = handed ? { ...handed, url } : openCard(root, number, url);
   const from = leftColumn(root, opened);
-  if (opened.card?.archived) return { board: false, row: false, agent: null, archived: true, from, opened };
+  const archived = opened.card?.archived === true;
+  if (archived && !unarchive) return { board: false, row: false, agent: null, archived: true, from, opened };
+  if (archived) unarchiveCard(root, opened);
   const board = trySetStatus(root, number, STATUS[step], opened);
   const row = await tryRow(() => service.setRowStatus(number, step));
   const agent = CLEARS_AGENT.includes(step) ? trySetAgent(root, number, NO_AGENT, opened) : null;
-  return { board, row, agent, from, opened };
+  return { board, row, agent, from, opened, ...(archived ? { cardUnarchived: true } : {}) };
 }
 
 export function assignAgent({ root }, number, name, opened) {
@@ -50,8 +53,9 @@ export function assignBranchRole(context, number, branch, opened) {
   return role ? { role, ...assignAgent(context, number, role, opened) } : null;
 }
 
+/** Moves the card on the owner's press, bringing an archived one back first (`cardUnarchived: true`); throws when the card did not move. */
 export async function moveTaskOrFail(context, number, step) {
-  const moved = await moveTask(context, number, step);
+  const moved = await moveTask(context, number, step, undefined, { unarchive: true });
   if (!moved.board) throw new Error(`The card of issue ${number} did not move to ${STATUS[step]}.`);
   return moved;
 }
