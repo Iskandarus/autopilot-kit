@@ -95,7 +95,7 @@ test('TC-one-queue-one-history-02 the run lines stand between the lines of the p
   assert.deepEqual(order, ['joined', 'admitted', 'started', 'finished', 'ended']);
 });
 
-test('a run whose process is killed outright leaves only its started line', async () => {
+test('a run that has started and not ended stands in the history by its started line alone', async () => {
   const run = stepped(['run', 'cpu', '--holder', 'lines', '--', 'node', 'x.mjs']);
   run.run();
   await run.started();
