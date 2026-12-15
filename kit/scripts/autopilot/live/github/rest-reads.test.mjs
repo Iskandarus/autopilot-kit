@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openProject } from '../../config/active.mjs';
+import { config, openProject } from '../../config/active.mjs';
 import { branchPulls, pullPaths, pullRead } from '../../gh-rest/pulls.mjs';
 import { PER_PAGE, issuePath, restRead, restPages } from '../../gh-rest/rest.mjs';
 import { closingPullRequest, issueRead } from '../../parallel/issues.mjs';
@@ -71,5 +71,6 @@ test('TC-rest-pull-reads-06 the REST reads of a merged pull request, its branch 
   const unqualified = restRead(root, 'repos/{owner}/{repo}/pulls', { head: rest.headRefName, state: 'all', per_page: PER_PAGE });
   t.diagnostic(`without the owner GitHub answered ${unqualified.length} pull requests, ${unqualified.filter((pull) => pull.head.ref === rest.headRefName).length} of them of ${rest.headRefName}`);
   assert.ok(Array.isArray(unqualified));
-  assert.deepEqual(closingPullRequest(root, PULL), { branch: viewedPull.headRefName, issues: viewedPull.closingIssuesReferences.map((issue) => issue.number) });
+  const ownClosing = viewedPull.closingIssuesReferences.filter((issue) => `${issue.repository.owner.login}/${issue.repository.name}`.toLowerCase() === config().repository.toLowerCase());
+  assert.deepEqual(closingPullRequest(root, PULL), { branch: viewedPull.headRefName, issues: ownClosing.map((issue) => issue.number) });
 });

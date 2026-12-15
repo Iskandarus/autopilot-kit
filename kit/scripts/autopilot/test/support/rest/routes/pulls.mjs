@@ -26,6 +26,7 @@ const listItem = (number, pull) => ({
   merged_at: mergedAt(pull),
   merge_commit_sha: pull.sha ?? null,
   created_at: createdAt(number, pull),
+  body: pull.body ?? null,
   html_url: pullUrl(number),
   head: { ref: pull.branch, sha: pull.head ?? 'feed000', label: `${ownerName()}:${pull.branch}` },
 });
@@ -34,7 +35,6 @@ const fullPull = (number, pull) => ({
   ...listItem(number, pull),
   merged: pull.state === 'MERGED',
   mergeable: MERGEABLE[pull.mergeable ?? 'MERGEABLE'],
-  body: pull.body ?? null,
 });
 
 export default ({ model }) => {

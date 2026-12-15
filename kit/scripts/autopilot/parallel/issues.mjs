@@ -65,14 +65,15 @@ export function removeLabel(root, number, label) {
   return result.ok || isNotFound(result);
 }
 
-const CLOSING_READ = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefName closingIssuesReferences(first:10){nodes{number}}}}}';
+const CLOSING_READ = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefName closingIssuesReferences(first:10){nodes{number repository{nameWithOwner}}}}}}';
 
-/** The branch of the pull request and the issues it closes, from one small GraphQL query, since REST lists no closing issues. */
+/** The branch of the pull request and the issues of this repository it closes, from one small GraphQL query, since REST lists no closing issues. */
 export function closingPullRequest(root, pr) {
   const [owner, name] = config().repository.split('/');
   const pull = graphql(root, CLOSING_READ, { owner, name, number: Number(pr) }).data?.repository?.pullRequest;
   if (!pull) throw new Error(`GitHub has no pull request ${pr} in ${config().repository}`);
-  return { branch: pull.headRefName, issues: pull.closingIssuesReferences.nodes.map((issue) => issue.number) };
+  const own = pull.closingIssuesReferences.nodes.filter((issue) => issue.repository.nameWithOwner.toLowerCase() === config().repository.toLowerCase());
+  return { branch: pull.headRefName, issues: own.map((issue) => issue.number) };
 }
 
 const CLOSER_READ = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){timelineItems(itemTypes:[CLOSED_EVENT],last:1){nodes{... on ClosedEvent{closer{__typename ... on PullRequest{number}}}}}}}}';

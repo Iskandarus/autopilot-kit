@@ -3,7 +3,7 @@
 // The REST calls are answered by ./rest/dispatch.mjs, with restFailures as it says, and kept with their stdin in restCalls; the REST of Projects is in ./rest/routes/projects.mjs, which says what projectsOn, searchOmits and extraItems do.
 // With probe = {exit, stdout, stderr, timedOut} the probe gh api graphql -i answers that, a refusal without headers by default; the lookup of the git common dir is not kept in commands.
 // With limitOut every GraphQL and gh project call is refused and REST answers; writesRefused refuses the writes of both, a PATCH of a project item with 403.
-// The GraphQL read of the issues a pull request closes answers from its closes; a gh issue or gh pr command is refused, as no step sends one.
+// The GraphQL read of the issues a pull request closes answers from its closes, each a number or {number, repository}; a gh issue or gh pr command is refused, as no step sends one.
 // The GraphQL read of what closed an issue last answers its closer: a pull request number, 'commit' or null, by default the newest merged pull request that closes it (GitHub names the one whose merge last closed it, or none when closed by REST).
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { replaceRunner, systemRun } from '../../shell.mjs';
+import { config } from '../../config/active.mjs';
 import { agentOptions as configuredAgents } from '../../parallel/agent.mjs';
 import { STATUS } from '../../parallel/project.mjs';
 import { fakeBoard } from './board/fake-board.mjs';
@@ -29,6 +30,8 @@ export { issueUrl, pullUrl };
 const COMMON_DIR_LINE = 'git rev-parse --path-format=absolute --git-common-dir';
 const refused = (line) => ({ ok: false, status: 1, timedOut: false, stdout: '', stderr: `refused by the test: ${line}` });
 const outOfTime = () => ({ ok: false, status: null, timedOut: true, stdout: '', stderr: '' });
+
+const closingNode = (closed) => ({ number: closed.number ?? closed, repository: { nameWithOwner: closed.repository ?? config().repository } });
 
 const isClosingRead = (input) => (input ?? '').includes('closingIssuesReferences');
 const isCloserRead = (input) => (input ?? '').includes('CLOSED_EVENT');
@@ -200,7 +203,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
 
   function closingRead(input) {
     const pull = model.pulls[JSON.parse(input).variables.number];
-    const found = pull ? { headRefName: pull.branch, closingIssuesReferences: { nodes: (pull.closes ?? []).map((number) => ({ number })) } } : null;
+    const found = pull ? { headRefName: pull.branch, closingIssuesReferences: { nodes: (pull.closes ?? []).map(closingNode) } } : null;
     return json({ data: { repository: { pullRequest: found } } });
   }
 

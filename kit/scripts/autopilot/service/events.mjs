@@ -7,6 +7,7 @@ import { readCardOrThrow } from '../parallel/card/open.mjs';
 import { pullRead } from '../gh-rest/pulls.mjs';
 import { addSentBackRow, reopenSentBack } from '../parallel/finish/sent-back.mjs';
 import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
+import { closeOthers } from '../parallel/finish/also-closed.mjs';
 import { unmergedWork } from '../parallel/finish/unmerged.mjs';
 import { finishTask, moveTaskOrFail, stepOf } from '../parallel/tasks.mjs';
 import { markTask } from '../leftovers/marks.mjs';
@@ -33,7 +34,7 @@ async function settle(context, event, { issue, stillOpen }) {
   return closedKeys(finished, markTask(issue, { lock: context.ledgerLock }));
 }
 
-/** The pull request, the issue of the merge, whether it stays open and, for a press after the merge, whether the issue it closes was opened again since; the closing issues by GraphQL only for an open issue or none named. */
+/** The pull request, the issue of the merge, whether it stays open and, for a press after the merge, whether the issue it closes was opened again since, and `closes`, the issues the pull request closes, read by GraphQL only for an open issue or none named. */
 function readMerge({ root }, { pr, issue }, late) {
   const pull = pullRead(root, pr);
   if (issue && !issueState(root, issue).open) return { pull, issue, stillOpen: false };
@@ -41,7 +42,7 @@ function readMerge({ root }, { pr, issue }, late) {
   const taskIssue = issue ?? closes[0] ?? null;
   const closesIt = taskIssue !== null && closes.includes(taskIssue);
   const reopened = late && closesIt && (Boolean(issue) || issueState(root, taskIssue).open);
-  return { pull, issue: taskIssue, stillOpen: taskIssue !== null && !closesIt, reopened };
+  return { pull, issue: taskIssue, stillOpen: taskIssue !== null && !closesIt, reopened, closes };
 }
 
 const stepNow = ({ root }, issue) => stepOf(readCardOrThrow(root, issue)?.status ?? '');
@@ -63,7 +64,7 @@ async function merge(context, event, report) {
   }
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   const folders = tidyFolders(context.root, read.pull.branch, ok ? undefined : () => workLeft(context, event, read.pull));
-  const settled = issue ? await settle(context, event, read) : {};
+  const settled = issue ? { ...await settle(context, event, read), ...closeOthers(context, { pr: event.pr, issue, body: read.pull.body, closes: read.closes }) } : {};
   if (issue) logMerged(context.root, issue, event.pr);
   report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
