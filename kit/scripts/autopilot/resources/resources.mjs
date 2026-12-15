@@ -151,7 +151,7 @@ function namedFrom(options, deps, env, opened) {
 /** Runs the command after -- of `run cloud` in the project's cloud and answers its exit code. */
 function cloudRun(options, { queue, signal, env, err, deps }) {
   const { minutes } = kindOf(options, CLOUD_RUN);
-  for (const name of ['run', 'below-normal']) if (options[name] !== undefined) throw new UsageError(`--${name} is not given with run cloud`);
+  for (const name of ['run', 'below-normal', 'exclusive', 'shared', 'pid']) if (options[name] !== undefined) throw new UsageError(`--${name} is not given with run cloud`);
   if (!options.tail?.length) throw new UsageError('run takes the command after --');
   return runInCloud({ options, minutes, words: options.tail }, { queue, signal, env, err, cwd: deps.cwd, config: deps.config, clock: deps.cloudClock, write: deps.write });
 }

@@ -15,6 +15,10 @@ const REFUSED = [
   { name: 'a path that leaves the repository', words: ['pytest', '../../b'], reason: 'the run cannot go to the cloud: ../../b is outside the repository' },
   { name: 'powershell', words: ['powershell', '-Command', 'x'], reason: 'the run cannot go to the cloud: powershell runs only here' },
   { name: '--short', options: ['--short'], words: ['pytest'], reason: 'only cpu has short places, not cloud' },
+  { name: '--alone', options: ['--alone'], words: ['pytest'], reason: 'only cpu has places that stand alone, not cloud' },
+  { name: '--shared', options: ['--shared'], words: ['pytest'], reason: '--shared is not given with run cloud' },
+  { name: '--exclusive', options: ['--exclusive'], words: ['pytest'], reason: '--exclusive is not given with run cloud' },
+  { name: '--pid', options: ['--pid', '4242'], words: ['pytest'], reason: '--pid is not given with run cloud' },
 ];
 
 for (const { name, remote = REMOTE, local = false, options = [], words, reason } of REFUSED) {
