@@ -1,11 +1,13 @@
 // The checks on origin/main in the main folder, run once per commit before any task is handed out.
 
+import { changedFiles } from './checks/changes.mjs';
 import { coveringGate } from './checks/covers.mjs';
 import { checksConfigHash } from './checks/record.mjs';
-import { cleanTree, logPath } from './gates.mjs';
+import { logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
+import { pullMain } from './parallel/finish/tidy.mjs';
+import { mergesSince } from './red-main/since.mjs';
 import { logEvent } from './run/events.mjs';
-import { pullMain } from './service/events.mjs';
 import { keep, openState, tryRead, updateState } from './service/state.mjs';
 import { text } from './service/texts.mjs';
 import { git, run } from './shell.mjs';
@@ -27,7 +29,7 @@ function broughtToMain(root) {
 export function baselineState(context) {
   const { root } = context;
   run('git', ['fetch', 'origin'], { cwd: root });
-  const head = run('git', ['rev-parse', 'origin/main'], { cwd: root });
+  const head = run('git', ['rev-parse', 'refs/remotes/origin/main'], { cwd: root });
   if (!head.ok) return { baselineNeeded: true, sha: null };
   const sha = head.stdout.trim();
   const { value: green, unread } = greenRecorded(context, sha);
@@ -42,10 +44,10 @@ export async function baseline(context) {
   const { root, stateDir, service, stateLock } = context;
   const held = mainFolderRefusal(root, stateDir, stateLock);
   if (held) return { ok: false, result: 'refused', reason: held };
-  if (!cleanTree(root)) return { ok: false, result: 'refused', reason: 'The main folder must be clean to check main.' };
+  if (changedFiles(root)?.length !== 0) return { ok: false, result: 'refused', reason: 'The main folder must be clean to check main.' };
   const pulled = run('git', ['pull', '--ff-only'], { cwd: root });
   if (!pulled.ok) return { ok: false, result: 'refused', reason: `The main folder could not be updated: ${pulled.stderr.trim() || 'git pull --ff-only failed'}.` };
-  const sha = git(['rev-parse', 'origin/main'], root);
+  const sha = git(['rev-parse', 'refs/remotes/origin/main'], root);
   const { value: green, unread } = greenRecorded(context, sha);
   if (unread) return { ok: false, result: 'refused', reason: `Not checked: ${unread}. Call baseline again.` };
   if (green) return { ok: true, result: 'skipped', sha };
@@ -67,7 +69,7 @@ export async function baseline(context) {
     });
     if (newlyRed) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
     logEvent(root, 'baseline', { result: 'fail', sha });
-    return { ok: false, result: 'fail', sha, failures, timedOut, log, ...withRemote, ...kept };
+    return { ok: false, result: 'fail', sha, failures, timedOut, log, since: mergesSince(context, sha), ...withRemote, ...kept };
   }
   const baselineConfigHash = checksConfigHash();
   const kept = keep(() => updateState(stateDir, (data) => {

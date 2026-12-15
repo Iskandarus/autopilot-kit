@@ -31,17 +31,19 @@ public static class PseudoConsoles {
 '@
 [PseudoConsoles]::All() | ForEach-Object { [pscustomobject]@{ handle = $_[0]; pid = $_[1]; owner = $_[2]; ownerPid = $_[3] } } | ConvertTo-Json -Compress`;
 const CLOCK_SLACK_MS = 1000;
+const CONTROL = /[\u0000-\u001f]/g;
 
-function powershell(command) {
+function powershell(command, { timeoutMs, exec = execFileSync } = {}) {
   const encoded = Buffer.from(command, 'utf16le').toString('base64');
-  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).toString().trim();
+  const limit = timeoutMs ? { timeout: timeoutMs } : {};
+  const out = exec('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, ...limit }).toString().trim();
   if (!out) return [];
-  const value = JSON.parse(out);
+  const value = JSON.parse(out.replace(CONTROL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
   return Array.isArray(value) ? value : [value];
 }
 
-export function snapshot() {
-  return powershell(PROCESSES).map((p) => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name, commandLine: p.CommandLine ?? '', created: p.Created }));
+export function snapshot({ timeoutMs, exec } = {}) {
+  return powershell(PROCESSES, { timeoutMs, exec }).map((p) => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name, commandLine: p.CommandLine ?? '', created: p.Created }));
 }
 
 export const pseudoConsoles = () => powershell(PSEUDO_CONSOLES);

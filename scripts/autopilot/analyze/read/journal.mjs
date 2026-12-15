@@ -25,6 +25,9 @@ export function parseJournal(text) {
   return { finished: /^Status: finished/.test(text), tasks };
 }
 
+/** False for an ask event of a question that belongs to no task. */
+export const belongsToTask = (event) => !(event.event === 'ask' && event.noTask === true);
+
 export function readEvents(path) {
   if (!existsSync(path)) return { events: [], skippedLines: 0 };
   const events = [];

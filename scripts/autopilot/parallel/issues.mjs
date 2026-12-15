@@ -9,11 +9,14 @@ import { graphql } from './fields/graphql.mjs';
 export const HOLD_LABEL = 'on-hold';
 export const REOPENED_LABEL = 'reopened';
 
-/** The issue as `{url, title, open, labels, body}` from one REST read. */
+/** The issue as `{url, title, open, labels, body, parts}` from one REST read; `parts` is `{total, completed}` of its sub-issues. */
 export function issueRead(root, number) {
   const data = restRead(root, issuePath(number));
-  return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '' };
+  return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '', parts: { total: data.sub_issues_summary?.total ?? 0, completed: data.sub_issues_summary?.completed ?? 0 } };
 }
+
+/** True when the number is a pull request, which GitHub lists among the issues. */
+export const isPullRequest = (root, number) => Boolean(restRead(root, issuePath(number)).pull_request);
 
 export function issueView(root, number) {
   const { url, title } = issueRead(root, number);
@@ -40,9 +43,15 @@ export function commentOnce(root, number, text, mark) {
   return true;
 }
 
-export function questionMark(question) {
-  return `question ${createHash('sha256').update(question).digest('hex').slice(0, 12)}`;
-}
+/** Closes the issue as completed; throws when GitHub refuses. */
+export const closeIssue = (root, number) => restWrite(root, 'PATCH', issuePath(number), { state: 'closed', state_reason: 'completed' });
+
+/** Opens the closed issue again; throws when GitHub refuses. */
+export const reopenIssue = (root, number) => restWrite(root, 'PATCH', issuePath(number), { state: 'open', state_reason: 'reopened' });
+
+export const questionHash = (question) => createHash('sha256').update(question).digest('hex').slice(0, 12);
+
+export const questionMark = (question) => `question ${questionHash(question)}`;
 
 export function addLabel(root, number, label) {
   if (label === REOPENED_LABEL) {

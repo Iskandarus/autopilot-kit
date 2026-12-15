@@ -36,8 +36,8 @@ export function fetchBranch(worktree, branch) {
 
 /** Rebases the branch on origin/main when it is behind; a rebase that stops is aborted and its conflicting files named. */
 export function rebaseOnMain(worktree) {
-  if (isAncestor(worktree, 'origin/main', 'HEAD')) return { rebased: false };
-  const rebase = run('git', ['rebase', 'origin/main'], { cwd: worktree });
+  if (isAncestor(worktree, 'refs/remotes/origin/main', 'HEAD')) return { rebased: false };
+  const rebase = run('git', ['rebase', 'refs/remotes/origin/main'], { cwd: worktree });
   if (rebase.ok) return { rebased: true };
   const unmerged = run('git', ['diff', '--name-only', '--diff-filter=U'], { cwd: worktree });
   const files = unmerged.ok ? unmerged.stdout.split('\n').map((line) => line.trim()).filter(Boolean) : [];

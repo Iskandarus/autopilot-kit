@@ -9,7 +9,7 @@ import { assignAgent, moveTask } from '../tasks.mjs';
 import { logEvent } from '../../run/events.mjs';
 import { currentJournal, writeTaskLines } from '../../run/journal.mjs';
 import { roundStep } from '../../shift/rounds.mjs';
-import { cardOf, setCard, toReview } from './cards.mjs';
+import { readCardWith, setCard, toReview } from './cards.mjs';
 import { agentOf, groupsOfAgent, qaGroups, shownTestOn, testOnOf, without } from './groups.mjs';
 import { allEvents, failedSinceReopen, latestTake, patchIdOf, standingOf, taskOf } from './verdicts.mjs';
 
@@ -18,7 +18,7 @@ const usage = () => `Name the group, the issue and the verdict: test-done <${qaG
 
 function readCard(root, issue) {
   try {
-    return { card: cardOf(root, issue) };
+    return { card: readCardWith(root, issue) };
   } catch (error) {
     return { reason: boardReadReason(root, `The board is not readable: ${error.message.split('\n')[0].slice(0, 300)}`) };
   }
@@ -89,10 +89,10 @@ export async function reopenStep(context, [number, ...bugs]) {
   addLabel(root, number, REOPENED_LABEL);
   const moved = await moveTask(context, number, 'todo');
   logEvent(root, 'reopen', { issue: Number(number) });
-  const agent = assignAgent(context, number, NO_AGENT);
+  const agent = assignAgent(context, number, NO_AGENT, moved.opened);
   const answer = { ok: true, project: moved.board, row: moved.row, ...(agent.ok ? {} : { agent }) };
   if (!tested) return answer;
-  if (needs.length > 0) assignTestOn(context, number, testOnOf(needs));
+  if (needs.length > 0) assignTestOn(context, number, testOnOf(needs), moved.opened);
   const round = roundStep(context, [String(number), 'qa']);
   return { ...answer, round: round.ok ? { rounds: round.rounds, left: round.left } : { capped: true, reason: round.reason } };
 }

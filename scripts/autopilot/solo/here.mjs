@@ -7,7 +7,7 @@ import { closingPullRequest, issueState } from '../parallel/issues.mjs';
 import { STATUS, readCard } from '../parallel/project.mjs';
 import { assignBranchRole, moveTask } from '../parallel/tasks.mjs';
 import { refExists, runStep } from '../parallel/worktrees.mjs';
-import { lockHeld, lockText, readLock } from '../service/lock.mjs';
+import { heldLock, lockText } from '../service/lock.mjs';
 import { keep, mainFolderTask, setMainFolderTask, tryRead } from '../service/state.mjs';
 import { git, run } from '../shell.mjs';
 import { MAIN, awayFromMain, currentBranch } from './guard.mjs';
@@ -20,13 +20,13 @@ function pubGetSince(root, before) {
 
 function switchTo(root, branch) {
   if (refExists(root, `refs/heads/${branch}`)) git(['switch', branch], root);
-  else if (refExists(root, `refs/remotes/origin/${branch}`)) git(['switch', '-c', branch, `origin/${branch}`], root);
-  else git(['switch', '--no-track', '-c', branch, 'origin/main'], root);
+  else if (refExists(root, `refs/remotes/origin/${branch}`)) git(['switch', '-c', branch, `refs/remotes/origin/${branch}`], root);
+  else git(['switch', '--no-track', '-c', branch, 'refs/remotes/origin/main'], root);
 }
 
-function beginRefusal({ root, stateDir, stateLock }, branch) {
-  const lock = readLock(stateDir);
-  if (lockHeld(lock)) return `Not opened here: ${lockText(lock)}. Let that run finish, or open the task in a worktree with begin without --here.`;
+function beginRefusal({ root, stateDir, stateLock, processes }, branch) {
+  const lock = heldLock(stateDir, Date.now(), { take: processes?.take });
+  if (lock) return `Not opened here: ${lockText(lock)}. Let that run finish, or open the task in a worktree with begin without --here.`;
   if (!cleanTree(root)) return 'Not opened here: the main folder has uncommitted changes. Commit them on their branch first.';
   const away = currentBranch(root) === branch ? null : awayFromMain(root, stateDir, stateLock);
   return away ? `Not opened here: the main folder is on ${away}. Bring it back to main with done-here first.` : null;
@@ -41,8 +41,8 @@ export async function beginHere(context, number, branch) {
   if (currentBranch(root) !== branch) switchTo(root, branch);
   const kept = keep(() => setMainFolderTask(stateDir, { issue: Number(number), branch }, stateLock));
   const pubGet = pubGetSince(root, before);
-  await moveTask(context, number, 'progress');
-  const agent = assignBranchRole(context, number, branch);
+  const moved = await moveTask(context, number, 'progress');
+  const agent = assignBranchRole(context, number, branch, moved.opened);
   return { ok: true, path: root, here: true, pubGet, ...(agent ? { agent } : {}), ...kept };
 }
 
@@ -58,7 +58,7 @@ function leaving(root, branch) {
   const pull = pullRequestOf(root, branch);
   if (!pull) return { refusal: `Not brought back: ${branch} has no pull request, so deleting it could lose its work. Open one, or switch to main by hand.` };
   if (pull.open) return { refusal: `Not brought back: pull request #${pull.number} of ${branch} is still open. Wait for the owner's merge.` };
-  if (!run('git', ['merge-base', '--is-ancestor', branch, pull.head], { cwd: root }).ok) {
+  if (!run('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, pull.head], { cwd: root }).ok) {
     return { refusal: `Not brought back: ${branch} holds commits that pull request #${pull.number} does not. Push them to a branch of their own, or drop them, first.` };
   }
   return { pull };

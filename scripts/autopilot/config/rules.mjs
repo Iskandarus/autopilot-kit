@@ -1,6 +1,7 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths and the secret files.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once and the bans the project lifts.
 
-import { folder, list, object, pattern, refuse, text } from './fields.mjs';
+import { GROUP, KIND } from './devices/lists.mjs';
+import { folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MODELS = ['haiku', 'sonnet', 'opus'];
@@ -25,7 +26,7 @@ export function testers(value = {}, agents, roleNames, deviceKind) {
     const field = `testers.${group}`;
     text(group, field, NAME);
     if (roleNames.includes(group)) refuse(field, 'is also a role');
-    if (group === 'browser' && deviceKind !== 'browser') refuse(field, 'needs deviceCheck.kind browser');
+    if (group === GROUP.BROWSER && deviceKind !== KIND.BROWSER) refuse(field, 'needs deviceCheck.kind browser');
     object(tester, field, ['agent', 'description']);
     text(tester.agent, `${field}.agent`);
     if (!(tester.agent in agents)) refuse(`${field}.agent`, 'is not in agents');
@@ -40,7 +41,26 @@ export const securityPaths = (value = []) => list(value, 'securityPaths', (item,
   return { name: text(item.name, `${field}.name`), paths: list(item.paths, `${field}.paths`, pattern) };
 }, { empty: true });
 
+export const DEFAULT_AT_ONCE = 3;
+
+export function tasks(value = {}) {
+  object(value, 'tasks', ['atOnce']);
+  return { atOnce: value.atOnce === undefined ? DEFAULT_AT_ONCE : whole(value.atOnce, 'tasks.atOnce') };
+}
+
 export const secretFiles = (value = []) => list(value, 'secretFiles', folder, { empty: true });
+
+/** The bans of the kit's settings a project may lift, each with the deny entries it takes out. */
+export const LIFTABLE = Object.freeze({ 'gh api': Object.freeze(['Bash(gh api *)']) });
+
+const liftable = Object.keys(LIFTABLE).map((name) => `"${name}"`).join(', ');
+
+function liftedBan(value, field) {
+  if (typeof value !== 'string' || !Object.hasOwn(LIFTABLE, value)) refuse(field, `is not a ban the kit can lift; it can lift ${liftable}`);
+  return value;
+}
+
+export const liftedBans = (value = []) => [...new Set(list(value, 'liftedBans', liftedBan, { empty: true }))];
 
 /** What `start` prints for the skill: the roles with their folders, model and review, the testers, the security paths and the secret files. */
 export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets }) => ({

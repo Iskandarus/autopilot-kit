@@ -1,4 +1,4 @@
-// What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, the cards whose checks passed before the post, the trees a gate of ready found green, and the task a chat alone holds the main folder for.
+// What the autopilot keeps between steps: the last event it read, the plan-limit windows the owner was warned of, the column a task left for the owner, the posts whose move to the owner is still to do, the cards whose checks passed before the post, the trees a gate of ready found green, the task a chat alone holds the main folder for, and the number of tasks at once the user set; the open questions are in state/questions.mjs, the events carried out in state/carried.mjs.
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,9 +35,11 @@ export function postedEntry(stateDir, key, clock) {
 
 export const wasPosted = (stateDir, key, clock) => postedEntry(stateDir, key, clock) !== null;
 
-export function markPosted(stateDir, key, entry = {}, clock = undefined) {
+/** Marks the post `key` with its `entry`, and runs `alongside(data)` in the same write. */
+export function markPosted(stateDir, key, entry = {}, clock = undefined, alongside = () => {}) {
   updateState(stateDir, (data) => {
     data.posted[key] = Object.keys(entry).length > 0 ? entry : true;
+    alongside(data);
   }, clock);
 }
 
@@ -66,14 +68,15 @@ export function clearPosted(stateDir, key, clock) {
   }, clock);
 }
 
-/** Forgets the posts and the checks marks of every card of `issue`. */
-export function clearPostedOf(stateDir, issue, clock) {
-  updateState(stateDir, (data) => {
+/** Forgets the posts and the checks marks of every card of `issue`, and returns what `alongside(data)` answers in the same write. */
+export function clearPostedOf(stateDir, issue, clock, alongside = () => {}) {
+  return updateState(stateDir, (data) => {
     for (const map of [data.posted, checkMarks(data)]) {
       for (const key of Object.keys(map)) {
         if (key.split(' ')[1] === String(issue)) delete map[key];
       }
     }
+    return alongside(data);
   }, clock);
 }
 
@@ -98,6 +101,17 @@ export function setMainFolderTask(stateDir, task, clock) {
   updateState(stateDir, (data) => {
     if (task) data.mainFolderTask = task;
     else delete data.mainFolderTask;
+  }, clock);
+}
+
+export function tasksAtOnce(stateDir, clock) {
+  return openState(stateDir, clock).data.tasksAtOnce ?? null;
+}
+
+export function setTasksAtOnce(stateDir, number, clock) {
+  updateState(stateDir, (data) => {
+    if (number) data.tasksAtOnce = number;
+    else delete data.tasksAtOnce;
   }, clock);
 }
 

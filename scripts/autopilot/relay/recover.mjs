@@ -25,8 +25,8 @@ export function recoverStep(context) {
       issue,
       title,
       worktree,
-      status: shown(run('git', ['status', '--short'], { cwd: worktree }), 'clean'),
-      diff: shown(run('git', ['diff', '--stat', 'origin/main...HEAD'], { cwd: worktree }), 'no diff'),
+      status: shown(run('git', ['status', '--short', '--untracked-files=normal'], { cwd: worktree }), 'clean'),
+      diff: shown(run('git', ['diff', '--stat', 'refs/remotes/origin/main...HEAD'], { cwd: worktree }), 'no diff'),
     };
   });
   return { ok: true, journal, tasks };

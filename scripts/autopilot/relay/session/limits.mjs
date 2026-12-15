@@ -1,5 +1,7 @@
 // The plan limits a headless session reports in its stream, in the form the status line saves, and whether the session ran into one.
 
+import { resetAtText } from '../../parallel/graphql-limit/local-time.mjs';
+
 const WINDOWS = { five_hour: '5h', seven_day: '7d' };
 const REJECTED = 'rejected';
 const TOO_MANY_REQUESTS = 429;
@@ -19,4 +21,4 @@ export function limitHit(info, result) {
   return { window: WINDOWS[info?.rateLimitType] ?? info?.rateLimitType ?? 'unknown', resetsAt };
 }
 
-export const limitHitReason = ({ window, resetsAt }) => `plan limit reached: ${window}${resetsAt ? `, resets at ${resetsAt}` : ''}`;
+export const limitHitReason = ({ window, resetsAt }) => `plan limit reached: ${window}${resetsAt ? `, resets at ${resetAtText(resetsAt)}` : ''}`;

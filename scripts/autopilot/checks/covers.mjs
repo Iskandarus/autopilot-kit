@@ -32,9 +32,9 @@ export function coveringGate({ root, stateDir, stateLock }, sha) {
 }
 
 /** What a gate of `pull` in `folder` checks, read before its first check: the tree of the pull request's head, null when the worktree does not hold it clean, and the newest commit of main the head contains. */
-export const beginGate = (folder, pull) => ({ tree: cleanHeadTree(folder, pull), base: gitAnswer(['merge-base', 'origin/main', 'HEAD'], folder) });
+export const beginGate = (folder, pull) => ({ tree: cleanHeadTree(folder, pull), base: gitAnswer(['merge-base', 'refs/remotes/origin/main', 'HEAD'], folder) });
 
-function isGreen(context, sha) {
+export function isGreen(context, sha) {
   const { baselineGreen, baselineConfigHash } = openState(context.stateDir, context.stateLock).data;
   return (baselineGreen === sha && baselineConfigHash === checksConfigHash()) || coveringGate(context, sha) !== null;
 }

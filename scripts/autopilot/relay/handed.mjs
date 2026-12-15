@@ -1,6 +1,6 @@
 // Counts the tasks a relay session handed to the owner from the ready and ask events stamped with its session id.
 
-import { readEvents } from '../analyze/read/journal.mjs';
+import { belongsToTask, readEvents } from '../analyze/read/journal.mjs';
 import { eventsPathOf } from '../run/journal.mjs';
 
 const HANDING_EVENTS = ['ready', 'ask'];
@@ -15,7 +15,7 @@ export function readableEvents(journal) {
 
 export function handedByEvents(journal, session) {
   const events = readableEvents(journal);
-  const issues = events.filter((event) => HANDING_EVENTS.includes(event.event) && event.session === session).map((event) => event.issue);
+  const issues = events.filter((event) => HANDING_EVENTS.includes(event.event) && event.session === session && belongsToTask(event)).map((event) => event.issue);
   return new Set(issues).size;
 }
 

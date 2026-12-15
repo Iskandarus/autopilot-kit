@@ -36,14 +36,24 @@ const FARGATE_SIZES = new Map([
 ]);
 
 const CPUS = [...FARGATE_SIZES.keys()];
+const ANY_MEMORY = new Set([...FARGATE_SIZES.values()].flat());
+
+export const CPU_PROBLEM = `must be ${CPUS.slice(0, -1).join(', ')} or ${CPUS.at(-1)}`;
+export const MEMORY_PROBLEM = 'is not a size Fargate offers';
+
+/** Whether `value` is a cpu size of Fargate. */
+export const isCpu = (value) => CPUS.includes(value);
+
+/** Whether `value` is a memory size Fargate offers with `cpuUnits`, or with some cpu when that is not given. */
+export const isMemory = (value, cpuUnits) => (cpuUnits === undefined ? ANY_MEMORY.has(value) : FARGATE_SIZES.get(cpuUnits).includes(value));
 
 function cpu(value) {
-  if (!CPUS.includes(value)) refuse('remote.cpu', `must be ${CPUS.slice(0, -1).join(', ')} or ${CPUS.at(-1)}`);
+  if (!isCpu(value)) refuse('remote.cpu', CPU_PROBLEM);
   return value;
 }
 
 function memory(value, cpuUnits) {
-  if (!FARGATE_SIZES.get(cpuUnits).includes(value)) refuse('remote.memory', 'is not a size Fargate offers with remote.cpu');
+  if (!isMemory(value, cpuUnits)) refuse('remote.memory', cpuUnits === undefined ? MEMORY_PROBLEM : `${MEMORY_PROBLEM} with remote.cpu`);
   return value;
 }
 
@@ -87,7 +97,11 @@ function shortSection(value) {
   object(value, 'remote', ['account', ...ACCOUNT_KEYS, ...PROJECT_KEYS]);
   const misplaced = ACCOUNT_KEYS.find((key) => Object.hasOwn(value, key));
   if (misplaced) refuse(`remote.${misplaced}`, 'is not used with remote.account');
-  return { account: text(value.account, 'remote.account', ENTRY_NAME), image: ownImage(value.image), ...sizeFields(value) };
+  const account = text(value.account, 'remote.account', ENTRY_NAME);
+  const image = ownImage(value.image);
+  const units = Object.hasOwn(value, 'cpu') ? cpu(value.cpu) : undefined;
+  const size = Object.hasOwn(value, 'memory') ? memory(value.memory, units) : undefined;
+  return { account, image, ...(units === undefined ? {} : { cpu: units }), ...(size === undefined ? {} : { memory: size }) };
 }
 
 export const remoteSection = (value) => (Object.hasOwn(object(value, 'remote'), 'account') ? shortSection(value) : completeSection(value));

@@ -30,6 +30,7 @@ export function roleOfBranch(branch) {
   return branchRoles().includes(role) ? role : null;
 }
 
-export function trySetAgent(root, issueUrl, name) {
-  return trySetSelect(root, issueUrl, AGENT_FIELD, name === NO_AGENT ? null : name, name);
+/** Sets the Agent of the issue's card, or clears it for `none`; the card is opened when `opened` is not given. */
+export function trySetAgent(root, number, name, opened) {
+  return trySetSelect(root, number, AGENT_FIELD, name === NO_AGENT ? null : name, name, opened);
 }

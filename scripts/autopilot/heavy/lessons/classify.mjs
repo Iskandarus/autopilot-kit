@@ -21,12 +21,12 @@ export const KINDS = Object.keys(ADVICE);
 export const adviceOf = (kind) => ADVICE[kind];
 
 /** The kind of method failure a run shows, or none when it passed, was stopped or failed its tests. */
-export function classify({ ok = false, status = null, timedOut = false, stopped = false, full = false, knownRed = [], stdout = '', stderr = '', error = null, leftovers = [] } = {}) {
+export function classify({ ok = false, status = null, timedOut = false, stopped = false, full = false, knownRed = [], stdout = '', stderr = '', error = null, leftovers = [], run = null } = {}) {
   if (stopped || status === STOPPED_CODE) return null;
   if (timedOut) return 'timeout';
   if (full && knownRed.length > 0) return 'requeued-red';
   if (ok) return leftovers.length > 0 ? 'leftover' : null;
-  const text = `${stdout}\n${stderr}`;
+  const text = run && run.ran > run.failed ? '' : `${stdout}\n${stderr}`;
   if (error?.code === 'ENOENT' || status === 127 || status === 9009 || MISSING_TOOL.test(text)) return 'missing-tool';
   if (LEFTOVER.test(text) || leftovers.length > 0) return 'leftover';
   if ((status === 2 || status === 64) && BROKEN_ARGUMENT.test(text)) return 'broken-argument';

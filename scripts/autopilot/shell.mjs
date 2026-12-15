@@ -3,6 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { ghEnvironment } from './config/active.mjs';
+import { spentNote } from './gh-burst/probe.mjs';
 import { isBurstRefusal, isRepeatable } from './gh-burst/refusal.mjs';
 import { runEndingTree, runEndingTreeAsync } from './process-tree/run.mjs';
 import { startPlan } from './process-tree/start.mjs';
@@ -69,7 +70,7 @@ export function replaceRunner(fake) {
 const withEnvironment = (command, options) => (command === 'gh' ? { ...options, env: ghEnvironment(options.env) } : options);
 
 const retries = (command, args, options, result, tries) =>
-  command === 'gh' && !exhausted && tries < TRIES && isBurstRefusal(result) && isRepeatable(args, options.input);
+  command === 'gh' && !options.once && !exhausted && tries < TRIES && isBurstRefusal(result) && isRepeatable(args, options.input);
 
 function finished(command, result, tries) {
   if (command !== 'gh' || tries < TRIES || !isBurstRefusal(result)) return result;
@@ -113,7 +114,9 @@ export function must(command, args, options = {}) {
   if (!result.ok) {
     const detail = (result.stderr || result.stdout).trim().split('\n').slice(-5).join('\n');
     const tried = result.tried ? ` (tried ${result.tried} times)` : '';
-    throw new Error(`${command} ${args.join(' ')} failed${tried}:\n${detail}`);
+    const message = `${command} ${args.join(' ')} failed${tried}:\n${detail}`;
+    const note = spentNote(run, command, args, options, result, Date.now());
+    throw new Error(note ? `${note} ${message.replace(/\s*\n\s*/g, ' ')}` : message);
   }
   return result.stdout.trim();
 }
