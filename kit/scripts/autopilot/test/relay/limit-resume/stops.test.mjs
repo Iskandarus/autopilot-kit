@@ -1,9 +1,10 @@
+process.env.TZ = 'Asia/Tashkent';
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync, writeFileSync } from 'node:fs';
 import { requestStop } from '../../../service/state.mjs';
 import { LIMITS } from './support.mjs';
-import { heldPattern, stillWaits, stopped, stoppedByHand } from '../../support/notices.mjs';
+import { heldPattern, stillWaits, stopped, stoppedByHand, tashkentTime } from '../../support/notices.mjs';
 import { closing, relayHarness } from '../support.mjs';
 import { FIVE_HOUR_RESET, RESUMING, STOPPED_BY_OWNER, afterMargin, cleanLimitFiles, limitFiles, once, readMark, reported, steppedClock, stopWhileWaiting, texts, heldNotice, waits, writeLimits } from './support.mjs';
 
@@ -93,7 +94,7 @@ test('TC-relay-limit-resume-03 limits still low after the reset with a later res
   assert.equal(readMark(harness.stateDir).resumeAt, undefined);
   assert.deepEqual(texts(harness), [
     heldNotice('5h', 15, FIVE_HOUR_RESET),
-    stillWaits('plan limits low: 5h 10% left', new Date(second).toISOString()),
+    stillWaits('plan limits low: 5h 10% left', tashkentTime(new Date(second).toISOString())),
     RESUMING,
     STOPPED_BY_OWNER,
   ]);

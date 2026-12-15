@@ -39,9 +39,19 @@ export const maskResets = (value) => value.replace(RESET_TEXT, RESET_MASK);
 
 const two = (value) => String(value).padStart(2, '0');
 
+export const tashkentTime = (at) => {
+  const date = new Date(Date.parse(at) + 5 * 60 * 60 * 1000);
+  return `${two(date.getUTCDate())}.${two(date.getUTCMonth() + 1)} ${two(date.getUTCHours())}:${two(date.getUTCMinutes())}`;
+};
+
+export const tashkentStamp = (at) => {
+  const date = new Date(Date.parse(at) + 5 * 60 * 60 * 1000);
+  return `${date.getUTCFullYear()}-${two(date.getUTCMonth() + 1)}-${two(date.getUTCDate())} ${two(date.getUTCHours())}:${two(date.getUTCMinutes())}`;
+};
+
 export function resetAt(iso, nowIso) {
   const date = new Date(iso);
   const minutes = Math.round((date - new Date(nowIso)) / 60000);
   const left = minutes < 60 ? text('timeLeftMinutes', { minutes }) : text('timeLeftHours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
-  return `${two(date.getUTCDate())}.${two(date.getUTCMonth() + 1)} ${two(date.getUTCHours())}:${two(date.getUTCMinutes())} (${left})`;
+  return `${two(date.getDate())}.${two(date.getMonth() + 1)} ${two(date.getHours())}:${two(date.getMinutes())} (${left})`;
 }

@@ -1,3 +1,4 @@
+process.env.TZ = 'Asia/Tashkent';
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
@@ -92,6 +93,15 @@ test('TC-ready-for-test-status-01 the gate wants the cards, the proof and the re
 
   assert.equal(github.rewrites.length, 1);
   assert.deepEqual(valuesOf(github, 'Status'), STATUSES);
+});
+
+test('TC-reset-times-local-02 the refusal of a rewrite names the reset in local time with the value in brackets', async () => {
+  const { github, context } = await arrange('Status');
+  github.rateLimit = { remaining: 13, resetAt: '2026-11-05T12:00:00Z' };
+
+  const refused = await steps.start(context);
+
+  assert.ok(refused.warnings.some((warning) => warning.includes('the GraphQL limit has 13 points left and the rewrite needs 14; it resets at 2026-11-05 17:00 (2026-11-05T12:00:00Z)')));
 });
 
 test('TC-ready-for-test-status-08 a batch size the API refuses is halved before the rewrite and the restore uses the size that worked', async () => {

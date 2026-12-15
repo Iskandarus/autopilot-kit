@@ -1,10 +1,11 @@
+process.env.TZ = 'Asia/Tashkent';
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processRow, processTable } from '../../lock/process-table.mjs';
-import { heldAt, stoppedByHand } from '../../support/notices.mjs';
+import { heldAt, stoppedByHand, tashkentTime } from '../../support/notices.mjs';
 import { closing, relayHarness } from '../support.mjs';
 import { FIVE_HOUR_RESET, RESUMING, STOPPED_BY_OWNER, WEEKLY_RESET, afterMargin, cleanLimitFiles, limitFiles, once, readMark, reported, steppedClock, stopWhileWaiting, texts, waits, writeLimits, writeMark } from './support.mjs';
 
@@ -91,8 +92,8 @@ test('TC-relay-limit-resume-05 a session that hit the 5-hour limit waits as a lo
   await stopWhileWaiting(harness);
   assert.equal(await finished, 0);
 
-  const reason = `plan limit reached: 5h, resets at ${FIVE_HOUR_RESET}`;
-  assert.deepEqual(texts(harness), [waits(reason, new Date(afterMargin(FIVE_HOUR_RESET)).toISOString()), RESUMING, STOPPED_BY_OWNER]);
+  const reason = 'plan limit reached: 5h, resets at 2026-10-18 20:00 (2026-10-18T15:00:00.000Z)';
+  assert.deepEqual(texts(harness), [waits(reason, tashkentTime(new Date(afterMargin(FIVE_HOUR_RESET)).toISOString())), RESUMING, STOPPED_BY_OWNER]);
   assert.equal(harness.calls().length, 2);
   assert.match(harness.calls()[1].prompt, /^\/autopilot recover batch=3 from the journal .+\nThe last session was cut: it exited with code 1/);
 });
@@ -136,7 +137,7 @@ for (const [name, mark] of [['an old mark without resumeAt', {}], ['a mark whose
 
     assert.equal(harness.order.filter((entry) => entry === 'held').length, 2);
     assert.equal(texts(harness).length, 1);
-    assert.deepEqual(texts(harness), [heldAt('plan limits low: 5h 15% left', '2026-10-18T12:00:00.000Z')]);
+    assert.deepEqual(texts(harness), [heldAt('plan limits low: 5h 15% left', '18.10 17:00')]);
     assert.equal(clock.sleeps.length, 0);
     assert.equal(harness.calls().length, 0);
   });
