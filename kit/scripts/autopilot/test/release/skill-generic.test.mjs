@@ -35,7 +35,7 @@ function plantedCopy(path, phrase) {
   return copy;
 }
 
-test('TC-kit-skill-reads-config-04 the skill and its two references name nothing of this project', () => {
+test('TC-kit-skill-reads-config-04 TC-fix-or-known-limit-03 the skill and its two references name nothing of this project', () => {
   assert.deepEqual(scan(KIT_FOLDER), []);
 });
 
