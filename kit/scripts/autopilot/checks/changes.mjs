@@ -10,7 +10,7 @@ const recordsOf = (result) => result.stdout.split('\0').filter(Boolean);
 
 /** The paths of the folder's changes in git's order, or null when git cannot say: an edited file counts only when its content, mode or submodule differs, so a rewrite with other line ends alone does not. */
 export function changedFiles(folder) {
-  const status = run('git', ['status', '--porcelain', '-z', '--no-renames'], { cwd: folder });
+  const status = run('git', ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=normal'], { cwd: folder });
   if (!status.ok) return null;
   const records = recordsOf(status);
   if (!records.some((record) => record.startsWith(EDITED))) return records.map((record) => record.slice(3));

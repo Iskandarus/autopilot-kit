@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { BRANCH, ISSUE, ON_GITHUB, PR, PRESSED, PRESSED_LATE, mergedWorld, refusedCommand, wrapRunner } from '../support.mjs';
 
-const CONTAINED = `git merge-base --is-ancestor ${BRANCH}`;
+const CONTAINED = `git merge-base --is-ancestor refs/heads/${BRANCH}`;
 const LOOKUP = `git rev-parse --verify --quiet refs/heads/${BRANCH}`;
 const LISTING = 'git status --porcelain -z';
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => `app/lib/${name}.dart`);

@@ -16,7 +16,7 @@ function isBranchGone(root, branch) {
   return !found.ok;
 }
 
-const compare = (root, branch, head) => run('git', ['merge-base', '--is-ancestor', branch, head], { cwd: root });
+const compare = (root, branch, head) => run('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, head], { cwd: root });
 
 /** Whether the commit `head` of the pull request holds every commit of the branch; it is fetched once when it may be unknown here. */
 function holdsBranch(root, branch, { pr, head }) {

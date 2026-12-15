@@ -17,7 +17,7 @@ const MINUTE_MS = 60 * 1000;
 const UNTICKED = /^[ \t]*[-*][ \t]+\[ \][ \t]*(.*)$/gm;
 
 export function cleanTree(root) {
-  return git(['status', '--porcelain'], root) === '';
+  return git(['status', '--porcelain', '--untracked-files=normal'], root) === '';
 }
 
 /** The pull request as ready gates it: `{number, open, branch, head, mergeable, paths, body, url}` from its REST read and its file pages. */

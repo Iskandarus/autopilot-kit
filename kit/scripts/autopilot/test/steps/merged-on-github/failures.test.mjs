@@ -65,7 +65,7 @@ for (const { name, fail, reason, pr, untouched } of EXAMPLES) {
 }
 
 const LOOKUP = `git rev-parse --verify --quiet refs/heads/${BRANCH}`;
-const COMPARED = `git merge-base --is-ancestor ${BRANCH}`;
+const COMPARED = `git merge-base --is-ancestor refs/heads/${BRANCH}`;
 const NO_LOOKUP = `Git could not say whether ${BRANCH} still exists, so its worktree and branch stay for now.`;
 
 function timeOut(t, command) {
@@ -107,7 +107,7 @@ for (const { name, command, stop, reason } of UNANSWERED) {
 }
 
 test('a head that cannot be fetched leaves the worktree, the card and the row for the next next', async (t) => {
-  const contained = `git merge-base --is-ancestor ${BRANCH}`;
+  const contained = `git merge-base --is-ancestor refs/heads/${BRANCH}`;
   let offline = true;
   wrapRunner(t, (answer, { line }) => {
     if (offline && (line.startsWith(contained) || line.startsWith('git fetch origin refs/pull/'))) return refusedCommand('could not resolve host');

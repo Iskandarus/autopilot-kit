@@ -58,7 +58,7 @@ function leaving(root, branch) {
   const pull = pullRequestOf(root, branch);
   if (!pull) return { refusal: `Not brought back: ${branch} has no pull request, so deleting it could lose its work. Open one, or switch to main by hand.` };
   if (pull.open) return { refusal: `Not brought back: pull request #${pull.number} of ${branch} is still open. Wait for the owner's merge.` };
-  if (!run('git', ['merge-base', '--is-ancestor', branch, pull.head], { cwd: root }).ok) {
+  if (!run('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, pull.head], { cwd: root }).ok) {
     return { refusal: `Not brought back: ${branch} holds commits that pull request #${pull.number} does not. Push them to a branch of their own, or drop them, first.` };
   }
   return { pull };
