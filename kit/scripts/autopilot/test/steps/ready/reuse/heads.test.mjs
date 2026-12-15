@@ -1,7 +1,7 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { C1, C2, C4, HOLDER, PR, SIX_COMMANDS, T1, arrange, liftTitleRefusal, refuseTitleRead } from '../support.mjs';
+import { C1, C2, C4, HOLDER, ISSUE, PR, SIX_COMMANDS, T1, arrange, liftTitleRefusal, refuseTitleRead } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
@@ -73,4 +73,23 @@ test('a ready whose checks ran on an uncommitted change writes no checks mark, s
 
   assert.deepEqual(second, { ok: true });
   assert.deepEqual(world.ran(), SIX_COMMANDS);
+});
+
+test('TC-card-for-checked-head-05 a card posted for a head that moved after the first read and whose move was refused is moved on the next ready with no check and no second card', async () => {
+  world = await arrange();
+  flipHead(C2);
+  world.github.writesRefused = true;
+  const first = await world.ready();
+  world.github.writesRefused = false;
+  assert.equal(first.retry, true, first.reason);
+  assert.deepEqual(world.ran(), SIX_COMMANDS);
+  assert.equal(world.service.state.cards.length, 1);
+  world.forget();
+
+  const second = await world.ready();
+
+  assert.deepEqual(second, { ok: true });
+  assert.deepEqual(world.ran(), []);
+  assert.equal(world.service.state.cards.length, 1);
+  assert.equal(world.github.board.get(ISSUE), 'Waiting for owner');
 });

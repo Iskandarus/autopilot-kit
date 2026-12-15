@@ -103,6 +103,8 @@ async function passCardGates(context, number, pr, posted, head, solo) {
   return { ...gated, ...keep(() => markChecked(context.stateDir, posted, mark, context.stateLock)) };
 }
 
+const cardKey = (number, pr, head) => `card ${number} ${pr} ${head}`;
+
 async function soloHandOver(context, number, posted, { pull, reused, remote, ...gated }) {
   const moved = await moveTask(context, number, 'owner');
   if (!moved.board) return { ok: false, retry: true, reason: 'The checks passed, but the card did not move to Waiting for owner. Call ready --solo again.' };
@@ -147,14 +149,15 @@ async function ready(context, [number, pr, ...rest]) {
   const settled = await settledPull(context.root, pr, context.clock ?? realClock);
   if (settled.unshown) return refused(passPullGates(context.root, number, settled));
   const { head } = settled;
-  const posted = `card ${number} ${pr} ${head}`;
+  const posted = cardKey(number, pr, head);
   if (!split.flags.solo) {
     const kept = postedEntry(context.stateDir, posted, context.stateLock);
     if (kept) return botHandOver(context, number, pr, posted, split, { reused: reusedOf(kept) });
   }
   const gated = await passCardGates(context, number, pr, posted, head, split.flags.solo);
   if (gated.refusal) return refused(gated);
-  return split.flags.solo ? soloHandOver(context, number, posted, gated) : botHandOver(context, number, pr, posted, split, gated);
+  const card = cardKey(number, pr, gated.pull.head);
+  return split.flags.solo ? soloHandOver(context, number, card, gated) : botHandOver(context, number, pr, card, split, gated);
 }
 
 export const readyStep = (context, args) => retryBeforePost('ready', () => ready(context, args));
