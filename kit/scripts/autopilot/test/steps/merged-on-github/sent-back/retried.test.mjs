@@ -25,25 +25,15 @@ const failing = (line) => (built) => {
 };
 
 const REFUSALS = [
-  { name: 'the PATCH of the card refused', press: PRESSED_BEFORE_NEXT, refuse: failing(CARD_PATCH), extra: {} },
+  { name: 'the PATCH of the card refused', refuse: failing(CARD_PATCH), extra: {} },
   {
     name: 'the card archived and its unarchive refused',
-    press: PRESSED_BEFORE_NEXT,
     refuse: (built) => {
       built.github.archived.add(ISSUE);
       built.github.unarchiveRefusal = 'refused by the test: unarchive';
       return () => { built.github.unarchiveRefusal = null; };
     },
     extra: { cardUnarchived: true },
-  },
-  {
-    name: 'the POST of the row refused, pressed after an earlier next ended the task and took its row',
-    press: PRESSED_AFTER_END,
-    refuse: (built) => {
-      built.service.state.refused.add('row');
-      return () => built.service.state.refused.delete('row');
-    },
-    extra: {},
   },
 ];
 
@@ -64,9 +54,9 @@ async function retried(built, refuse) {
   return built.next();
 }
 
-for (const { name, press, refuse, extra } of REFUSALS) {
+for (const { name, refuse, extra } of REFUSALS) {
   test(`TC-retried-send-back-merged-01 a Send back that fails after the issue was opened again, with ${name}, answers its merged entry on the retry with the words once`, async () => {
-    world = await sentBackWorld(press);
+    world = await sentBackWorld(PRESSED_BEFORE_NEXT);
 
     const result = await retried(world, refuse);
 
@@ -76,6 +66,24 @@ for (const { name, press, refuse, extra } of REFUSALS) {
     assertSentBack(world);
   });
 }
+
+test('TC-retried-send-back-merged-05 a Send back pressed after an earlier next ended the task, its row refused after the issue was opened again, brings the row back and answers its merged entry on the retry', async () => {
+  world = await sentBackWorld(PRESSED_AFTER_END);
+  world.service.state.refused.add('row');
+
+  const failed = await world.next();
+
+  assert.deepEqual(failed.failed.map(({ id, kind }) => [id, kind]), [[world.event.id, 'send_back']]);
+  assert.equal(world.acked(), false);
+
+  world.service.state.refused.delete('row');
+  const result = await world.next();
+
+  assert.deepEqual(result.merged, [SENT_BACK]);
+  assert.equal(result.sentBack, undefined);
+  assert.deepEqual([world.row(), world.card()[0]], ['todo', 'Todo']);
+  assert.equal(world.comments().filter((text) => text === POSTED).length, 1);
+});
 
 test('TC-retried-send-back-merged-02 a retried Send back answers the worktree and the branch its first try kept, and tidies nothing again', async () => {
   world = await sentBackWorld(PRESSED_BEFORE_NEXT);
