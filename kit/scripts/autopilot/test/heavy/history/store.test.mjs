@@ -33,5 +33,5 @@ test('stopped and cut runs leave the passes before them in the window of the lim
   recordRun(history, node, entry('passed', 28));
   for (let index = 0; index < 20; index += 1) recordRun(history, node, entry(index % 2 === 0 ? 'stopped' : 'overLimit', 1));
   const reread = openHistory({ dir: join(folder, 'window') });
-  assert.deepEqual([reread.limit(node, 30 * MINUTE), reread.claim(node, 35 * MINUTE)], [35 * MINUTE, 35]);
+  assert.deepEqual([reread.limit(node, 30 * MINUTE), reread.claim(node, 60 * MINUTE)], [35 * MINUTE, 35]);
 });
