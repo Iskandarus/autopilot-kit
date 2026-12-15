@@ -1,4 +1,4 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files and the number of tasks at once.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once and the bans the project lifts.
 
 import { folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
 
@@ -48,6 +48,18 @@ export function tasks(value = {}) {
 }
 
 export const secretFiles = (value = []) => list(value, 'secretFiles', folder, { empty: true });
+
+/** The bans of the kit's settings a project may lift, each with the deny entries it takes out. */
+export const LIFTABLE = Object.freeze({ 'gh api': Object.freeze(['Bash(gh api *)']) });
+
+const liftable = Object.keys(LIFTABLE).map((name) => `"${name}"`).join(', ');
+
+function liftedBan(value, field) {
+  if (typeof value !== 'string' || !Object.hasOwn(LIFTABLE, value)) refuse(field, `is not a ban the kit can lift; it can lift ${liftable}`);
+  return value;
+}
+
+export const liftedBans = (value = []) => [...new Set(list(value, 'liftedBans', liftedBan, { empty: true }))];
 
 /** What `start` prints for the skill: the roles with their folders, model and review, the testers, the security paths and the secret files. */
 export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets }) => ({

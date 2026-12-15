@@ -8,6 +8,7 @@ import { noteMissingHandoff } from '../handoff.mjs';
 import { newestEventId } from '../owner.mjs';
 import { recoverPrompt, recoverStep } from '../recover.mjs';
 import { startJournal } from '../../run/journal.mjs';
+import { sessionSettings } from '../settings.mjs';
 import { track } from '../stop/signals.mjs';
 import { modelNote } from './model.mjs';
 import { runInteractiveSession, windowName } from './interactive.mjs';
@@ -25,12 +26,13 @@ function promptFor(context, previous, journal) {
 function runOne(context, { number, id, prompt, feed }) {
   const idleMs = context.sessionTimeoutMinutes * 60 * 1000;
   const relayEnv = { AUTOPILOT_STALL_MINUTES: String(context.stallMinutes), [RELAY_ENV]: String(process.pid) };
+  const settings = sessionSettings(context);
   if (!context.interactive) {
     const onSpawn = (child) => track(context, id, { end: async () => { if (child.exitCode === null && child.signalCode === null) stopTree(child); } });
-    return runSession({ root: context.root, claude: context.claude, idleMs, clock: context.sessionClock, env: relayEnv, onEvent: feed.event, onSpawn, model: context.leadModel }, id, prompt.text);
+    return runSession({ root: context.root, claude: context.claude, idleMs, clock: context.sessionClock, env: relayEnv, onEvent: feed.event, onSpawn, model: context.leadModel, settings }, id, prompt.text);
   }
   const name = windowName({ number, kind: prompt.kind, id });
-  return runInteractiveSession({ root: context.root, name, host: context.window, clock: context.sessionClock, idleMs, env: { ...context.env, ...relayEnv }, model: context.leadModel, log: context.log }, id, prompt.text);
+  return runInteractiveSession({ root: context.root, name, host: context.window, clock: context.sessionClock, idleMs, env: { ...context.env, ...relayEnv }, model: context.leadModel, settings, log: context.log }, id, prompt.text);
 }
 
 export async function playSession(context, { number, previous, feed, maskSecrets }) {
