@@ -128,3 +128,12 @@ export async function readTaskLog(aws, family, arn, { exitCode, sleep, signal })
 }
 
 export const isEntrypointCode = (exitCode) => ENTRYPOINT_CODES.includes(exitCode);
+
+const timeOf = (value) => (typeof value === 'number' ? value * 1000 : Date.parse(value ?? ''));
+
+/** The time the task ran, from its `startedAt` to its `executionStoppedAt`, else its `stoppedAt`, in ms; undefined when it cannot be told. */
+export function containerMsOf(task = {}) {
+  const from = timeOf(task.startedAt);
+  const to = timeOf(task.executionStoppedAt ?? task.stoppedAt);
+  return Number.isFinite(from) && Number.isFinite(to) && to >= from ? Math.round(to - from) : undefined;
+}

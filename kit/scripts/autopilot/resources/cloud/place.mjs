@@ -12,11 +12,11 @@ const STARTING = 'starting';
 const vcpuOf = ({ cpu }) => cpu / CPU_UNITS;
 
 /** The name of the machine the `remote` section sends its runs to: the cloud, the account and the region. */
-const machineOf = ({ executionRole, region }) => `aws/${executionRole.match(/:(\d{12}):/)[1]}/${region}`;
+export const cloudMachine = ({ executionRole, region }) => `aws/${executionRole.match(/:(\d{12}):/)[1]}/${region}`;
 
-/** Waits in `queue` for a place of one run of `remote` named by `fields`; throws when the queue gives none or `signal` ends the wait. The answer's `starting` and `started` mark it with its task, answering why they could not or null, and `end(outcome, left)` gives it back, or with `left` keeps it for the task that names. */
+/** Waits in `queue` for a place of one run of `remote` named by `fields`; throws when the queue gives none or `signal` ends the wait. The answer names its `resource` and `key`; its `starting` and `started` mark it with its task, answering why they could not or null, and `end(outcome, left)` gives it back, or with `left` keeps it for the task that names. */
 export async function takeCloudPlace(remote, { queue = openQueue(), ...fields }, { signal } = {}) {
-  const machine = machineOf(remote);
+  const machine = cloudMachine(remote);
   const held = await queue.join({
     resource: `${CLOUD}${machine}`, machine, vcpu: vcpuOf(remote), ...(remote.vcpuAtOnce ? { capacity: remote.vcpuAtOnce } : {}), ...fields, runnerPid: process.pid,
   }, { signal });
@@ -30,6 +30,8 @@ export async function takeCloudPlace(remote, { queue = openQueue(), ...fields },
     }
   };
   return {
+    resource: held.resource,
+    key: held.key,
     starting: (limitMs) => whyNot(() => queue.mark(held.key, { cloudTask: STARTING, until: new Date(queue.now() + limitMs + MARGIN_MS).toISOString() })),
     started: (task) => whyNot(() => queue.mark(held.key, { cloudTask: task })),
     async end(outcome, left) {
