@@ -4,7 +4,7 @@
 // With probe = {exit, stdout, stderr, timedOut} the probe gh api graphql -i answers that, a refusal without headers by default; the lookup of the git common dir is not kept in commands.
 // With limitOut every GraphQL and gh project call is refused and REST answers; writesRefused refuses the writes of both, a PATCH of a project item with 403.
 // The GraphQL read of the issues a pull request closes answers from its closes; a gh issue or gh pr command is refused, as no step sends one.
-// The GraphQL read of what closed an issue last answers its closer: a pull request number, 'commit' or null, by default the newest merged pull request that closes it.
+// The GraphQL read of what closed an issue last answers its closer: a pull request number, 'commit' or null, by default the newest merged pull request that closes it (GitHub names the one whose merge last closed it, or none when closed by REST).
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only refs/remotes/origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
