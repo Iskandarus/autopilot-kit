@@ -46,6 +46,9 @@ export function commentOnce(root, number, text, mark) {
 /** Closes the issue as completed; throws when GitHub refuses. */
 export const closeIssue = (root, number) => restWrite(root, 'PATCH', issuePath(number), { state: 'closed', state_reason: 'completed' });
 
+/** Opens the closed issue again; throws when GitHub refuses. */
+export const reopenIssue = (root, number) => restWrite(root, 'PATCH', issuePath(number), { state: 'open', state_reason: 'reopened' });
+
 export const questionHash = (question) => createHash('sha256').update(question).digest('hex').slice(0, 12);
 
 export const questionMark = (question) => `question ${questionHash(question)}`;

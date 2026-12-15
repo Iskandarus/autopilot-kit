@@ -62,6 +62,7 @@ test('a merge by text, without a card, tidies the issue its pull request closes'
 });
 
 test('a pull request merged before the press is tidied as a merge', async () => {
+  github.issues[ISSUE].state = 'CLOSED';
   service.addEvent('merge', { issue: ISSUE, pr: PR, data: { ok: false, sha: null, refusal: 'merged', reason: 'Already merged.' } });
 
   const result = await steps.next(context);
