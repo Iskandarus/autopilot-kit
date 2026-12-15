@@ -7,10 +7,11 @@ import { fakeClock } from '../../support/clock/fake-clock.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openQueue } from '../../../resources/queue.mjs';
+import { runLines } from '../history/lines.mjs';
 
 const ARGV = ['run', 'cpu', '--short', '--minutes', '1', '--', 'node', 'x.mjs'];
 
-test('TC-short-runs-beside-heavy-03 a short run that never ends has its tree ended at 3 min, is released failed and answers 124', async () => {
+test('TC-short-runs-beside-heavy-03 a short run that never ends has its tree ended at 3 min, is released failed, answers 124 and stands in the history as overLimit, counted in no limit', async () => {
   const seen = [];
   const run = cli(ARGV, {
     pid: 777,
@@ -30,6 +31,9 @@ test('TC-short-runs-beside-heavy-03 a short run that never ends has its tree end
   assert.deepEqual(readState(run.dir), []);
   assert.deepEqual(readHistory(run.dir).map((line) => [line.event, line.outcome]), [['joined', undefined], ['admitted', undefined], ['ended', 'failed']]);
   assert.deepEqual(historyOnDisk(run), {});
+  const finished = runLines(run.dir).filter(({ event }) => event === 'finished');
+  assert.deepEqual(finished.map(({ kind, result, exitCode, ms, short: wasShort, limitMs }) => ({ kind, result, exitCode, ms, short: wasShort, limitMs })), [{ kind: 'run: node x.mjs', result: 'overLimit', exitCode: null, ms: 3 * MINUTE, short: true, limitMs: 3 * MINUTE }]);
+  assert.equal(run.history.limit({ kind: 'run: node x.mjs' }, MINUTE), MINUTE);
   assert.deepEqual(run.lessons.list(), []);
 });
 

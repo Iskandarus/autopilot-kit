@@ -1,8 +1,8 @@
 import { fakeChild, stores } from './support.mjs';
-import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { main } from '../../../resources/resources.mjs';
 import { catalogueConfig } from '../catalogue/support.mjs';
+import { runsByCheck } from '../../resources/history/lines.mjs';
 
 /** `resources` run on a fake child, a fake clock and temp stores; `deps` adds to or replaces the dependencies. */
 export function cli(argv, overrides = {}) {
@@ -30,4 +30,5 @@ export function cli(argv, overrides = {}) {
   return { ...fake, ...parts, run, err, dir: join(parts.folder, 'queue') };
 }
 
-export const historyOnDisk = (parts) => (existsSync(join(parts.folder, 'history.json')) ? JSON.parse(readFileSync(join(parts.folder, 'history.json'), 'utf8')) : {});
+/** The runs the history of `parts` holds, as the older `history.json` held them. */
+export const historyOnDisk = (parts) => runsByCheck(parts.dir);

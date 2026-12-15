@@ -20,6 +20,12 @@ const writeError = (text) => process.stderr.write(`${text}\n`);
 
 export class OneAttemptError extends Error {}
 
+function quietly(action) {
+  try {
+    action();
+  } catch {}
+}
+
 export const oneAttemptMessage = (resource, reason) => `a place on ${resource} gives one attempt: ${reason}; take a new place with join or run, which goes to the end of the queue`;
 
 function exitOf(child) {
@@ -60,10 +66,11 @@ export async function keepAlive(queue, place, { heartbeatMs = HEARTBEAT_MS, sign
 
 /**
  * The exit code of `command` run in its turn: STOPPED_CODE when `signal` stopped it, TIMEOUT_CODE when it outlived `limitMs`, which is 3 min for a short place, its tree then ended in both cases.
+ * `lines.started(held)` is called with the place let in just before the start, and `lines.finished({ code, error, timedOut, stopped, ms, limitMs, short })` once the command ended, before its place is released; what they throw is ignored.
  * `onEnd` takes `{ code, error, timedOut, stopped, ms, output }` after the place is released; what it throws is ignored. The options are data, so a caller can add to them.
  * Throws when the command could not be started, after the place is released as failed.
  */
-export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs: givenLimitMs, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
+export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs: givenLimitMs, lines = null, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
   if (then.length > 0) throw new OneAttemptError(queue.oneAttempt(place) ? oneAttemptMessage(place.resource, 'run takes one command') : 'run takes one command');
   const limitMs = isShort(place) ? SHORT_MS : givenLimitMs;
   const advice = isShort(place) ? '; it is no short run: run it again without --short' : '';
@@ -78,10 +85,13 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   if (belowNormal) lower('belowNormal');
   const output = { stdout: '', stderr: '' };
   const capture = Boolean(onEnd) && stdio === undefined;
+  const short = isShort(place);
+  quietly(() => lines?.started(held));
   let child;
   try {
     child = launch(command, args, { cwd, env: withPlace(env, held), stdio: capture ? ['inherit', 'pipe', 'pipe'] : stdio });
   } catch (error) {
+    quietly(() => lines?.finished({ code: null, error, timedOut: false, stopped: false, ms: 0, limitMs, short }));
     queue.release(held.key, 'failed');
     throw error;
   }
@@ -118,6 +128,7 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   await beat;
   const stopped = Boolean(signal?.aborted);
   const ms = queue.now() - startedAt;
+  quietly(() => lines?.finished({ code, error, timedOut: timedOut && !stopped, stopped, ms, limitMs, short }));
   queue.release(held.key, stopped ? 'stopped' : !timedOut && code === 0 && !error ? 'done' : 'failed');
   try {
     onEnd?.({ code, error, timedOut: timedOut && !stopped, stopped, ms, output });

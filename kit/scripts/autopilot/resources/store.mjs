@@ -173,6 +173,24 @@ function writeEntries(file, entries) {
   }
 }
 
+/** Appends the `lines` of a place to `history`, or says in one line on stderr why they were not written: the history never stops a place. */
+function appendOfPlace(history, lines) {
+  try {
+    history.append(lines);
+  } catch (error) {
+    process.stderr.write(`resources history: a line of a place was not written: ${error.code ?? error.message} at ${error.dest ?? error.path}\n`);
+  }
+}
+
+/** The recent lines of `history`, or none when it cannot be read. */
+function readable(history) {
+  try {
+    return history.recent();
+  } catch {
+    return [];
+  }
+}
+
 /** The state and history files of `dir`, on the given clock and synchronous pause. */
 export function openStore(dir, { now = Date.now, wait = pause } = {}) {
   const stateFile = join(dir, STATE_FILE);
@@ -182,8 +200,8 @@ export function openStore(dir, { now = Date.now, wait = pause } = {}) {
     dir,
     stateFile,
     read: () => readEntries(stateFile, { now, wait }),
-    /** The recent lines of the history, oldest first: the two newest months and what the single file holds beyond them. */
-    history: history.recent,
+    /** The recent lines of the history, oldest first: the two newest months and what the single file holds beyond them; none when it cannot be read. */
+    history: () => readable(history),
     /** Appends history lines under the lock, with no need for a readable state. */
     log(lines) {
       mkdirSync(dir, { recursive: true });
@@ -202,7 +220,7 @@ export function openStore(dir, { now = Date.now, wait = pause } = {}) {
       try {
         result = change(readEntries(stateFile, { now, wait }));
         if (result?.entries) writeEntries(stateFile, result.entries);
-        if (result?.lines?.length) history.append(result.lines);
+        if (result?.lines?.length) appendOfPlace(history, result.lines);
       } finally {
         dropLock(lock, nonce);
       }

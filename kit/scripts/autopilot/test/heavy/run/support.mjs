@@ -20,12 +20,12 @@ export async function until(condition, what, limit = 20000) {
 
 export const tempFolder = () => mkdtempSync(join(TEMP, 'queued-run-'));
 
-/** A queue, a history and lessons on temp files, all on one fake clock. */
+/** A queue, a history beside it with the older file `history.json`, and lessons on temp files, all on one fake clock. */
 export function stores() {
   const folder = tempFolder();
   const clock = fakeClock();
   const queue = openQueue({ dir: join(folder, 'queue'), now: clock.now, sleep: clock.sleep, alive: () => true, watch: null });
-  return { folder, clock, queue, history: openHistory(join(folder, 'history.json')), lessons: openLessons(join(folder, 'lessons.json')) };
+  return { folder, clock, queue, history: openHistory({ dir: join(folder, 'queue'), older: join(folder, 'history.json'), now: clock.now }), lessons: openLessons(join(folder, 'lessons.json')) };
 }
 
 /** A child that never exits by itself; `ended` lists the pids `endTree` was called with, and the child then exits with `killedCode`. */

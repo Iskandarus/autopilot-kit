@@ -14,6 +14,6 @@ test('the catalogue lists the runs seen in the history after the configured chec
   const entries = catalogue(catalogueConfig(), { history: run.history });
   const seen = entries.at(-1);
   assert.equal(entries.length, 4);
-  assert.deepEqual([seen.name, seen.command, seen.args, seen.seen, seen.effectiveMinutes], ['run: flutter test --coverage', 'flutter', ['test', '--coverage'], true, null]);
+  assert.deepEqual([seen.name, seen.command, seen.args, seen.seen, seen.effectiveMinutes], ['run: flutter test **', 'flutter', ['test', '**'], true, null]);
   assert.deepEqual(entries.slice(0, 3).map((entry) => entry.seen), [undefined, undefined, undefined]);
 });
