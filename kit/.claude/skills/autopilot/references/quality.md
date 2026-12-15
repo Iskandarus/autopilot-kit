@@ -57,7 +57,7 @@ Read the code at each finding or bug yourself; do not forward a claim you have n
 - **Follow-up:** a new issue in Backlog, for something real but outside this task.
 - **Ask the owner:** a product decision, or a finding that contradicts a case.
 
-A finding that stays by rule 3 of the next section is written as a known limit.
+A finding that stays by rule 3 of the next section is written as a known limit in the same pull request, by the author or the fixer of that round.
 
 Post the findings and your decision on each as one pull request comment.
 
@@ -74,7 +74,7 @@ One rule says which found faults are fixed and which stay. Each finding and each
 
 1. User data lost or damaged: always fixed, however rare. User data is a project's file, a branch with unpushed commits, the owner's words (an answer, a send back, a question) and a state the owner cannot rebuild. A fault on it is never a known limit.
 2. The data is whole, but the fault is visible or in the way: fixed when it comes in 1 use in 100 of the feature or more. A use is one run of the command or step.
-3. Rarer than 1 use in 100: not fixed, but written as one line starting `Known limit:` in the document of the area, or in `docs/known-limits.md` of the project, one line per limit with its area, where the area has none. This holds only when the user can put it right in a few steps: one command run again, one value of the project's configuration, or a restart. A fault the user cannot put right without a change of a kit file is one the user cannot put right: it is fixed.
+3. Rarer than 1 use in 100: not fixed, but written as one line starting `Known limit:` in the document of the area, or in `docs/known-limits.md` of the project, one line per limit with its area, where the area has none. This holds only when the user can put it right in a few steps: one command run again, one value of the project's configuration, or a restart. A fault the user can put right only by a change of a kit file is fixed.
 
 Where the share cannot be counted, the conditions decide: one ordinary event is enough (no network, a closed session, a change from another place) and the fault is not rare; it takes a hit within a fraction of a second or two faults at once and it is rare.
 
