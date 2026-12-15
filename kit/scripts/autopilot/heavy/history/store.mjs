@@ -38,13 +38,8 @@ export const recentRuns = (lines) => lines.filter((line) => OUTCOMES.includes(li
 
 const ownRun = ({ repo, machine }) => (line) => (line.repo ?? null) === repo && line.machine === machine && !isCloud(line.resource ?? '') && Number.isFinite(line.ms);
 
-/**
- * The history of the runs of `repo` on this computer, `machine`, in the machine's history in `dir`, read on the clock `now`; `older` names the older file, `fields` and `commit` go on every run line it writes.
- * A path in place of the options names the older file, and the history is kept in its folder. It never throws, so a history that cannot be read or written never stops a run.
- */
-export function openHistory(where = {}) {
-  const options = typeof where === 'string' ? { dir: dirname(where), older: where } : where;
-  const { dir = resourcesDir(), repo = null, older = null, machine = hostname(), now = Date.now, fields = {}, commit } = options;
+/** The runs of `repo` on `machine` in the history in `dir` on the clock `now`, `older` naming the older file and `fields` and `commit` going on its run lines; it never throws. */
+export function openHistory({ dir = resourcesDir(), repo = null, older = null, machine = hostname(), now = Date.now, fields = {}, commit } = {}) {
   const own = ownRun({ repo, machine });
   let read = null;
   let headCommit;
@@ -74,8 +69,6 @@ export function openHistory(where = {}) {
     dir,
     limit: (check, configuredMs, floorMs = 0) => checkLimit(configuredMs, entries(check), floorMs),
     claim: (check, limitMs) => checkClaim(limitMs, entries(check)),
-    /** The last 20 runs of `check` as `{ outcome, ms, at }`, oldest first. */
-    runs: entries,
     /** The checks with a run that ended by itself or by its limit, as `<kind> :: <command>`, a free run by its kind alone, and those of the older file. */
     keys: () => [...new Set([...runs().filter((line) => line.kind && OUTCOMES.includes(line.result)).map((line) => (line.command === undefined ? line.kind : `${line.kind} :: ${line.command}`)), ...(older ? Object.keys(readOlder(older)) : [])])],
     start,

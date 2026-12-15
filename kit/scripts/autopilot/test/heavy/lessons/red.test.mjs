@@ -18,7 +18,7 @@ const RED_OUTPUT = 'not ok 3 - kit/scripts/a.test.mjs\n  ---\nnot ok 7 - kit/scr
 function recording(name) {
   const dir = join(folder, name);
   const lessons = openLessons(join(dir, 'lessons.json'));
-  const history = openHistory(join(dir, 'history.json'));
+  const history = openHistory({ dir });
   const unit = check('unit tests');
   const now = fixedNow();
   return {

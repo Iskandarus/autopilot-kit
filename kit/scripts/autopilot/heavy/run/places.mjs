@@ -21,8 +21,6 @@ export function parentPlace(queue, env = process.env) {
   return queue.list().find((row) => row.resource === 'cpu' && row.state === 'holding' && (row.pid === process.ppid || (Boolean(key) && row.key === key))) ?? null;
 }
 
-export const heldByParent = (queue, env = process.env) => parentPlace(queue, env) !== null;
-
 /** The fields of the run lines of `step` that say whose run it is, as its places say it. */
 export const runFields = (step) => {
   const { holder, agent, project } = placeFields({ step });

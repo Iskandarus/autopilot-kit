@@ -6,11 +6,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { runOne } from '../../../../checks/run.mjs';
 import { formCheck } from '../../../../gates.mjs';
-import { openHistory } from '../../../../heavy/history/store.mjs';
+import { historyKey, openHistory } from '../../../../heavy/history/store.mjs';
 import { main } from '../../../../resources/resources.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
 import { readState } from '../../support.mjs';
-import { runLines } from '../lines.mjs';
+import { runLines, runsByCheck } from '../lines.mjs';
 
 const MINUTE = 60 * 1000;
 const NOT_WRITTEN = /^resources history: a run was not written: E[A-Z]+ at .*resources-history\n$/;
@@ -83,5 +83,5 @@ test('TC-one-queue-one-history-03 broken lines of a month are passed over, the n
   assert.deepEqual(lines.slice(3, 5).map((line) => JSON.parse(line).event), ['started', 'finished']);
   assert.equal(lines[5], '');
   assert.equal(openHistory({ dir, now: clock.now }).limit(check, 30 * MINUTE), 30 * MINUTE);
-  assert.deepEqual(openHistory({ dir, now: clock.now }).runs(check).map(({ outcome, ms }) => [outcome, ms]), [['passed', 4000]]);
+  assert.deepEqual(runsByCheck(dir)[historyKey(check)].map(({ outcome, ms }) => [outcome, ms]), [['passed', 4000]]);
 });

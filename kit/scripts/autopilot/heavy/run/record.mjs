@@ -51,12 +51,12 @@ export function recorderOf({ check, history = null, lessons = null, red = redSto
 }
 
 /** The hooks of one run of `resources run` on the clock `now`: `lines` writes its started line once its place is let in and its finished line as it ends, `onEnd` its lesson and red files. */
-export function runHooks({ check, history = null, lessons = null, limitMs = check.timeoutMs, short = false, now = Date.now, fields = {} }) {
+export function runHooks({ check, history = null, lessons = null, limitMs = check.timeoutMs, short = false, now = Date.now }) {
   let run = null;
   return {
     lines: {
       started: (held) => {
-        run = history?.start(check, { ...fields, holder: held.holder, agent: held.agent, project: held.project, resource: held.resource, place: held.key }, now) ?? null;
+        run = history?.start(check, { holder: held.holder, agent: held.agent, project: held.project, resource: held.resource, place: held.key }, now) ?? null;
       },
       finished: (end) => run?.finish(finishedFields(end)),
     },

@@ -10,7 +10,7 @@ import { openLessons } from '../../../heavy/lessons/store.mjs';
 const COMMON = '<git-common-dir>';
 
 function historyOf28() {
-  const history = openHistory(join(tempFolder(), 'history.json'));
+  const history = openHistory({ dir: tempFolder() });
   history.record(entryCheck, { outcome: 'passed', ms: 28 * MINUTE, at: '2026-12-08T00:00:00.000Z' });
   return history;
 }

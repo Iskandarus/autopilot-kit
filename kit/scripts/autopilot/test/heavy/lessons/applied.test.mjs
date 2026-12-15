@@ -61,10 +61,10 @@ test('TC-lessons-applied-04 the limit is the larger of the lesson floor and the 
   const file = fileOf('four');
   const lessons = openLessons(file);
   lessons.record(unit, { result: timeout, what: 'timed out', at: 1 });
-  const longest = openHistory(join(folder, 'four-long', 'history.json'));
+  const longest = openHistory({ dir: join(folder, 'four-long') });
   longest.record(unit, { outcome: 'passed', ms: 40 * MINUTE, at });
   assert.equal(limitOf(unit, { history: longest, lessons }), 50 * MINUTE);
-  const shorter = openHistory(join(folder, 'four-short', 'history.json'));
+  const shorter = openHistory({ dir: join(folder, 'four-short') });
   shorter.record(unit, { outcome: 'passed', ms: 20 * MINUTE, at });
   assert.equal(limitOf(unit, { history: shorter, lessons }), 45 * MINUTE);
   const { runner, calls } = fakeRunner([{ ok: true, status: 0, durationMs: 38 * MINUTE }]);

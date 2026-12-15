@@ -8,6 +8,16 @@ const COUNTED = ['passed', 'failed', 'timedOut'];
 
 const linesOf = (file) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
 
+/** The lines of `file` that read as objects, the broken ones passed over. */
+const objectsOf = (file) => readFileSync(file, 'utf8').split('\n').flatMap((line) => {
+  try {
+    const parsed = JSON.parse(line);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? [parsed] : [];
+  } catch {
+    return [];
+  }
+});
+
 /** The month files of the history, oldest first. */
 export function monthFiles(dir) {
   const folder = join(dir, 'resources-history');
@@ -27,10 +37,10 @@ export const runLines = (dir) => allLines(dir).filter((line) => RUN_EVENTS.inclu
 
 const onThisComputer = (line) => !String(line.resource ?? '').startsWith('cloud:') && !String(line.machine ?? '').includes('/');
 
-/** The finished runs as the older `history.json` held them: `{ outcome, ms, at }` by `<kind> :: <command>`, a free run by its kind alone, only those on this computer that ended by themselves or by their limit. */
+/** The finished runs as the older `history.json` held them: `{ outcome, ms, at }` by `<kind> :: <command>`, a free run by its kind alone, only those on this computer that ended by themselves or by their limit, the broken lines passed over. */
 export function runsByCheck(dir) {
   const byCheck = {};
-  for (const line of runLines(dir).filter((run) => run.event === 'finished' && COUNTED.includes(run.result) && onThisComputer(run))) {
+  for (const line of monthFiles(dir).flatMap(objectsOf).filter((run) => run.event === 'finished' && COUNTED.includes(run.result) && Number.isFinite(run.ms) && onThisComputer(run))) {
     const key = line.command === undefined ? line.kind : `${line.kind} :: ${line.command}`;
     (byCheck[key] ??= []).push({ outcome: line.result, ms: line.ms, at: line.at });
   }

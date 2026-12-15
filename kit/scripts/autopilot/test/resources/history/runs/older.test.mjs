@@ -2,7 +2,7 @@ import '../../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { openHistory } from '../../../../heavy/history/store.mjs';
+import { openHistory, recentRuns } from '../../../../heavy/history/store.mjs';
 import { finishedRuns } from '../../../../resources/history/runs.mjs';
 import { cli } from '../../../heavy/run/cli.mjs';
 import { until } from '../../../heavy/run/support.mjs';
@@ -49,6 +49,6 @@ test('TC-one-queue-one-history-05 a history with only the lines of the older que
 
   assert.deepEqual(finishedRuns(dir, clock.now), []);
   const history = openHistory({ dir, now: clock.now });
-  assert.deepEqual(history.runs(check), []);
+  assert.deepEqual(recentRuns(finishedRuns(dir, clock.now)), []);
   assert.equal(history.limit(check, 30 * MINUTE), 30 * MINUTE);
 });
