@@ -6,7 +6,8 @@
 // autopilot.config.json, and form/task-references.mjs says what counts as a task reference. A form
 // section that does not fit stops the check with one line and the exit code 2. It also fails when
 // the committed .claude/settings.json enables a plugin of the repository marketplace. Untracked
-// scratch is invisible to it by design.
+// scratch is invisible to it by design. A tracked entry that is a folder on disk (a submodule) is
+// listed as skipped, read by no content rule, and still counted in its own folder.
 // Needs: node 18+ and git on PATH. Run it from anywhere inside the repository:
 //   node scripts/check-repo-form.mjs
 
@@ -99,6 +100,10 @@ for (const file of files) {
   const content = readText(root, file);
   if (content.missing) {
     skipped.push(`${file} (in the index, not on disk)`);
+    continue;
+  }
+  if (content.folder) {
+    skipped.push(`${file} (a folder in the index, not read)`);
     continue;
   }
   if (forbiddenDocsExtension(form, file)) {
