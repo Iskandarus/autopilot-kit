@@ -1,0 +1,44 @@
+//   node scripts/autopilot/skill.mjs start
+//   node scripts/autopilot/skill.mjs next
+//   node scripts/autopilot/skill.mjs unplaced
+//   node scripts/autopilot/skill.mjs place <issue> <position> "<reason>"
+//   node scripts/autopilot/skill.mjs baseline
+//   node scripts/autopilot/skill.mjs begin <issue> <branch> [--here]
+//   node scripts/autopilot/skill.mjs qa-folder <desktop|mobile> <commit>
+//   node scripts/autopilot/skill.mjs clean [--yes]
+//   node scripts/autopilot/skill.mjs done-here
+//   node scripts/autopilot/skill.mjs status <issue> <backlog|todo|progress|review|readytest|test|blocked|cancelled> [--test-on <Desktop|Mobile|Both|none>]
+//   node scripts/autopilot/skill.mjs agent <issue> <a role or agent of autopilot.config.json|none>
+//   node scripts/autopilot/skill.mjs test-on <issue> [Desktop|Mobile|Both|none]
+//   node scripts/autopilot/skill.mjs test-take <desktop|mobile>
+//   node scripts/autopilot/skill.mjs test-done <desktop|mobile> <issue> <pass|fail>
+//   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
+//   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
+//   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
+//   node scripts/autopilot/skill.mjs checks <issue>
+//   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
+//   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
+//   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
+//   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]
+//   node scripts/autopilot/skill.mjs answered <issue> "<the owner's words in the chat>"
+//   node scripts/autopilot/skill.mjs log <event> [json]
+//   node scripts/autopilot/skill.mjs decide <text> [--for <role,...>]
+//   node scripts/autopilot/skill.mjs promotions
+//   node scripts/autopilot/skill.mjs promoted <role> <entry name> (--to <file> --pr <number> | --drop)
+//   node scripts/autopilot/skill.mjs wait [minutes]
+//   node scripts/autopilot/skill.mjs limit [5h|7d] [<percent 1 to 90>|reset]
+//   node scripts/autopilot/skill.mjs tasks-at-once [<number>|reset]
+//   node scripts/autopilot/skill.mjs rate-limit
+//   node scripts/autopilot/skill.mjs stalled [minutes]
+//   node scripts/autopilot/skill.mjs recover
+//   node scripts/autopilot/skill.mjs cleanup <session id>
+//   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
+//   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
+//   node scripts/autopilot/skill.mjs issue <issue> [--card]
+//   node scripts/autopilot/skill.mjs comment <issue> --body-file <file>
+//   node scripts/autopilot/skill.mjs edit-body <issue> --body-file <file>
+//   node scripts/autopilot/skill.mjs read <endpoint> [--param name=value ...]
+//   node scripts/autopilot/skill.mjs milestone <issue> <title|--clear> | milestone --create <title> [--description <text>] [--due YYYY-MM-DD]
+//   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
+//   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
+//   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
