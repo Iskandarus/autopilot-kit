@@ -62,6 +62,7 @@ test('TC-one-queue-one-history-03 a history folder that is a file stops no join,
   const runErrors = errors.filter((line) => line.includes('a run was not written'));
   assert.equal(runErrors.length, 2);
   for (const line of runErrors) assert.match(line, NOT_WRITTEN);
+  assert.ok(errors.some((line) => /^resources history: a line of a place was not written: E[A-Z]+ at .*resources-history\n$/.test(line)), errors.join(''));
   assert.equal(readFileSync(join(dir, 'resources-history'), 'utf8'), 'not a folder');
 });
 

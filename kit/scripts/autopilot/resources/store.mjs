@@ -173,12 +173,12 @@ function writeEntries(file, entries) {
   }
 }
 
-/** Appends the `lines` of a place to `history`, or says in one line on stderr why they were not written: the history never stops a place. */
-function appendOfPlace(history, lines) {
+/** Appends the `lines` of a place to `history` in `dir`, or says in one line on stderr why they were not written: the history never stops a place. */
+function appendOfPlace(history, lines, dir) {
   try {
     history.append(lines);
   } catch (error) {
-    process.stderr.write(`resources history: a line of a place was not written: ${error.code ?? error.message} at ${error.dest ?? error.path}\n`);
+    process.stderr.write(`resources history: a line of a place was not written: ${error.code ?? error.message} at ${error.dest ?? error.path ?? dir}\n`);
   }
 }
 
@@ -220,7 +220,7 @@ export function openStore(dir, { now = Date.now, wait = pause } = {}) {
       try {
         result = change(readEntries(stateFile, { now, wait }));
         if (result?.entries) writeEntries(stateFile, result.entries);
-        if (result?.lines?.length) appendOfPlace(history, result.lines);
+        if (result?.lines?.length) appendOfPlace(history, result.lines, dir);
       } finally {
         dropLock(lock, nonce);
       }
