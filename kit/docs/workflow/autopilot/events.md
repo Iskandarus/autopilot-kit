@@ -14,4 +14,4 @@ A stop with a mark (a limit, the owner's stop, Ctrl+C or Ctrl+Break, SIGHUP that
 
 ## When an event cannot be written
 
-The relay's stop goes on when the log cannot be written or no run journal is open: the failure is one warning on the console and the relay stops as it would have. `ask` goes on too: a failed write is a warning and the question reaches the owner, and with no journal open it writes and prints nothing.
+The relay's stop goes on when the log cannot be written or no run journal is open: the failure is one warning on the console and the relay stops as it would have. `ask` goes on too: a failed write is a warning and the question reaches the owner, and with no journal open it writes and prints nothing. `skipped` goes on too: a failed write is one warning, and the skip is still acknowledged and listed in `skipped` of the answer.
