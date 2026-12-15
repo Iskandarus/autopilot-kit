@@ -94,10 +94,10 @@ function keepTranscript(runs, id, main) {
   else writeFileSync(kept, '');
 }
 
-export async function runInteractiveSession({ root, name, host = hostedWindows({ folder: recordsFolder(root) }), clock = REAL_CLOCK, idleMs, env, model = null, log = () => {} }, id, prompt) {
+export async function runInteractiveSession({ root, name, host = hostedWindows({ folder: recordsFolder(root) }), clock = REAL_CLOCK, idleMs, env, model = null, settings = SETTINGS, log = () => {} }, id, prompt) {
   const runs = runFolder(root);
   const transcripts = transcriptsOf(mainFolderOf(root), id);
-  const args = claudeArgs({ name, id, prompt: promptArg(runs, id, prompt), settings: SETTINGS, model });
+  const args = claudeArgs({ name, id, prompt: promptArg(runs, id, prompt), settings, model });
   const window = host.open({ title: name, command: 'claude', args, cwd: root, env: interactiveEnv(env), id });
   const onLost = () => log({ event: 'remote_control_lost', session: id });
   const outcome = await watch(window, transcripts, { clock, idleMs, onLost });

@@ -90,6 +90,7 @@ import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
 import { cleanupStep } from './relay/clear/cleanup.mjs';
 import { RELAY_ENV } from './relay/session/run.mjs';
+import { bansLiftedNotice } from './relay/settings.mjs';
 import { markCutSessions, markTask } from './leftovers/marks.mjs';
 import { handoffMissing } from './relay/handoff.mjs';
 import { unaskedQuestions } from './run/handoff/unasked.mjs';
@@ -159,7 +160,7 @@ async function start(context) {
   if (checked.usable) {
     if (!relay) await dropOldStops(context).catch((error) => warnings.push(`Old stop requests are not cleared: ${error.message}`));
     await reportLimits(service);
-    const notice = await service.notify([text(relay ? 'startRelay' : 'startEditor'), ...questions.notice, ...(update ? [kitUpdateText(update)] : [])].join('\n'));
+    const notice = await service.notify([text(relay ? 'startRelay' : 'startEditor'), ...bansLiftedNotice(context), ...questions.notice, ...(update ? [kitUpdateText(update)] : [])].join('\n'));
     if (notice === 'missing') warnings.push('The service has no /api/notices yet, so notices do not reach the owner: redeploy it.');
   }
   const decisions = prepareDecisions(root);
