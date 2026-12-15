@@ -8,7 +8,7 @@ import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { remoteSection } from '../checks/remote/section.mjs';
 import { DEVICE_KINDS, KIND, TESTER_GROUPS, unknownKindReason } from './devices/lists.mjs';
-import { ROLE_KEYS, liftedBans, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
+import { ROLE_KEYS, handoffTokens, liftedBans, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
 
@@ -156,7 +156,7 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans'];
+const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'handoffTokens', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans'];
 
 export function validConfig(raw) {
   object(raw, '', TOP);
@@ -176,6 +176,7 @@ export function validConfig(raw) {
     project: { owner: text(project.owner, 'project.owner'), number: project.number },
     service: { urlVariable: variable(service.urlVariable, 'service.urlVariable'), tokenVariable: variable(service.tokenVariable, 'service.tokenVariable') },
     secretVariables: list(raw.secretVariables ?? [], 'secretVariables', variable, { empty: true }),
+    handoffTokens: handoffTokens(raw.handoffTokens),
     roles: roleSet,
     agents: agentSet,
     testers: testers(raw.testers, agentSet, Object.keys(roleSet), device.kind),

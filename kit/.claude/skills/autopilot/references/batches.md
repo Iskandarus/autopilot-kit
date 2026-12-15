@@ -1,6 +1,6 @@
 # Sessions in batches
 
-A session goes on to the next task only while it is still small, then ends, so the context does not grow for ever. Small means the context of the Lead's latest request, which `continue` reads from this session's transcript, is under a threshold: 150000 tokens, or the whole number in `AUTOPILOT_HANDOFF_TOKENS`. The relay ([docs/workflow/autopilot/relay.md](../../../../docs/workflow/autopilot/relay.md)) starts the next session; in the editor chat the owner does.
+A session goes on to the next task only while it is still small, then ends, so the context does not grow for ever. Small means the context of the Lead's latest request, which `continue` reads from this session's transcript, is under a threshold: the `handoffTokens` of the project's configuration, else the whole number in `AUTOPILOT_HANDOFF_TOKENS`, else 150000 tokens. The relay ([docs/workflow/autopilot/relay.md](../../../../docs/workflow/autopilot/relay.md)) starts the next session; in the editor chat the owner does.
 
 ## The prompt
 
@@ -17,14 +17,14 @@ When the `start` output has a non-empty `handoffMissing` (session ids; `[]` when
 
 The shift of a session is every task it begun or took over, `recover` included; keep its list in the journal under `## This session`, add a task when it is begun and drop one only when the owner's Skip releases it.
 
-After each task that went to the owner (a `ready` or an `ask` that the service took; a task sent back and handed over again counts again) run `node scripts/autopilot/skill.mjs continue begun=<b> next=1 [bound=<n>] [ownerAskedHandoff] [checkpoint]`. `begun` counts the tasks started or taken over in this session, `recover` included, whether or not they went to the owner yet, so it is the size of the shift. The answer is `{"continue", "reason", "ask", "context", "threshold"}`, `context` being the tokens it read:
+After each task that went to the owner (a `ready` or an `ask` that the service took; a task sent back and handed over again counts again) run `node scripts/autopilot/skill.mjs continue begun=<b> next=1 [bound=<n>] [ownerAskedHandoff] [checkpoint]`. `begun` counts the tasks started or taken over in this session, `recover` included, whether or not they went to the owner yet, so it is the size of the shift. The answer is `{"continue", "reason", "ask", "context", "threshold", "source"}`, `context` being the tokens it read and `source` where `threshold` came from (`config`, `env` or `default`):
 
 - `reason: owner` when the owner asked for a handoff in the chat or in a bot note (you pass `ownerAskedHandoff`; the step reads no words).
 - `reason: compaction` when this session was compacted. After a compaction first run `node scripts/autopilot/skill.mjs log compaction '{}'`; `continue` reads it from the event log, after the last `session_start`.
 - `reason: bound` when `begun` reached the number in the arguments. `0`, `all` or no number leaves no bound; a compaction still ends the starting of tasks.
 - `reason: context` when the context of your latest request is at or above `threshold`.
 - `reason: size` only when the context could not be read: then `context` is null, `fallback` says why (`no session id`, `no transcript` or `no usage`), and the old count decides, stopping when `begun` plus `next` is above 5.
-- `ok: false` when `AUTOPILOT_HANDOFF_TOKENS` holds anything but a whole number above 0; tell the owner and run the closing phase.
+- `ok: false` when the project sets no `handoffTokens` and `AUTOPILOT_HANDOFF_TOKENS` holds anything but a whole number above 0; tell the owner and run the closing phase.
 - otherwise `continue` is true, `reason` is `small`, and `ask` is true when `checkpoint` is set: ask the owner in one line in Russian and go on only on a yes; on a no run the closing phase.
 
 When `continue` is false, or when nothing is left to start (no row to take), the session stops starting tasks and runs the closing phase. It does not end there: it ends when every task of the shift is Done, Cancelled, or Blocked with every blocker outside the shift, which `settled` says. A graceful stop (`/stop`, `.autopilot/STOP`) closes the same way; `stop now` stops at once, with the cards where they are, and the next `/autopilot` takes the tasks up with `recover`. A low plan limit ends nothing; a session cut by a plan limit it really hit goes on after the reset with the `recover` prompt.

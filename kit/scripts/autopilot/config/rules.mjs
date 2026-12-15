@@ -1,4 +1,4 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once and the bans the project lifts.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold and the bans the project lifts.
 
 import { GROUP, KIND } from './devices/lists.mjs';
 import { folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
@@ -10,6 +10,13 @@ const REVIEWS = ['lead', 'reviewer'];
 function oneOf(value, field, allowed, fallback) {
   if (value === undefined) return fallback;
   if (!allowed.includes(value)) refuse(field, `must be ${allowed.slice(0, -1).join(', ')} or ${allowed.at(-1)}`);
+  return value;
+}
+
+/** The optional `handoffTokens`: a whole number of tokens above 0, or `null` when unset. */
+export function handoffTokens(value) {
+  if (value === undefined) return null;
+  if (!Number.isSafeInteger(value) || value < 1) refuse('handoffTokens', 'must be a whole number of tokens above 0');
   return value;
 }
 
