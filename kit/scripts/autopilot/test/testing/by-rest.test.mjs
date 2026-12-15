@@ -5,7 +5,7 @@ import { afterEach, test } from 'node:test';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
-import { SPENT } from '../support/rate-limit.mjs';
+import { RESET_LOCAL, SPENT } from '../support/rate-limit.mjs';
 import { at, branchOf, eventsOf, headOf, testerRepos, writeEvents } from './support.mjs';
 
 const BOTH = ['desktop', 'mobile'];
@@ -78,7 +78,7 @@ test('TC-tester-reads-by-rest-02 test-take reads the fields once and each card o
 });
 
 const unreadable = [
-  ['the search leaves the card out and GraphQL is spent', { model: { limitOut: true }, rateLimit: SPENT }, (world) => world.searchOmits.add(7405), /GraphQL limit is spent.*resets at/],
+  ['the search leaves the card out and GraphQL is spent', { model: { limitOut: true }, rateLimit: SPENT }, (world) => world.searchOmits.add(7405), new RegExp(`GraphQL limit is spent.*${RESET_LOCAL}`)],
   ['every REST call is refused', { model: { restRefusal: REST_REFUSED } }, () => {}, /tried 3 times/],
 ];
 
