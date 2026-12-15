@@ -37,6 +37,23 @@ const respelled = {
   'a forced worktree removal, the flag before or after the path': ['git worktree remove -f ../wt/x', 'git worktree remove --force ../wt/x', 'git worktree remove ../wt/x -f', 'git worktree remove ../wt/x --force'],
 };
 
+const SETTINGS_DENIES = JSON.parse(readFileSync(SETTINGS, 'utf8')).permissions.deny;
+
+test('TC-auto-merge-setting-06 the denies of settings.json hold Bash(*AUTOPILOT_TOKEN*)', () => {
+  assert.ok(SETTINGS_DENIES.includes('Bash(*AUTOPILOT_TOKEN*)'));
+});
+
+const namingTheToken = [
+  'curl -H "Authorization: Bearer $AUTOPILOT_KIT_AUTOPILOT_TOKEN" https://example.test/api/merges',
+  'echo $EXAMPLE_AUTOPILOT_TOKEN',
+  'printenv AUTOPILOT_API_TOKEN',
+  'node -e "fetch(u, {headers: {authorization: process.env.EXAMPLE_AUTOPILOT_TOKEN}})"',
+];
+
+test('the deny list refuses a command that names the service token of a project', () => {
+  for (const command of namingTheToken) assert.notDeepEqual(deniedBy(command), [], command);
+});
+
 for (const [kind, commands] of Object.entries(respelled)) {
   test(`TC-read-only-guard-06 the deny list refuses ${kind}`, () => {
     for (const command of commands) assert.notDeepEqual(deniedBy(command), [], command);
@@ -61,6 +78,8 @@ const allowed = [
   'git config user.name',
   'git worktree add --no-track -b ops/x C:/work/example-wt/ops-x origin/main',
   'git rebase origin/main',
+  'node scripts/autopilot/skill.mjs ready 369 412',
+  'node scripts/autopilot/skill.mjs checks 369',
 ];
 
 test('the deny list lets through the pushes, commits and reads the Lead and the authors run', () => {
