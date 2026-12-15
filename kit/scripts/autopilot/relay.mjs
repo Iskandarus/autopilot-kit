@@ -29,6 +29,7 @@ import { config, openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { connect, settingsFromEnvironment } from './service/api.mjs';
 import { lowerPriority } from './process-tree/priority.mjs';
+import { logEvent } from './run/events.mjs';
 import { dropOldStops } from './service/events.mjs';
 import { RELAY, lockText, releaseLock, takeLock } from './service/lock.mjs';
 import { clearStops } from './service/state.mjs';
@@ -41,11 +42,21 @@ const NOTHING_LEFT = 'nothing_left';
 const WAITING = [NOTHING_LEFT, 'stopped'];
 const STOPPED_WITHOUT_CAUSE = 'stopped_without_cause';
 
+function logUnmarkedStop(context, reason) {
+  try {
+    if (!logEvent(context.root, 'run_stopped', { reason })) console.warn('The run_stopped event was not written: no run journal is open.');
+  } catch (error) {
+    console.warn(`The run_stopped event was not written: ${error.message}.`);
+  }
+}
+
 async function stopWith(context, stop, previous = null) {
   const { reason, resumeAt } = stop;
   context.log({ event: 'stopped', reason });
   if (reason !== NOTHING_HANDED) {
     leaveMarker(context.stateDir, { reason, at: new Date(context.now()).toISOString(), told: false, cut: previous?.cut ? previous.why : null, ...(resumeAt ? { resumeAt } : {}) });
+  } else {
+    logUnmarkedStop(context, reason);
   }
   await context.service.notify(stopNotice(stop, context.now()));
 }
