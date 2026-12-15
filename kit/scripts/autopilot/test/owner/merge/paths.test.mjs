@@ -78,3 +78,13 @@ test('a segment with "~" and a digit, a second NTFS spelling of a name, is not p
   for (const path of ['CLAUDE~1/settings.json', '.claude/AGENTS~2/reviewer.md', 'docs/PROGRA~1.MD']) assert.deepEqual(match(path), { group: FLOOR, entry: NOT_PLAIN }, path);
   for (const path of ['docs/x.md~', 'notes~/x.md', 'docs/a~b.md', 'docs/release-1.md']) assert.equal(match(path), null, path);
 });
+
+test('an entry with a "." or empty segment matches as its plain form, and one still not plain makes every path an owner path', () => {
+  const bare = { securityPaths: [], hooksPath: null, autoMerge: { ownerPaths: [] } };
+  const own = (entry) => ownerPaths({ ...bare, autoMerge: { ownerPaths: [entry] } });
+  assert.deepEqual(own('./notes/')('notes/a.md'), { group: OWN_PATHS, entry: './notes/' });
+  assert.equal(own('./notes/')('docs/a.md'), null);
+  assert.deepEqual(ownerPaths({ ...bare, securityPaths: [{ name: 'svc', paths: ['kit//svc/'] }] })('kit/svc/api.mjs'), { group: 'svc', entry: 'kit//svc/' });
+  assert.deepEqual(own('docs/./x.md')('docs/x.md'), { group: OWN_PATHS, entry: 'docs/./x.md' });
+  for (const entry of ['notes/ ', ' notes/', 'notes./', 'CLAUDE~1/', 'a\\b/', './']) assert.deepEqual(own(entry)('docs/x.md'), { group: OWN_PATHS, entry }, JSON.stringify(entry));
+});

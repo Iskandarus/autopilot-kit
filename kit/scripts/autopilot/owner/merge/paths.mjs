@@ -18,13 +18,19 @@ const plainSegment = (segment) => segment !== '' && segment === segment.trim() &
 /** True for a path as git prints it unquoted: relative, with "/" between plain segments and no backslash, control character or NTFS short name. */
 const isPlainPath = (path) => typeof path === 'string' && !path.startsWith('"') && !/[\\\x00-\x1f\x7f]/.test(path) && path.split('/').every(plainSegment);
 
+const namedSegments = (text) => text.split('/').filter((segment) => segment !== '' && segment !== '.');
+
+/** The rule of an entry read without its "." and empty segments; one still not plain, or not a pattern, matches every path. */
 function entryRule(group, entry) {
-  const pattern = lower(entry);
-  return { group, entry, matches: parsePattern(pattern) ? (path) => matchesPattern(pattern, path) : () => true };
+  const plain = typeof entry === 'string' ? namedSegments(lower(entry)).join('/') : '';
+  const pattern = isPlainPath(plain) ? `${plain}${entry.endsWith('/') ? '/' : ''}` : null;
+  const parsed = pattern && parsePattern(pattern);
+  if (!parsed) return { group, entry, matches: () => true };
+  return { group, entry, matches: (path) => matchesPattern(pattern, path) };
 }
 
 function hooksRule(hooksPath) {
-  const folder = (hooksPath ?? HOOKS_FOLDER).split('/').filter((segment) => segment !== '' && segment !== '.').join('/');
+  const folder = namedSegments(hooksPath ?? HOOKS_FOLDER).join('/');
   return folder === '' ? { group: FLOOR, entry: hooksPath, matches: () => true } : entryRule(FLOOR, `${folder}/`);
 }
 
