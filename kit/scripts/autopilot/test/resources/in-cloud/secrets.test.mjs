@@ -108,3 +108,41 @@ test('TC-run-in-the-cloud-05 a secret file committed outside the cone of a spars
   assert.deepEqual(secretsIn(files), []);
   assert.equal(git(root, 'show', 'HEAD:app/dart_defines.json'), SECRETS['app/dart_defines.json']);
 });
+
+/** The paths of the upload that end in .pem in any letter case. */
+const pemsIn = (files) => [...files.keys()].filter((path) => path.toLowerCase().endsWith('.pem'));
+
+/** The repository of the pattern cases: `*.pem` in `secretFiles`, k.pem staged at the top, dir/k.pem committed and deep/er/x.PEM new on disk. */
+function patternWorld() {
+  const folders = secretWorld(['.env', '*.pem']);
+  const { root } = folders;
+  writeFiles(root, { 'dir/k.pem': 'committed key' });
+  git(root, 'add', 'dir/k.pem');
+  git(root, 'commit', '-q', '-m', 'key');
+  writeFiles(root, { 'k.pem': 'staged key', 'deep/er/x.PEM': 'new key' });
+  git(root, 'add', 'k.pem');
+  return folders;
+}
+
+test('TC-run-in-the-cloud-05 an entry that is a pattern keeps every file it matches out, at the top and in folders', async () => {
+  const { root, api } = patternWorld();
+
+  const files = await uploadOf(root, api);
+
+  assert.deepEqual(pemsIn(files), []);
+  assert.ok(files.has('api/new_test.py'));
+  assert.equal(git(root, 'show', ':k.pem'), 'staged key');
+});
+
+test('TC-run-in-the-cloud-05 a pattern entry keeps its files in folders out when git is told to read pathspecs as globs', async () => {
+  const { root, api } = patternWorld();
+  process.env.GIT_GLOB_PATHSPECS = '1';
+  try {
+    const files = await uploadOf(root, api);
+
+    assert.deepEqual(pemsIn(files), []);
+    assert.ok(files.has('api/new_test.py'));
+  } finally {
+    delete process.env.GIT_GLOB_PATHSPECS;
+  }
+});
