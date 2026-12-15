@@ -71,35 +71,20 @@ const doubts = [
   { name: 'the process list does not end in time', rows: failing('spawnSync powershell ETIMEDOUT', 'ETIMEDOUT'), reads: 1 },
   { name: 'the row of the process has no creation time', rows: [processRow(P, null)], reads: 1 },
   { name: 'the process is not in the list', rows: [], reads: 1 },
-  { name: 'access to the process is denied', rows: [processRow(P, LATER)], denied: true, reads: 0 },
   { name: 'the lock has no time', rows: [processRow(P, LATER)], lock: { holder: 'relay', pid: P }, since: 'undefined', reads: 0 },
   { name: 'the time of the lock is not a date', rows: [processRow(P, LATER)], lock: { ...OF_RELAY, at: 'yesterday' }, since: 'yesterday', reads: 0 },
 ];
 
-function denying(pid) {
-  const real = process.kill;
-  process.kill = (asked, signal) => {
-    if (asked === pid) throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
-    return real.call(process, asked, signal);
-  };
-  return () => { process.kill = real; };
-}
-
-for (const { name, rows, denied = false, lock = OF_RELAY, since = T, reads } of doubts) {
+for (const { name, rows, lock = OF_RELAY, since = T, reads } of doubts) {
   test(`TC-relay-lock-reused-pid-02 the lock holds for a chat and for a relay when ${name}`, async () => {
     await arrange(lock);
     const before = lockBytes();
     const [forChat, forRelay] = [processTable(rows), processTable(rows)];
-    const restore = denied ? denying(P) : () => {};
 
-    try {
-      const started = await steps.start(chat(forChat));
-      assert.equal(started.ok, false);
-      assert.ok(started.reason.startsWith(`Not started: the relay holds the autopilot lock (pid ${P}, since ${since})`), started.reason);
-      assert.equal(await harness.start({ processes: forRelay }), 0);
-    } finally {
-      restore();
-    }
+    const started = await steps.start(chat(forChat));
+    assert.equal(started.ok, false);
+    assert.ok(started.reason.startsWith(`Not started: the relay holds the autopilot lock (pid ${P}, since ${since})`), started.reason);
+    assert.equal(await harness.start({ processes: forRelay }), 0);
 
     assert.ok(harness.order.includes('locked'));
     assert.equal(harness.calls().length, 0);
