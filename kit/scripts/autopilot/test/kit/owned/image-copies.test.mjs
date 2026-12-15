@@ -4,13 +4,16 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { writeFiles } from '../../config/support.mjs';
+import { sandboxConfig, writeFiles } from '../../config/support.mjs';
 import { MANIFEST_V1, SEEDS, commitAll, kit, lockOf, run, sampleProject, snapshot } from '../support.mjs';
 
 const IMAGE = 'scripts/autopilot/checks/remote/image';
 const ENTRYPOINT = `${IMAGE}/entrypoint.mjs`;
 const NOTES = 'scripts/autopilot/checks/remote/image-notes.mjs';
 const COPY = 'ops/image/entrypoint.mjs';
+const CONFIG = 'autopilot.config.json';
+const REMOTE_IMAGE = 'autopilot-check:1';
+const WITH_REMOTE = { [CONFIG]: `${JSON.stringify({ ...sandboxConfig(), remote: { account: 'main', image: REMOTE_IMAGE } }, null, 2)}\n` };
 
 const BASE = {
   'scripts/autopilot/gates.mjs': 'export const gates = 1;\n',
@@ -20,7 +23,7 @@ const BASE = {
   [NOTES]: 'export const notes = 1;\n',
 };
 
-const imageLine = (paths) => `the check image's files changed: ${paths.join(', ')}; an image built from copies of them is to be refreshed from the installed ones and built again (see The image in .claude/skills/autopilot/references/remote-checks.md)`;
+const imageLine = (paths, image) => `the check image's files changed: ${paths.join(', ')}; every image built from that folder, ${image}, is to be built again under a new tag, and copies of these files beside a Dockerfile are refreshed from the installed ones first (see The image in .claude/skills/autopilot/references/remote-checks.md)`;
 const imageLines = (stdout) => stdout.split('\n').filter((line) => line.includes('check image'));
 
 /** A bare kit source at `file://` whose tags follow one another: v1 is `BASE`, each later tag writes `files` and drops `drop` over the one before. */
@@ -49,23 +52,24 @@ const steps = imageSource(
   { files: { [NOTES]: 'export const notes = 4;\n' } },
 );
 
-/** A committed project with the kit of `source` installed at `tag`. */
-function installedAt(source, tag, extra = {}) {
+/** A committed project with the kit of `source` installed at `tag` and the files of `drop` removed after. */
+function installedAt(source, tag, extra = {}, drop = []) {
   const root = sampleProject(extra);
   const installed = kit(root, 'install', '--from', source, '--ref', tag);
   assert.equal(installed.code, 0, installed.stderr);
+  for (const path of drop) rmSync(join(root, path));
   commitAll(root, `install the kit at ${tag}`);
   return { root, installed };
 }
 
 test('TC-image-copies-named-01 an update that changes a file of the image folder names it in one line and leaves the project\'s copy alone', () => {
-  const { root } = installedAt(entrypointChanged, 'v1', { [COPY]: BASE[ENTRYPOINT] });
+  const { root } = installedAt(entrypointChanged, 'v1', { [COPY]: BASE[ENTRYPOINT], ...WITH_REMOTE });
   const copyBefore = readFileSync(join(root, COPY));
 
   const updated = kit(root, 'update', '--ref', 'v2');
 
   assert.equal(updated.code, 0, updated.stderr);
-  assert.equal(updated.stdout, `updated v1 -> v2: 1 changed, 0 added, 0 removed\nchanged ${ENTRYPOINT}\n${imageLine([ENTRYPOINT])}\n`);
+  assert.equal(updated.stdout, `updated v1 -> v2: 1 changed, 0 added, 0 removed\nchanged ${ENTRYPOINT}\n${imageLine([ENTRYPOINT], REMOTE_IMAGE)}\n`);
   assert.deepEqual(readFileSync(join(root, COPY)), copyBefore);
   assert.equal(COPY in lockOf(root).files, false);
 });
@@ -105,12 +109,12 @@ test('TC-image-copies-named-02 a run that leaves every file of the image folder 
 });
 
 test('TC-image-copies-named-03 an update that changes, adds and removes files of the image folder names them all in one line in that order', () => {
-  const { root } = installedAt(steps, 'v2');
+  const { root } = installedAt(steps, 'v2', WITH_REMOTE);
 
   const updated = kit(root, 'update', '--ref', 'v3');
 
   assert.equal(updated.code, 0, updated.stderr);
-  assert.deepEqual(imageLines(updated.stdout), [imageLine([`${IMAGE}/Dockerfile`, `${IMAGE}/extra.mjs`, `${IMAGE}/failure.mjs`])]);
+  assert.deepEqual(imageLines(updated.stdout), [imageLine([`${IMAGE}/Dockerfile`, `${IMAGE}/extra.mjs`, `${IMAGE}/failure.mjs`], REMOTE_IMAGE)]);
   assert.equal(updated.stdout.trimEnd().split('\n').at(-1), imageLines(updated.stdout)[0]);
 });
 
@@ -126,4 +130,48 @@ test('TC-image-copies-named-04 an update over a file of the image folder edited 
   assert.ok(updated.stderr.split('\n').includes(`- ${ENTRYPOINT} of the kit was edited in the project: its hash differs from the lock`), updated.stderr);
   assert.deepEqual(imageLines(`${updated.stdout}${updated.stderr}`), []);
   assert.deepEqual(snapshot(root), before);
+});
+
+test('TC-image-rebuild-named-01 an update that changes a file of the image folder names the image of the remote section of a project with a plain image', () => {
+  const { root } = installedAt(entrypointChanged, 'v1', WITH_REMOTE);
+
+  const updated = kit(root, 'update', '--ref', 'v2');
+
+  assert.equal(updated.code, 0, updated.stderr);
+  assert.equal(updated.stdout, `updated v1 -> v2: 1 changed, 0 added, 0 removed\nchanged ${ENTRYPOINT}\n${imageLine([ENTRYPOINT], REMOTE_IMAGE)}\n`);
+});
+
+test('TC-image-rebuild-named-02 an update that changes a file of the image folder prints no line of the check image for a project with no remote section', async (t) => {
+  for (const [example, drop] of [['a configuration without remote', []], [`no ${CONFIG}`, [CONFIG]]]) {
+    await t.test(example, () => {
+      const { root } = installedAt(entrypointChanged, 'v1', {}, drop);
+
+      const updated = kit(root, 'update', '--ref', 'v2');
+
+      assert.equal(updated.code, 0, updated.stderr);
+      assert.equal(updated.stdout, `updated v1 -> v2: 1 changed, 0 added, 0 removed\nchanged ${ENTRYPOINT}\n`);
+    });
+  }
+});
+
+test('TC-image-rebuild-named-03 an update that changes only a file outside the image folder prints no line of the check image for a project with a remote section', async (t) => {
+  await t.test('an update that changes only scripts/autopilot/gates.mjs', () => {
+    const { root } = installedAt(steps, 'v1', WITH_REMOTE);
+
+    const updated = kit(root, 'update', '--ref', 'v2');
+
+    assert.equal(updated.code, 0, updated.stderr);
+    assert.equal(updated.stdout, 'updated v1 -> v2: 1 changed, 0 added, 0 removed\nchanged scripts/autopilot/gates.mjs\n');
+    assert.deepEqual(imageLines(updated.stdout), []);
+  });
+
+  await t.test(`an update that changes only ${NOTES}`, () => {
+    const { root } = installedAt(steps, 'v3', WITH_REMOTE);
+
+    const updated = kit(root, 'update', '--ref', 'v4');
+
+    assert.equal(updated.code, 0, updated.stderr);
+    assert.equal(updated.stdout, `updated v3 -> v4: 1 changed, 0 added, 0 removed\nchanged ${NOTES}\n`);
+    assert.deepEqual(imageLines(updated.stdout), []);
+  });
 });
