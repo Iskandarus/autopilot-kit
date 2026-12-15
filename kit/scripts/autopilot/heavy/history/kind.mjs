@@ -28,6 +28,9 @@ export const programName = (program) => slashed(program).split('/').at(-1).toLow
 
 const isOption = (word) => word.length > 1 && word.startsWith('-');
 
+/** The name of an option with nothing glued to it: a long option up to its first `=` or `:`, a short option its letter. */
+const optionName = (word) => (word.startsWith('--') ? word.split(/[=:]/)[0] : word.slice(0, 2));
+
 /** True for an option with no `=`, whose next word is its value. */
 const takesValue = (word) => isOption(word) && !word.includes('=');
 
@@ -90,7 +93,7 @@ function leadingWords(words, interpreter) {
   const leading = [];
   let index = 0;
   if (first !== undefined && isOption(first)) {
-    leading.push(first.split('=')[0]);
+    leading.push(optionName(first));
     if (!interpreter) return leading;
     index = 1;
   }

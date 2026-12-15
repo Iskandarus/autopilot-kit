@@ -87,6 +87,10 @@ const withSecrets = [
   ['a variable given with =', ['make', 'deploy', `TOKEN=${SECRET}/x`], SECRET, 'run: make deploy **'],
   ['a property given with a slash option', ['msbuild', `/p:Token=${SECRET}`, 'x.sln'], SECRET, 'run: msbuild *'],
   ['tsx -e', ['tsx', '-e', `console.log('${SECRET}/x')`], SECRET, undefined],
+  ['a value glued to the first short option', ['mysql', `-p${SECRET}`, 'db'], SECRET, 'run: mysql -p **'],
+  ['a header glued to the first short option', ['curl', `-HX-Token:${SECRET}`, 'https://example.test/api'], SECRET, 'run: curl -H **'],
+  ['a value after : of the first long option', ['tool', `--token:${SECRET}/x`], SECRET, 'run: tool --token **'],
+  ['a value after : of the first short option', ['tool', `-t:${SECRET}`], SECRET, 'run: tool -t **'],
 ];
 
 for (const [name, line, secret, expected] of withSecrets) {
