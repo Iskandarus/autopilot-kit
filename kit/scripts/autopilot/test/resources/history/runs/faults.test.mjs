@@ -1,7 +1,8 @@
 import { TEMP } from '../../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runOne } from '../../../../checks/run.mjs';
@@ -84,4 +85,28 @@ test('TC-one-queue-one-history-03 broken lines of a month are passed over, the n
   assert.equal(lines[5], '');
   assert.equal(openHistory({ dir, now: clock.now }).limit(check, 30 * MINUTE), 30 * MINUTE);
   assert.deepEqual(runsByCheck(dir)[historyKey(check)].map(({ outcome, ms }) => [outcome, ms]), [['passed', 4000]]);
+});
+
+test('a busy month file drops a run line at its one attempt, and the run waits for nothing', (t) => {
+  const { dir, clock, pauses, errors } = folder(t);
+  const { now } = Date;
+  t.mock.method(Date, 'now', () => now() + pauses.reduce((sum, ms) => sum + ms, 0));
+  const open = fs.openSync;
+  const { mock } = t.mock.method(fs, 'openSync', (file, flags, ...rest) => {
+    if (String(file).endsWith('.jsonl') && flags === 'a') throw Object.assign(new Error('EBUSY: injected'), { code: 'EBUSY', path: file });
+    return open(file, flags, ...rest);
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    mock.restore();
+    syncBuiltinESMExports();
+  });
+
+  const ran = runOne(formCheck(dir), join(dir, 'form.log'), { runner: passing, history: openHistory({ dir, now: clock.now }), now: clock.now });
+
+  assert.equal(ran.failed, false);
+  assert.deepEqual(pauses, []);
+  const runErrors = errors.filter((line) => line.includes('a run was not written'));
+  assert.equal(runErrors.length, 2);
+  for (const line of runErrors) assert.match(line, /^resources history: a run was not written: EBUSY at .*1970-01\.jsonl\n$/);
 });

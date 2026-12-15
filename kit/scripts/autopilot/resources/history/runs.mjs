@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { openHistory } from './history.mjs';
+import { once } from './files.mjs';
 import { appendToMonth, monthOf, monthsFolder } from './months.mjs';
 
 export const RUN_EVENTS = ['started', 'finished'];
@@ -15,11 +16,11 @@ const writeError = (text) => process.stderr.write(`${text}\n`);
 
 const picked = (fields, names) => Object.fromEntries(names.filter((name) => fields[name] !== undefined).map((name) => [name, fields[name]]));
 
-/** Appends `line` to the file of its month in `dir`; one that cannot be written is dropped with one line on `err`. True when it was written. */
+/** Appends `line` to the file of its month in `dir` at one attempt; one that cannot be written is dropped with one line on `err`. True when it was written. */
 export function appendRun(dir, line, err = writeError) {
   try {
     mkdirSync(monthsFolder(dir), { recursive: true });
-    appendToMonth(dir, monthOf(line.at), [Buffer.from(JSON.stringify(line))]);
+    appendToMonth(dir, monthOf(line.at), [Buffer.from(JSON.stringify(line))], { attempt: once });
     return true;
   } catch (error) {
     err(`resources history: a run was not written: ${error.code ?? error.message} at ${error.dest ?? error.path ?? dir}`);
