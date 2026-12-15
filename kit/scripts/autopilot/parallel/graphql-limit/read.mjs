@@ -1,7 +1,8 @@
 // Reads the GitHub GraphQL limit of the signed-in account through gh, which the relay's deny list lets a step do and a session not.
 
-import { localTime, stillSpent } from '../../gh-burst/probe.mjs';
+import { stillSpent } from '../../gh-burst/probe.mjs';
 import { run } from '../../shell.mjs';
+import { localTime } from './local-time.mjs';
 
 const LOOKUP_TIMEOUT_MS = 15000;
 const SHOWN_ANSWER = 80;

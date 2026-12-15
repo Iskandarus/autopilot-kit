@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { text } from '../../service/texts.mjs';
+import { localTime } from '../limits/format.mjs';
 
 export const MARKER_FILE = 'relay-stopped.json';
 
@@ -29,12 +30,14 @@ export function clearMarker(stateDir) {
 
 export const RESUME_COMMAND = 'node scripts/autopilot/relay.mjs --resume';
 
+const shown = (at) => (Number.isNaN(Date.parse(at)) ? at : localTime(Date.parse(at)));
+
 export async function heldByMarker({ stateDir, service, log }) {
   const marker = readMarker(stateDir);
   if (!marker) return false;
   log({ event: 'held', reason: marker.reason });
   if (marker.told) return true;
-  const notice = await service.notify(text(marker.at ? 'relayHeldAt' : 'relayHeld', { reason: marker.reason, at: marker.at, command: RESUME_COMMAND })).catch(() => null);
+  const notice = await service.notify(text(marker.at ? 'relayHeldAt' : 'relayHeld', { reason: marker.reason, at: shown(marker.at), command: RESUME_COMMAND })).catch(() => null);
   if (notice === 'sent') leaveMarker(stateDir, { ...marker, told: true });
   return true;
 }
