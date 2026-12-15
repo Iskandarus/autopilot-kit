@@ -84,6 +84,7 @@ async function answer(context, event, report) {
 async function skip(context, event, report) {
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   report.skipped.push({ issue: event.issue, pr: event.pr });
+  logEvent(context.root, 'skipped', { ...(event.issue ? { issue: event.issue } : {}), pr: event.pr });
 }
 
 async function note(context, event, report) {
