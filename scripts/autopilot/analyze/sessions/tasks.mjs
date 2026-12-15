@@ -3,6 +3,7 @@
 import { roundsOf } from '../../shift/rounds.mjs';
 import { limitUse } from '../limits.mjs';
 import { UNASSIGNED } from '../attribute/attribute.mjs';
+import { belongsToTask } from '../read/journal.mjs';
 import { groupOf, tokensOf } from '../metrics.mjs';
 import { outcomeOf } from '../tasks/outcome.mjs';
 import { costOf } from '../prices.mjs';
@@ -20,7 +21,7 @@ export function sessionTasks(events, session, { leads, agents, prices }) {
   if (span === undefined) return [];
   const own = agents.filter((agent) => agent.session === session);
   const keys = new Set([
-    ...span.filter((event) => WORK_EVENTS.has(event.event) && event.issue !== undefined).map((event) => String(event.issue)),
+    ...span.filter((event) => WORK_EVENTS.has(event.event) && event.issue !== undefined && belongsToTask(event)).map((event) => String(event.issue)),
     ...own.map((agent) => agent.task),
   ]);
   keys.delete(UNASSIGNED);

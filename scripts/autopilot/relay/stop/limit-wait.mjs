@@ -1,7 +1,7 @@
 // The wait of a relay that stopped on a plan limit: until the window resets, then a fresh look at the limits.
 
 import { text } from '../../service/texts.mjs';
-import { figureLines, thresholdLines } from '../limits/format.mjs';
+import { figureLines, localTime, thresholdLines } from '../limits/format.mjs';
 import { clearMarker, leaveMarker, readMarker, RESUME_COMMAND } from './marker.mjs';
 import { LIMITS_UNKNOWN, limitFigures, lowReason, ownerStop } from '../owner.mjs';
 
@@ -9,7 +9,7 @@ const iso = (at) => new Date(at).toISOString();
 
 export function stopNotice({ reason, resumeAt, limit, low, windows }, now = Date.now()) {
   if (low) return text('relayHeldByLimits', { windows: figureLines(windows, now), thresholds: thresholdLines(low) });
-  if (resumeAt) return text('relayStoppedResume', { reason, at: iso(resumeAt) });
+  if (resumeAt) return text('relayStoppedResume', { reason, at: localTime(resumeAt) });
   if (limit) return text('relayStoppedByHand', { reason, command: RESUME_COMMAND });
   return text('relayStopped', { reason });
 }
@@ -38,7 +38,7 @@ export async function waitOutLimits(context, resumeAt) {
     if (low.length === 0) break;
     const next = lowReason(context, low);
     leaveMarker(context.stateDir, { ...readMarker(context.stateDir), reason: next.reason, resumeAt: next.resumeAt });
-    await tell(context, text('relayStillWaits', { reason: next.reason, at: iso(next.resumeAt) }));
+    await tell(context, text('relayStillWaits', { reason: next.reason, at: localTime(next.resumeAt) }));
     until = next.resumeAt;
   }
   clearMarker(context.stateDir);

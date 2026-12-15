@@ -1,27 +1,24 @@
 #!/usr/bin/env node
 // The language and shape rules of the repository, as one check over the files git knows.
-// Fails on a character past the configured code point, a task reference (#<n> or PHA-<n>),
-// a file past the configured length and a folder past the configured file count; the limits,
-// the exemptions and the owners are the form section of autopilot.config.json, and
-// form/task-references.mjs says what counts as a task reference. A form section that does not
-// fit stops the check with one line and the exit code 2. It also fails when the committed
-// .claude/settings.json enables a plugin of the repository marketplace. Untracked scratch is
-// invisible to it by design.
+// Fails on a character past the configured code point or a control character other than tab, LF
+// and CR, a task reference (#<n> or PHA-<n>), a file past the configured length and a folder past
+// the configured file count; the limits, the exemptions and the owners are the form section of
+// autopilot.config.json, and form/task-references.mjs says what counts as a task reference. A form
+// section that does not fit stops the check with one line and the exit code 2. It also fails when
+// the committed .claude/settings.json enables a plugin of the repository marketplace. Untracked
+// scratch is invisible to it by design. A tracked entry that is a folder on disk (a submodule) is
+// listed as skipped, read by no content rule, and still counted in its own folder.
 // Needs: node 18+ and git on PATH. Run it from anywhere inside the repository:
 //   node scripts/check-repo-form.mjs
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { characterFindings } from './form/characters.mjs';
+import { readText } from './form/files/text.mjs';
 import { CONFIG_FILE, ConfigError, loadConfig } from './autopilot/config/load.mjs';
-import { exemptionOf, extensionOf, forbiddenDocsExtension, ownerOf } from './form/rules/exemptions.mjs';
+import { exemptionOf, forbiddenDocsExtension, ownerOf } from './form/rules/exemptions.mjs';
 import { taskReferences } from './form/task-references.mjs';
 import { teamPluginFindings } from './team-plugin/enabled-team-plugins.mjs';
-
-const BINARY_EXTENSIONS = new Set([
-  '.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp', '.pdf', '.zip', '.jar',
-  '.so', '.dll', '.a', '.dylib', '.ttf', '.otf', '.woff', '.woff2', '.keystore', '.jks',
-]);
 
 function repoRoot() {
   return execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -30,19 +27,6 @@ function repoRoot() {
 function trackedFiles(root) {
   const raw = execFileSync('git', ['-C', root, 'ls-files', '-z'], { maxBuffer: 1 << 28 });
   return raw.toString('utf8').split('\0').filter((line) => line.length > 0);
-}
-
-function readText(root, file) {
-  const absolute = `${root}/${file}`;
-  try {
-    statSync(absolute);
-  } catch {
-    return { missing: true };
-  }
-  if (BINARY_EXTENSIONS.has(extensionOf(file))) return { binary: true };
-  const bytes = readFileSync(absolute);
-  if (bytes.includes(0)) return { binary: true };
-  return { text: bytes.toString('utf8') };
 }
 
 function lineCount(text) {
@@ -118,6 +102,10 @@ for (const file of files) {
     skipped.push(`${file} (in the index, not on disk)`);
     continue;
   }
+  if (content.folder) {
+    skipped.push(`${file} (a folder in the index, not read)`);
+    continue;
+  }
   if (forbiddenDocsExtension(form, file)) {
     docsFindings.push(`${file}`);
     owners.add(ownerOf(form, file));
@@ -125,7 +113,7 @@ for (const file of files) {
   if (content.binary) continue;
 
   if (!exemption(file, 'non-ascii')) {
-    const hits = characterFindings(file, content.text, { maxCodePoint: form.maxCodePoint });
+    const hits = characterFindings(file, content.text, { maxCodePoint: form.maxCodePoint, rejectControl: true, permittedControls: '\t\r\n' });
     if (hits.length > 0) {
       asciiFindings.push(...hits);
       owners.add(ownerOf(form, file));

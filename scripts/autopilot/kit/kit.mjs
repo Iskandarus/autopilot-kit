@@ -10,7 +10,7 @@ import { installLines } from '../resources/machine/placement.mjs';
 import { UndoFailed, applyPlan } from './apply.mjs';
 import { Refusal, git, refuse } from './git.mjs';
 import { isKitFileChanged, planInstall, planSameTag, planUpdate } from './plan.mjs';
-import { LOCK_FILE, readLock } from './project.mjs';
+import { HOOKS_FOLDER, LOCK_FILE, plainHooks, readLock, remoteImage } from './project.mjs';
 import { checkNames, readTag } from './source.mjs';
 
 const USAGE = [
@@ -43,6 +43,15 @@ function projectRoot(folder) {
 
 const listed = (label, paths) => paths.map((path) => `${label} ${path}`);
 
+const IMAGE_FOLDER = 'scripts/autopilot/checks/remote/image/';
+
+/** The line that names the files of the check image an update touched and the image of the project's remote section built from them, none without that section. */
+function imageLines(paths, image) {
+  const touched = paths.filter((path) => path.startsWith(IMAGE_FOLDER));
+  if (touched.length === 0 || !image) return [];
+  return [`the check image's files changed: ${touched.join(', ')}; every image built from that folder, ${image}, is to be built again under a new tag, and copies of these files beside a Dockerfile are refreshed from the installed ones first (see The image in .claude/skills/autopilot/references/remote-checks.md)`];
+}
+
 /** The line of the machine's copy of the queue command, placed from `kit()`; a placement never fails the kit command. */
 function machineLines(tag, kit) {
   try {
@@ -52,12 +61,23 @@ function machineLines(tag, kit) {
   }
 }
 
-function summary(mode, lock, tag, report) {
+const shellWord = (path) => (/^[\w./@+-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`);
+
+/** The line that names the kit's git hooks the next commit would leave without their execute bit, with the command that gives it. */
+function hookLines(root, paths) {
+  const { plain, fromDisk, error } = plainHooks(root, paths);
+  if (error) return [`the modes of the git hooks could not be read: ${error}; git ls-files -s -- ${HOOKS_FOLDER} must show 100755 for each`];
+  if (plain.length === 0) return [];
+  const words = plain.map(shellWord).join(' ');
+  return [`not executable in git, so a clone on Linux or macOS skips them: ${plain.join(', ')}; before the next commit run in the project's root: ${fromDisk ? `chmod +x ${words} && ` : ''}git add --chmod=+x -- ${words}`];
+}
+
+function summary(mode, lock, tag, report, image) {
   if (mode === 'install') {
     return [`installed ${tag}: ${report.written.length + report.replaced.length} kit files written, ${report.seeded.length} seeds written, ${report.kept.length} kept as the project's`, ...listed('replaced', report.replaced), ...listed('seeded', report.seeded)];
   }
   const { changed, added, removed, released } = report;
-  return [`updated ${lock.tag} -> ${tag}: ${changed.length} changed, ${added.length} added, ${removed.length} removed`, ...listed('changed', changed), ...listed('added', added), ...listed('removed', removed), ...listed('left to the project', released)];
+  return [`updated ${lock.tag} -> ${tag}: ${changed.length} changed, ${added.length} added, ${removed.length} removed`, ...listed('changed', changed), ...listed('added', added), ...listed('removed', removed), ...listed('left to the project', released), ...imageLines([...changed, ...added, ...removed], image)];
 }
 
 /** The lines that say why a kit command stopped and whether it left the project as it was. */
@@ -92,13 +112,14 @@ export function runKit(argv, cwd = process.cwd()) {
     if (lock && lock.tag === command.ref && lock.source === source) {
       const plan = planSameTag(root, lock);
       applyPlan(root, plan, backups);
-      return { code: 0, out: [`already at ${command.ref}`, ...plan.notes, ...machineLines(command.ref, () => lockedKit(root, lock))], err: [] };
+      return { code: 0, out: [`already at ${command.ref}`, ...plan.notes, ...machineLines(command.ref, () => lockedKit(root, lock))], err: hookLines(root, Object.keys(lock.files)) };
     }
     const fetched = readTag(source, command.ref, staging);
     const plan = (command.mode === 'install' ? planInstall : planUpdate)(root, { source, tag: command.ref, fetched, lock });
+    const image = remoteImage(root);
     applyPlan(root, plan, backups);
     const placed = machineLines(command.ref, () => new Map([...fetched.kit].map(([path, entry]) => [path, entry.bytes])));
-    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report), ...plan.notes, ...placed], err: [] };
+    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report, image), ...plan.notes, ...placed], err: hookLines(root, [...fetched.kit.keys()]) };
   } catch (error) {
     return { code: 1, out: [], err: failureLines(command.mode, error) };
   } finally {

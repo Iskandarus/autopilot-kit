@@ -7,6 +7,7 @@ import { openQueue } from '../../resources/queue.mjs';
 import { historyOf } from '../history/store.mjs';
 import { cpuPlace, heldByParent, noPlaceFor, placeFields, runWithin, takePlace } from './places.mjs';
 import { commitChoice, runHeavyChecks } from './remote.mjs';
+import { runShort } from './short.mjs';
 
 const SHORT_SHA = 7;
 
@@ -24,14 +25,28 @@ function localRuns(context, sha, heavy, { log, history }) {
       return { refusal: noPlaceFor('baseline', checks[0].name, error.message) };
     }
   };
+  const shortQueue = (check) => {
+    try {
+      const queue = context.queue ?? openQueue();
+      return { queue: heldByParent(queue) ? null : queue };
+    } catch (error) {
+      return { refusal: noPlaceFor('baseline', check.name, error.message) };
+    }
+  };
   const run = async (check, signal, { fellBack }) => {
     const runHere = () => runOneAsync(check, log, { history, signal });
     if (fellBack) {
       rest ??= await placeFor(heavy.slice(heavy.indexOf(check)), 'the checks the remote run gave no verdict on', signal);
       return rest.refusal ? rest : runHere();
     }
-    const own = await placeFor([check], check.name, signal);
-    return own.refusal ? own : runWithin(own.place, runHere, signal);
+    const exclusive = async () => {
+      const own = await placeFor([check], check.name, signal);
+      return own.refusal ? own : runWithin(own.place, runHere, signal);
+    };
+    const short = check.short ? shortQueue(check) : { queue: null };
+    if (short.refusal || !short.queue) return short.refusal ? short : exclusive();
+    const minutes = claimMinutes(check, { history });
+    return runShort(short.queue, named(sha, check.name, minutes), check, { log, history, signal, exclusive });
   };
   return { run, end: (outcome) => rest?.place?.end(outcome) };
 }

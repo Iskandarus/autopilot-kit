@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Runs one configured check of a commit in a one-off AWS Fargate Spot container and prints one JSON line, as a local run answers: the result, the exit code, the log, the capacity and the seconds.
 //   node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
+//   <commit> is a name in the folder the command is started in, HEAD by default; the configuration, the log and the archive are those of the main folder.
 //   Exits 0 on pass, 1 on fail, timedOut or refused, and 2 when autopilot.config.json does not load. The container it runs to is described in .claude/skills/autopilot/references/remote-checks.md.
 
 import { randomUUID } from 'node:crypto';
@@ -13,6 +14,7 @@ import { ConfigError } from '../../config/load.mjs';
 import { logPath } from '../../gates.mjs';
 import { placeFields } from '../../heavy/run/places.mjs';
 import { git, run } from '../../shell.mjs';
+import { changedFiles, namedFiles } from '../changes.mjs';
 import { wholeSection } from './account/entry.mjs';
 import { namesHider } from './account/names.mjs';
 import { masker } from './aws.mjs';
@@ -24,17 +26,25 @@ const MINUTE_MS = 60 * 1000;
 const SHORT_SHA = 7;
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'];
 
-/** Every configured check as `{ name, run, folder, limitMs }`, named as the gates name them. */
+/** Every configured check as `{ name, run, ownTemp, folder, limitMs }`, named as the gates name them. */
 function configuredChecks() {
   const { form, always, areas } = config().checks;
-  const own = (folder, suffix = '') => (check) => ({ name: `${check.name}${suffix}`, run: check.run, folder, limitMs: Math.round(check.timeoutMinutes * MINUTE_MS) });
+  const own = (folder, suffix = '') => (check) => ({ name: `${check.name}${suffix}`, run: check.run, ownTemp: check.ownTemp, folder, limitMs: Math.round(check.timeoutMinutes * MINUTE_MS) });
   return [own('')(form), ...always.map(own('')), ...areas.flatMap((area) => area.checks.map(own(area.folder, area.label ? ` (${area.label})` : '')))];
 }
 
-function commitOf(root, name) {
+function commitOf(folder, name) {
   if (name.startsWith('-')) return null;
-  const found = run('git', ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], { cwd: root });
+  const found = run('git', ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], { cwd: folder });
   return found.ok ? found.stdout.trim() : null;
+}
+
+/** What a run of `commit` leaves out of `folder`, or undefined when `commit` is not its HEAD or it has no changes. */
+function notTestedIn(folder, commit) {
+  if (commitOf(folder, 'HEAD') !== commit) return undefined;
+  const files = changedFiles(folder);
+  if (files === null) return 'the uncommitted changes, if there are any: git could not list them';
+  return files.length > 0 ? `the uncommitted changes of ${namedFiles(files)}` : undefined;
 }
 
 /** The one configured check called `name` as `{ check }`, or `{ reason }` when none or several are. */
@@ -46,13 +56,13 @@ function checkNamed(name) {
   return { check: found[0] };
 }
 
-/** The job of `check`, or of the configured check called `name`, at `root`, or `{ reason }` when nothing can run. */
-function jobOf(root, { check: given, name = given.name, commit: commitName }) {
+/** The job of `check`, or of the configured check called `name`, at `root`, its commit named in `folder`, or `{ reason }` when nothing can run. */
+function jobOf(root, folder, { check: given, name = given.name, commit: commitName }) {
   const { remote: section } = config();
   if (!section) return { reason: 'autopilot.config.json names no remote section.', name };
   const { check, reason } = given ? { check: given } : checkNamed(name);
   if (!check) return { reason, name };
-  const commit = commitOf(root, commitName);
+  const commit = commitOf(folder, commitName);
   if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
   const { remote, fromFile, reason: fault } = wholeSection(section);
   if (!remote) return { reason: fault, name };
@@ -61,13 +71,14 @@ function jobOf(root, { check: given, name = given.name, commit: commitName }) {
 
 const line = (fields) => `${JSON.stringify(fields)}\n`;
 
-function answerFields({ ok = false, result, reason, check, commit = null, exitCode = null, log = null, capacity = null, seconds, taskLeft = [], taskMayHaveStarted = false, startedBy, stopped = false, waiting = false }) {
+function answerFields({ ok = false, result, reason, check, commit = null, exitCode = null, log = null, capacity = null, seconds, taskLeft = [], taskMayHaveStarted = false, startedBy, stopped = false, waiting = false, notTested }) {
   return {
     ok, result, ...(reason === undefined ? {} : { reason }), check, commit, exitCode, log, capacity, seconds,
     ...(taskLeft.length > 0 ? { taskLeft: taskLeft.join(', ') } : {}),
     ...(taskMayHaveStarted ? { taskMayHaveStarted: true, startedBy } : {}),
     ...(stopped ? { stopped: true } : {}),
     ...(waiting ? { waiting: true } : {}),
+    ...(notTested === undefined ? {} : { notTested }),
   };
 }
 
@@ -88,23 +99,25 @@ function ownLog(root, job) {
 /** How the step names its own place in the machine's queue, for the limit of its check. */
 const ownPlace = ({ check, commit }) => placeFields({ step: 'remote', what: `remote ${commit.slice(0, SHORT_SHA)}: ${check.name}`, minutes: check.limitMs / MINUTE_MS });
 
-/** Runs `{ check, commit }`, the check as `{ name, run, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`; the wait for it is in no `seconds`. */
-export async function runRemote(request, { root, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null } = {}) {
+/** Runs `{ check, commit }`, the check as `{ name, run, ownTemp?, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `startedIn` its commit is named in that folder and `notTested` names the changes there, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`; the wait for it is in no `seconds`. */
+export async function runRemote(request, { root, startedIn = null, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null } = {}) {
   const started = now();
   const seconds = (waitedMs = 0) => Math.round((now() - started - waitedMs) / 1000);
-  const { job, reason, name } = jobOf(root, request);
+  const { job, reason, name } = jobOf(root, startedIn ?? root, request);
   if (!job) return answerFields({ result: 'refused', reason, check: name ?? null, seconds: seconds() });
   job.log = log ?? ownLog(root, job);
   job.place = place ?? ownPlace(job);
+  const uncommitted = startedIn === null ? undefined : notTestedIn(startedIn, job.commit);
+  const notTested = uncommitted && job.mask.clean(uncommitted);
   const taskLeft = () => job.taskLeft?.map((arn) => job.mask.clean(arn));
   const watch = signal ? null : watchSignals(signals);
   const stop = signal ?? watch.signal;
   try {
     const outcome = await runJob(job, { now, sleep, signal: stop });
     const { result, exitCode } = outcome;
-    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: taskLeft(), taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped, waiting: job.endedWaiting });
+    return answerFields({ ok: result === 'pass', result, reason: outcome.reason, check: job.check.name, commit: job.commit, exitCode, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: taskLeft(), taskMayHaveStarted: result === 'refused' && job.taskMayHaveStarted, startedBy: job.family, stopped: outcome.stopped, waiting: job.endedWaiting, notTested });
   } catch (error) {
-    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: taskLeft(), taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted, waiting: job.endedWaiting });
+    return unexpectedFields(error, { mask: job.mask, check: job.check.name, commit: job.commit, log: job.log, capacity: job.capacity, seconds: seconds(job.waitedMs), taskLeft: taskLeft(), taskMayHaveStarted: job.taskMayHaveStarted, startedBy: job.family, stopped: stop.aborted, waiting: job.endedWaiting, notTested });
   } finally {
     watch?.dispose();
   }
@@ -136,7 +149,7 @@ async function main() {
     return;
   }
   try {
-    process.exitCode = await remoteCheck(process.argv.slice(2), { root });
+    process.exitCode = await remoteCheck(process.argv.slice(2), { root, startedIn: process.cwd() });
   } catch (error) {
     process.stdout.write(unexpected(error));
     process.exitCode = 1;

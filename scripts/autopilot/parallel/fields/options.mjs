@@ -2,6 +2,7 @@
 
 import { gh } from '../../shell.mjs';
 import { boardItems, where } from '../project.mjs';
+import { resetAtText } from '../graphql-limit/local-time.mjs';
 import { graphql, graphqlPartial } from './graphql.mjs';
 import { heldFile, hold, readHeld, release } from './held-values.mjs';
 import { readField } from './read.mjs';
@@ -103,7 +104,7 @@ function pointsNeeded(values, pages) {
 
 function refusal(root, field, read, values) {
   const needed = pointsNeeded(values, read.pages);
-  if (read.limit.remaining < needed) return `the GraphQL limit has ${read.limit.remaining} points left and the rewrite needs ${needed}; it resets at ${read.limit.resetAt}`;
+  if (read.limit.remaining < needed) return `the GraphQL limit has ${read.limit.remaining} points left and the rewrite needs ${needed}; it resets at ${resetAtText(read.limit.resetAt)}`;
   if (values > 0) return null;
   const key = field.name.toLowerCase();
   if (!boardItems(root).some((item) => item[key])) return null;

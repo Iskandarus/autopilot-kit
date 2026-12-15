@@ -7,14 +7,14 @@ import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { remoteSection } from '../checks/remote/section.mjs';
-import { ROLE_KEYS, roleRules, secretFiles, securityPaths, testers } from './rules.mjs';
+import { DEVICE_KINDS, KIND, TESTER_GROUPS, unknownKindReason } from './devices/lists.mjs';
+import { ROLE_KEYS, liftedBans, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
 
 const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
 const NAME = /^[a-z][a-z0-9-]*$/;
 const WEB_URL = /^https?:\/\/\S+$/;
-const DEVICE_KINDS = ['emulator', 'browser', 'none'];
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/;
 
 const variable = (value, field) => text(value, field, VARIABLE);
@@ -49,16 +49,25 @@ function flag(value, field) {
 
 const marked = (value, field, key) => value[key] !== undefined && flag(value[key], `${field}.${key}`);
 
-/** The marks of a heavy or cheap check: `cheap`, or `local` for one that stays on this machine. */
+function shortMark(value, field, { mode, cheap, local }) {
+  if (!marked(value, field, 'short')) return false;
+  if (mode === 'cloud') refuse(`${field}.short`, 'is not used with checks.runOn "cloud"');
+  if (cheap) refuse(`${field}.short`, 'is not used with cheap');
+  if (mode === 'hybrid' && !local) refuse(`${field}.short`, 'is used only with "local": true or checks.runOn "local"');
+  return true;
+}
+
+/** The marks of a heavy or cheap check: `cheap`, `local` for one that stays on this machine, `short` for a local one that takes a short place first; `mode` is the one `checks.runOn` names or implies. */
 function marksOf(value, field, mode) {
   const cheap = marked(value, field, 'cheap');
   const local = marked(value, field, 'local');
   if (local && mode === 'cloud') refuse(`${field}.local`, 'is not used with checks.runOn "cloud"');
   if (local && cheap) refuse(`${field}.local`, 'is not used with cheap');
-  return { ...(cheap ? { cheap } : {}), ...(local ? { local } : {}) };
+  const short = shortMark(value, field, { mode, cheap, local });
+  return { ...(cheap ? { cheap } : {}), ...(local ? { local } : {}), ...(short ? { short } : {}) };
 }
 
-const MARKS = ['cheap', 'local'];
+const MARKS = ['cheap', 'local', 'short'];
 
 /** A check of `checks` under the mode `checks.runOn` names; the form check is always cheap, so only the others take marks. */
 function check(value, field, mode, { marks = true } = {}) {
@@ -87,10 +96,11 @@ function area(value, field, mode) {
 function checksSection(value, hasRemote) {
   object(value, 'checks', ['form', 'always', 'areas', 'priority', 'runOn']);
   const mode = runOn(value.runOn, hasRemote);
+  const effective = mode ?? (hasRemote ? 'hybrid' : 'local');
   return {
-    form: check(value.form, 'checks.form', mode, { marks: false }),
-    always: list(value.always ?? [], 'checks.always', (item, at) => check(item, at, mode), { empty: true }),
-    areas: list(value.areas ?? [], 'checks.areas', (item, at) => area(item, at, mode), { empty: true }),
+    form: check(value.form, 'checks.form', effective, { marks: false }),
+    always: list(value.always ?? [], 'checks.always', (item, at) => check(item, at, effective), { empty: true }),
+    areas: list(value.areas ?? [], 'checks.areas', (item, at) => area(item, at, effective), { empty: true }),
     priority: priority(value.priority),
     runOn: mode,
   };
@@ -128,14 +138,14 @@ function step(value, field, keys) {
 
 function deviceCheck(value) {
   object(value, 'deviceCheck', ['kind', 'serial', 'url']);
-  if (!DEVICE_KINDS.includes(value.kind)) refuse('deviceCheck.kind', 'must be emulator, browser or none');
-  if (value.kind !== 'browser' && value.url !== undefined) refuse('deviceCheck.url', 'is used only with kind browser');
-  if (value.kind === 'none') return { kind: 'none' };
-  if (value.kind === 'browser') {
+  if (!DEVICE_KINDS.includes(value.kind)) refuse('deviceCheck.kind', unknownKindReason());
+  if (value.kind !== KIND.BROWSER && value.url !== undefined) refuse('deviceCheck.url', 'is used only with kind browser');
+  if (value.kind === KIND.NONE) return { kind: KIND.NONE };
+  if (value.kind === KIND.BROWSER) {
     if (value.serial !== undefined) refuse('deviceCheck.serial', 'is not used with kind browser');
-    return { kind: 'browser', url: text(value.url, 'deviceCheck.url', WEB_URL) };
+    return { kind: KIND.BROWSER, url: text(value.url, 'deviceCheck.url', WEB_URL) };
   }
-  return { kind: 'emulator', serial: text(value.serial, 'deviceCheck.serial') };
+  return { kind: KIND.EMULATOR, serial: text(value.serial, 'deviceCheck.serial') };
 }
 
 export const LEAD_DECISIONS = ['common', 'lead'];
@@ -146,7 +156,7 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote'];
+const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans'];
 
 export function validConfig(raw) {
   object(raw, '', TOP);
@@ -156,7 +166,7 @@ export function validConfig(raw) {
   const checks = object(raw.checks, 'checks');
   const testCases = object(raw.testCases, 'testCases', ['folders', 'desktopPaths']);
   const worktrees = object(raw.worktrees, 'worktrees', ['folder', 'copy']);
-  const qa = object(raw.qa ?? {}, 'qa', ['desktop', 'mobile', 'browser']);
+  const qa = object(raw.qa ?? {}, 'qa', TESTER_GROUPS);
   const roleSet = roles(raw.roles);
   const agentSet = agents(raw.agents, Object.keys(roleSet));
   const device = deviceCheck(raw.deviceCheck);
@@ -170,6 +180,8 @@ export function validConfig(raw) {
     agents: agentSet,
     testers: testers(raw.testers, agentSet, Object.keys(roleSet), device.kind),
     securityPaths: securityPaths(raw.securityPaths),
+    tasks: tasks(raw.tasks),
+    liftedBans: liftedBans(raw.liftedBans),
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),

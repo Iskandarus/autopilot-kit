@@ -8,7 +8,7 @@ import { stepOf } from '../tasks.mjs';
 import { readRows, rowIssue } from './read.mjs';
 
 const TODO_SHOWN = 5;
-const WORKED_ON = [STATUS.progress, STATUS.review, STATUS.readytest, STATUS.test];
+export const WORKED_ON = [STATUS.progress, STATUS.review, STATUS.readytest, STATUS.test];
 const NOT_TAKEN = [STATUS.done, STATUS.cancelled];
 
 function boardWarning(root, read) {

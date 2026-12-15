@@ -1,7 +1,7 @@
 // The run of one check of a commit on Fargate: the task definition, the archive upload, a run on FARGATE_SPOT and at most one more on FARGATE, the clean-up of every task, upload and temp file, and the run's place in the machine's queue.
 
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, createReadStream, createWriteStream, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, createReadStream, createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -18,6 +18,7 @@ const SPOT = 'FARGATE_SPOT';
 const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
+const OWN_TEMP = new URL('./own-temp.mjs', import.meta.url);
 
 class Stopped extends Error {}
 
@@ -43,9 +44,12 @@ async function archive(job, temp) {
   return gzipped;
 }
 
+/** The command of the container: the configured one, for a check with `ownTemp` run by the script that looks at its temp folder. */
+const containerCommand = ({ run: configured, ownTemp }) => (ownTemp ? ['node', '--input-type=module', '-e', readFileSync(OWN_TEMP, 'utf8'), '--', ...configured] : configured);
+
 function overridesOf(job, url) {
   const environment = { AUTOPILOT_ARCHIVE_URL: url, AUTOPILOT_CHECK_FOLDER: job.check.folder, AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)) };
-  return { containerOverrides: [{ name: CONTAINER, command: job.check.run, environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
+  return { containerOverrides: [{ name: CONTAINER, command: containerCommand(job.check), environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
 }
 
 function outcomeOf(task, { write, refused }, { line, whole }) {

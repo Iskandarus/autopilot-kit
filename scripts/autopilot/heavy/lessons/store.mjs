@@ -6,6 +6,7 @@ import { git } from '../../shell.mjs';
 import { applyTimeout } from './apply.mjs';
 import { adviceOf, classify } from './classify.mjs';
 import { renderMarkdown } from './render.mjs';
+import { testRun } from './summary.mjs';
 
 export class UnreadableLessons extends Error {}
 
@@ -46,7 +47,7 @@ export function openLessons(file) {
     },
     record(check, { result, leftovers = [], stopped = false, kind: named = null, what, at = Date.now(), limitMs = check.timeoutMs }) {
       try {
-        const kind = named ?? classify({ ...result, leftovers, stopped });
+        const kind = named ?? classify({ ...result, leftovers, stopped, run: testRun(check, `${result?.stdout ?? ''}\n${result?.stderr ?? ''}`) });
         if (!kind) return null;
         const lessons = readLessons(file);
         let lesson = lessons.find((candidate) => candidate.kind === kind && candidate.check === check.name);

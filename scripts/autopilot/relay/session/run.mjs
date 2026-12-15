@@ -24,8 +24,8 @@ export const startPrompt = (batch) => `/autopilot${batchWord(batch)} start`;
 
 export const continuePrompt = (batch, journal) => `/autopilot${batchWord(batch)} continue from the journal ${journal}`;
 
-export function sessionArgs(id, model = null) {
-  return ['-p', '--session-id', id, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--settings', SETTINGS, ...modelArgs(model)];
+export function sessionArgs(id, model = null, settings = SETTINGS) {
+  return ['-p', '--session-id', id, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--settings', settings, ...modelArgs(model)];
 }
 
 export const sessionEnv = (env = {}) => ({ ...process.env, ...env, [WAIT_CEILING_ENV]: '0' });
@@ -77,12 +77,12 @@ function whyCut(code, closing, idleMs, stderr, result, allStderr) {
 
 export const REAL_CLOCK = { now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (handle) => clearTimeout(handle) };
 
-export function runSession({ root, claude: [command, ...prefix], idleMs, clock = REAL_CLOCK, env = {}, onEvent = () => {}, onSpawn = () => {}, model = null }, id, prompt) {
+export function runSession({ root, claude: [command, ...prefix], idleMs, clock = REAL_CLOCK, env = {}, onEvent = () => {}, onSpawn = () => {}, model = null, settings = SETTINGS }, id, prompt) {
   const logs = join(runFolder(root), 'logs');
   mkdirSync(logs, { recursive: true });
   const stream = createWriteStream(join(logs, `session-${id}.jsonl`));
   return new Promise((resolve) => {
-    const child = spawn(command, [...prefix, ...sessionArgs(id, model)], { cwd: root, env: sessionEnv(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawn(command, [...prefix, ...sessionArgs(id, model, settings)], { cwd: root, env: sessionEnv(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     onSpawn(child);
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);

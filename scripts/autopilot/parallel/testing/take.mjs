@@ -80,9 +80,9 @@ function onMain(card, task) {
 async function toAuthor(context, card, task, files) {
   comment(context.root, card.issue, `No tester took this task: its branch ${task.branch} conflicts with origin/main in ${files.join(', ')}. The author rebases it.`);
   addLabel(context.root, card.issue, REOPENED_LABEL);
-  await moveTask(context, String(card.issue), 'todo');
+  const moved = await moveTask(context, String(card.issue), 'todo');
   const role = roleOfBranch(task.branch);
-  if (role) assignAgent(context, String(card.issue), role);
+  if (role) assignAgent(context, String(card.issue), role, moved.opened);
   const round = roundStep(context, [String(card.issue), 'conflict']);
   return { issue: card.issue, files, ...(round.capped ? { capped: true } : {}) };
 }
@@ -113,7 +113,7 @@ async function hand(context, card, group, { head, testOn }) {
 async function takeFor(context, group) {
   let cards;
   try {
-    cards = testCards(context.root);
+    cards = await testCards(context);
   } catch (error) {
     return { ok: false, reason: boardReadReason(context.root, `The board is not readable: ${firstLine(error)}`) };
   }

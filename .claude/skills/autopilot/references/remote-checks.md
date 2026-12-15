@@ -24,9 +24,10 @@ A heavy check of a commit can run in a one-off container on AWS Fargate Spot ins
 ```
 
 - With no `runOn` the mode is `hybrid` with a `remote` section and `local` without one. The configuration check refuses `cloud` and `hybrid` without the section.
-- In `local` each heavy check runs in a cpu place of its own; only `baseline` of a project with no `remote` section takes none.
+- In `local` each heavy check runs in a cpu place of its own, an exclusive one or, for a check marked `"short": true`, a short one; only `baseline` of a project with no `remote` section takes none.
 - `"local": true` goes on a check of `checks.always` or of an area's `checks`. It is refused beside `"cheap": true`, since a cheap check stays on this machine anyway, in the mode `cloud`, and on `checks.form`.
 - A change of `runOn` keeps the records of `checks N` and the green commits; a change of a `local` mark changes the checks configuration, so an older record is not reused.
+- `"short": true` goes on a local check of `checks.always` or of an area, beside `"local": true` in `hybrid`, alone in `local`: `{ "run": ["pytest", "-q", "tests/unit"], "local": true, "short": true }`. Use it for a check of a few test files whose recent passes stay under 2 minutes; never for a whole suite, a build or an analyze. The check then runs first in a short cpu place, which starts beside the exclusive places of other sessions instead of waiting for them, with a cap of 3 minutes. A run past 3 minutes gives no verdict: it writes nothing into the history or the lessons, its place ends as failed, the log says so and the same check runs once more in an exclusive place with its usual `timeoutMinutes`, whose result is the answer, so a check that runs near 3 minutes runs twice; where its usual limit is 3 minutes or less a timeout stays a timeout. The mark is refused beside `"cheap": true`, in the mode `cloud`, in `hybrid` without `"local": true`, and on `checks.form`. It does nothing inside a cpu place the caller holds (`resources run cpu -- ... checks N`) and after the cloud fell back: the check runs there with its usual limit. Adding or removing it keeps the records of `checks N` and the green commits, unlike `local`.
 - The mode rules the three gates. The step below, called by its name, runs its check in the cloud in every mode that has a `remote` section.
 
 ## The step
@@ -35,7 +36,7 @@ A heavy check of a commit can run in a one-off container on AWS Fargate Spot ins
 node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 ```
 
-`<check>` is the name of a configured check as the gates name it (an area check with a label ends in ` (<label>)`), and `<commit>` is any name git resolves to a commit, `HEAD` by default. The step waits for its place in the queue of the cloud first, when the project sets how much the cloud takes at once. A name that several checks share (two areas that both run `pytest -q`) is `refused` with their folders named and starts nothing; a label on those areas tells them apart. The step prints one line of JSON:
+`<check>` is the name of a configured check as the gates name it (an area check with a label ends in ` (<label>)`), and `<commit>` is any name git resolves to a commit in the folder the command is started in, `HEAD` by default: started in a worktree, `HEAD` is the commit of that worktree, whichever copy of the script is called. The definition of the check, the log and the queue are those of the main folder. The step waits for its place in the queue of the cloud first, when the project sets how much the cloud takes at once. A name that several checks share (two areas that both run `pytest -q`) is `refused` with their folders named and starts nothing; a label on those areas tells them apart. The step prints one line of JSON:
 
 ```json
 {"ok":true,"result":"pass","check":"pytest -q","commit":"<40 hex>","exitCode":0,"log":"<git-common-dir>/autopilot/logs/remote-pytest-q-<sha7>-<run>.log","capacity":"FARGATE_SPOT","seconds":214}
@@ -47,6 +48,7 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 - `taskMayHaveStarted: true` and `startedBy` (the `--started-by` value) appear only on a `refused` line, when a `run-task` answer was lost twice, or lost once and then answered with a service error or no capacity, on either provider: a task may run in the cloud, and it ends itself at its limit.
 - `stopped: true` appears only on a `refused` line a signal ended; a signal after the check's verdict, while its log is read or the upload removed, leaves that verdict as it is, except in a wait before the log is read again after a stop with 120, 121, 122 or 125, where no verdict is known yet and the line is refused.
 - `waiting: true` appears only on a `refused` line of a run that ended while it waited for its place in the cloud, so no task was started: by a signal, with `stopped: true` beside it, or because its place was given up (`resources.mjs leave` or `release`), with a reason that names the place.
+- `notTested` appears only when the folder the command was started in has uncommitted changes on the commit that was tested: it names the files, and the check ran without them. Commit and run again to test them.
 - The log is named for the check (its words joined by one dash), the short commit and a short unique part of the run, so two runs of one check and commit at once write two logs.
 - The exit code is 0 on `pass`, 1 on every other result and 2 when `autopilot.config.json` does not load.
 - The log has the shape of a local run: `$ <command>`, the container's output, then `=> <name> passed`, `failed with N`, `timed out after ...` or `refused: <reason>`.
@@ -56,8 +58,12 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 
 In the modes `cloud` and `hybrid`, `baseline`, `checks N` and `ready` send their heavy checks, in `hybrid` but those marked `local`, to this step in the same process, the check itself and not its name, so areas may share a name there; each is one container, one after another in the order of the configuration, stopping at the first failure (`checks N` runs them all); the form check and the `cheap` checks run locally first. `baseline` sends the commit of `origin/main`; `checks N` sends `HEAD` of the task's worktree, which it refuses with uncommitted changes; `ready` sends `HEAD` of the pull request's worktree, only when that worktree is clean and its tree is the pull request head's, else in `hybrid` it runs locally and answers `remote: {skipped: <reason>}`, and in `cloud` that reason is a missing verdict. The step writes into the log of the gate with the same lines a local run writes.
 
+A file counts as changed when git would commit something else for it. A file rewritten with other line ends and the same text does not count, although `git status` lists it; an untracked, staged, deleted or edited file does. A project whose package tool rewrites generated files with LF where git checked them out with CRLF meets this on every run. The gates pass over that, but `push`, `begin --here` and `done-here` still refuse such a worktree, so the project sets the line ends of those files in the `.gitattributes` of the folder that holds them, for the generated plugin registrant files of a mobile or desktop app `generated_plugin* text eol=lf`.
+
+When `ready` cannot send `HEAD` because of that, it writes `(nothing goes to the cloud, as the worktree has changes: <files>; every heavy check runs on this machine)` (in `cloud`, `...; checks.runOn is "cloud", so no heavy check runs)`) into its log and to standard error before its first heavy check joins a queue, naming the first five files; with no changed file it says that the tree is not the pull request head's. `checks N` sends the commit itself, so a change its quick checks made does not keep it from the cloud, but it writes `(the worktree has changes: <files>; the checks go on, but no record of this run will be written)` before its first heavy check.
+
 - `pass`, `fail` and `timedOut` are verdicts and count as a local run does, within the configured `timeoutMinutes`; the remote run writes nothing into the history and lessons that set the local limits.
-- In `hybrid` a check marked `local` runs on this machine in a cpu place of its own, released before the next check starts, so no place on the processor is held during a remote run; the checks after it still go to the cloud.
+- In `hybrid` a check marked `local` runs on this machine in a cpu place of its own (a short one when it is marked `short` too), released before the next check starts, so no place on the processor is held during a remote run; the checks after it still go to the cloud.
 - Each remote run takes a place in the queue of the cloud, in the gate's name, and waits there when the cloud is full by `remote.vcpuAtOnce`; the wait counts neither in the check's limit nor in its duration. The place is given back before the next check, here or in the cloud, asks for one, but for the place of a task that may still run.
 - Any `refused` is no verdict. The gate reads `result` and `waiting`, never the reason.
 - A run whose place in the cloud was given up while it waited was given up itself. The gate ends as it does when a waiting `cpu` place is given up, in `hybrid` too: `ok: false` with the same reason, `The queue gave <step> no place for <check>: the place <key> is no longer in the queue. Call <step> again.`, no task started, nothing run on this machine in its stead, and no entry in `fellBack` or `noVerdict`.
@@ -82,7 +88,7 @@ In the modes `cloud` and `hybrid`, `baseline`, `checks N` and `ready` send their
 
 What the step gives the container:
 
-- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments.
+- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments. For a check with `"ownTemp": true` the array is wrapped (see A check with ownTemp below).
 - The image is the configured `image`, a full ECR URI with a tag or a digest, or with `remote.account` that repository in the registry of the account.
 - `AUTOPILOT_ARCHIVE_URL` is a presigned GET of the `tar.gz` of the commit. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit.
 - Ephemeral storage is the Fargate default.
@@ -102,12 +108,12 @@ It prints nothing of its own while all goes well, and never the URL. When it fai
 | 121 | the archive could not be unpacked |
 | 122 | `AUTOPILOT_CHECK_FOLDER` is not a folder of the archive |
 | 124 | the limit was reached |
-| 125 | the container was started without a command, a URL or a limit above 0, or the entrypoint met an error it does not know |
+| 125 | the container was started without a command, a URL or a limit above 0, the temp folder of a check with `ownTemp` could not be made, or the entrypoint met an error it does not know |
 | 127 | the command was not found or could not be started |
 
 A command that the signal n ended gives 128+n with no line (137 is SIGKILL, which is also what a container out of memory gives). The step tells whose a code is from the log of the task:
 
-- 120, 121, 122 and 125 are `refused` (`exitCode` `null`, `reason` the entrypoint's own line with its prefix, masked, at most 300 characters) when the last non-empty message of the log starts with `autopilot-entrypoint: ` (a CR at its end is trimmed). The gate then goes on as for every other `refused`. All four happen before the command starts, so the line is always the last message: a line in the middle of the log, or one followed by more output, is the command's.
+- 120, 121, 122 and 125 are `refused` (`exitCode` `null`, `reason` the entrypoint's own line with its prefix, masked, at most 300 characters) when the last non-empty message of the log starts with `autopilot-entrypoint: ` (a CR at its end is trimmed). The gate then goes on as for every other `refused`. All of them happen before the command starts, so the line is always the last message: a line in the middle of the log, or one followed by more output, is the command's.
 - 124 and 127 are `fail` with their code, also with the line in the log, and so is every code of the command's own, 128+n and 137 included.
 - When the container stopped with 120, 121, 122 or 125 and the log does not show the line, the log is read again up to twice more, after waits of 5 and 10 seconds. A log that was read and still ends with something else is the command's: `fail` with its code, and the log of the run notes `(the code <n> is taken as the command's: the log holds no autopilot-entrypoint: line)`. A log that is still empty or could not be read (the log of the run marks them with `(the log of the task is empty)` or `(the log of the task could not be read: ...)`) says nothing of whose the code is, so the answer is `refused` with the reason `the container ended with <n> and its log could not be read`; a wrong `refused` costs one more run, a wrong `fail` would make a gate red on code that never ran.
 
@@ -115,11 +121,29 @@ A known limit: a command that prints exactly such a line last and exits with 120
 
 The archive holds the committed files of one commit and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works. An image that needs more brings it itself.
 
+### A check with ownTemp
+
+A check with `"ownTemp": true` gets an empty temp folder of its own in the cloud as it does on this machine, and fails on what it leaves there. The step does this with the command and not with the image, so every image of the contract does it with no rebuild: the container is started with `node --input-type=module -e <the text of own-temp.mjs> -- <the run array>`, under 2000 characters more of the 8192 AWS takes for the overrides of a task. The log still begins with `$ <command>`, the command as configured. A check without `ownTemp` is sent as configured and nobody looks at what it leaves.
+
+The script makes the folder in the temp folder of the container, names it in `TEMP`, `TMP` and `TMPDIR`, runs the command with no shell between and its streams passed on, and looks into the folder after it:
+
+- Nothing left: the container ends with the code of the command and the script prints nothing.
+- Something left: the last line of the log is `autopilot: the command ended with 0, and left in its temp folder: leak-abc`, with the names sorted and joined by `, `, and the code is the command's own, or 1 when that was 0. The answer is `fail`.
+- The folder cannot be read afterwards, as when the command removed it: `autopilot: the command ended with 0, and its temp folder could not be read (ENOENT)`, with the same code and answer.
+- The folder cannot be made: `autopilot-entrypoint: the temp folder of the check could not be made (<code>)` and 125. The command was not started, so the answer is `refused`.
+- The command cannot be started: the line of the entrypoint and 127.
+
+The folder is read as soon as the command ends. What a process the command left running writes there later is not seen in the cloud, while the check on this machine waits up to two seconds for a process that still holds the output.
+
+So the image needs `node` on its PATH. One without it ends every check with `ownTemp` with 127, a red check and never a green one that nobody looked at.
+
 ## The image
 
 A project runs its checks in an image of its own, with the tools they need. The kit ships one for a Node project with no dependency in `scripts/autopilot/checks/remote/image/`: a `Dockerfile` with Node 22 and git, and the entrypoint of the contract above, which imports only its own folder and the standard library of Node. Commands run in it as the user `node`, not root, git has a name and an email, and `tini` is the first process, so a process left without a parent is reaped.
 
-An image for other tools starts from their base, adds Node 22, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
+An image for other tools starts from their base, adds Node 22 with `node` on the PATH, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
+
+Build with the installed folder as the context and the project's Dockerfile named by `-f`, so that its `COPY` reads the files an update wrote and the project keeps no copy: `docker build -f <folder>/Dockerfile`, with the other flags of the command below and `scripts/autopilot/checks/remote/image` as the context. Every image built from that folder, from the kit's own Dockerfile or this way, is built again under a new tag at every update that prints `the check image's files changed`; a project that keeps copies beside its Dockerfile refreshes them from the installed ones first.
 
 Build it and push it with a profile that may push to the repository; the profile of the step needs no such right:
 
@@ -158,10 +182,10 @@ The modes and the mark `local` stand in `checks` (see the three modes above). Th
 
 ### The short form
 
-A public repository takes the short form; the complete section is for a private one, because a name that was committed once stays in the history. The project keeps only what it decides:
+A public repository takes the short form; the complete section is for a private one, because a name that was committed once stays in the history. The project keeps only what it decides, and the size of a run may stay in the file of the machine:
 
 ```json
-"remote": { "account": "main", "image": "autopilot/example:1", "cpu": 4096, "memory": 8192 }
+"remote": { "account": "main", "image": "autopilot/example:1" }
 ```
 
 The names of the account stand in `cloud-accounts.json`, one file of the machine beside `resources-in-use.json` (in `~/.claude/`, or in the folder `AUTOPILOT_RESOURCES_DIR` names), and every project of the machine names its entry in `remote.account`. The file is JSON saved as UTF-8, with or without a byte order mark:
@@ -176,19 +200,23 @@ The names of the account stand in `cloud-accounts.json`, one file of the machine
     "subnets": ["subnet-0a1b2c3d4e5f60718"],
     "securityGroup": "sg-0123456789abcdef0",
     "executionRole": "arn:aws:iam::123456789012:role/autopilot-check-execution",
-    "vcpuAtOnce": 24
+    "vcpuAtOnce": 24,
+    "cpu": 4096,
+    "memory": 8192
   }
 }
 ```
 
+The two layers are read field by field: the file of the machine first, and the project's `autopilot.config.json` over it. A `cpu` or `memory` the project writes is the one used, and one it leaves out is the entry's. With the entry above, the section shown runs with 4096 and 8192, a project that adds `"memory": 16384` with 4096 and 16384, and one that adds `"cpu": 8192` and `"memory": 16384` with 8192 and 16384. The project's value always wins, and a value it overrides is not checked in the entry. Where a check runs (`runOn`) is never read from the file.
+
 Make the file yourself, or tell the Lead in the chat to make it; no step and no install writes it. Call the entry a plain word such as `main`, never the number of the account: the name is in git. To check the file, run one short check by its name: a fault of the file is answered at once, with the field and no value.
 
-- The fields of an entry have the forms of the complete section, and every one but `vcpuAtOnce` is needed. The configuration check refuses each of them beside `remote.account`; `vcpuAtOnce` is a limit of the account, so it stands in the entry only.
+- The fields of an entry have the forms of the complete section, and every one but `vcpuAtOnce`, `cpu` and `memory` is needed; a size is needed in the entry only when the project does not write it. Beside `remote.account` a project may write `cpu` and `memory` of them, and the configuration check refuses every other one; `vcpuAtOnce` is a limit of the account, so it stands in the entry only. A project that needs other values names another entry or writes the complete section.
 - `image` is a repository and a tag or a digest with no registry, and one with a registry is refused. The repository and `account` are in git, so a run of exactly 12 digits, the form of an account number, is refused in both; a tag may hold one, as a date and a time do. The kit builds the registry from the account of `executionRole` and the region. A repository in another account or region takes the complete section.
 - Only a run of a check in the cloud reads the file, each run anew, before it takes a place and before any call of AWS. The configuration check and every other step work without it.
-- A file that is missing or broken, or an entry at fault, makes the check `refused`, which is no verdict: `hybrid` runs it on this machine and `cloud` ends the gate, each with a reason that begins with `cloud-accounts.json:`.
+- A file that is missing or broken, or an entry at fault, makes the check `refused`, which is no verdict: `hybrid` runs it on this machine and `cloud` ends the gate, each with a reason that begins with `cloud-accounts.json:`, or with `autopilot.config.json:` in the one case of a `memory` of the project that does not fit the `cpu` of the entry. The configuration check sees only what the project wrote, so a pair made of both layers that does not fit shows only at a run: `hybrid` then runs the check here and says why.
 - A change or a loss of the file keeps the green records and commits: it says where a check runs, not what it checks.
-- A kit that does not know the short form refuses the whole configuration and runs no step, so install the kit that knows it first and change the section in a later pull request, and put the complete section back before a return to the older kit.
+- A kit that does not know the short form refuses the whole configuration and runs no step, so install the kit that knows it first and change the section in a later pull request, and put the complete section back before a return to the older kit. The sizes in the entry are the same trap: an older kit refuses an entry with a field it does not know and a configuration without the sizes, so until every project of the machine that names an entry has the new kit, keep the sizes in a second entry that only the updated projects name, and let a project drop its own sizes only after its update.
 
 ### The names of the account
 

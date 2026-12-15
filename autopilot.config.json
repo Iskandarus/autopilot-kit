@@ -92,6 +92,9 @@
     }
   ],
   "hooksPath": ".githooks",
+  "tasks": {
+    "atOnce": 5
+  },
   "checks": {
     "form": {
       "name": "check-repo-form",
