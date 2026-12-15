@@ -1,8 +1,8 @@
 // The catalogue of the project's heavy runs: every check of the configuration with its folder rule, limits, priority and log.
 
 import { checkIn, areaChecks } from '../../gates.mjs';
+import { KIND_PREFIX } from '../history/kind.mjs';
 import { limitOf } from '../lessons/apply.mjs';
-import { SEEN_PREFIX } from '../run/record.mjs';
 
 const MINUTE_MS = 60 * 1000;
 const WORKTREE = 'worktree';
@@ -14,7 +14,7 @@ const KEY_SEPARATOR = ' :: ';
 
 function seenEntries(history, known) {
   const names = [...new Set((history?.keys() ?? []).map((key) => key.split(KEY_SEPARATOR)[0]))];
-  return names.filter((name) => name.startsWith(SEEN_PREFIX) && !known.has(name)).map((name) => ({ name, command: null, args: [], folder: 'as given', subfolder: '', ownTemp: false, configuredMinutes: null, effectiveMinutes: null, priority: null, log: null, seen: true }));
+  return names.filter((name) => name.startsWith(KIND_PREFIX) && !known.has(name)).map((name) => ({ name, command: null, args: [], folder: 'as given', subfolder: '', ownTemp: false, configuredMinutes: null, effectiveMinutes: null, priority: null, log: null, seen: true }));
 }
 
 /** Every check of `config` as an entry, in the order form, always, areas, then the runs `history` saw; `history` and `lessons` give the effective limit. */

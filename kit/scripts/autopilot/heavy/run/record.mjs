@@ -1,14 +1,12 @@
 // Records the end of a run `resources run` saw: its run lines in the history, and a lesson when it failed by its method.
 
 import { dirname, join } from 'node:path';
-import { kindOf } from '../history/kind.mjs';
+import { KIND_PREFIX, kindOf } from '../history/kind.mjs';
 import { STOPPED_CODE } from '../lessons/classify.mjs';
 import { failedFilesOf, isTestFile, openRed } from '../lessons/red.mjs';
 
-export const SEEN_PREFIX = 'run: ';
-
 /** The check a run of `program` with `args` is recorded under when no catalogue entry names it: its lessons by the whole command line, its history by its kind, told in `cwd` of the repository at `root` or named by `given`. */
-export const seenCheck = (program, args = [], { cwd = process.cwd(), root = cwd, given } = {}) => ({ name: `${SEEN_PREFIX}${[program, ...args].join(' ')}`, command: program, args, kind: kindOf({ program, args, cwd, root, given }) });
+export const seenCheck = (program, args = [], { cwd = process.cwd(), root = cwd, given } = {}) => ({ name: `${KIND_PREFIX}${[program, ...args].join(' ')}`, command: program, args, kind: kindOf({ program, args, cwd, root, given }) });
 
 /** The result a run line gives the end of a run: a stop, the 3 minutes of a short place, a timeout, a pass or a failure. */
 export function resultOf({ code, error = null, timedOut = false, stopped = false, short = false }) {
