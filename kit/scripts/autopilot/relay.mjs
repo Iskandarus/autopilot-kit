@@ -23,13 +23,13 @@ import { processTerminal } from './relay/limits/terminal.mjs';
 import { leadModelOf } from './relay/session/model.mjs';
 import { playSession } from './relay/session/play.mjs';
 import { stopOnSignals, trackedHost } from './relay/stop/signals.mjs';
+import { logUnmarkedStop } from './relay/stop/unmarked.mjs';
 import { hostedWindows } from './relay/window/hosted.mjs';
 import { closeLeftOvers, recordsFolder } from './relay/window/records.mjs';
 import { config, openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { connect, settingsFromEnvironment } from './service/api.mjs';
 import { lowerPriority } from './process-tree/priority.mjs';
-import { logEvent } from './run/events.mjs';
 import { dropOldStops } from './service/events.mjs';
 import { RELAY, lockText, releaseLock, takeLock } from './service/lock.mjs';
 import { clearStops } from './service/state.mjs';
@@ -41,14 +41,6 @@ const DEFAULTS = { batch: null, stallMinutes: 30, sessionTimeoutMinutes: 120, li
 const NOTHING_LEFT = 'nothing_left';
 const WAITING = [NOTHING_LEFT, 'stopped'];
 const STOPPED_WITHOUT_CAUSE = 'stopped_without_cause';
-
-function logUnmarkedStop(context, reason) {
-  try {
-    if (!logEvent(context.root, 'run_stopped', { reason })) console.warn('The run_stopped event was not written: no run journal is open.');
-  } catch (error) {
-    console.warn(`The run_stopped event was not written: ${error.message}.`);
-  }
-}
 
 async function stopWith(context, stop, previous = null) {
   const { reason, resumeAt } = stop;
@@ -80,6 +72,7 @@ function notClearedNotice(session, { kind, reason }) {
 async function notCleared(context, journal, session, cleared) {
   appendFileSync(journal, `\n- relay: session ${session} was not cleared: ${cleared.reason}\n`);
   context.log({ event: 'not_cleared', session, kind: cleared.kind, reason: cleared.reason });
+  logUnmarkedStop(context, `session ${session} was not cleared: ${cleared.reason}`);
   await context.service.notify(notClearedNotice(session, cleared));
   return 0;
 }

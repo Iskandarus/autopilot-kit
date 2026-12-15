@@ -4,6 +4,7 @@ import { RELAY, releaseLock } from '../../service/lock.mjs';
 import { text } from '../../service/texts.mjs';
 import { within } from '../window/host.mjs';
 import { leaveMarker, readMarker, RESUME_COMMAND } from './marker.mjs';
+import { logUnmarkedStop } from './unmarked.mjs';
 
 export const HOLDING = ['SIGINT', 'SIGBREAK'];
 export const SIGNALS = [...HOLDING, 'SIGHUP'];
@@ -38,6 +39,7 @@ async function stopWith(context, signal) {
   context.log({ event: 'signal', signal, ...(running ? { session: running.id } : {}) });
   const mark = markOf(context, signal, running);
   if (mark) leaveMarker(context.stateDir, mark);
+  else logUnmarkedStop(context, `the relay's terminal sent ${signal}`);
   if (running) await running.end({ exitWaitMs: 0 }).catch(() => null);
   releaseLock(context.stateDir, RELAY);
   await within(context.service.notify(noticeOf(signal, running)).catch(() => null), NOTICE_WAIT_MS);
