@@ -75,6 +75,23 @@ Releases are the tags `v1`, `v2` and on, and from `v12` also `v12.1` and `v12.0.
 - `autopilot-kit.json` - the manifest of what a tag ships
 - `autopilot.config.json` - the configuration of this repository for the form check and the tests run from its root
 
+## Refusal codes
+
+A `Refusal` that `readTag`, `readManifest` and `classify` of `kit/scripts/autopilot/kit/` throw carries `codes`, one machine-readable code per cause in the order of `causes`, and `code`, the first of them. A caller tells the causes apart by the code and never by the message, which is for people and may change.
+
+| Code | Meaning | Comes from |
+|---|---|---|
+| `bad-source-name` | no source is named, or the name cannot be a source | `readTag` |
+| `bad-tag-name` | the tag is not a tag name the kit reads | `readTag` |
+| `source-unreadable` | the source does not exist or cannot be read, or a git call on it failed after the tag was listed | `readTag` |
+| `tag-missing` | the source holds no such tag | `readTag` |
+| `manifest-missing` | the tag holds no `autopilot-kit.json` | `readTag` |
+| `manifest-invalid` | the manifest is not valid, a file is both a kit file and a seed, or it names no file | `readManifest`, `classify` |
+| `kit-path-unsafe` | a path of the source is absolute, has an empty, `.` or `..` part, or lies inside the git folder | `classify` |
+| `kit-file-not-regular` | a kit file or seed is a symlink, a gitlink or any mode but a regular file | `classify` |
+
+The codes are part of the kit's interface: a code is renamed or removed only in a major release, and a new one may come in a minor release. The refusals of a project's own files, from the install and update steps, carry no code.
+
 ## Tests and form check
 
 From the root of a clone:

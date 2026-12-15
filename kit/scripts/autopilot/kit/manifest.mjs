@@ -21,8 +21,8 @@ export function pathProblem(path) {
 
 function patterns(value, field, { empty }) {
   if (value === undefined && empty) return [];
-  if (!Array.isArray(value) || (!empty && value.length === 0)) refuse(`${MANIFEST_FILE}: ${field} must be a list of paths`);
-  for (const item of value) if (!parsePattern(item) || isAnywhere(item)) refuse(`${MANIFEST_FILE}: ${field} holds a value that is not a path, a folder/ or folder/**/*suffix`);
+  if (!Array.isArray(value) || (!empty && value.length === 0)) refuse(`${MANIFEST_FILE}: ${field} must be a list of paths`, 'manifest-invalid');
+  for (const item of value) if (!parsePattern(item) || isAnywhere(item)) refuse(`${MANIFEST_FILE}: ${field} holds a value that is not a path, a folder/ or folder/**/*suffix`, 'manifest-invalid');
   return value;
 }
 
@@ -31,13 +31,13 @@ export function readManifest(bytes) {
   try {
     raw = JSON.parse(String(bytes));
   } catch {
-    refuse(`${MANIFEST_FILE}: the file is not valid JSON`);
+    refuse(`${MANIFEST_FILE}: the file is not valid JSON`, 'manifest-invalid');
   }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) refuse(`${MANIFEST_FILE}: the file must be an object`);
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) refuse(`${MANIFEST_FILE}: the file must be an object`, 'manifest-invalid');
   const unknown = Object.keys(raw).find((key) => !KEYS.includes(key));
-  if (unknown) refuse(`${MANIFEST_FILE}: ${unknown} is not a field`);
+  if (unknown) refuse(`${MANIFEST_FILE}: ${unknown} is not a field`, 'manifest-invalid');
   const root = raw.root ?? '';
-  if (typeof root !== 'string' || (root !== '' && !(parsePattern(root)?.tree && root.endsWith('/')))) refuse(`${MANIFEST_FILE}: root must be a folder ending in /`);
+  if (typeof root !== 'string' || (root !== '' && !(parsePattern(root)?.tree && root.endsWith('/')))) refuse(`${MANIFEST_FILE}: root must be a folder ending in /`, 'manifest-invalid');
   return { root, files: patterns(raw.files, 'files', { empty: false }), exclude: patterns(raw.exclude, 'exclude', { empty: true }), seeds: patterns(raw.seeds, 'seeds', { empty: true }) };
 }
 
@@ -48,20 +48,25 @@ export function classify(manifest, entries) {
   const kit = new Map();
   const seeds = new Map();
   const problems = [];
+  const codes = [];
+  const problem = (cause, code) => {
+    problems.push(cause);
+    codes.push(code);
+  };
   for (const entry of entries) {
     if (!entry.path.startsWith(manifest.root)) continue;
     const path = entry.path.slice(manifest.root.length);
     const unsafe = pathProblem(path);
-    if (unsafe) problems.push(`the source holds ${entry.path}, which ${unsafe}`);
+    if (unsafe) problem(`the source holds ${entry.path}, which ${unsafe}`, 'kit-path-unsafe');
     if (unsafe || path === MANIFEST_FILE || matchesAny(manifest.exclude, path)) continue;
     const seed = matchesAny(manifest.seeds, path);
     const file = matchesAny(manifest.files, path) && !NEVER_INSTALLED.test(path);
-    if (seed && file) problems.push(`${MANIFEST_FILE}: ${path} is both a kit file and a seed`);
-    else if ((seed || file) && !REGULAR_MODES.includes(entry.mode)) problems.push(`the kit ships ${path} as ${entry.mode === '120000' ? 'a symlink' : `mode ${entry.mode}`}, not as a regular file`);
+    if (seed && file) problem(`${MANIFEST_FILE}: ${path} is both a kit file and a seed`, 'manifest-invalid');
+    else if ((seed || file) && !REGULAR_MODES.includes(entry.mode)) problem(`the kit ships ${path} as ${entry.mode === '120000' ? 'a symlink' : `mode ${entry.mode}`}, not as a regular file`, 'kit-file-not-regular');
     else if (seed) seeds.set(path, entry);
     else if (file) kit.set(path, entry);
   }
-  if (problems.length > 0) throw new Refusal(problems);
-  if (kit.size === 0) refuse(`${MANIFEST_FILE}: the files it names hold no file`);
+  if (problems.length > 0) throw new Refusal(problems, codes);
+  if (kit.size === 0) refuse(`${MANIFEST_FILE}: the files it names hold no file`, 'manifest-invalid');
   return { kit, seeds };
 }
