@@ -81,9 +81,18 @@ async function answer(context, event, report) {
   report.answered.push(await takePress(context, event));
 }
 
+function logSkipped(root, event) {
+  try {
+    logEvent(root, 'skipped', { ...(event.issue ? { issue: event.issue } : {}), pr: event.pr });
+  } catch (error) {
+    console.warn(`The skipped event of PR ${event.pr} was not written: ${error.message}. The skip is acknowledged all the same; the figures of the run miss it.`);
+  }
+}
+
 async function skip(context, event, report) {
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   report.skipped.push({ issue: event.issue, pr: event.pr });
+  logSkipped(context.root, event);
 }
 
 async function note(context, event, report) {
