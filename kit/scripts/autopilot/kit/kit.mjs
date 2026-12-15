@@ -43,6 +43,15 @@ function projectRoot(folder) {
 
 const listed = (label, paths) => paths.map((path) => `${label} ${path}`);
 
+const IMAGE_FOLDER = 'scripts/autopilot/checks/remote/image/';
+
+/** The line that names the files of the check image an update touched, which copies of them in the project do not follow. */
+function imageLines(paths) {
+  const touched = paths.filter((path) => path.startsWith(IMAGE_FOLDER));
+  if (touched.length === 0) return [];
+  return [`the check image's files changed: ${touched.join(', ')}; an image built from copies of them is to be refreshed from the installed ones and built again (see The image in .claude/skills/autopilot/references/remote-checks.md)`];
+}
+
 /** The line of the machine's copy of the queue command, placed from `kit()`; a placement never fails the kit command. */
 function machineLines(tag, kit) {
   try {
@@ -68,7 +77,7 @@ function summary(mode, lock, tag, report) {
     return [`installed ${tag}: ${report.written.length + report.replaced.length} kit files written, ${report.seeded.length} seeds written, ${report.kept.length} kept as the project's`, ...listed('replaced', report.replaced), ...listed('seeded', report.seeded)];
   }
   const { changed, added, removed, released } = report;
-  return [`updated ${lock.tag} -> ${tag}: ${changed.length} changed, ${added.length} added, ${removed.length} removed`, ...listed('changed', changed), ...listed('added', added), ...listed('removed', removed), ...listed('left to the project', released)];
+  return [`updated ${lock.tag} -> ${tag}: ${changed.length} changed, ${added.length} added, ${removed.length} removed`, ...listed('changed', changed), ...listed('added', added), ...listed('removed', removed), ...listed('left to the project', released), ...imageLines([...changed, ...added, ...removed])];
 }
 
 /** The lines that say why a kit command stopped and whether it left the project as it was. */

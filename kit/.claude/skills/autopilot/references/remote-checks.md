@@ -143,6 +143,8 @@ A project runs its checks in an image of its own, with the tools they need. The 
 
 An image for other tools starts from their base, adds Node 22 with `node` on the PATH, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
 
+Build with the installed folder as the context and the project's Dockerfile named by `-f`, so that its `COPY` reads the files an update wrote and the project keeps no copy: `docker build -f <folder>/Dockerfile`, with the other flags of the command below and `scripts/autopilot/checks/remote/image` as the context. Every image built from that folder, from the kit's own Dockerfile or this way, is built again under a new tag at every update that prints `the check image's files changed`; a project that keeps copies beside its Dockerfile refreshes them from the installed ones first.
+
 Build it and push it with a profile that may push to the repository; the profile of the step needs no such right:
 
 ```
