@@ -28,7 +28,7 @@ const EXTENSION = /\.[A-Za-z][\w]*$/;
 const slashed = (text) => text.replace(/\\/g, '/');
 
 /** The program as a kind names it: no folder, lower case, no `.exe`, `.cmd` or `.bat`. */
-export const programName = (program) => slashed(program).split('/').at(-1).toLowerCase().replace(SUFFIXES, '');
+const programName = (program) => slashed(program).split('/').at(-1).toLowerCase().replace(SUFFIXES, '');
 
 const isOption = (word) => word.length > 1 && word.startsWith('-');
 

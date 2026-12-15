@@ -9,14 +9,14 @@ import { failedFilesOf, isTestFile, openRed } from '../lessons/red.mjs';
 export const seenCheck = (program, args = [], { cwd = process.cwd(), root = cwd, given } = {}) => ({ name: `${KIND_PREFIX}${[program, ...args].join(' ')}`, command: program, args, kind: kindOf({ program, args, cwd, root, given }) });
 
 /** The result a run line gives the end of a run: a stop, the 3 minutes of a short place, a timeout, a pass or a failure. */
-export function resultOf({ code, error = null, timedOut = false, stopped = false, short = false }) {
+function resultOf({ code, error = null, timedOut = false, stopped = false, short = false }) {
   if (stopped || code === STOPPED_CODE) return 'stopped';
   if (timedOut) return short ? 'overLimit' : 'timedOut';
   return code === 0 && !error ? 'passed' : 'failed';
 }
 
 /** The fields of the finished line of a run that ended as `end`. */
-export const finishedFields = (end) => {
+const finishedFields = (end) => {
   const result = resultOf(end);
   return { result, exitCode: ['passed', 'failed'].includes(result) ? (end.code ?? null) : null, ms: Math.max(0, Math.round(end.ms ?? 0)), limitMs: end.limitMs || undefined, short: end.short ? true : undefined };
 };
@@ -26,7 +26,7 @@ const redStoreOf = (lessons) => (lessons?.file ? openRed(join(dirname(lessons.fi
 const isFullRun = (check) => !(check.args ?? []).some(isTestFile);
 
 /** The function that takes the end of a run `{ code, error, timedOut, stopped, ms, output }`: a lesson and its red files; a run a signal stopped or one a short place cut teaches nothing. */
-export function recorderOf({ check, lessons = null, red = redStoreOf(lessons), limitMs = check.timeoutMs, short = false, now = Date.now }) {
+function recorderOf({ check, lessons = null, red = redStoreOf(lessons), limitMs = check.timeoutMs, short = false, now = Date.now }) {
   return ({ code, error = null, timedOut = false, stopped = false, ms, output = {} }) => {
     const end = { code, error, timedOut, stopped, ms, limitMs, short };
     const result = resultOf(end);

@@ -14,7 +14,7 @@ const writeError = (text) => process.stderr.write(`${text}\n`);
 const picked = (fields, names) => Object.fromEntries(names.filter((name) => fields[name] !== undefined).map((name) => [name, fields[name]]));
 
 /** Appends `line` to the file of its month in `dir` at one attempt; one that cannot be written is dropped with one line on `err`. True when it was written. */
-export function appendRun(dir, line, err = writeError) {
+function appendRun(dir, line, err = writeError) {
   try {
     mkdirSync(monthsFolder(dir), { recursive: true });
     appendToMonth(dir, monthOf(line.at), [Buffer.from(JSON.stringify(line))], { attempt: once });
