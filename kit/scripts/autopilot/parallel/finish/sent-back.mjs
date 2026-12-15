@@ -27,10 +27,8 @@ function keepClosed(root, event, closedBy) {
   return { closedBy };
 }
 
-const NO_FIRST_TRY = { merged: null, keep: () => {} };
-
 /** Posts the words of the event first; a closed issue that another pull request than the event's closed stays closed with a line naming it in `closedBy`, any other is opened again after its merged pull request is tidied, with the entry of `merged` when that pull request was merged, handed to `firstTry.keep` before the reopen; an open issue answers the `firstTry.merged` an earlier try kept; throws at the first step that fails. */
-export function reopenSentBack({ root }, event, firstTry = NO_FIRST_TRY) {
+export function reopenSentBack({ root }, event, firstTry) {
   const { open } = issueState(root, event.issue);
   postWords(root, event);
   if (open) return firstTry.merged ? { merged: firstTry.merged } : {};
