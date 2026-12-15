@@ -72,7 +72,7 @@ export function closingPullRequest(root, pr) {
   const [owner, name] = config().repository.split('/');
   const pull = graphql(root, CLOSING_READ, { owner, name, number: Number(pr) }).data?.repository?.pullRequest;
   if (!pull) throw new Error(`GitHub has no pull request ${pr} in ${config().repository}`);
-  const own = pull.closingIssuesReferences.nodes.filter((issue) => !issue.repository || issue.repository.nameWithOwner === config().repository);
+  const own = pull.closingIssuesReferences.nodes.filter((issue) => issue.repository.nameWithOwner === config().repository);
   return { branch: pull.headRefName, issues: own.map((issue) => issue.number) };
 }
 

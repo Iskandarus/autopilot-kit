@@ -34,7 +34,7 @@ async function settle(context, event, { issue, stillOpen }) {
   return closedKeys(finished, markTask(issue, { lock: context.ledgerLock }));
 }
 
-/** The pull request, the issue of the merge, whether it stays open and, for a press after the merge, whether the issue it closes was opened again since; the closing issues by GraphQL only for an open issue or none named. */
+/** The pull request, the issue of the merge, whether it stays open and, for a press after the merge, whether the issue it closes was opened again since, and `closes`, the issues the pull request closes, read by GraphQL only for an open issue or none named. */
 function readMerge({ root }, { pr, issue }, late) {
   const pull = pullRead(root, pr);
   if (issue && !issueState(root, issue).open) return { pull, issue, stillOpen: false };

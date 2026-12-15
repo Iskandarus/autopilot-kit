@@ -35,7 +35,6 @@ const fullPull = (number, pull) => ({
   ...listItem(number, pull),
   merged: pull.state === 'MERGED',
   mergeable: MERGEABLE[pull.mergeable ?? 'MERGEABLE'],
-  body: pull.body ?? null,
 });
 
 export default ({ model }) => {
