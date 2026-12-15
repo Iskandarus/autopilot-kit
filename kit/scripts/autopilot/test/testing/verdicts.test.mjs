@@ -150,7 +150,7 @@ test('a patch id that cannot be read on the task worktree counts no verdict, so 
   await arrange();
   await desktopPass();
 
-  github.failing.add('git diff origin/main...');
+  github.failing.add('git diff refs/remotes/origin/main...');
 
   assert.deepEqual(verdictsOf(context.root, ISSUE), { passed: [], failed: [] });
 });

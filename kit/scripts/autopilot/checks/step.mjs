@@ -36,7 +36,7 @@ function taskRefusal(issue, task) {
 
 const headOf = (worktree) => ({ commit: git(['rev-parse', 'HEAD'], worktree), tree: git(['rev-parse', 'HEAD^{tree}'], worktree) });
 
-const changedPaths = (worktree) => git(['diff', '--name-only', 'origin/main...HEAD'], worktree).split('\n').map((line) => line.trim()).filter(Boolean);
+const changedPaths = (worktree) => git(['diff', '--name-only', 'refs/remotes/origin/main...HEAD'], worktree).split('\n').map((line) => line.trim()).filter(Boolean);
 
 /** Why the worktree no longer matches `head`: the changed files named, an empty text when only HEAD moved, or null when it does match. */
 function movedFrom(worktree, head) {

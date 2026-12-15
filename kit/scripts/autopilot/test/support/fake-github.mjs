@@ -6,7 +6,7 @@
 // The GraphQL read of the issues a pull request closes answers from its closes; a gh issue or gh pr command is refused, as no step sends one.
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
-// head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
+// head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only refs/remotes/origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
 // mergeBase is the commit of main the head contains, originMain when null; the same changed answers the diff between two commits.
 // status --porcelain -z answers dirty, or what dirtyIn holds for the folder, as records ending in NUL, and the diff of the edited ones names their paths.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
@@ -157,8 +157,8 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     const { raw, dirtyRecords, editedPaths } = dirtOf(cwd);
     if (line === 'status --porcelain --untracked-files=normal' && cwd && resolve(cwd) in model.dirtyIn) return ok(raw);
     if (line === 'worktree list --porcelain') return worktreeList(cwd);
-    if (line === 'status --short' && model.worktrees[cwd]) return ok(model.worktrees[cwd].status ?? '');
-    if (line === 'diff --stat origin/main...HEAD' && model.worktrees[cwd]) return ok(model.worktrees[cwd].diff ?? '');
+    if (line === 'status --short --untracked-files=normal' && model.worktrees[cwd]) return ok(model.worktrees[cwd].status ?? '');
+    if (line === 'diff --stat refs/remotes/origin/main...HEAD' && model.worktrees[cwd]) return ok(model.worktrees[cwd].diff ?? '');
     if (line === 'branch --show-current') return ok((cwd && model.branches[resolve(cwd)]) ?? model.branch);
     if (line === 'status --porcelain -z --no-renames --untracked-files=normal') return ok(dirtyRecords());
     if (line === '-c diff.autoRefreshIndex=true -c diff.relative=false diff --name-only -z') return ok(editedPaths());
@@ -166,7 +166,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'rev-parse HEAD' && model.head) return ok(model.head);
     const tree = /^rev-parse (\S+)\^\{tree\}$/.exec(line);
     if (tree) return treeOf(tree[1] === 'HEAD' ? model.head : tree[1], line);
-    if (line === 'diff --name-only origin/main...HEAD') return ok(model.changed.join('\n'));
+    if (line === 'diff --name-only refs/remotes/origin/main...HEAD') return ok(model.changed.join('\n'));
     if (line === 'pull --ff-only') journal.push('git pull');
     if (args[0] === 'switch') {
       const created = args.indexOf('-c');
@@ -176,9 +176,9 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'rev-parse --path-format=absolute --git-common-dir') return ok(model.commonDir);
     if (line === 'rev-parse --git-path info/exclude') return ok(model.excludeFile);
     if (line === 'rev-parse --short HEAD') return ok('abc1234');
-    if (line === 'rev-parse origin/main') return ok(model.originMain);
-    if (line === 'merge-base --is-ancestor origin/main HEAD') return model.containsMain ? ok('') : { ...refused(line), stderr: '' };
-    if (line === 'merge-base origin/main HEAD') return ok(model.mergeBase ?? model.originMain);
+    if (line === 'rev-parse refs/remotes/origin/main') return ok(model.originMain);
+    if (line === 'merge-base --is-ancestor refs/remotes/origin/main HEAD') return model.containsMain ? ok('') : { ...refused(line), stderr: '' };
+    if (line === 'merge-base refs/remotes/origin/main HEAD') return ok(model.mergeBase ?? model.originMain);
     if (line.startsWith('diff-tree -r --name-only --no-renames -z ')) return ok(model.changed.map((path) => `${path}\0`).join(''));
     if (args[0] === 'grep') return grep(args);
     if (line.startsWith('worktree add')) {
