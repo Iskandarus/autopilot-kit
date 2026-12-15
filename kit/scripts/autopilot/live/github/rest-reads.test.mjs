@@ -71,6 +71,6 @@ test('TC-rest-pull-reads-06 the REST reads of a merged pull request, its branch 
   const unqualified = restRead(root, 'repos/{owner}/{repo}/pulls', { head: rest.headRefName, state: 'all', per_page: PER_PAGE });
   t.diagnostic(`without the owner GitHub answered ${unqualified.length} pull requests, ${unqualified.filter((pull) => pull.head.ref === rest.headRefName).length} of them of ${rest.headRefName}`);
   assert.ok(Array.isArray(unqualified));
-  const ownClosing = viewedPull.closingIssuesReferences.filter((issue) => `${issue.repository.owner.login}/${issue.repository.name}` === config().repository);
+  const ownClosing = viewedPull.closingIssuesReferences.filter((issue) => `${issue.repository.owner.login}/${issue.repository.name}`.toLowerCase() === config().repository.toLowerCase());
   assert.deepEqual(closingPullRequest(root, PULL), { branch: viewedPull.headRefName, issues: ownClosing.map((issue) => issue.number) });
 });
