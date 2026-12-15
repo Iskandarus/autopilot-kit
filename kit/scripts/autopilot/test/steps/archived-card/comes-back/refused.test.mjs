@@ -20,7 +20,7 @@ const answerPress = (built) => built.service.addEvent('answer', { issue: ISSUE, 
 
 const REFUSALS = [
   { name: 'the unarchive refused', kind: 'send_back', press: sendBack, words: SENT_BACK_WORDS, refuse: (github) => { github.unarchiveRefusal = 'refused by the test: unarchive'; }, lift: (github) => { github.unarchiveRefusal = null; }, reason: NOT_BROUGHT_BACK },
-  { name: 'the GraphQL limit spent', kind: 'send_back', press: sendBack, words: SENT_BACK_WORDS, refuse: (github) => { github.limitOut = true; }, lift: (github) => { github.limitOut = false; }, reason: new RegExp(`issue ${ISSUE}`) },
+  { name: 'the GraphQL limit spent', kind: 'send_back', press: sendBack, words: SENT_BACK_WORDS, refuse: (github) => { github.limitOut = true; }, lift: (github) => { github.limitOut = false; }, reason: NOT_BROUGHT_BACK },
   { name: 'the unarchive refused on an answer press', kind: 'answer', press: answerPress, words: ANSWER_WORDS, refuse: (github) => { github.unarchiveRefusal = 'refused by the test: unarchive'; }, lift: (github) => { github.unarchiveRefusal = null; }, reason: NOT_BROUGHT_BACK },
 ];
 
