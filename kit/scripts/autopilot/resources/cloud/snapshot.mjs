@@ -28,7 +28,7 @@ export function worktreeTree(root, secretFiles = []) {
     if (existsSync(real)) copyFileSync(real, index);
     const env = { ...process.env, GIT_INDEX_FILE: index, GIT_OPTIONAL_LOCKS: '0' };
     git(root, ['add', '--all', '--', '.', ...secretSpecs(secretFiles, ',exclude')], env);
-    if (secretFiles.length > 0) git(root, ['rm', '--cached', '-r', '-f', '-q', '--ignore-unmatch', '--', ...secretSpecs(secretFiles, '')], env);
+    if (secretFiles.length > 0) git(root, ['rm', '--cached', '--sparse', '-r', '-f', '-q', '--ignore-unmatch', '--', ...secretSpecs(secretFiles, '')], env);
     return git(root, ['write-tree'], env);
   } finally {
     rmSync(temp, { recursive: true, force: true, maxRetries: 3 });

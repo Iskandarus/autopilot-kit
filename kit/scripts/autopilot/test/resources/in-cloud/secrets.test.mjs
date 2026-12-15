@@ -95,3 +95,16 @@ test('TC-run-in-the-cloud-05 an entry with a "." segment keeps its file out, com
   assert.deepEqual(secretsIn(files, ['.env', 'app/x.json']), []);
   assert.ok(files.has('api/new_test.py'));
 });
+
+test('TC-run-in-the-cloud-05 a secret file committed outside the cone of a sparse checkout does not go, and HEAD keeps it', async () => {
+  const { root, api } = secretWorld();
+  writeFiles(root, { 'app/dart_defines.json': SECRETS['app/dart_defines.json'] });
+  git(root, 'add', 'app/dart_defines.json');
+  git(root, 'commit', '-q', '-m', 'secret');
+  git(root, 'sparse-checkout', 'set', '--cone', 'api');
+
+  const files = await uploadOf(root, api);
+
+  assert.deepEqual(secretsIn(files), []);
+  assert.equal(git(root, 'show', 'HEAD:app/dart_defines.json'), SECRETS['app/dart_defines.json']);
+});
