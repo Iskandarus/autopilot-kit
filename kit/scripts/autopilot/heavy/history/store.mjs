@@ -1,4 +1,4 @@
-// The runs of the checks of a repository as the machine's history holds them, for their limits: every worktree shares them, and the older `heavy/history.json` is read only for a check with no run there yet.
+// The runs of the checks of a repository as the machine's history holds them, for their limits: every worktree shares them, and the older `heavy/history.json` is read only for a check with no run there yet that passed, failed or timed out.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
@@ -50,8 +50,8 @@ export function openHistory({ dir = resourcesDir(), repo = null, older = null, m
     return runs().filter((line) => line.kind === kind && line.command === command);
   };
   const entries = (check) => {
-    const found = matching(check);
-    return found.length > 0 ? recentRuns(found) : older ? (readOlder(older)[historyKey(check)] ?? []) : [];
+    const counted = recentRuns(matching(check));
+    return counted.length > 0 ? counted : older ? (readOlder(older)[historyKey(check)] ?? []) : [];
   };
   const start = (check, extra = {}, clock = now) => {
     const run = startRun(dir, { repo: repo ?? undefined, ...fields, ...runNameOf(check), commit: commitOf(), machine, ...extra }, { now: clock });

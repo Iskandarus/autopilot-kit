@@ -1,9 +1,9 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { openHistory, recentRuns } from '../../../heavy/history/store.mjs';
+import { historyKey, openHistory, recentRuns } from '../../../heavy/history/store.mjs';
 import { runLines } from '../../resources/history/lines.mjs';
 import { MINUTE, check, entry, recordRun, tempFolder } from './support.mjs';
 
@@ -34,4 +34,15 @@ test('stopped and cut runs leave the passes before them in the window of the lim
   for (let index = 0; index < 20; index += 1) recordRun(history, node, entry(index % 2 === 0 ? 'stopped' : 'overLimit', 1));
   const reread = openHistory({ dir: join(folder, 'window') });
   assert.deepEqual([reread.limit(node, 30 * MINUTE), reread.claim(node, 60 * MINUTE)], [35 * MINUTE, 35]);
+});
+
+test('the older history.json still counts while the one history holds only stopped and cut runs of the check', () => {
+  const dir = join(folder, 'older-uncounted');
+  const older = join(dir, 'history.json');
+  const node = check('unit');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(older, JSON.stringify({ [historyKey(node)]: [entry('passed', 28)] }));
+  recordRun(openHistory({ dir, older }), node, entry('stopped', 1));
+  recordRun(openHistory({ dir, older }), node, entry('overLimit', 1));
+  assert.equal(openHistory({ dir, older }).limit(node, 30 * MINUTE), 35 * MINUTE);
 });
