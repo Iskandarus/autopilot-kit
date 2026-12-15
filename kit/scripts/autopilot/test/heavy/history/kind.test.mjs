@@ -152,7 +152,7 @@ const withSecretsAfterSwitch = [
 ];
 
 for (const [name, line, secret, expected] of withSecretsAfterSwitch) {
-  test(`TC-kind-cmd-r-powershell-switch-01, TC-kind-cmd-r-powershell-switch-02, TC-kind-cmd-r-powershell-switch-03: no value of an option gets into a run line of resources run: ${name}`, async () => {
+  test(`TC-kind-cmd-r-powershell-switch-01 TC-kind-cmd-r-powershell-switch-02 TC-kind-cmd-r-powershell-switch-03: no value of an option gets into a run line of resources run: ${name}`, async () => {
     const run = cli(['run', 'cpu', '--holder', 'kinds', '--', ...line]);
     const running = run.run();
     await until(() => run.child.listenerCount('exit') > 0, 'the start of the command');
