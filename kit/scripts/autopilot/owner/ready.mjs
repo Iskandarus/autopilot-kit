@@ -4,6 +4,7 @@ import { beginGate, recordGate } from '../checks/covers.mjs';
 import { headRefusal, replacedHead, settledPull, short } from '../checks/pull-head.mjs';
 import { OBJECT_ID, checksConfigHash } from '../checks/record.mjs';
 import { cleanHeadTree, reusableChecks } from '../checks/reuse.mjs';
+import { runFields } from '../heavy/run/places.mjs';
 import { readyChoice } from '../heavy/run/remote.mjs';
 import { containsMain, pullRequest, readyPlan, runChecks, untickedItems } from '../gates.mjs';
 import { casesRefusal } from '../parallel/cases.mjs';
@@ -60,20 +61,20 @@ function passPullGates(root, number, pull) {
   return refusal ? { refusal } : { pull, path };
 }
 
-function passCheapGates(root, number, pr) {
+function passCheapGates({ root, queue }, number, pr) {
   const gated = passPullGates(root, number, pullRequest(pr, root));
   if (gated.refusal) return gated;
   const { pull, path } = gated;
   const begun = beginGate(path, pull);
   const reused = reusableChecks(path, number, pull);
-  const plan = readyPlan(path, pull, number, new Set(reused.map(({ name }) => name)));
+  const plan = readyPlan(path, pull, number, new Set(reused.map(({ name }) => name)), { dir: queue?.dir, fields: runFields('ready') });
   const cheap = runChecks(plan.cheap, plan.log, { history: plan.history, lessons: plan.lessons });
   if (cheap.failures.length > 0) return failedOn(cheap, plan.log);
   return { pull, path, begun, reused, plan: { ...plan, root: path, remote: plan.heavy.length > 0 ? readyChoice(path, pull) : null } };
 }
 
 async function passGates(context, number, pr) {
-  const gated = passCheapGates(context.root, number, pr);
+  const gated = passCheapGates(context, number, pr);
   if (gated.refusal) return gated;
   const heavy = await runHeavy(context, { step: 'ready', what: `ready ${number} ${pr}` }, gated.plan);
   if (heavy.refusal) return heavy;

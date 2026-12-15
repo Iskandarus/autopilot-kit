@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { logPath, readyChecks, runChecks, shortHead } from '../gates.mjs';
 import { historyOf } from '../heavy/history/store.mjs';
+import { runFields } from '../heavy/run/places.mjs';
 import { commitChoice } from '../heavy/run/remote.mjs';
 import { sessionData } from '../owner/ask.mjs';
 import { runHeavy } from '../owner/heavy.mjs';
@@ -67,7 +68,7 @@ function tellOfChanges(worktree, log, heavy) {
 /** Runs every check of the plan into `log`, past a failure too: the cheap ones first, then the heavy ones; answers their runs in the order of the plan, or why they did not all end, with `remote` as the choice gives it. */
 async function runAll(context, { issue, worktree, commit, log, header }) {
   const plan = readyChecks(worktree, changedPaths(worktree));
-  const history = historyOf(worktree);
+  const history = historyOf(worktree, { dir: context.queue?.dir, commit, fields: runFields('checks') });
   const cheap = plan.filter((check) => check.cheap);
   const heavy = plan.filter((check) => !check.cheap);
   const first = runChecks(cheap, log, { header, history });

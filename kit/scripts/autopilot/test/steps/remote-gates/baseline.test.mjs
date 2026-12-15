@@ -11,6 +11,7 @@ import { steps } from '../../../skill.mjs';
 import { answered, json, restoreRunner, stoppedTask, taskState } from '../../checks/remote/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
+import { runsByCheck } from '../../resources/history/lines.mjs';
 import { HOLDER, historyLines, testQueue, timeChecks, untilTrue } from '../ready/support.mjs';
 import { FORM, NODE_TEST, PYTEST, archivedCommit, chainAws, gateConfig, readLog } from './support.mjs';
 
@@ -45,6 +46,7 @@ const arrange = (options, script) => {
 
 const places = () => historyLines(queued.dir).filter((line) => line.what?.startsWith('baseline '));
 const storeText = (name) => {
+  if (name === 'history.json') return JSON.stringify(runsByCheck(queued.dir));
   const file = join(github.commonDir, 'autopilot', 'heavy', name);
   return existsSync(file) ? readFileSync(file, 'utf8') : '';
 };

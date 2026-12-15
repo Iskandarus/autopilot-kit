@@ -13,7 +13,7 @@ export async function runShort(queue, named, check, { log, history, lessons, sig
   } catch (error) {
     return { refusal: noPlaceFor(named.step, check.name, error.message), why: error.message };
   }
-  const ran = await runWithin(place, () => runOneAsync(check, log, { history, lessons, signal, capMs: SHORT_MS }), signal);
+  const ran = await runWithin(place, () => runOneAsync(check, log, { history, lessons, signal, capMs: SHORT_MS, place }), signal);
   if (!ran.overrun) return ran;
   appendFileSync(log, `(the short run of ${check.name} passed ${SHORT_MINUTES} min, which gives no verdict; it runs again in an exclusive place)\n\n`);
   const again = await exclusive();
