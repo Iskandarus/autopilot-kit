@@ -4,6 +4,7 @@
 //   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main]   the command, args and priority come from the catalogue of runs
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
 //   list [--json] [--resource <resource>]
+//   history [--hours <n> | --all] [--resource <resource>] [--holder <part>] [--project <name>] [--kind <part>] [--json]   one row per run, 24 hours unless told
 // Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone.
 // On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it.
 
@@ -17,13 +18,15 @@ import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
 import { isCloud } from './cloud/rules.mjs';
 import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
+import { openHistory } from './history/history.mjs';
+import { filtered, printed, rowsOf } from './history/print.mjs';
 import { openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
 import { STOPPED_CODE, oneAttemptMessage, runQueued } from './run.mjs';
 import { resourcesDir } from './store.mjs';
 
-const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind'];
-const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main'];
+const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind', 'hours'];
+const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main', 'all'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
 
@@ -155,6 +158,9 @@ function rootOf(folder) {
 async function dispatch(command, options, queue, { env, out, err, signal, launch, lower, deps }) {
   const [resource] = options.positional;
   refuseRetry(command, options, queue, resource, env);
+  for (const [name, allowed] of [['kind', ['history', 'run']], ['hours', ['history']], ['all', ['history']]]) {
+    if (options[name] !== undefined && !allowed.includes(command)) throw new UsageError(`--${name} is given only with ${allowed.join(' and ')}`);
+  }
   if (command === 'join') {
     try {
       out(JSON.stringify(await queue.join(placeOf(options, resource, env), { signal })));
@@ -185,6 +191,14 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), now: queue.now });
     return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, lines, onEnd }, extra);
   }
+  if (command === 'history') {
+    if (options.all && options.hours !== undefined) throw new UsageError('--all and --hours cannot be given together');
+    const hours = options.all ? undefined : (number(options.hours, 'hours') ?? 24);
+    const history = openHistory(queue.dir, { now: queue.now });
+    const rows = filtered(rowsOf(history.all()), { ...options, now: queue.now(), hours });
+    out(printed(rows, options.json));
+    return 0;
+  }
   if (command === 'list') {
     const rows = queue.list().filter((row) => !options.resource || row.resource === options.resource);
     out(options.json ? JSON.stringify(rows) : listLines(rows).join('\n'));
@@ -199,7 +213,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     out(JSON.stringify({ [command === 'heartbeat' ? 'kept' : 'ended']: done }));
     return done.length > 0 ? 0 : 1;
   }
-  throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat or list`);
+  throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat, list or history`);
 }
 
 /** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests. */
