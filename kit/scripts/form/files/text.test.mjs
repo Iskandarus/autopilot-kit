@@ -49,3 +49,12 @@ test('TC-form-control-characters-06 reads a file with a NUL as binary only when 
   assert.equal(dart.text.charCodeAt(4), 0x436);
   assert.equal(typeof readText(root, 'docs/latin.txt').text, 'string');
 });
+
+test('TC-form-gitlink-04 reads a folder as a folder, an absent path as missing and a file as its text', () => {
+  const root = process.env.TEMP;
+  plantFile(root, 'vendor/lib/x.txt', 'x\n');
+  plantFile(root, 'docs/a.md', 'a\n');
+  assert.deepEqual(readText(root, 'vendor/lib'), { folder: true });
+  assert.deepEqual(readText(root, 'vendor/absent'), { missing: true });
+  assert.deepEqual(readText(root, 'docs/a.md'), { text: 'a\n' });
+});

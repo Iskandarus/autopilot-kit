@@ -84,6 +84,8 @@ node --test "kit/scripts/**/*.test.mjs"
 node kit/scripts/check-repo-form.mjs
 ```
 
+The form check reads the files git tracks: a tracked entry that is a folder on disk (a submodule) is listed as skipped, read by no content rule, and still counted in its own folder.
+
 The tests are offline: fake services stand in for GitHub and the autopilot service, and every test removes the temp folders it makes. A few tests run only with an environment variable that names a live check (`AUTOPILOT_LIVE_CLAUDE=1` for a signed-in `claude`) and skip without it.
 
 ## Contributing

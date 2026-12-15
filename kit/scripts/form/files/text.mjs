@@ -1,4 +1,4 @@
-// Reads a tracked file for the control character check: binary by extension, or by a NUL byte with bytes that are not UTF-8; otherwise its text.
+// Reads a tracked entry for the control character check: binary by extension, or by a NUL byte with bytes that are not UTF-8; otherwise its text.
 
 import { readFileSync, statSync } from 'node:fs';
 import { isUtf8 } from 'node:buffer';
@@ -11,11 +11,13 @@ const BINARY_EXTENSIONS = new Set([
 
 export function readText(root, file) {
   const absolute = `${root}/${file}`;
+  let stat;
   try {
-    statSync(absolute);
+    stat = statSync(absolute);
   } catch {
     return { missing: true };
   }
+  if (stat.isDirectory()) return { folder: true };
   if (BINARY_EXTENSIONS.has(extensionOf(file))) return { binary: true };
   const bytes = readFileSync(absolute);
   if (bytes.includes(0) && !isUtf8(bytes)) return { binary: true };
