@@ -1,4 +1,5 @@
 import { mainFolder } from '../../support/sandbox.mjs';
+process.env.CLAUDE_CODE_SESSION_ID = 'S1';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { RECOMMENDED_RU } from '../../../service/texts.mjs';
@@ -38,7 +39,7 @@ test('TC-event-log-notices-01 ask logs the options in order and the title the se
   const [{ ts, ...event }, ...rest] = askEvent();
   assert.deepEqual(rest, []);
   assert.equal(typeof ts, 'string');
-  assert.deepEqual(event, { issue: ISSUE, question: 'Which name?', title: TITLE, options: ['First (recommended)', 'Second'], event: 'ask', ...(event.session ? { session: event.session } : {}) });
+  assert.deepEqual(event, { issue: ISSUE, question: 'Which name?', title: TITLE, options: ['First (recommended)', 'Second'], event: 'ask', session: 'S1' });
   assert.equal(service.state.questions[0].title, TITLE);
 });
 
