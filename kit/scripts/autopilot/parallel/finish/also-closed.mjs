@@ -5,7 +5,7 @@ import { closingPullRequest, issueState } from '../issues.mjs';
 import { STATUS } from '../project.mjs';
 import { finishCard } from '../tasks.mjs';
 
-const MENTION = /#(\d+)/g;
+const MENTION = /(?:#|\/issues\/)(\d+)/g;
 
 const mentionedBesides = (body, issue) => [...new Set([...(body ?? '').matchAll(MENTION)].map(([, number]) => Number(number)))].filter((number) => number !== issue);
 
@@ -13,10 +13,12 @@ const reasonOf = (error) => error.message.replace(/\s+/g, ' ').slice(0, 300);
 
 function moveToDone(context, number) {
   const { root } = context;
-  if (issueState(root, number).open) return false;
+  if (issueState(root, number).open) return null;
   const card = readCardOrThrow(root, number);
-  if (!card || card.archived || card.status === STATUS.done) return false;
-  return !finishCard(context, number).archived;
+  if (!card || card.archived || card.status === STATUS.done) return null;
+  const { archived, agent } = finishCard(context, number);
+  if (archived) return null;
+  return agent.ok ? { moved: true } : { reason: `The card moved to Done but its Agent was not cleared: ${agent.reason}` };
 }
 
 function closesOf(root, pr, issue, body) {
@@ -35,7 +37,9 @@ export function closeOthers(context, { pr, issue, body, closes }) {
   const failed = read.failure ? [read.failure] : [];
   for (const number of read.closes.filter((closed) => closed !== issue)) {
     try {
-      if (moveToDone(context, number)) moved.push(number);
+      const done = moveToDone(context, number);
+      if (done?.moved) moved.push(number);
+      else if (done) failed.push({ issue: number, reason: done.reason });
     } catch (error) {
       failed.push({ issue: number, reason: reasonOf(error) });
     }

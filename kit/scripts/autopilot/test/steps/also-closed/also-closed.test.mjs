@@ -85,13 +85,18 @@ test('TC-merge-closes-every-issue-04 a card of another issue that does not move 
   assert.equal(world.service.state.events.find(({ id }) => id === event.id).acked, true);
 });
 
-test('TC-merge-closes-every-issue-05 a pull request that closes only its own issue writes no other card, and a card already in Done is not written again', async () => {
+const closingReads = () => world.github.commands.filter((line) => line.includes('closingIssuesReferences'));
+const touching = (number) => world.github.commands.filter((line) => line.includes(`/items/${ITEM_BASE + number}`) || line.includes(`issues/${number}`));
+
+test('TC-merge-closes-every-issue-05 a pull request that closes only its own issue reads no closing issues and no other card, and a card already in Done is not written again', async () => {
   await arranged({ closes: [ISSUE], body: closing(ISSUE) });
   press();
 
   const only = await world.next();
 
   assert.deepEqual(only.merged, [FROM_THE_BOT]);
+  assert.deepEqual(closingReads(), []);
+  assert.deepEqual(touching(7016), []);
   await world.service.close();
 
   await arranged({ cards: { 7016: 'Done' } });
@@ -102,4 +107,27 @@ test('TC-merge-closes-every-issue-05 a pull request that closes only its own iss
 
   assert.deepEqual(done.merged, [FROM_THE_BOT]);
   assert.deepEqual(writesTo(7016), []);
+});
+
+test('TC-merge-closes-every-issue-04 a card that moved to Done whose Agent is not cleared is reported in alsoNotMoved with the reason and not in alsoClosed', async (t) => {
+  await arranged();
+  let writes = 0;
+  wrapRunner(t, (answer, { line }) => (line.includes('PATCH') && line.includes(`/items/${ITEM_BASE + 7016}`) && (writes += 1) === 2 ? refusedCommand('agent refused by the test') : answer()));
+  press();
+
+  const result = await world.next();
+
+  const [entry] = result.merged;
+  assert.equal(entry.alsoClosed, undefined);
+  assert.deepEqual(entry.alsoNotMoved.map(({ issue }) => issue), [7016]);
+  assert.match(entry.alsoNotMoved[0].reason, /Agent was not cleared/);
+});
+
+test('TC-merge-closes-every-issue-02 a pull request whose body names the other issue by its URL is read for the issues it closes', async () => {
+  await arranged({ body: `Closes https://github.com/o/r/issues/${ISSUE} and https://github.com/o/r/issues/7016` });
+  press();
+
+  const result = await world.next();
+
+  assert.deepEqual(result.merged, [{ ...FROM_THE_BOT, alsoClosed: [7016] }]);
 });
