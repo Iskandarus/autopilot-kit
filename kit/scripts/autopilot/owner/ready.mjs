@@ -1,7 +1,7 @@
-// The ready step: the gates a pull request passes before the owner sees it, the cheap ones before the heavy checks queue for the processor, then the card in the bot, or with --solo only the board, for a chat alone; a card whose checks passed in a clean worktree at the head but which was not posted runs every gate but the checks on the next call for the same head.
+// The ready step: the gates a pull request passes before the owner sees it, the cheap ones before the heavy checks queue for the processor, then, while the checked commit is still the head of the pull request, the card in the bot, or with --solo only the board, for a chat alone; a card whose checks passed in a clean worktree at the head but which was not posted runs every gate but the checks on the next call for the same head.
 
 import { beginGate, recordGate } from '../checks/covers.mjs';
-import { headRefusal, settledPull } from '../checks/pull-head.mjs';
+import { headRefusal, replacedHead, settledPull, short } from '../checks/pull-head.mjs';
 import { OBJECT_ID, checksConfigHash } from '../checks/record.mjs';
 import { cleanHeadTree, reusableChecks } from '../checks/reuse.mjs';
 import { readyChoice } from '../heavy/run/remote.mjs';
@@ -103,15 +103,30 @@ async function passCardGates(context, number, pr, posted, head, solo) {
   return { ...gated, ...keep(() => markChecked(context.stateDir, posted, mark, context.stateLock)) };
 }
 
+const cardKey = (number, pr, head) => `card ${number} ${pr} ${head}`;
+
+/** Why no card goes out for the `checked` head of pull request `pr`: another head took its place, or the pull request could not be read again and the step `again` is called again; null when the head stays. */
+function headMovedAnswer(root, pr, checked, again) {
+  let replaced;
+  try {
+    replaced = replacedHead(root, pr, checked);
+  } catch (error) {
+    return { ok: false, retry: true, reason: `The checks passed, but the head of pull request #${pr} could not be read again: ${error.message}. Call ${again} again.` };
+  }
+  return replaced && { ok: false, reason: `The checks passed on ${short(checked)}, but the head of pull request #${pr} is ${short(replaced)} now, so nothing went to the owner. Call ready again: it checks the new head.` };
+}
+
 async function soloHandOver(context, number, posted, { pull, reused, remote, ...gated }) {
+  const headMoved = headMovedAnswer(context.root, pull.number, pull.head, 'ready --solo');
+  if (headMoved) return headMoved;
   const moved = await moveTask(context, number, 'owner');
   if (!moved.board) return { ok: false, retry: true, reason: 'The checks passed, but the card did not move to Waiting for owner. Call ready --solo again.' };
   const cleared = keep(() => clearPosted(context.stateDir, posted, context.stateLock));
   return { ok: true, url: pull.url, row: moved.row, ...withReused(reused), ...withRemote(remote), ...withNotKept(gated.stateNotKept ? gated : cleared) };
 }
 
-/** Posts the card, marks it and logs its event: `{failed}` when it was not posted, else the `stateNotKept` of the mark. */
-async function postCard({ root, service, stateDir, stateLock }, number, pr, posted, { words, flags }, reused) {
+/** Posts the card for the `checked` head, marks it and logs its event: `{headMoved}` or `{failed}` when it was not posted, else the `stateNotKept` of the mark. */
+async function postCard({ root, service, stateDir, stateLock }, number, pr, posted, { words, flags }, { reused, checked }) {
   let issue;
   try {
     issue = issueView(root, number);
@@ -119,6 +134,8 @@ async function postCard({ root, service, stateDir, stateLock }, number, pr, post
     return { failed: { ok: false, retry: true, reason: `The checks passed, but the issue's URL and title could not be read: ${error.message}. Call ready again.` } };
   }
   proveWritable(stateDir, stateLock);
+  const headMoved = headMovedAnswer(root, pr, checked, 'ready');
+  if (headMoved) return headMoved.retry ? { failed: headMoved } : { headMoved };
   try {
     await service.postCard({ issue: Number(number), pr: Number(pr), title: flags.ruTitle ?? issue.title, summary: words.join(' '), url: issue.url });
   } catch (error) {
@@ -132,7 +149,8 @@ async function postCard({ root, service, stateDir, stateLock }, number, pr, post
 async function botHandOver(context, number, pr, posted, split, gated) {
   const { root } = context;
   const { reused, remote } = gated;
-  const { failed, ...marked } = wasPosted(context.stateDir, posted, context.stateLock) ? {} : await postCard(context, number, pr, posted, split, reused);
+  const { headMoved, failed, ...marked } = wasPosted(context.stateDir, posted, context.stateLock) ? {} : await postCard(context, number, pr, posted, split, { reused, checked: gated.pull.head });
+  if (headMoved) return headMoved;
   if (failed) return { ...failed, ...withNotKept(gated) };
   removeLabel(root, number, REOPENED_LABEL);
   const { refusal, ...kept } = await handOverOrRetry(context, number, 'ready', posted, marked);
@@ -147,14 +165,15 @@ async function ready(context, [number, pr, ...rest]) {
   const settled = await settledPull(context.root, pr, context.clock ?? realClock);
   if (settled.unshown) return refused(passPullGates(context.root, number, settled));
   const { head } = settled;
-  const posted = `card ${number} ${pr} ${head}`;
+  const posted = cardKey(number, pr, head);
   if (!split.flags.solo) {
     const kept = postedEntry(context.stateDir, posted, context.stateLock);
     if (kept) return botHandOver(context, number, pr, posted, split, { reused: reusedOf(kept) });
   }
   const gated = await passCardGates(context, number, pr, posted, head, split.flags.solo);
   if (gated.refusal) return refused(gated);
-  return split.flags.solo ? soloHandOver(context, number, posted, gated) : botHandOver(context, number, pr, posted, split, gated);
+  const card = cardKey(number, pr, gated.pull.head);
+  return split.flags.solo ? soloHandOver(context, number, card, gated) : botHandOver(context, number, pr, card, split, gated);
 }
 
 export const readyStep = (context, args) => retryBeforePost('ready', () => ready(context, args));

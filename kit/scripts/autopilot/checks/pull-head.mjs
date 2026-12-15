@@ -1,4 +1,4 @@
-// Whether the worktree ready checks stands on the head of the pull request the owner merges, and the wait for a GitHub that still shows the head before the last push.
+// Whether the worktree ready checks stands on the head of the pull request the owner merges, the wait for a GitHub that still shows the head before the last push, and the look at that head again once the checks passed.
 
 import { pullRead } from '../gh-rest/pulls.mjs';
 import { git } from '../shell.mjs';
@@ -8,7 +8,7 @@ import { gitAnswer } from './reuse.mjs';
 const READ_AGAIN_MS = 5000;
 const READS_AGAIN = 3;
 
-const short = (commit) => commit.slice(0, 12);
+export const short = (commit) => commit.slice(0, 12);
 
 const pushedHead = (folder, branch) => gitAnswer(['rev-parse', `refs/remotes/origin/${branch}`], folder);
 
@@ -36,6 +36,15 @@ export async function settledPull(root, pr, { sleep }) {
     }
   }
   return { ...pull, unshown };
+}
+
+/** The commit that took the place of `checked` as the head of pull request `pr`, on GitHub or in `origin/<branch>` here; null when none did or `checked` is no full object id; throws when the pull request cannot be read. */
+export function replacedHead(root, pr, checked) {
+  if (!OBJECT_ID.test(checked ?? '')) return null;
+  const pull = pullRead(root, pr);
+  if (pull.head !== checked) return pull.head;
+  const pushed = pushedHead(root, pull.branch);
+  return OBJECT_ID.test(pushed ?? '') && pushed !== checked ? pushed : null;
 }
 
 /** Why `ready` refuses a worktree at the head GitHub shows: `origin/<branch>` is at another commit here; null when it is not. */

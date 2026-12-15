@@ -4,7 +4,7 @@ import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../../../config/active.mjs';
 import { STATUS } from '../../../../parallel/project.mjs';
 import { clearPostedOf } from '../../../../service/state.mjs';
-import { issueUrl } from '../../../support/fake-github.mjs';
+import { issueUrl, pullUrl } from '../../../support/fake-github.mjs';
 import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, TITLE_READ, T2, T3, arrange, liftTitleRefusal, ownLines, refuseTitleRead, testQueue } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
@@ -218,3 +218,36 @@ test('a pull request head that is not an object id never skips the checks on a r
   assert.deepEqual(second, { ok: true });
   assert.deepEqual(world.ran(), SIX_COMMANDS);
 });
+
+const PULL_READ = `gh api repos/{owner}/{repo}/pulls/${PR}`;
+const UNREAD_HEAD = `The checks passed, but the head of pull request #${PR} could not be read again: `;
+
+const unreadHeads = [
+  { name: 'ready', flags: [], again: 'Call ready again.', done: { ok: true }, cards: 1, column: STATUS.owner },
+  { name: 'ready --solo', flags: ['--solo'], again: 'Call ready --solo again.', done: { ok: true, url: pullUrl(PR), row: true }, cards: 0, column: STATUS.owner },
+];
+
+for (const { name, flags, again, done, cards, column } of unreadHeads) {
+  test(`TC-card-for-checked-head-04 ${name} whose third read of the pull request is refused answers retry, and the next call runs no check and hands the card over`, async () => {
+    world = await arrange();
+    world.github.restFailures[PULL_READ] = [null, null, 'refused by the test'];
+
+    const first = await world.ready(...flags);
+
+    assert.deepEqual(world.ran(), SIX_COMMANDS);
+    assert.equal(first.ok, false);
+    assert.equal(first.retry, true);
+    assert.ok(first.reason.startsWith(UNREAD_HEAD), first.reason);
+    assert.ok(first.reason.endsWith(again), first.reason);
+    assert.deepEqual(world.service.state.cards, []);
+    assert.equal(world.github.board.get(ISSUE), STATUS.progress);
+    world.forget();
+
+    const second = await world.ready(...flags);
+
+    assert.deepEqual(second, done);
+    assert.deepEqual(world.ran(), []);
+    assert.equal(world.service.state.cards.length, cards);
+    assert.equal(world.github.board.get(ISSUE), column);
+  });
+}
