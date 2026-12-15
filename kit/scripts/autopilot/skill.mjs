@@ -40,6 +40,7 @@
 //   node scripts/autopilot/skill.mjs comment <issue> --body-file <file>
 //   node scripts/autopilot/skill.mjs edit-body <issue> --body-file <file>
 //   node scripts/autopilot/skill.mjs read <endpoint> [--param name=value ...]
+//   node scripts/autopilot/skill.mjs milestone <issue> <title|--clear> | milestone --create <title> [--description <text>] [--due YYYY-MM-DD]
 //   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
 //   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
 //   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
@@ -63,6 +64,7 @@ import { commentOnce, setDependency } from './parallel/issues.mjs';
 import { issueStep } from './issues/read.mjs';
 import { commentStep, editBodyStep } from './issues/write.mjs';
 import { readStep } from './read-github/step.mjs';
+import { milestoneStep } from './milestones/step.mjs';
 import { hideCommentStep } from './parallel/links/hide-comment.mjs';
 import { subissueStep } from './parallel/links/subissue.mjs';
 import { rateLimitStep } from './parallel/graphql-limit/read.mjs';
@@ -258,8 +260,7 @@ async function status(context, [number, name, ...flags]) {
 
 async function depend(context, [issue, blocker]) {
   const number = (text) => /^[1-9]\d*$/.test(text ?? '');
-  if (!number(issue) || !number(blocker) || issue === blocker) return { ok: false, reason: 'Name two different issues: depend <issue> <blocking issue>.' };
-  return setDependency(context.root, issue, blocker);
+  return !number(issue) || !number(blocker) || issue === blocker ? { ok: false, reason: 'Name two different issues: depend <issue> <blocking issue>.' } : setDependency(context.root, issue, blocker);
 }
 
 async function limit(context, args) {
@@ -312,6 +313,7 @@ export const steps = {
   comment: async (context, args) => commentStep(context, args),
   'edit-body': async (context, args) => editBodyStep(context, args),
   read: async (context, args) => readStep(context, args),
+  milestone: async (context, args) => milestoneStep(context, args),
   'hide-comment': async (context, args) => hideCommentStep(context, args),
   settled: async (context, args) => settledStep(context, args),
   continue: async (context, args) => continueStep(context, args),

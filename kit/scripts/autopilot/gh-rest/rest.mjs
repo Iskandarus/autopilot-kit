@@ -28,11 +28,11 @@ export const writeArgs = (method, endpoint, body) => safeArgs(['api', '--method'
 /** The parsed answer of a GET of `endpoint`; throws with gh's error line when it fails. */
 export const restRead = (root, endpoint, fields) => JSON.parse(gh(readArgs(endpoint, fields), root));
 
-/** Every item of the list at `endpoint`, read `PER_PAGE` to a page until a short page. */
-export function restPages(root, endpoint) {
+/** Every item of the list at `endpoint` with the query `fields`, read `PER_PAGE` to a page until a short page. */
+export function restPages(root, endpoint, fields = {}) {
   const items = [];
   for (let page = 1; ; page += 1) {
-    const answer = restRead(root, endpoint, { per_page: PER_PAGE, page });
+    const answer = restRead(root, endpoint, { ...fields, per_page: PER_PAGE, page });
     if (!Array.isArray(answer)) throw new Error(`gh api ${endpoint} answered no list on page ${page}`);
     items.push(...answer);
     if (answer.length < PER_PAGE) return items;
