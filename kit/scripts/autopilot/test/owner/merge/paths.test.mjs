@@ -88,3 +88,10 @@ test('an entry with a "." or empty segment matches as its plain form, and one st
   assert.deepEqual(own('docs/./x.md')('docs/x.md'), { group: OWN_PATHS, entry: 'docs/./x.md' });
   for (const entry of ['notes/ ', ' notes/', 'notes./', 'CLAUDE~1/', 'a\\b/', './']) assert.deepEqual(own(entry)('docs/x.md'), { group: OWN_PATHS, entry }, JSON.stringify(entry));
 });
+
+test('a folder entry also matches the folder\'s own name, a file or a link in its place', () => {
+  assert.deepEqual(match('.github'), { group: FLOOR, entry: '.github/' });
+  assert.deepEqual(match('.Claude'), { group: FLOOR, entry: '.claude/' });
+  assert.deepEqual(match('kit/scripts/autopilot/service'), { group: SERVICE_CLIENT, entry: 'kit/scripts/autopilot/service/' });
+  for (const path of ['.githubx', 'kit/scripts/autopilot/servic', 'docs/.github', 'CLAUDE.md.bak']) assert.equal(match(path), null, path);
+});

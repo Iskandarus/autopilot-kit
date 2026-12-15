@@ -26,7 +26,8 @@ function entryRule(group, entry) {
   const pattern = isPlainPath(plain) ? `${plain}${entry.endsWith('/') ? '/' : ''}` : null;
   const parsed = pattern && parsePattern(pattern);
   if (!parsed) return { group, entry, matches: () => true };
-  return { group, entry, matches: (path) => matchesPattern(pattern, path) };
+  const folder = parsed.tree && parsed.prefix !== '' ? parsed.prefix.slice(0, -1) : null;
+  return { group, entry, matches: (path) => path === folder || matchesPattern(pattern, path) };
 }
 
 function hooksRule(hooksPath) {
