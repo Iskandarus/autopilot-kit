@@ -13,6 +13,13 @@ function oneOf(value, field, allowed, fallback) {
   return value;
 }
 
+/** The optional `handoffTokens`: a whole number of tokens above 0, or `null` when unset. */
+export function handoffTokens(value) {
+  if (value === undefined) return null;
+  if (!Number.isSafeInteger(value) || value < 1) refuse('handoffTokens', 'must be a whole number of tokens above 0');
+  return value;
+}
+
 export const ROLE_KEYS = ['model', 'review'];
 
 export const roleRules = (role, field) => ({
