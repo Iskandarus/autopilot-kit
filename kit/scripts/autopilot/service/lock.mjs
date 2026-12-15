@@ -14,16 +14,14 @@ const FULL_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;
 
 const lockPath = (stateDir) => join(stateDir, LOCK_FILE);
 
-function probe(pid) {
+export function processAlive(pid) {
   try {
     process.kill(pid, 0);
-    return 'alive';
+    return true;
   } catch (error) {
-    return error.code === 'EPERM' ? 'denied' : 'gone';
+    return error.code === 'EPERM';
   }
 }
-
-export const processAlive = (pid) => probe(pid) !== 'gone';
 
 export function readLock(stateDir) {
   try {
@@ -44,14 +42,9 @@ function pidReused({ pid, at }, take) {
   }
 }
 
-function relayHolds(lock, take) {
-  const state = Number.isInteger(lock.pid) ? probe(lock.pid) : 'gone';
-  return state === 'denied' || (state === 'alive' && !pidReused(lock, take));
-}
-
 export function lockHeld(lock, now = Date.now(), { take = snapshot } = {}) {
   if (!lock) return false;
-  if (lock.holder === RELAY) return relayHolds(lock, take);
+  if (lock.holder === RELAY) return Number.isInteger(lock.pid) && processAlive(lock.pid) && !pidReused(lock, take);
   return now - Date.parse(lock.at) < CHAT_LOCK_MINUTES * 60 * 1000;
 }
 
