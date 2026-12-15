@@ -7,13 +7,13 @@ import { historyLines, runLines } from '../../resources/history/lines.mjs';
 const endedOutcomes = (parts) => historyLines(parts.dir).filter((line) => line.event === 'ended').map((line) => line.outcome);
 
 test('TC-queued-run-limit-04 a run without --run has no limit: it is not ended after 10 hours and answers its own code', async () => {
-  const run = cli(['run', 'cpu', '--holder', 'plain', '--', 'node', '-e', '1']);
+  const run = cli(['run', 'cpu', '--holder', 'plain', '--', 'node', 'build.mjs']);
   const running = run.run();
   await until(() => run.clock.now() >= 600 * MINUTE, 'the clock passing 10 hours');
   run.child.emit('exit', 7);
   assert.equal(await running, 7);
   assert.deepEqual(run.ended, []);
-  assert.deepEqual(Object.keys(historyOnDisk(run)), ['run: node -e 1 **']);
+  assert.deepEqual(Object.keys(historyOnDisk(run)), ['run: node build.mjs']);
 });
 
 test('a run named by --run gets the effective limit of its entry and is ended past it', async () => {

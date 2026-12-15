@@ -6,15 +6,16 @@ export const KIND_PREFIX = 'run: ';
 
 const SUFFIXES = /\.(?:exe|cmd|bat)$/;
 const INTERPRETERS = ['node', 'python', 'python3', 'py', 'deno', 'bun', 'ruby', 'perl', 'bash', 'sh', 'zsh', 'pwsh', 'powershell', 'tsx'];
-const SHELL_TEXT = {
-  bash: /^-[a-z]*c[a-z]*$/,
-  sh: /^-[a-z]*c[a-z]*$/,
-  zsh: /^-[a-z]*c[a-z]*$/,
-  dash: /^-[a-z]*c[a-z]*$/,
-  cmd: /^\/[ck]$/,
-  powershell: /^-(?:c|command|ec|encodedcommand|commandwithargs|cwa)$/,
-  pwsh: /^-(?:c|command|ec|encodedcommand|commandwithargs|cwa)$/,
-};
+const COMMAND_TEXT = [
+  { program: /^(?:bash|sh|zsh|dash)$/, option: /^-[a-z]*c[a-z]*$/i },
+  { program: /^cmd$/, option: /^\/[ck]$/i },
+  { program: /^(?:powershell|pwsh)$/, option: /^-(?:c|command|ec|encodedcommand|commandwithargs|cwa)$/i },
+  { program: /^node$/, option: /^(?:-[ep]{1,2}|--eval|--print)(?:=|$)/ },
+  { program: /^(?:python[\d.]*|py)$/, option: /^-[bBdEhiIOPqsSuvVx]*c/ },
+  { program: /^ruby$/, option: /^-[acdlnpsSvwWy]*e/ },
+  { program: /^perl$/, option: /^-[acdlnpsStTuUvwWX]*[eE]/ },
+];
+const NAME = /^[\w.@+-]+$/;
 const URL = /^[a-z][\w+.-]*:\/\//i;
 const ABSOLUTE = /^(?:[A-Za-z]:\/|\/)/;
 const EXTENSION = /\.[A-Za-z][\w]*$/;
@@ -25,6 +26,9 @@ const slashed = (text) => text.replace(/\\/g, '/');
 export const programName = (program) => slashed(program).split('/').at(-1).toLowerCase().replace(SUFFIXES, '');
 
 const isOption = (word) => word.length > 1 && word.startsWith('-');
+
+/** True for an option with a long name and no `=`, whose next word is its value. */
+const takesValue = (word) => /^--[^=]+$/.test(word);
 
 const isPath = (word) => !URL.test(word) && (/[/\\*]/.test(word) || word === '.' || word === '..' || EXTENSION.test(word));
 
@@ -74,26 +78,34 @@ function folderOf(word, cwd, root) {
   return under(relative.split('/').slice(0, -1).join('/'), '*');
 }
 
+const hasCommandText = (name, words) => COMMAND_TEXT.some(({ program, option }) => program.test(name) && words.some((word) => option.test(word)));
+
+/** The words of `words` that stand before the first path or option and look like a name, after a leading option that takes no value. */
+function leadingWords(words) {
+  const [first] = words;
+  const leading = [];
+  let index = 0;
+  if (first !== undefined && isOption(first)) {
+    leading.push(first.split('=')[0]);
+    if (takesValue(first)) return leading;
+    index = 1;
+  }
+  for (; index < words.length && !isOption(words[index]) && !isPath(words[index]) && NAME.test(words[index]); index += 1) leading.push(words[index]);
+  return leading;
+}
+
 /** The kind of `program` run with `args` in `cwd` of the repository at `root`, `given` being the name `--kind` gave; null when none can be told. */
 export function kindOf({ program, args = [], cwd, root = cwd, given }) {
   if (given !== undefined && given !== null && String(given).trim()) return `${KIND_PREFIX}${String(given).trim()}`;
   const name = programName(program);
   const words = args.filter((word) => word !== '--');
-  if (SHELL_TEXT[name] && words.some((word) => SHELL_TEXT[name].test(word.toLowerCase()))) return null;
+  if (hasCommandText(name, words)) return null;
   const [first] = words;
   if (INTERPRETERS.includes(name) && first !== undefined && !isOption(first) && isPath(first) && !first.includes('*')) {
     return `${KIND_PREFIX}${name} ${fromRoot(absolute(first, cwd), root)}`;
   }
-  const leading = [];
-  let index = 0;
-  if (first !== undefined && isOption(first)) {
-    leading.push(first.split('=')[0]);
-    index = 1;
-  }
-  for (; index < words.length && !isOption(words[index]) && !isPath(words[index]); index += 1) {
-    if (!URL.test(words[index])) leading.push(words[index]);
-  }
-  const paths = words.filter((word) => !isOption(word) && isPath(word));
+  const isValue = (index) => index > 1 && takesValue(words[index - 1]);
+  const paths = words.filter((word, index) => !isOption(word) && isPath(word) && !isValue(index));
   const folders = paths.length > 0 ? paths.map((word) => folderOf(word, cwd, root)) : [under(fromRoot(absolute(cwd, cwd), root), '**')];
-  return `${KIND_PREFIX}${[name, ...leading, ...[...new Set(folders)].sort()].join(' ')}`;
+  return `${KIND_PREFIX}${[name, ...leadingWords(words), ...[...new Set(folders)].sort()].join(' ')}`;
 }

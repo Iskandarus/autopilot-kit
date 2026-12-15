@@ -45,17 +45,45 @@ test('TC-one-queue-one-history-06 a shell with a command text has no kind unless
   assert.equal(kind(['powershell', '-Command', 'flutter test']), null);
 });
 
-test('TC-one-queue-one-history-06 no value of an option gets into a run line of resources run', async () => {
-  const run = cli(['run', 'cpu', '--holder', 'kinds', '--', 'python', '-m', 'pytest', '--token', 'abc', 'tests/unit/']);
-  const running = run.run();
-  await until(() => run.child.listenerCount('exit') > 0, 'the start of the command');
-  run.child.emit('exit', 0);
-  assert.equal(await running, 0);
-  const lines = runLines(run.dir);
-  assert.deepEqual(lines.map(({ event, kind: named }) => [event, named]), [['started', 'run: python -m pytest tests/unit/**'], ['finished', 'run: python -m pytest tests/unit/**']]);
-  assert.equal(JSON.stringify(lines).includes('abc'), false);
-  assert.equal('command' in lines[1], false);
+test('TC-one-queue-one-history-06 the command text of an interpreter gives no kind unless --kind names one', () => {
+  const lines = [['node', '-e', '1'], ['node', '-p', 'process.env.TOKEN'], ['node', '--eval', "require('./a/b')"], ['node', '--print=1+1'], ['python', '-c', 'print(1)'], ['python3.12', '-Bc', 'print(1)'], ['ruby', '-e', 'puts 1'], ['perl', '-ne', 'print'], ['perl', '-E', 'say 1']];
+  assert.deepEqual(lines.map((line) => kind(line)), Array(lines.length).fill(null));
+  assert.equal(kind(['node', '-e', '1'], '', 'eval probe'), 'run: eval probe');
 });
+
+test('TC-one-queue-one-history-06 a leading word is kept only when it looks like a name', () => {
+  assert.equal(kind(['curl', '-H', 'Authorization: Bearer abc', 'https://example.test/api']), 'run: curl -H **');
+  assert.equal(kind(['tool', 'say hi', 'sub']), 'run: tool **');
+  assert.equal(kind(['gh', 'pr', 'view', '7']), 'run: gh pr view 7 **');
+});
+
+test('TC-one-queue-one-history-06 the word after a long option is its value and never a folder', () => {
+  assert.equal(kind(['python', '-m', 'pytest', '--token', 'a/b', 'tests/unit/']), 'run: python -m pytest tests/unit/**');
+  assert.equal(kind(['tool', '--token', 'abc']), 'run: tool --token **');
+});
+
+const SECRET = 's3cr3t';
+const withSecrets = [
+  ['a long option', ['python', '-m', 'pytest', '--token', 'abc', 'tests/unit/'], 'abc', 'run: python -m pytest tests/unit/**'],
+  ['a long option with a path in its value', ['python', '-m', 'pytest', '--token', `${SECRET}/x`, 'tests/unit/'], SECRET, 'run: python -m pytest tests/unit/**'],
+  ['a header after a short option', ['curl', '-H', `Authorization: Bearer ${SECRET}`, 'https://example.test/api'], SECRET, 'run: curl -H **'],
+  ['node -e', ['node', '-e', `fetch('https://example.test/${SECRET}/a.json')`], SECRET, undefined],
+  ['python -c', ['python', '-c', `print('${SECRET}')`], SECRET, undefined],
+];
+
+for (const [name, line, secret, expected] of withSecrets) {
+  test(`TC-one-queue-one-history-06 no value of an option gets into a run line of resources run: ${name}`, async () => {
+    const run = cli(['run', 'cpu', '--holder', 'kinds', '--', ...line]);
+    const running = run.run();
+    await until(() => run.child.listenerCount('exit') > 0, 'the start of the command');
+    run.child.emit('exit', 0);
+    assert.equal(await running, 0);
+    const lines = runLines(run.dir);
+    assert.deepEqual(lines.map(({ event, kind: named }) => [event, named]), [['started', expected], ['finished', expected]]);
+    assert.equal(JSON.stringify(lines).includes(secret), false);
+    assert.equal('command' in lines[1], false);
+  });
+}
 
 test('TC-one-queue-one-history-06 --kind names the kind of a shell command in its run lines', async () => {
   const run = cli(['run', 'cpu', '--holder', 'kinds', '--kind', 'looks suite', '--', 'bash', '-c', 'cd app && flutter test']);
