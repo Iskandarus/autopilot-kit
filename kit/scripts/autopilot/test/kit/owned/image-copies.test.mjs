@@ -154,12 +154,24 @@ test('TC-image-rebuild-named-02 an update that changes a file of the image folde
   }
 });
 
-test('TC-image-rebuild-named-03 an update that changes only scripts/autopilot/gates.mjs prints no line of the check image for a project with a remote section', () => {
-  const { root } = installedAt(steps, 'v1', WITH_REMOTE);
+test('TC-image-rebuild-named-03 an update that changes only a file outside the image folder prints no line of the check image for a project with a remote section', async (t) => {
+  await t.test('an update that changes only scripts/autopilot/gates.mjs', () => {
+    const { root } = installedAt(steps, 'v1', WITH_REMOTE);
 
-  const updated = kit(root, 'update', '--ref', 'v2');
+    const updated = kit(root, 'update', '--ref', 'v2');
 
-  assert.equal(updated.code, 0, updated.stderr);
-  assert.equal(updated.stdout, 'updated v1 -> v2: 1 changed, 0 added, 0 removed\nchanged scripts/autopilot/gates.mjs\n');
-  assert.deepEqual(imageLines(updated.stdout), []);
+    assert.equal(updated.code, 0, updated.stderr);
+    assert.equal(updated.stdout, 'updated v1 -> v2: 1 changed, 0 added, 0 removed\nchanged scripts/autopilot/gates.mjs\n');
+    assert.deepEqual(imageLines(updated.stdout), []);
+  });
+
+  await t.test(`an update that changes only ${NOTES}`, () => {
+    const { root } = installedAt(steps, 'v3', WITH_REMOTE);
+
+    const updated = kit(root, 'update', '--ref', 'v4');
+
+    assert.equal(updated.code, 0, updated.stderr);
+    assert.equal(updated.stdout, `updated v3 -> v4: 1 changed, 0 added, 0 removed\nchanged ${NOTES}\n`);
+    assert.deepEqual(imageLines(updated.stdout), []);
+  });
 });
