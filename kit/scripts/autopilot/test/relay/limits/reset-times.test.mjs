@@ -46,11 +46,13 @@ test('TC-reset-times-local-04 a wait that goes on until a later reset says so in
   limitFiles();
   harness = await relayHarness({ sessions: [{ closing: closing('batch_done', 1), rateLimit: reported({ five_hour: [0.85, FIVE_HOUR_RESET] }) }, { closing: closing('nothing_left', 0) }] });
   const clock = steppedClock(START, once(afterMargin(FIVE_HOUR_RESET), () => writeLimits({ five_hour: [90, LATER] })));
-  const finished = harness.start(clock);
+  const logged = [];
+  const finished = harness.start({ ...clock, log: (entry) => { logged.push(entry); harness.order.push(entry.session ? `${entry.event} ${entry.session}` : entry.event); } });
   await stopWhileWaiting(harness);
   assert.equal(await finished, 0);
 
   assert.ok(texts(harness).includes(stillWaits('plan limits low: 5h 10% left', '19.10 03:30')));
+  assert.ok(logged.some((entry) => entry.event === 'limit_wait' && entry.resumeAt === '2026-10-18T22:30:00.000Z'));
 });
 
 test('TC-reset-times-local-04 a start over a mark names the time of the stop in local time, and a time that is not a date as it is', async () => {
