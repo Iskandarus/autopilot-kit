@@ -85,6 +85,7 @@ test('TC-one-queue-one-history-03 broken lines of a month are passed over, the n
   assert.equal(lines[5], '');
   assert.equal(openHistory({ dir, now: clock.now }).limit(check, 30 * MINUTE), 30 * MINUTE);
   assert.deepEqual(runsByCheck(dir)[historyKey(check)].map(({ outcome, ms }) => [outcome, ms]), [['passed', 4000]]);
+  assert.equal(openHistory({ dir, now: clock.now }).claim(check, 30 * MINUTE), 1);
 });
 
 test('a busy month file drops a run line at its one attempt, and the run waits for nothing', (t) => {
