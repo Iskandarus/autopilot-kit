@@ -20,8 +20,8 @@ function pubGetSince(root, before) {
 
 function switchTo(root, branch) {
   if (refExists(root, `refs/heads/${branch}`)) git(['switch', branch], root);
-  else if (refExists(root, `refs/remotes/origin/${branch}`)) git(['switch', '-c', branch, `origin/${branch}`], root);
-  else git(['switch', '--no-track', '-c', branch, 'origin/main'], root);
+  else if (refExists(root, `refs/remotes/origin/${branch}`)) git(['switch', '-c', branch, `refs/remotes/origin/${branch}`], root);
+  else git(['switch', '--no-track', '-c', branch, 'refs/remotes/origin/main'], root);
 }
 
 function beginRefusal({ root, stateDir, stateLock, processes }, branch) {
