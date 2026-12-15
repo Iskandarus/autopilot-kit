@@ -12,6 +12,8 @@ const summaryOf = (model, number) => {
   return { total: parts.length, completed, percent_completed: parts.length === 0 ? 0 : Math.floor((completed / parts.length) * 100) };
 };
 
+const milestoneOf = (model, number) => (number == null ? null : { number, title: model.milestones?.find((found) => found.number === number)?.title });
+
 export default ({ issue, model, journal }) => [
   ['GET', /^user$/, () => json({ login: SIGNED_IN })],
   ['POST', /^issues$/, (match, { input }) => {
@@ -32,6 +34,7 @@ export default ({ issue, model, journal }) => [
       html_url: issueUrl(number),
       body: target.body ?? null,
       labels: target.labels.map((name) => ({ name })),
+      milestone: milestoneOf(model, target.milestone),
       sub_issues_summary: summaryOf(model, Number(number)),
       ...(target.pull ? { pull_request: { url: issueUrl(number) } } : {}),
     });

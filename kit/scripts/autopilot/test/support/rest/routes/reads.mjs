@@ -1,7 +1,28 @@
-// The fake's REST lists a read step asks for: the tags, the milestones and the comments of a pull request from model.lists keyed by the endpoint without its repository prefix, and the rate limit.
+// The fake's REST lists a read step asks for: the tags and the comments of a pull request from model.lists keyed by the endpoint without its repository prefix; the milestones from model.milestones (or model.lists) as GitHub pages them, open ones unless state says otherwise, and a new milestone from the JSON on stdin.
 
 import { json } from '../answers.mjs';
 
-export default ({ model }) => [
-  ['GET', /^(tags|milestones|pulls\/\d+\/comments)$/, ([path]) => json(model.lists?.[path] ?? [])],
+const PAGE = 30;
+const milestoneUrl = (number) => `https://github.com/owner/repo/milestone/${number}`;
+
+const listed = (model, query) => {
+  const wanted = query.get('state') ?? 'open';
+  const size = Math.min(Number(query.get('per_page') ?? PAGE), 100);
+  const from = (Number(query.get('page') ?? 1) - 1) * size;
+  const all = model.milestones ?? model.lists?.milestones ?? [];
+  return all.filter(({ state = 'open' }) => wanted === 'all' || state === wanted).slice(from, from + size).map((milestone) => (milestone.number === undefined ? milestone : { html_url: milestoneUrl(milestone.number), ...milestone }));
+};
+
+export default ({ model, journal }) => [
+  ['GET', /^(tags|pulls\/\d+\/comments)$/, ([path]) => json(model.lists?.[path] ?? [])],
+  ['GET', /^milestones$/, (match, { query }) => json(listed(model, query))],
+  ['POST', /^milestones$/, (match, { input }) => {
+    const { title, description = null, due_on: due = null } = JSON.parse(input);
+    model.milestones ??= [];
+    const number = Math.max(0, ...model.milestones.map((milestone) => milestone.number)) + 1;
+    const made = { number, title, state: 'open', description, due_on: due };
+    model.milestones.push(made);
+    journal.push(`milestone ${number} created`);
+    return json({ ...made, html_url: milestoneUrl(number) });
+  }],
 ];
