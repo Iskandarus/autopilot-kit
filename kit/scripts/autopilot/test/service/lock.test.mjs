@@ -4,10 +4,13 @@ import { test } from 'node:test';
 import { CHAT, CHAT_LOCK_MINUTES, RELAY, lockHeld, readLock, releaseLock, renewChatLock, takeLock } from '../../service/lock.mjs';
 import { requestStop } from '../../service/state.mjs';
 import { steps, withStop } from '../../skill.mjs';
+import { processRow, processTable } from '../lock/process-table.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 
 const MINUTE = 60 * 1000;
+
+const bornBeforeTheLock = () => processTable([processRow(process.pid, new Date(Date.now() - MINUTE).toISOString())]);
 
 test('a chat lock holds for its lifetime after it was taken or renewed, and a relay cannot take it within that time', () => {
   const { stateDir } = mainFolder();
@@ -28,7 +31,7 @@ test('once a relay took over a chat lock gone stale, next and wait in the chat s
   const service = await fakeService();
   fakeGitHub();
   const { root, stateDir } = mainFolder();
-  const context = { root, stateDir, service: service.client() };
+  const context = { root, stateDir, service: service.client(), processes: bornBeforeTheLock() };
   takeLock(stateDir, CHAT, { now: Date.now() - (CHAT_LOCK_MINUTES + 1) * MINUTE });
   assert.equal(takeLock(stateDir, RELAY).ok, true);
   service.addEvent('note', { data: { text: 'Hello.' } });
@@ -48,7 +51,7 @@ test('a stop mark in the state folder does not turn the stop now of a chat whose
   const service = await fakeService();
   fakeGitHub();
   const { root, stateDir } = mainFolder();
-  const context = { root, stateDir, service: service.client() };
+  const context = { root, stateDir, service: service.client(), processes: bornBeforeTheLock() };
   takeLock(stateDir, CHAT, { now: Date.now() - (CHAT_LOCK_MINUTES + 1) * MINUTE });
   takeLock(stateDir, RELAY);
   requestStop(stateDir, 'graceful');
