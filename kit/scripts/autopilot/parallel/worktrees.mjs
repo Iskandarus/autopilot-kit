@@ -95,8 +95,8 @@ export function openWorktree(root, branch) {
   mkdirSync(folder.dir, { recursive: true });
   git(['fetch', 'origin'], root);
   if (refExists(root, `refs/heads/${branch}`)) git(['worktree', 'add', path, branch], root);
-  else if (refExists(root, `refs/remotes/origin/${branch}`)) git(['worktree', 'add', '-b', branch, path, `origin/${branch}`], root);
-  else git(['worktree', 'add', '--no-track', '-b', branch, path, 'origin/main'], root);
+  else if (refExists(root, `refs/remotes/origin/${branch}`)) git(['worktree', 'add', '-b', branch, path, `refs/remotes/origin/${branch}`], root);
+  else git(['worktree', 'add', '--no-track', '-b', branch, path, 'refs/remotes/origin/main'], root);
   copyUntracked(root, path);
   excludeScratch(path);
   for (const dependency of config().dependencies) {

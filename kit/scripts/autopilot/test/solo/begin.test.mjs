@@ -33,7 +33,7 @@ for (const differs of [true, false]) {
     assert.equal(result.ok, true);
     assert.equal(result.path, context.root);
     const git = github.folders.filter(({ line }) => /^git (fetch|switch|worktree)/.test(line));
-    assert.deepEqual(git, [{ line: 'git fetch origin', cwd: context.root }, { line: `git switch --no-track -c ${BRANCH} origin/main`, cwd: context.root }]);
+    assert.deepEqual(git, [{ line: 'git fetch origin', cwd: context.root }, { line: `git switch --no-track -c ${BRANCH} refs/remotes/origin/main`, cwd: context.root }]);
     assert.equal(github.board.get(ISSUE), 'In progress');
     assert.equal(github.agents.get(ISSUE), 'ops');
     assert.equal(service.state.rows[0].status, 'progress');
