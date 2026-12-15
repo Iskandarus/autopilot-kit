@@ -9,7 +9,7 @@ import { assignAgent, moveTask } from '../tasks.mjs';
 import { logEvent } from '../../run/events.mjs';
 import { currentJournal, writeTaskLines } from '../../run/journal.mjs';
 import { roundStep } from '../../shift/rounds.mjs';
-import { cardOf, setCard, toReview } from './cards.mjs';
+import { readCardWith, setCard, toReview } from './cards.mjs';
 import { agentOf, groupsOfAgent, qaGroups, shownTestOn, testOnOf, without } from './groups.mjs';
 import { allEvents, failedSinceReopen, latestTake, patchIdOf, standingOf, taskOf } from './verdicts.mjs';
 
@@ -18,7 +18,7 @@ const usage = () => `Name the group, the issue and the verdict: test-done <${qaG
 
 function readCard(root, issue) {
   try {
-    return { card: cardOf(root, issue) };
+    return { card: readCardWith(root, issue) };
   } catch (error) {
     return { reason: boardReadReason(root, `The board is not readable: ${error.message.split('\n')[0].slice(0, 300)}`) };
   }

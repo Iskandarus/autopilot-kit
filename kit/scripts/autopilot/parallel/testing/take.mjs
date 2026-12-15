@@ -113,7 +113,7 @@ async function hand(context, card, group, { head, testOn }) {
 async function takeFor(context, group) {
   let cards;
   try {
-    cards = testCards(context.root);
+    cards = await testCards(context);
   } catch (error) {
     return { ok: false, reason: boardReadReason(context.root, `The board is not readable: ${firstLine(error)}`) };
   }
