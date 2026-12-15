@@ -81,6 +81,24 @@ export function kitSource() {
   return { bare, url: pathToFileURL(bare).href, commits };
 }
 
+const gitIn = (bare, args, input) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: bare, input, encoding: 'utf8' }).trim();
+
+function withEntry(bare, tree, [name, ...rest], mode, blob) {
+  const listing = tree ? gitIn(bare, ['ls-tree', '-z', tree]).split('\0').filter(Boolean) : [];
+  const named = (line) => line.slice(line.indexOf('\t') + 1) === name;
+  const kept = listing.filter((line) => !named(line));
+  if (rest.length === 0 && blob === null) return gitIn(bare, ['mktree', '-z'], [...kept, ''].join('\0'));
+  const entry = rest.length === 0 ? `${mode} blob ${blob}` : `040000 tree ${withEntry(bare, listing.find(named)?.split(/[ \t]/)[2], rest, mode, blob)}`;
+  return gitIn(bare, ['mktree', '-z'], [...kept, `${entry}\t${name}`, ''].join('\0'));
+}
+
+/** Tags in the bare source a commit of v1's tree with `entries` put in by plumbing, which takes paths and modes a commit from a work tree refuses; an entry with no text is taken out. */
+export function tagCrafted(bare, tag, entries) {
+  let tree = gitIn(bare, ['rev-parse', 'v1^{tree}']);
+  for (const { path, mode = '100644', text } of entries) tree = withEntry(bare, tree, path.split('/'), mode, text === undefined ? null : gitIn(bare, ['hash-object', '-w', '--stdin'], text));
+  gitIn(bare, ['update-ref', `refs/tags/${tag}`, gitIn(bare, ['commit-tree', tree, '-m', tag])]);
+}
+
 /** A committed sample project holding its configuration, an agent, CLAUDE.md and its own pull request template. */
 export function sampleProject(extra = {}) {
   const root = join(mkdtempSync(join(TEMP, 'kit-project-')), 'project');

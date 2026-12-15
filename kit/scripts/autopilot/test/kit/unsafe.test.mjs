@@ -1,29 +1,14 @@
 import { TEMP } from '../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { pathProblem, readManifest } from '../../kit/manifest.mjs';
-import { LOCK_FILE, MANIFEST_V1, commitAll, kit, kitSource, lockOf, porcelain, sampleProject, sha256, snapshot } from './support.mjs';
+import { LOCK_FILE, MANIFEST_V1, commitAll, kit, kitSource, lockOf, porcelain, sampleProject, sha256, snapshot, tagCrafted as tagCraftedIn } from './support.mjs';
 
 const source = kitSource();
 
-const gitIn = (bare, args, input) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: bare, input, encoding: 'utf8' }).trim();
-
-function withEntry(bare, tree, [name, ...rest], mode, blob) {
-  const listing = tree ? gitIn(bare, ['ls-tree', '-z', tree]).split('\0').filter(Boolean) : [];
-  const named = (line) => line.slice(line.indexOf('\t') + 1) === name;
-  const entry = rest.length === 0 ? `${mode} blob ${blob}` : `040000 tree ${withEntry(bare, listing.find(named)?.split(/[ \t]/)[2], rest, mode, blob)}`;
-  return gitIn(bare, ['mktree', '-z'], [...listing.filter((line) => !named(line)), `${entry}\t${name}`, ''].join('\0'));
-}
-
-/** Tags in the bare source a commit of v1's tree with `entries` put in by plumbing, which takes paths and modes a commit from a work tree refuses. */
-function tagCrafted(tag, entries) {
-  let tree = gitIn(source.bare, ['rev-parse', 'v1^{tree}']);
-  for (const { path, mode = '100644', text } of entries) tree = withEntry(source.bare, tree, path.split('/'), mode, gitIn(source.bare, ['hash-object', '-w', '--stdin'], text));
-  gitIn(source.bare, ['update-ref', `refs/tags/${tag}`, gitIn(source.bare, ['commit-tree', tree, '-m', tag])]);
-}
+const tagCrafted = (tag, entries) => tagCraftedIn(source.bare, tag, entries);
 
 function assertRefusedUnchanged(root, args, cause) {
   const files = snapshot(root);
