@@ -3,7 +3,7 @@
 import { snapshot, treeOf } from '../relay/window/processes.mjs';
 import { endTree } from './end.mjs';
 
-export const LIST_BOUND_MS = 5000;
+export const LIST_BOUND_MS = 20000;
 export const NAMED_MAX = 20;
 
 /** Lists the tree under `pid` within the bound, then ends it whatever the listing did; answers `{ ended }` or `{ ended: [], unlisted }`. */

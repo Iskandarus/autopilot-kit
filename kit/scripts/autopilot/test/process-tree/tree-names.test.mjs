@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { alive } from '../../process-tree/end.mjs';
-import { endNamingTree, LIST_BOUND_MS } from '../../process-tree/names.mjs';
+import { endedLine, endNamingTree, LIST_BOUND_MS } from '../../process-tree/names.mjs';
 import { runEndingTree, runEndingTreeAsync } from '../../process-tree/run.mjs';
 
 const waits = { kill: () => {}, now: () => 0, sleep: () => {}, probe: () => false };
@@ -54,7 +54,7 @@ test('TC-tree-names-03 a listing that throws or passes its bound still ends the 
 
   assert.deepEqual(killed, [4242, 4242]);
   assert.equal(refused.unlisted, 'powershell refused');
-  assert.match(slow.unlisted, /passed its bound of 5 s/);
+  assert.match(slow.unlisted, /passed its bound of 20 s/);
   const launch = launchAnswering({ unlisted: 'powershell refused' });
   const result = runEndingTree('node', ['x'], { timeoutMs: 1500 }, { launch: launch.sync, ...waits });
   assert.equal(result.stderr, 'the processes of the tree could not be listed before it was ended: powershell refused\n');
@@ -76,6 +76,33 @@ test('off Windows the process group of the root is the one named', () => {
   const killed = [];
   assert.deepEqual(endNamingTree(77, { onWindows: false, kill: (pid) => killed.push(pid) }), { ended: [{ pid: 77, group: true }] });
   assert.deepEqual(killed, [77]);
+});
+
+test('TC-tree-list-under-load-01 a listing that answers after 8 s is still named and not reported as unlisted', () => {
+  let clock = 0;
+  const killed = [];
+  const root = { pid: 10, ppid: 1, name: 'node.exe', created: '2026-01-01T00:00:00.000Z' };
+  const child = { pid: 11, ppid: 10, name: 'dart.exe', created: '2026-01-01T00:00:01.000Z' };
+
+  const named = endNamingTree(10, { onWindows: true, take: () => { clock += 8000; return [root, child]; }, kill: (pid) => killed.push(pid), now: () => clock });
+
+  assert.deepEqual(named.ended, [{ pid: 10, name: 'node.exe' }, { pid: 11, name: 'dart.exe' }]);
+  assert.equal(named.unlisted, undefined);
+  assert.equal(endedLine(named.ended, named.unlisted).includes('could not be listed'), false);
+  assert.deepEqual(killed, [10]);
+});
+
+test('TC-tree-list-under-load-02 a listing that never answers within the bound says so once and the tree is still ended', () => {
+  const killed = [];
+  const take = ({ timeoutMs }) => {
+    assert.equal(timeoutMs, LIST_BOUND_MS);
+    throw new Error('spawnSync powershell ETIMEDOUT');
+  };
+
+  const named = endNamingTree(10, { onWindows: true, take, kill: (pid) => killed.push(pid) });
+
+  assert.equal(endedLine(named.ended, named.unlisted), 'the processes of the tree could not be listed before it was ended: spawnSync powershell ETIMEDOUT\n');
+  assert.deepEqual(killed, [10]);
 });
 
 const GRANDCHILD = "import { spawn } from 'node:child_process'; import { renameSync, writeFileSync } from 'node:fs'; const g = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); writeFileSync('pids.part', JSON.stringify([process.pid, g.pid])); renameSync('pids.part', 'pids.json'); setInterval(() => {}, 1000);";
