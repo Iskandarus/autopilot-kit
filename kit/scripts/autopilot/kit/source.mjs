@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { git, lines, mustGit, refuse } from './git.mjs';
+import { git, gitFailure, lines, mustGit, refuse } from './git.mjs';
 import { MANIFEST_FILE, classify, readManifest } from './manifest.mjs';
 
 const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.+/-]*$/;
@@ -10,12 +10,18 @@ const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.+/-]*$/;
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 export function checkNames(source, tag) {
-  if (typeof source !== 'string' || source === '' || source.startsWith('-')) refuse('no source is named: give it with --from');
-  if (typeof tag !== 'string' || !TAG.test(tag) || tag.includes('..') || tag.endsWith('/')) refuse(`${tag} is not a tag name`);
+  if (typeof source !== 'string' || source === '' || source.startsWith('-')) refuse('no source is named: give it with --from', 'bad-source-name');
+  if (typeof tag !== 'string' || !TAG.test(tag) || tag.includes('..') || tag.endsWith('/')) refuse(`${tag} is not a tag name`, 'bad-tag-name');
+}
+
+function sourceGit(args, options) {
+  const result = git(args, options);
+  if (!result.ok) refuse(gitFailure(args, result), 'source-unreadable');
+  return result.stdout;
 }
 
 function tree(bare, commit) {
-  return lines(mustGit(['ls-tree', '-r', '-z', '--full-tree', commit], { cwd: bare }), '\0').map((line) => {
+  return lines(sourceGit(['ls-tree', '-r', '-z', '--full-tree', commit], { cwd: bare }), '\0').map((line) => {
     const [meta, path] = line.split('\t');
     const [mode, type, object] = meta.split(' ');
     return { mode, type, object, path };
@@ -23,7 +29,7 @@ function tree(bare, commit) {
 }
 
 function readBlobs(bare, entries) {
-  const out = mustGit(['cat-file', '--batch'], { cwd: bare, input: entries.map((entry) => entry.object).join('\n') + '\n' });
+  const out = sourceGit(['cat-file', '--batch'], { cwd: bare, input: entries.map((entry) => entry.object).join('\n') + '\n' });
   let at = 0;
   for (const entry of entries) {
     const end = out.indexOf(0x0a, at);
@@ -38,15 +44,15 @@ function readBlobs(bare, entries) {
 export function readTag(source, tag, folder) {
   checkNames(source, tag);
   const listed = git(['ls-remote', '--tags', source, `refs/tags/${tag}`]);
-  if (!listed.ok) refuse(`the source ${source} does not exist or cannot be read`);
-  if (!lines(listed.stdout).some((line) => line.split('\t')[1] === `refs/tags/${tag}`)) refuse(`the tag ${tag} does not exist in ${source}`);
+  if (!listed.ok) refuse(`the source ${source} does not exist or cannot be read`, 'source-unreadable');
+  if (!lines(listed.stdout).some((line) => line.split('\t')[1] === `refs/tags/${tag}`)) refuse(`the tag ${tag} does not exist in ${source}`, 'tag-missing');
   const bare = join(folder, 'source.git');
   mustGit(['init', '-q', '--bare', bare]);
-  mustGit(['fetch', '-q', '--depth', '1', '--no-tags', source, `+refs/tags/${tag}:refs/tags/${tag}`], { cwd: bare });
-  const commit = String(mustGit(['rev-parse', `refs/tags/${tag}^{commit}`], { cwd: bare })).trim();
+  sourceGit(['fetch', '-q', '--depth', '1', '--no-tags', source, `+refs/tags/${tag}:refs/tags/${tag}`], { cwd: bare });
+  const commit = String(sourceGit(['rev-parse', `refs/tags/${tag}^{commit}`], { cwd: bare })).trim();
   const entries = tree(bare, commit);
   const manifestEntry = entries.find((entry) => entry.path === MANIFEST_FILE && entry.type === 'blob');
-  if (!manifestEntry) refuse(`the tag ${tag} of ${source} holds no ${MANIFEST_FILE}`);
+  if (!manifestEntry) refuse(`the tag ${tag} of ${source} holds no ${MANIFEST_FILE}`, 'manifest-missing');
   readBlobs(bare, [manifestEntry]);
   const { kit, seeds } = classify(readManifest(manifestEntry.bytes), entries);
   readBlobs(bare, [...kit.values(), ...seeds.values()]);
