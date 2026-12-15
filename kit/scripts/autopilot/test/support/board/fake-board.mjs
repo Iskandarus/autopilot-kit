@@ -13,7 +13,8 @@ const STATUS_ID = 'STATUS';
 const TEST_ON_ID = 'TEST-ON';
 const TEST_ON_NAME = 'Test on';
 export const LIMIT_OUT = 'API rate limit exceeded';
-export const ARCHIVED_WRITE = 'a test wrote an archived card';
+export const ARCHIVED_REST = 'This item is archived and cannot be updated';
+export const ARCHIVED_GRAPHQL = 'The item is archived and cannot be updated (updateProjectV2ItemFieldValue)';
 const NAMES = { status: 'Status', agent: 'Agent', testOn: TEST_ON_NAME };
 
 const kindOf = (fieldId) => {
@@ -66,7 +67,7 @@ export function fakeBoard(model, journal) {
   function itemEdit(rest) {
     const number = Number(rest[rest.indexOf('--id') + 1].replace('ITEM-', ''));
     const kind = kindOf(rest[rest.indexOf('--field-id') + 1]);
-    if (model.archived.has(number)) return refused(ARCHIVED_WRITE);
+    if (model.archived.has(number)) return refused(ARCHIVED_GRAPHQL);
     if (rest.includes('--clear')) {
       clearValue(kind, number);
       journal.push(`${kind === 'agent' ? 'agent' : 'test on'} ${number} cleared`);
@@ -255,7 +256,7 @@ export function fakeBoard(model, journal) {
   function restWrite(number, { id, value }) {
     const kind = restKind(id);
     if (!kind || id !== restId(kind)) return httpError(422, 'Validation Failed');
-    if (model.archived.has(number)) return httpError(422, ARCHIVED_WRITE);
+    if (model.archived.has(number)) return httpError(422, ARCHIVED_REST);
     if (value === null) {
       if (model.writesRefused) return httpError(403, LIMIT_OUT);
       clearValue(kind, number);
