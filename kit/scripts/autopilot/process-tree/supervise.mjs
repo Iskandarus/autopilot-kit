@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import { endTree, findHolders, writeCheckFile } from './end.mjs';
+import { endNamingTree } from './names.mjs';
 import { startPlan } from './start.mjs';
 
 const onWindows = process.platform === 'win32';
@@ -66,6 +67,7 @@ let timer = null;
 let launched = null;
 let started = null;
 let priorityRefused = null;
+let named = {};
 
 /** Lowers this supervisor before the check starts, so the check and what it starts inherit the priority; a refusal is answered with the outcome. */
 function lowerSelf() {
@@ -82,7 +84,7 @@ function finish(status, note, heldOpen) {
   finished = true;
   clearTimeout(timer);
   const stderr = `${textOf(output.stderr, 'stderr')}${note ? `${note}\n` : ''}`;
-  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: textOf(output.stdout, 'stdout'), stderr, ...(heldOpen ? { heldOpen } : {}), ...(priorityRefused ? { priorityRefused } : {}) };
+  const outcome = { status, timedOut, durationMs: durationMs ?? Date.now() - started, stdout: textOf(output.stdout, 'stdout'), stderr, ...(heldOpen ? { heldOpen } : {}), ...named, ...(priorityRefused ? { priorityRefused } : {}) };
   process.stdout.write(JSON.stringify(outcome), () => process.exit(0));
 }
 
@@ -96,7 +98,7 @@ function stop() {
   if (exited) return;
   timedOut = true;
   durationMs = Math.max(Date.now() - started, timeoutMs);
-  endTree(child.pid);
+  named = endNamingTree(child.pid);
   setTimeout(() => stopReading(null), settleMs);
 }
 
