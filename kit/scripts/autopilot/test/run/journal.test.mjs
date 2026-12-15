@@ -95,7 +95,7 @@ test('TC-run-journal-02 the steps and log write the judgment events with the tim
     { ts: at, event: 'baseline', result: 'pass', sha: SHA },
     { ts: at, event: 'ready', issue: 7401, pr: 55, session: 'S1' },
     { ts: at, event: 'reopen', issue: 7402 },
-    { ts: at, event: 'ask', issue: 7403, question: 'q', session: 'S1' },
+    { ts: at, event: 'ask', issue: 7403, question: 'q', title: 'Q', options: ['A (recommended)'], session: 'S1' },
     { ts: at, event: 'triage', issue: 7401, fixed: 2, rejected: 1 },
   ]);
 });
