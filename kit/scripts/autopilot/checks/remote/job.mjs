@@ -79,6 +79,7 @@ async function oneRun(job, open, capacity, clock) {
   const presigned = await aws(['s3', 'presign', job.object, '--expires-in', String(Math.min(MAX_PRESIGN_SECONDS, Math.max(60, Math.ceil(job.check.limitMs / 1000))))]);
   if (!presigned.ok) return { outcome: refused(presigned.reason) };
   mask.hide(presigned.text);
+  if (clock.signal.aborted) throw new Stopped();
   const { remote } = job;
   const unmarked = job.held?.starting(job.check.limitMs);
   if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);

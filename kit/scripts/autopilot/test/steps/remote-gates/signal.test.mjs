@@ -53,6 +53,16 @@ for (const [when, op, answer] of [
   });
 }
 
+test('a SIGINT while the upload is presigned starts no task and hands nothing over', async () => {
+  const { fake, ready, localRuns } = await begin({ 's3 presign': interruptThen(answered('https://example.test/upload')) });
+
+  const result = await ready();
+
+  assertStopped(result, 'pytest -q ran remotely');
+  assert.deepEqual([fake.of('ecs run-task').length, fake.of('ecs stop-task').length], [0, 0]);
+  assert.deepEqual(localRuns(), []);
+});
+
 test('TC-remote-gates-08 a SIGINT followed by an unexpected error at the end of the run runs nothing locally', async () => {
   const { fake, ready, localRuns, places, github } = await begin({ 's3 rm': () => {
     const log = join(github.commonDir, 'autopilot', 'logs', `ready-${ISSUE}-abc1234.log`);
