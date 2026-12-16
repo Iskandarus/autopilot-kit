@@ -8,7 +8,7 @@ import { openState } from '../../../service/state.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { described, json, logPage, started, stoppedTask, taskState } from '../../checks/remote/support.mjs';
 import { CLOUD } from '../../resources/cloud/support.mjs';
-import { readHistory, readState, settled, turns } from '../../resources/support.mjs';
+import { readHistory, readState, settled, turn, turns } from '../../resources/support.mjs';
 import { HOLDER, ISSUE, MINUTE } from '../ready/support.mjs';
 import { NODE_TEST, PYTEST } from '../remote-gates/support.mjs';
 import { checksWorld } from '../remote-checks/support.mjs';
@@ -146,6 +146,11 @@ async function quiet(world) {
   }
 }
 
+/** Turns the event loop while nothing waits on the clock and the gate runs on: what is left is real work (a stream, a file) that ends in its own time. */
+async function realWork(world, ran, until) {
+  while (!ran.done && world.nextWake() === null && !until?.()) await turn();
+}
+
 /** Moves the clock from one end of a wait to the next until `running` settles, or until `until()` holds; answers the value, or null when `until` stopped it. */
 export async function drive(world, running, { until = null } = {}) {
   const ran = settled(running);
@@ -154,8 +159,8 @@ export async function drive(world, running, { until = null } = {}) {
     if (ran.done) return ran.promise;
     if (until?.()) return null;
     const next = world.nextWake();
-    if (next === null) throw new Error('nothing is left to wait for, and the gate has not ended');
-    world.queued.clock.advance(next - world.queued.clock.now());
+    if (next === null) await realWork(world, ran, until);
+    else world.queued.clock.advance(next - world.queued.clock.now());
   }
   throw new Error('the gate did not end');
 }
