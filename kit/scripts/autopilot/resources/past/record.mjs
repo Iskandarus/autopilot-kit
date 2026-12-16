@@ -20,7 +20,7 @@ const textOr = (value, fallback) => (typeof value === 'string' && value ? value 
 const heavyOf = (suffix) => (check) => (isWords(check?.run) && check.cheap !== true ? [{ run: check.run, kind: `${textOr(check.name, check.run.join(' '))}${suffix}` }] : []);
 
 /** The checks of `config` that are not cheap, `checks.always` and those of the areas, each with its `run` words and its kind as the gates name it; the form check is cheap. */
-export function heavyChecks(config) {
+function heavyChecks(config) {
   const checks = config?.checks;
   const areas = listOf(checks?.areas).flatMap((area) => listOf(area?.checks).flatMap(heavyOf(textOr(area?.label, '') ? ` (${area.label})` : '')));
   return [...listOf(checks?.always).flatMap(heavyOf('')), ...areas];
@@ -29,7 +29,7 @@ export function heavyChecks(config) {
 const sameWords = (words, run) => words.length === run.length && words.every((word, index) => word === run[index]);
 
 /** The kinds of `checks` that a part of `command` runs with exactly their words, one per such part. */
-export function pastKinds(command, checks, escape) {
+function pastKinds(command, checks, escape) {
   return partsOf(command, escape).flatMap((words) => checks.filter((check) => sameWords(words, check.run)).slice(0, 1).map((check) => check.kind));
 }
 
