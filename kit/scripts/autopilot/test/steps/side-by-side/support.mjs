@@ -6,7 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { useConfig } from '../../../config/active.mjs';
 import { openState } from '../../../service/state.mjs';
 import { replaceRunner } from '../../../shell.mjs';
-import { described, json, logPage, started, stoppedTask, taskState } from '../../checks/remote/support.mjs';
+import { answered, described, json, logPage, started, stoppedTask, taskState } from '../../checks/remote/support.mjs';
 import { CLOUD } from '../../resources/cloud/support.mjs';
 import { readHistory, readState, settled, turn, turns } from '../../resources/support.mjs';
 import { HOLDER, ISSUE, MINUTE } from '../ready/support.mjs';
@@ -46,7 +46,7 @@ export const hold = () => {
   return { promise, release: resolve };
 };
 
-/** A fake cloud whose task runs for its `minutes` and stops with its code of `exits` (one a run, the last repeating) or after `noVerdict` minutes with none, `refuse` answering a run-task, `holds` (`{ op, nth, name, until }`) answering the `nth` call of `op`, or the run-task of `name`, only when its `until` promise is released; `tasks` holds the tasks started and `seen` the places at each call. */
+/** A fake cloud whose task runs for its `minutes` and stops with its code of `exits` (one a run, the last repeating) or after `noVerdict` minutes with none, `refuse` answering a run-task, `holds` (`{ op, nth, name, until }`) answering the `nth` call of `op` (a run-task, a describe-task-definition or an s3 cp), or the run-task of `name`, only when its `until` promise is released; `tasks` holds the tasks started and `seen` the places at each call. */
 function fakeCloud(world, { minutes = MINUTES, exits = {}, noVerdict = {}, refuse = {}, holds = [] }) {
   const tasks = [];
   const seen = [];
@@ -89,6 +89,10 @@ function fakeCloud(world, { minutes = MINUTES, exits = {}, noVerdict = {}, refus
     },
     'ecs run-task': (call) => held(call, runTask(call)),
     'ecs describe-task-definition': (call, fake) => held(call, described(fake)),
+    's3 cp': (call, fake) => {
+      fake.uploads.set(call.args[3], readFileSync(call.args[2]));
+      return held(call, answered());
+    },
     'ecs describe-tasks': describe,
     'logs get-log-events': logEvents,
   };

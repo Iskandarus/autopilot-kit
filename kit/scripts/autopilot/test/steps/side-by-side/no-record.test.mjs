@@ -122,15 +122,29 @@ test('TC-side-by-side-refusal-timing-01 the refusal of node --test stops node --
 });
 
 test('TC-side-by-side-refusal-timing-02 the refusal of node --test comes after the archive of node --test e2e is uploaded', async () => {
+  const describing = hold();
   const refusing = hold();
-  const { running } = await refusedWith([{ op: 'ecs run-task', name: NODE_TEST, until: refusing.promise }]);
+  const uploading = hold();
+  const { running } = await refusedWith([
+    { op: 'ecs describe-task-definition', nth: 3, until: describing.promise },
+    { op: 'ecs run-task', name: NODE_TEST, until: refusing.promise },
+    { op: 's3 cp', nth: 3, until: uploading.promise },
+  ]);
+  await drive(world, running, { until: () => world.fake.of('s3 cp').length === 2 });
+
+  describing.release();
   await drive(world, running, { until: () => world.fake.of('s3 cp').length === 3 });
 
   refusing.release();
+  await drive(world, running, { until: () => [NODE_TEST, PYTEST].every((name) => outcomeOf(name) !== undefined) });
+  assert.equal(outcomeOf(E2E), undefined);
+
+  uploading.release();
   const result = await drive(world, running);
 
   assertRefused(result);
   assert.equal(world.fake.of('s3 cp').length, 3);
-  assert.equal(world.fake.of('ecs run-task').length, 3);
+  assert.equal(world.fake.of('s3 rm').length, 3);
+  assert.equal(world.fake.of('ecs run-task').length, 2);
   assert.equal(outcomeOf(E2E), 'stopped');
 });
