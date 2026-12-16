@@ -3,6 +3,7 @@ name: fixer
 description: Applies a list of mechanical fixes (review findings marked mechanical) in the task's worktree, runs the checks they touch and commits. Use for an all-mechanical review round; any fix that needs understanding goes to the author.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: haiku
+maxTurns: 40
 effort: low
 ---
 
