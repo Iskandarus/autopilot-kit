@@ -42,9 +42,9 @@ for (const name of ['sub/autopilot-kit.lock.json', 'autopilot-kit.lock.json.bak'
 }
 
 test('TC-lock-length-04 a long root lock is still read for non-ASCII characters and task references', () => {
-  const content = `${lines(351)}caf\u00e9\nsee #${123}\n`;
+  const content = `${lines(351)}caf\u00e9\nsee ${"#"}${123}\n`;
   const { stdout, length } = check({ [LOCK]: content });
   assert.deepEqual(length, ['docs/a.md 351 lines (ceiling 350)']);
   assert.match(stdout, /^autopilot-kit\.lock\.json:352:4 U\+00E9$/m);
-  assert.match(stdout, /^autopilot-kit\.lock\.json:353 #123$/m);
+  assert.match(stdout, new RegExp(`^autopilot-kit\\.lock\\.json:353 \\#${123}$`, 'm'));
 });
