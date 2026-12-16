@@ -32,7 +32,7 @@ async function arrange({ milestones = [], release, refuse = false } = {}) {
 
 const stateFile = ({ stateDir }) => join(stateDir, 'release-ready.json');
 const without = ({ releaseReady, releaseReadyNotRead, ...rest }) => rest;
-const stable = ({ journal, events, ...rest }) => rest;
+const stable = ({ journal, events, decisions, ...rest }) => rest;
 
 test('TC-release-planned-after-tag-01 start names a milestone whose issues are all closed, with its ask and way', async () => {
   const none = (await steps.start((await arrange()).context)).ok;
@@ -71,7 +71,7 @@ for (const [name, milestones] of NOT_NAMED) {
 
     assert.equal('releaseReady' in started, false);
     assert.equal('releaseReady' in advanced, false);
-    assert.deepEqual(stable(without(started)).warnings, stable(normalStart).warnings);
+    assert.deepEqual(stable(without(started)), stable(normalStart));
     assert.deepEqual(without(advanced), normalNext);
     assert.equal(existsSync(stateFile(context)), false);
   });
@@ -116,8 +116,7 @@ test('TC-release-planned-after-tag-04 a refused list adds releaseReadyNotRead, c
   assert.equal(advanced.releaseReadyNotRead, 'gh: API rate limit exceeded (HTTP 403)');
   assert.equal('releaseReady' in started, false);
   assert.equal('releaseReady' in advanced, false);
-  assert.deepEqual(started.warnings, normalStart.warnings);
-  assert.equal(started.ok, normalStart.ok);
+  assert.deepEqual(stable(without(started)), stable(normalStart));
   assert.deepEqual(without(advanced), normalNext);
   assert.equal(existsSync(stateFile(context)), false);
   github.restFailures[LIST] = [];

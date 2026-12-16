@@ -20,6 +20,8 @@ When every issue of the release is closed, `start` and `next` name its milestone
 - With `ask: false` release by `way` without asking; the milestone is still named, so the Lead notices it.
 - With `way` null ask the owner once how the project releases and propose to write the answer into `release.way`; release nothing until it is known.
 
+Known limit: a milestone is named once per count, recorded before the Lead acts, so a session cut between `next` and its question, or a milestone reopened and closed at the same count, is not named again, and a state folder that cannot be written names it at every call; deleting `.autopilot/release-ready.json` has it named again.
+
 Once the release is done, plan the next one as above.
 
 ## The release task
