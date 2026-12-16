@@ -2,6 +2,7 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { kindsOf } from '../../../heavy/history/kinds.mjs';
+import { children, runHere } from '../local-limit/support.mjs';
 import { DAY, FLUTTER, MINUTE, NODE, entriesOf, kinds, kindsWorld, seed } from './support.mjs';
 
 const HISTORY = [
@@ -75,4 +76,31 @@ test('TC-record-of-kinds-03 two runs stopped at 5 under localLimitMinutes false 
 test('TC-record-of-kinds-03 only the last 5 runs in a place count', () => {
   const lines = [...[6, 5, 4, 3, 2].map((ago) => stopped(ago * DAY)), ...[3, 2, 1].map((ago) => here(ago * 60 * MINUTE, 'passed', MINUTE))];
   assert.deepEqual(proposals(lines), [['here', 1]]);
+});
+
+test('TC-record-of-kinds-01 a catalogue check line gives no entry and a run of its kind is never sent to the cloud', async () => {
+  const world = kindsWorld();
+  seed(world, [
+    { kind: 'node-tests', command: 'node --test', ago: 3 * DAY, result: 'overLimit', ms: 5 * MINUTE, limitMs: 5 * MINUTE },
+    { kind: 'node-tests', command: 'node --test', ago: 2 * DAY, result: 'overLimit', ms: 5 * MINUTE, limitMs: 5 * MINUTE },
+  ]);
+  const kids = children(world.clock, [{ pid: 777, exitAt: MINUTE, code: 0 }]);
+
+  assert.deepEqual(await entriesOf({ cwd: world.root, ...world }), []);
+  const { code, err } = await runHere(['--kind', 'node-tests', '--', 'node', '--test'], { cwd: world.root, ...world, kids });
+
+  assert.equal(code, 0, err.join('\n'));
+  assert.deepEqual(err, []);
+});
+
+test('TC-record-of-kinds-01 the lines name "1 run" for one and the stops at the limit without a limit of today', async () => {
+  const world = kindsWorld();
+  seed(world, [
+    { kind: FLUTTER, ago: 3 * DAY, result: 'overLimit', ms: 7 * MINUTE, limitMs: 7 * MINUTE },
+    { kind: FLUTTER, ago: 2 * DAY, result: 'passed', ms: 3 * MINUTE, cloud: true },
+  ]);
+
+  const { stdout } = await kinds([], { cwd: world.root, ...world });
+
+  assert.ok(stdout.includes('here 1 run, median 7 min, 1 stopped at the limit; cloud 1 run, median 3 min'), stdout);
 });
