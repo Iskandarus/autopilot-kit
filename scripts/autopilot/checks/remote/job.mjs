@@ -79,6 +79,7 @@ async function oneRun(job, open, capacity, clock) {
   const presigned = await aws(['s3', 'presign', job.object, '--expires-in', String(Math.min(MAX_PRESIGN_SECONDS, Math.max(60, Math.ceil(job.check.limitMs / 1000))))]);
   if (!presigned.ok) return { outcome: refused(presigned.reason) };
   mask.hide(presigned.text);
+  if (clock.signal.aborted) throw new Stopped();
   const { remote } = job;
   const unmarked = job.held?.starting(job.check.limitMs);
   if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
@@ -120,7 +121,7 @@ async function oneRun(job, open, capacity, clock) {
   return { outcome: outcomeOf(waited.task, open, { line, whole }, job.check) };
 }
 
-/** Waits for the run's place in the queue, `job.waitedMs` being how long; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
+/** Waits for the run's place in the queue, `job.waitedMs` being how long, and then tells `job.onPlace`; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
 async function waitForPlace(job, open, clock) {
   const from = clock.now();
   try {
@@ -133,6 +134,7 @@ async function waitForPlace(job, open, clock) {
   } finally {
     job.waitedMs = clock.now() - from;
   }
+  job.onPlace?.();
 }
 
 /** Writes the started line of the run in the history of `job`, from the moment its place was let in. */
@@ -148,7 +150,7 @@ function startLines(job, clock) {
 function finishLines(job, outcome, clock) {
   const result = outcome.stopped ? 'stopped' : (RESULTS[outcome.result] ?? 'noVerdict');
   const ran = { ...(job.capacity ? { capacity: job.capacity } : {}), ...(Number.isFinite(job.containerMs) ? { containerMs: job.containerMs } : {}) };
-  job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, ...ran });
+  job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, why: job.why, ...ran });
 }
 
 async function runs(job, open, clock) {

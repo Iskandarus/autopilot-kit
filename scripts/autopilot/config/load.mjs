@@ -35,6 +35,22 @@ function priority(value = PRIORITIES[0]) {
 
 const RUN_ON = ['local', 'cloud', 'hybrid'];
 
+export const LOCAL_LIMIT_MINUTES = 5;
+
+/** The minutes a run on this computer may take before it goes to the cloud, or false for no limit. */
+function localLimit(value) {
+  if (value === undefined) return LOCAL_LIMIT_MINUTES;
+  if (value === false) return false;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) refuse('checks.localLimitMinutes', 'must be a number of minutes above 0 or false');
+  return value;
+}
+
+/** How many containers one gate may hold at once for its heavy checks in the cloud, 1 when the project names none. */
+function cloudAtOnce(value = 1) {
+  if (!Number.isInteger(value) || value < 1) refuse('checks.cloudAtOnce', 'must be a whole number of 1 or more');
+  return value;
+}
+
 function runOn(value, hasRemote) {
   if (value === undefined) return null;
   if (!RUN_ON.includes(value)) refuse('checks.runOn', 'must be "local", "cloud" or "hybrid"');
@@ -89,7 +105,7 @@ function area(value, field, mode) {
 }
 
 function checksSection(value, hasRemote) {
-  object(value, 'checks', ['form', 'always', 'areas', 'priority', 'runOn']);
+  object(value, 'checks', ['form', 'always', 'areas', 'priority', 'runOn', 'cloudAtOnce', 'localLimitMinutes']);
   const mode = runOn(value.runOn, hasRemote);
   const effective = mode ?? (hasRemote ? 'hybrid' : 'local');
   return {
@@ -98,6 +114,8 @@ function checksSection(value, hasRemote) {
     areas: list(value.areas ?? [], 'checks.areas', (item, at) => area(item, at, effective), { empty: true }),
     priority: priority(value.priority),
     runOn: mode,
+    cloudAtOnce: cloudAtOnce(value.cloudAtOnce),
+    localLimitMinutes: localLimit(value.localLimitMinutes),
   };
 }
 

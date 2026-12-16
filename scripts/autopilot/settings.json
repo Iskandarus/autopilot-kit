@@ -84,5 +84,21 @@
   "statusLine": {
     "type": "command",
     "command": "node scripts/autopilot/parallel/limits.mjs"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/autopilot/resources/past/hook.mjs"],
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ]
   }
 }
