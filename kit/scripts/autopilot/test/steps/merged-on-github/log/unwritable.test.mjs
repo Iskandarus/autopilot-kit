@@ -20,7 +20,7 @@ function refuseWrites(t, code = 'EISDIR', text = 'illegal operation on a directo
   });
 }
 
-test('TC-one-event-log-guard-01 a task merged on GitHub is ended with one warning when its merged event cannot be written', async (t) => {
+test('TC-one-event-log-guard-06 a task merged on GitHub is ended with one warning when its merged event cannot be written', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   refuseWrites(t);
 
@@ -35,7 +35,7 @@ test('TC-one-event-log-guard-01 a task merged on GitHub is ended with one warnin
   assert.match(warn.mock.calls[0].arguments[0], WARNING);
 });
 
-test('TC-one-event-log-guard-02 the next next does not end the task again while the log stays unwritable', async (t) => {
+test('TC-one-event-log-guard-07 the next next does not end the task again while the log stays unwritable', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   refuseWrites(t);
   await world.next();
@@ -58,7 +58,7 @@ test('TC-one-event-log-guard-03 a task merged on GitHub with a writable log give
   assert.equal(warn.mock.calls.length, 0);
 });
 
-test('TC-one-event-log-guard-04 a row the service does not remove still fails the task while the log is unwritable', async (t) => {
+test('TC-one-event-log-guard-08 a row the service does not remove still fails the task while the log is unwritable', async (t) => {
   t.mock.method(console, 'warn', () => {});
   refuseWrites(t);
   world.service.state.unanswered.add(`DELETE /api/roadmap/rows/${ISSUE}`);
