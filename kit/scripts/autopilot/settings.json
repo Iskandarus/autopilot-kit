@@ -4,6 +4,7 @@
       "Bash(gh pr merge*)",
       "Bash(gh repo *)",
       "Bash(gh api *)",
+      "Bash(gh issue view*)",
       "Bash(git push * main)",
       "Bash(git push * main *)",
       "Bash(git push *:main)",
