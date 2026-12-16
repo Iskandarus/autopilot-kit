@@ -197,6 +197,17 @@ Old and new side by side, on one state file, which does not change:
 
 **Undo.** An install never puts an older copy over a newer one, so going back is by hand: remove `resources.mjs` and `autopilot-kit/` from `~/.claude/resources/`, then run `node scripts/autopilot/resources/machine/place.mjs` from a project on the older tag. Nothing is converted: the older command passes over the lines of runs, and the older gates find their `heavy/history.json` as it was left.
 
+### Past the queue
+
+A heavy check started by hand in a relay session, past `resources run` and the gates, leaves a line in the same month files. `scripts/autopilot/settings.json`, which the relay's sessions run with, has a `PreToolUse` hook for `Bash` and `PowerShell`: `node` with `${CLAUDE_PROJECT_DIR}/scripts/autopilot/resources/past/hook.mjs` in exec form, in the background (`async`). Claude Code enforces no `timeout` on a running async hook, so the hook ends itself within its own waits: 5 seconds for its input and 3 seconds for git.
+
+- **What it sees.** It splits the command text at `&&`, `||`, `;`, `|`, `&`, brackets and line ends outside quotes, takes the quotes off and leaves out redirections (`2>&1`, `> out.log`), comments and the bodies of here-documents. A part that is exactly the `run` words of a heavy check of the project's `autopilot.config.json` (`checks.always` and the areas' checks not marked `cheap`) gives one line; a check only named in a quote, after `echo`, after `resources run --` or with more words (`pytest -q tests/a.py`) gives none.
+- **The line.** `{"at", "event": "past", "kind", "repo", "project", "holder"}`: the kind is the check's name as the gates name it, `repo` as on a run line, `project` the last segment of `repository` and `holder` the id of the session. It is appended with one write, without the lock of the queue and with no copy or deletion.
+- **It never stops a call.** It prints nothing and always exits 0: input that is not JSON, a missing configuration or a month file that cannot be written leaves no line and says nothing.
+- **Reading it.** `history` shows the line as a row with no place, length or end and the result `past the queue`; `--json` gives that row the result `past`. An older kit's command passes over it.
+- **What it does not see.** A spelling other than the check's own words (`timeout 600 pytest -q`, a script that runs the check), a check inside `"$(...)"` or `bash -c "..."`, a part of a suite, and a session started without the relay's settings.
+- **Known limit:** an odd `"` inside the body of a commit message written as `git commit -m "$(cat <<'EOF' ... EOF)"`, or in PowerShell inside a `<# ... #>` block comment or an `@"..."@` here-string, can make a body line that is exactly a check's words count as a `past` line; the history then shows one row too many, and nothing else changes.
+
 ## Heavy runs
 
 `run cpu --run <name>` runs a check of the project's catalogue (the form check, `checks.always` and the areas' checks of `autopilot.config.json`): its command, arguments, priority and limit come from the catalogue, and it is recorded under the check's name. Its folder is the one `--cwd` names, or the folder the command is started in without it, and an area's check runs in its subfolder of that folder.
