@@ -3,7 +3,7 @@
 import { commentOnce, issueState, questionHash } from '../../parallel/issues.mjs';
 import { STATUS, readCardOrThrow } from '../../parallel/project.mjs';
 import { moveTaskOrFail } from '../../parallel/tasks.mjs';
-import { logEvent } from '../../run/events.mjs';
+import { logEvent, logOwnerEvent } from '../../run/events.mjs';
 import { clearPostedOf, proveWritable } from '../../service/state.mjs';
 import { closeInChat } from '../../service/state/questions.mjs';
 import { lineOf } from './issue.mjs';
@@ -26,7 +26,7 @@ export async function takePress(context, { id, at, issue, data }) {
   const words = late ?? clearPostedOf(context.stateDir, issue, context.stateLock, settleQuestion(context.root, { issue, id, pressed }));
   postAnswer(context.root, issue, data.text, { isOption, mark: `event ${id}` });
   const moved = !late && open ? await moveTaskOrFail(context, issue, 'todo') : {};
-  logEvent(context.root, 'answered', { issue });
+  logOwnerEvent(() => logEvent(context.root, 'answered', { issue }), `answered event of issue ${issue}`, 'answer');
   return { ...itemOf(issue, data.text, words, open), ...(moved.cardUnarchived ? { cardUnarchived: true } : {}) };
 }
 

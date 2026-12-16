@@ -11,7 +11,7 @@ import { closeOthers } from '../parallel/finish/also-closed.mjs';
 import { unmergedWork } from '../parallel/finish/unmerged.mjs';
 import { finishTask, moveTaskOrFail, stepOf } from '../parallel/tasks.mjs';
 import { markTask } from '../leftovers/marks.mjs';
-import { logEvent } from '../run/events.mjs';
+import { logEvent, logOwnerEvent } from '../run/events.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
 import { mergeKey, readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
@@ -49,15 +49,6 @@ function readMerge({ root }, { pr, issue }, late) {
 const stepNow = ({ root }, issue) => stepOf(readCardOrThrow(root, issue)?.status ?? '');
 
 const workLeft = ({ root }, { pr }, { branch, head }) => unmergedWork(root, branch, { pr, head: () => head });
-
-/** Writes an owner's event to the run's event log; a write that fails is one warning, and the press is acknowledged all the same. */
-function logOwnerEvent(write, subject, effect) {
-  try {
-    write();
-  } catch (error) {
-    console.warn(`The ${subject} was not written: ${error.message}. The ${effect} is acknowledged all the same; the figures of the run miss it.`);
-  }
-}
 
 async function merge(context, event, report) {
   const { ok, refusal, reason, sha } = event.data;

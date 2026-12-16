@@ -28,6 +28,15 @@ export function logLimits(root, journal = currentJournal(root)) {
   return data !== null;
 }
 
+/** Writes an owner's event to the run's event log; a write that fails is one warning, and the press is acknowledged all the same. */
+export function logOwnerEvent(write, subject, effect) {
+  try {
+    write();
+  } catch (error) {
+    console.warn(`The ${subject} was not written: ${error.message}. The ${effect} is acknowledged all the same; the figures of the run miss it.`);
+  }
+}
+
 export function logEvent(root, event, data = {}, journal = currentJournal(root), ledgerLock) {
   if (!journal) return false;
   append(journal, event, data);
