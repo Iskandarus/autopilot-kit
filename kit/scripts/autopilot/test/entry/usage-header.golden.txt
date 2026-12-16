@@ -41,5 +41,7 @@
 //   node scripts/autopilot/skill.mjs read <endpoint> [--param name=value ...]
 //   node scripts/autopilot/skill.mjs milestone <issue> <title|--clear> | milestone --create <title> [--description <text>] [--due YYYY-MM-DD]
 //   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
+//   node scripts/autopilot/skill.mjs untouched save <agent id> [--worktree <path>]
+//   node scripts/autopilot/skill.mjs untouched check <agent id>
 //   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
 //   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
