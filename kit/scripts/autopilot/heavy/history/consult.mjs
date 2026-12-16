@@ -18,21 +18,22 @@ export function consultHere(run, err) {
   if (!entry) return {};
   const now = run.queue.now();
   if (entry.propose === 'cloud') {
-    err(`resources run: ${toCloudText(entry, run.limitMs)}`);
+    err(`resources run: ${toCloudText(entry)}`);
     return { code: REFUSED_CODE };
   }
-  err(`resources run: ${recordLine(entry, { now, limitMs: run.limitMs })}`);
+  err(`resources run: ${recordLine(entry, { now })}`);
   return entry.hereOnly ? { stay: true } : {};
 }
 
-/** Decides a run in the cloud given `why` or not: `{ code }` when the record has it here only and no reason is given, else `{}`; the line of the record goes to `err`. */
+/** Decides a run in the cloud given `why` or not: `{ code }` when the project has a limit here, the record has it here only and no reason is given, else `{}`; the line of the record goes to `err`. */
 export function consultCloud(run, err) {
+  if (run.limitMs === null || run.why !== undefined) return {};
   const entry = recordFor(run);
-  if (!entry || run.why !== undefined) return {};
+  if (!entry) return {};
   if (entry.hereOnly) {
     err(`resources run: ${toHereText(entry, run.queue.now())}`);
     return { code: REFUSED_CODE };
   }
-  err(`resources run: ${recordLine(entry, { now: run.queue.now(), limitMs: run.limitMs })}`);
+  err(`resources run: ${recordLine(entry, { now: run.queue.now() })}`);
   return {};
 }

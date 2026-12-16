@@ -64,3 +64,14 @@ test('TC-record-of-kinds-04 after the cloud verdict the proposal is worked out f
   assert.deepEqual([after.hereOnly, after.propose], [null, 'cloud']);
   assert.deepEqual([late.hereOnly, late.propose], [null, 'cloud']);
 });
+
+test('TC-record-of-kinds-04 run cloud of a kind recorded as here only goes with no --why when the project has no limit here', async () => {
+  const world = kindsWorld({ change: (raw) => { raw.checks.localLimitMinutes = false; } });
+  seed(world, [EMULATOR]);
+  fakeAws({ clock: world.clock });
+
+  const sent = await runCloud(['--cwd', world.root, ...FLUTTER_RUN], { clock: world.clock, ...cloudDeps(world) });
+
+  assert.equal(sent.code, 0, sent.stderr.join('\n'));
+  assert.ok(finishedIn(world.dir).some((line) => line.resource?.startsWith('cloud:')));
+});
