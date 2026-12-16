@@ -24,10 +24,10 @@ export const CASE_FILES = {
   ...numbered('supabase/migrations/', 8),
 };
 
-export function sandboxTree(form, { board = true, files = {} } = {}) {
+export function sandboxTree(form, { board = true, files = {}, standing = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'form-tree-'));
   const given = sandboxConfig();
   const config = { ...given, ...(board ? {} : { project: { owner: given.project.owner } }), ...(form === undefined ? {} : { form }) };
-  committedRepo(root, { ...CASE_FILES, ...files, [CONFIG_FILE]: JSON.stringify(config, null, 2) });
+  committedRepo(root, { ...(standing ? CASE_FILES : {}), ...files, [CONFIG_FILE]: JSON.stringify(config, null, 2) });
   return { root, remove: () => rmSync(root, { recursive: true, force: true }) };
 }

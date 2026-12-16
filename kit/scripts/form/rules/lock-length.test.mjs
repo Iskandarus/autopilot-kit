@@ -7,12 +7,12 @@ import { CHECK, lines, sandboxTree } from './tree.mjs';
 
 const LOCK = 'autopilot-kit.lock.json';
 
-const check = (files) => {
-  const tree = sandboxTree(OWN_FORM, { files });
+const check = (files, standing = true) => {
+  const tree = sandboxTree(OWN_FORM, { files, standing });
   try {
     const { status, stdout } = spawnSync('node', [CHECK], { cwd: tree.root, encoding: 'utf8' });
-    const length = stdout.match(/^== files past 350 lines\n([\s\S]*?)\n\n/m)[1].split('\n');
-    return { status, stdout, length };
+    const section = stdout.match(/^== files past 350 lines\n([\s\S]*?)\n\n/m);
+    return { status, stdout, length: section && section[1].split('\n') };
   } finally {
     tree.remove();
   }
@@ -20,8 +20,9 @@ const check = (files) => {
 
 for (const count of [351, 400, 2000]) {
   test(`TC-lock-length-01 a root lock of ${count} lines is not counted by the length rule`, () => {
-    const { stdout, length } = check({ [LOCK]: lines(count) });
-    assert.deepEqual(length, ['docs/a.md 351 lines (ceiling 350)']);
+    const { status, stdout, length } = check({ [LOCK]: lines(count) }, false);
+    assert.equal(status, 0);
+    assert.deepEqual(length, ['clean']);
     assert.doesNotMatch(stdout, /autopilot-kit\.lock\.json/);
   });
 }
