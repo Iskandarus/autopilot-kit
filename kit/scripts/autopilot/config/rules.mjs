@@ -1,4 +1,4 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold, the bans the project lifts and the merges without the owner's press.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold, the bans the project lifts, the merges without the owner's press and the release section.
 
 import { GROUP, KIND } from './devices/lists.mjs';
 import { flag, folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
@@ -85,6 +85,16 @@ export function autoMerge(value) {
     enabled: value.enabled === undefined ? AUTO_MERGE_OFF.enabled : flag(value.enabled, 'autoMerge.enabled'),
     maxChangedLines: value.maxChangedLines === undefined ? AUTO_MERGE_OFF.maxChangedLines : whole(value.maxChangedLines, 'autoMerge.maxChangedLines'),
     ownerPaths: list(value.ownerPaths ?? [], 'autoMerge.ownerPaths', ownerPath, { empty: true }),
+  };
+}
+
+/** The optional `release`: `{tellNumber, askBeforeRelease, way}`, with `way` null when the project names none. */
+export function releaseSection(value = {}) {
+  object(value, 'release', ['tellNumber', 'askBeforeRelease', 'way']);
+  return {
+    tellNumber: value.tellNumber === undefined ? true : flag(value.tellNumber, 'release.tellNumber'),
+    askBeforeRelease: value.askBeforeRelease === undefined ? true : flag(value.askBeforeRelease, 'release.askBeforeRelease'),
+    way: value.way === undefined ? null : text(value.way, 'release.way'),
   };
 }
 

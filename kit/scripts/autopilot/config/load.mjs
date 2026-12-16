@@ -6,10 +6,9 @@ import { CONFIG_FILE, ConfigError, ConfigMissing, flag, folder, folderPattern, l
 import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
-import { releaseSection } from './release.mjs';
 import { remoteSection } from '../checks/remote/section.mjs';
 import { DEVICE_KINDS, KIND, TESTER_GROUPS, unknownKindReason } from './devices/lists.mjs';
-import { ROLE_KEYS, autoMerge, handoffTokens, liftedBans, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
+import { ROLE_KEYS, autoMerge, handoffTokens, liftedBans, releaseSection, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
 
