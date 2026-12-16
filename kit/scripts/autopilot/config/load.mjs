@@ -45,6 +45,12 @@ function localLimit(value) {
   return value;
 }
 
+/** How many containers one gate may hold at once for its heavy checks in the cloud, 1 when the project names none. */
+function cloudAtOnce(value = 1) {
+  if (!Number.isInteger(value) || value < 1) refuse('checks.cloudAtOnce', 'must be a whole number of 1 or more');
+  return value;
+}
+
 function runOn(value, hasRemote) {
   if (value === undefined) return null;
   if (!RUN_ON.includes(value)) refuse('checks.runOn', 'must be "local", "cloud" or "hybrid"');
@@ -99,7 +105,7 @@ function area(value, field, mode) {
 }
 
 function checksSection(value, hasRemote) {
-  object(value, 'checks', ['form', 'always', 'areas', 'priority', 'runOn', 'localLimitMinutes']);
+  object(value, 'checks', ['form', 'always', 'areas', 'priority', 'runOn', 'cloudAtOnce', 'localLimitMinutes']);
   const mode = runOn(value.runOn, hasRemote);
   const effective = mode ?? (hasRemote ? 'hybrid' : 'local');
   return {
@@ -108,6 +114,7 @@ function checksSection(value, hasRemote) {
     areas: list(value.areas ?? [], 'checks.areas', (item, at) => area(item, at, effective), { empty: true }),
     priority: priority(value.priority),
     runOn: mode,
+    cloudAtOnce: cloudAtOnce(value.cloudAtOnce),
     localLimitMinutes: localLimit(value.localLimitMinutes),
   };
 }
