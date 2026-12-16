@@ -60,9 +60,11 @@ for (const { gate, call } of GATES) {
     assert.equal('overLocalLimit' in result, false);
   });
 
+  if (gate === 'baseline') continue;
+
   test(`TC-five-minutes-here-06 ${gate} with no remote section runs pytest -q for its 17 min unstopped and names no check past the limit`, async () => {
     world = await modeWorld({ remote: false, local: [PYTEST] });
-    const calls = gate === 'baseline' ? slowPytestInStep() : slowPytest();
+    const calls = slowPytest();
 
     const result = await call(world);
 
@@ -71,3 +73,15 @@ for (const { gate, call } of GATES) {
     assert.equal('overLocalLimit' in result, false);
   });
 }
+
+test('TC-five-minutes-here-07 baseline with no remote section, whose runner in step reports pytest -q marked local passed in 17 min, records the commit green and names no check past the limit', async () => {
+  world = await modeWorld({ remote: false, local: [PYTEST] });
+  const calls = slowPytestInStep();
+
+  const result = await GATES.find(({ gate }) => gate === 'baseline').call(world);
+
+  assert.deepEqual([result.ok, result.result], [true, 'pass'], result.reason);
+  assert.equal(world.state().baselineGreen, result.sha);
+  assert.deepEqual(calls.map(({ line }) => line), [PYTEST]);
+  assert.equal('overLocalLimit' in result, false);
+});
