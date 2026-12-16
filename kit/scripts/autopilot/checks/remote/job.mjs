@@ -148,7 +148,7 @@ function startLines(job, clock) {
 function finishLines(job, outcome, clock) {
   const result = outcome.stopped ? 'stopped' : (RESULTS[outcome.result] ?? 'noVerdict');
   const ran = { ...(job.capacity ? { capacity: job.capacity } : {}), ...(Number.isFinite(job.containerMs) ? { containerMs: job.containerMs } : {}) };
-  job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, ...ran });
+  job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, why: job.why, ...ran });
 }
 
 async function runs(job, open, clock) {

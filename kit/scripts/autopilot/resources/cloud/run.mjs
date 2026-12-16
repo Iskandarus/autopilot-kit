@@ -11,6 +11,7 @@ import { familyOf } from '../../checks/remote/definition.mjs';
 import { runJob } from '../../checks/remote/job.mjs';
 import { runOn } from '../../config/active.mjs';
 import { CONFIG_FILE, loadConfig } from '../../config/load.mjs';
+import { consultCloud } from '../../heavy/history/consult.mjs';
 import { programName } from '../../heavy/history/kind.mjs';
 import { historyOf } from '../../heavy/history/store.mjs';
 import { seenCheck } from '../../heavy/run/record.mjs';
@@ -128,6 +129,7 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
     family: familyOf(config.repository.split('/').at(-1)),
     log: ownLog(common),
     place: placeOf(options, { queue, env, words, minutes }),
+    why: options.why,
     history: historyOf(root, { commit, dir: queue.dir }),
   };
   const started = clock.now();
@@ -150,6 +152,9 @@ export async function runInCloud({ options, minutes, words }, { queue, signal, e
   refuseCommand(words, inside);
   const [program, ...args] = words;
   const check = seenCheck(program, args, { cwd: folder, root, given: options.kind });
+  const here = config.checks.localLimitMinutes;
+  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why }, err);
+  if (asked.code !== undefined) return asked.code;
   const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
   const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, tree: () => worktreeTree(root, config.secretFiles) };
   const { code, text, tail } = await cloudVerdict(run, { queue, signal, env, clock, write, err });
