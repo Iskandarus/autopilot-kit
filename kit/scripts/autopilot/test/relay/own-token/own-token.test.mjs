@@ -75,7 +75,7 @@ test('TC-relay-denies-own-token-variable-02 a window session gets the same entry
 
 describe('TC-relay-denies-own-token-variable-03', () => {
   for (const variable of ['AUTOPILOT_API_TOKEN', 'AUTOPILOT_TOKEN', 'MY_AUTOPILOT_TOKEN', 'AUTOPILOT_API_TOKEN_2']) {
-    test(`a covered variable ${variable} adds no entry and no built file`, async () => {
+    test(`TC-relay-denies-own-token-variable-03 a covered variable ${variable} adds no entry and no built file`, async () => {
       const args = await headless({ variable });
 
       assert.equal(settingsOf(args), SETTINGS);
@@ -95,13 +95,13 @@ test('TC-relay-denies-own-token-variable-04 a lifted ban and an uncovered variab
 describe('TC-relay-denies-own-token-variable-05', () => {
   const stale = JSON.stringify({ ...readJson(SETTINGS), permissions: { deny: [...kitDeny(), 'Bash(*OLD_KEY*)'] } });
 
-  test('a stale built file is rewritten for the new uncovered variable only', async () => {
+  test('TC-relay-denies-own-token-variable-05 a stale built file is rewritten for the new uncovered variable only', async () => {
     const args = await headless({ variable: 'OTHER_KEY', leftOver: stale });
 
     assert.deepEqual(readJson(settingsOf(args)).permissions.deny, [...kitDeny(), 'Bash(*OTHER_KEY*)']);
   });
 
-  test('a stale built file is removed when the variable is now covered', async () => {
+  test('TC-relay-denies-own-token-variable-05 a stale built file is removed when the variable is now covered', async () => {
     const args = await headless({ variable: 'AUTOPILOT_API_TOKEN', leftOver: stale });
 
     assert.equal(settingsOf(args), SETTINGS);
