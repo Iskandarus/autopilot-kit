@@ -1,10 +1,10 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checksConfigHash } from '../../../checks/record.mjs';
-import { ConfigError, validConfig } from '../../../config/load.mjs';
-import { remoteConfig } from '../../checks/remote/support.mjs';
-import { sandboxConfig } from '../support.mjs';
+import { checksConfigHash } from '../../../../checks/record.mjs';
+import { ConfigError, validConfig } from '../../../../config/load.mjs';
+import { remoteConfig } from '../../../checks/remote/support.mjs';
+import { sandboxConfig } from '../../support.mjs';
 
 const HASH_WITHOUT_SHORT = '0ad9982bffc8fb4b439002e054efa2007f4a4719729716fe606591102ad77fed';
 

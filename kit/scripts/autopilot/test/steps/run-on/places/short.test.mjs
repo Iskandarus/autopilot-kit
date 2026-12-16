@@ -1,18 +1,18 @@
-import '../../support/sandbox.mjs';
+import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { coveringGate } from '../../../checks/covers.mjs';
-import { sha256 } from '../../../checks/record.mjs';
-import { useConfig } from '../../../config/active.mjs';
-import { C4, HOLDER, MINUTE, ownLines, writeJson } from '../ready/support.mjs';
-import { json } from '../../checks/remote/support.mjs';
-import { PYTEST } from '../remote-gates/support.mjs';
-import { openHistory } from '../../../heavy/history/store.mjs';
-import { runLines, runsByCheck } from '../../resources/history/lines.mjs';
-import { GATES, modeConfig, modeWorld } from './support.mjs';
-import { logsText, otherSessions, placesOf, settle, slowChecks } from './short-support.mjs';
+import { coveringGate } from '../../../../checks/covers.mjs';
+import { sha256 } from '../../../../checks/record.mjs';
+import { useConfig } from '../../../../config/active.mjs';
+import { C4, HOLDER, MINUTE, ownLines, writeJson } from '../../ready/support.mjs';
+import { json } from '../../../checks/remote/support.mjs';
+import { PYTEST } from '../../remote-gates/support.mjs';
+import { openHistory } from '../../../../heavy/history/store.mjs';
+import { runLines, runsByCheck } from '../../../resources/history/lines.mjs';
+import { GATES, modeConfig, modeWorld } from '../support.mjs';
+import { logsText, otherSessions, placesOf, settle, slowChecks } from '../short-support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 

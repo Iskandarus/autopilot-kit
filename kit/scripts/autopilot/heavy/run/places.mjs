@@ -15,6 +15,9 @@ export const cpuPlace = (named) => ({ resource: 'cpu', exclusive: true, ...place
 /** The short place on the processor for a local run of at most `SHORT_MINUTES`: it starts beside any place but an alone one, one short place at a time. */
 export const shortPlace = (named) => ({ resource: 'cpu', exclusive: false, short: true, ...placeFields({ ...named, minutes: Math.min(named.minutes, SHORT_MINUTES) }), pid: process.pid });
 
+/** The shared place on the processor for a local run of a few files: it starts beside other shared and short places and waits for an exclusive one, with no cap of its minutes. */
+export const sharedPlace = (named) => ({ resource: 'cpu', exclusive: false, ...placeFields(named), pid: process.pid });
+
 /** The cpu place of `queue` a process above this one holds, as its parent or as the `resources run` whose key `env` carries, so a place of its own would wait behind it forever; null when there is none. */
 export function parentPlace(queue, env = process.env) {
   const key = env[PLACE_VARIABLE];

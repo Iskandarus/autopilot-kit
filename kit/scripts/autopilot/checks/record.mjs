@@ -14,15 +14,15 @@ export const recordPath = (root, issue) => join(recordsFolder(root), `${issue}.j
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
-const withoutShort = ({ short, ...rest }) => rest;
+const withoutPlaceMarks = ({ short, shared, ...rest }) => rest;
 
-/** The hash of every field of the checks configuration that shapes a run; `priority`, `runOn` and the mark `short` do not. */
+/** The hash of every field of the checks configuration that shapes a run; `priority`, `runOn` and the marks `short` and `shared`, which only name a place, do not. */
 export function checksConfigHash({ checks } = config()) {
   const { form, always, areas } = checks;
   return sha256(JSON.stringify({
     form,
-    always: always.map(withoutShort),
-    areas: areas.map((area) => ({ ...area, checks: area.checks.map(withoutShort) })),
+    always: always.map(withoutPlaceMarks),
+    areas: areas.map((area) => ({ ...area, checks: area.checks.map(withoutPlaceMarks) })),
   }));
 }
 

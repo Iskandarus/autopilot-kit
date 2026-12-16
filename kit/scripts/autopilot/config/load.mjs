@@ -60,25 +60,28 @@ function runOn(value, hasRemote) {
 
 const marked = (value, field, key) => value[key] !== undefined && flag(value[key], `${field}.${key}`);
 
-function shortMark(value, field, { mode, cheap, local }) {
-  if (!marked(value, field, 'short')) return false;
-  if (mode === 'cloud') refuse(`${field}.short`, 'is not used with checks.runOn "cloud"');
-  if (cheap) refuse(`${field}.short`, 'is not used with cheap');
-  if (mode === 'hybrid' && !local) refuse(`${field}.short`, 'is used only with "local": true or checks.runOn "local"');
+/** Whether the check is marked with `key`, a kind of place for a check that runs on this machine; refused where no check of this machine is, and beside `short` when one is. */
+function placeMark(value, field, key, { mode, cheap, local, short = false }) {
+  if (!marked(value, field, key)) return false;
+  if (mode === 'cloud') refuse(`${field}.${key}`, 'is not used with checks.runOn "cloud"');
+  if (cheap) refuse(`${field}.${key}`, 'is not used with cheap');
+  if (short) refuse(`${field}.${key}`, 'is not used with short');
+  if (mode === 'hybrid' && !local) refuse(`${field}.${key}`, 'is used only with "local": true or checks.runOn "local"');
   return true;
 }
 
-/** The marks of a heavy or cheap check: `cheap`, `local` for one that stays on this machine, `short` for a local one that takes a short place first; `mode` is the one `checks.runOn` names or implies. */
+/** The marks of a heavy or cheap check: `cheap`, `local` for one that stays on this machine, `short` or `shared` for a local one that takes a short or a shared place; `mode` is the one `checks.runOn` names or implies. */
 function marksOf(value, field, mode) {
   const cheap = marked(value, field, 'cheap');
   const local = marked(value, field, 'local');
   if (local && mode === 'cloud') refuse(`${field}.local`, 'is not used with checks.runOn "cloud"');
   if (local && cheap) refuse(`${field}.local`, 'is not used with cheap');
-  const short = shortMark(value, field, { mode, cheap, local });
-  return { ...(cheap ? { cheap } : {}), ...(local ? { local } : {}), ...(short ? { short } : {}) };
+  const short = placeMark(value, field, 'short', { mode, cheap, local });
+  const shared = placeMark(value, field, 'shared', { mode, cheap, local, short });
+  return { ...(cheap ? { cheap } : {}), ...(local ? { local } : {}), ...(short ? { short } : {}), ...(shared ? { shared } : {}) };
 }
 
-const MARKS = ['cheap', 'local', 'short'];
+const MARKS = ['cheap', 'local', 'short', 'shared'];
 
 /** A check of `checks` under the mode `checks.runOn` names; the form check is always cheap, so only the others take marks. */
 function check(value, field, mode, { marks = true } = {}) {
