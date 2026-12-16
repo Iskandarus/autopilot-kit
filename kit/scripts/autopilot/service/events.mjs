@@ -66,7 +66,7 @@ async function merge(context, event, report) {
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   const folders = tidyFolders(context.root, read.pull.branch, ok ? undefined : () => workLeft(context, event, read.pull));
   const settled = issue ? { ...await settle(context, event, read), ...closeOthers(context, { pr: event.pr, issue, body: read.pull.body, closes: read.closes }) } : {};
-  if (issue) logOwnerEvent(() => logMerged(context.root, issue, event.pr), `merged event of issue ${issue} (PR ${event.pr})`, 'merge');
+  if (issue) logOwnerEvent(() => logMerged(context.root, issue, event.pr), `merged event of issue ${issue} (PR ${event.pr})`, 'The merge is acknowledged all the same; the figures of the run miss it.');
   report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
 
@@ -83,7 +83,7 @@ async function sendBack(context, event, report) {
   if (!moved.row) await addSentBackRow(context, event.issue);
   if (merged) report.merged.push({ ...merged, ...unarchivedOf(moved) });
   else report.sentBack.push({ issue: event.issue, pr: event.pr ?? null, ...unarchivedOf(moved) });
-  logOwnerEvent(() => logEvent(context.root, 'sent_back', { issue: event.issue }), `sent_back event of issue ${event.issue}`, 'send back');
+  logOwnerEvent(() => logEvent(context.root, 'sent_back', { issue: event.issue }), `sent_back event of issue ${event.issue}`, 'The send back is acknowledged all the same; the figures of the run miss it.');
 }
 
 async function answer(context, event, report) {
@@ -93,7 +93,7 @@ async function answer(context, event, report) {
 async function skip(context, event, report) {
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   report.skipped.push({ issue: event.issue, pr: event.pr });
-  logOwnerEvent(() => logEvent(context.root, 'skipped', { ...(event.issue ? { issue: event.issue } : {}), pr: event.pr }), `skipped event of PR ${event.pr}`, 'skip');
+  logOwnerEvent(() => logEvent(context.root, 'skipped', { ...(event.issue ? { issue: event.issue } : {}), pr: event.pr }), `skipped event of PR ${event.pr}`, 'The skip is acknowledged all the same; the figures of the run miss it.');
 }
 
 async function note(context, event, report) {

@@ -26,16 +26,12 @@ export async function takePress(context, { id, at, issue, data }) {
   const words = late ?? clearPostedOf(context.stateDir, issue, context.stateLock, settleQuestion(context.root, { issue, id, pressed }));
   postAnswer(context.root, issue, data.text, { isOption, mark: `event ${id}` });
   const moved = !late && open ? await moveTaskOrFail(context, issue, 'todo') : {};
-  logOwnerEvent(() => logEvent(context.root, 'answered', { issue }), `answered event of issue ${issue}`, 'answer');
+  logOwnerEvent(() => logEvent(context.root, 'answered', { issue }), `answered event of issue ${issue}`, 'The answer is acknowledged all the same; the figures of the run miss it.');
   return { ...itemOf(issue, data.text, words, open), ...(moved.cardUnarchived ? { cardUnarchived: true } : {}) };
 }
 
 function logChatAnswer(root, issue) {
-  try {
-    logEvent(root, 'answered', { issue, via: 'chat' });
-  } catch (error) {
-    console.warn(`The answered event of issue ${issue} was not written: ${error.message}. The answer is recorded all the same; the figures of the run miss it.`);
-  }
+  logOwnerEvent(() => logEvent(root, 'answered', { issue, via: 'chat' }), `answered event of issue ${issue}`, 'The answer is recorded all the same; the figures of the run miss it.');
 }
 
 const isWaitingCard = (card) => card?.status === STATUS.owner && !card.archived;
