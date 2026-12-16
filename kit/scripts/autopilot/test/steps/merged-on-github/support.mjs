@@ -45,6 +45,7 @@ async function assemble(service, journal, { pulls, begun, otherRow }) {
   const count = (list, line) => list.filter((entry) => entry === line).length;
   return {
     journal,
+    events,
     service,
     github,
     context,
