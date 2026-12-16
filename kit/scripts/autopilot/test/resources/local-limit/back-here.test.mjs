@@ -34,8 +34,9 @@ for (const { name, world = {}, script = {}, before = () => {}, reason, places } 
     assert.equal(code, 0, err.join('\n'));
     assert.deepEqual(kids.started.map(({ pid }) => pid), [777, 778]);
     assert.deepEqual(kids.ended.map(({ pid }) => pid), [777]);
-    const back = err.find((line) => line.startsWith('resources run: no verdict of the cloud: '));
-    assert.ok(back, err.join('\n'));
+    const backLines = err.filter((line) => line.startsWith('resources run: no verdict of the cloud: '));
+    assert.equal(backLines.length, 1, err.join('\n'));
+    const [back] = backLines;
     assert.equal(back.slice(0, back.indexOf(BACK) + BACK.length), `resources run: no verdict of the cloud: ${reason}${BACK}`);
     assert.equal(placeLines(dir, 'cloud:').filter(({ event }) => event === 'joined').length, places);
     assert.equal(fake.uploads.size, places);
