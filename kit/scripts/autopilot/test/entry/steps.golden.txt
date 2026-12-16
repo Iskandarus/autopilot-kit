@@ -40,5 +40,6 @@ edit-body
 read
 milestone
 hide-comment
+untouched
 settled
 continue
