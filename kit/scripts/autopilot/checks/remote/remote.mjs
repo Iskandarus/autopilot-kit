@@ -100,14 +100,15 @@ function ownLog(root, job) {
 /** How the step names its own place in the machine's queue, for the limit of its check. */
 const ownPlace = ({ check, commit }) => placeFields({ step: 'remote', what: `remote ${commit.slice(0, SHORT_SHA)}: ${check.name}`, minutes: check.limitMs / MINUTE_MS });
 
-/** Runs `{ check, commit }`, the check as `{ name, run, ownTemp?, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `startedIn` its commit is named in that folder and `notTested` names the changes there, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`; the wait for it is in no `seconds`. Its run lines go to `history`, else to the history of the repository at `root`. */
-export async function runRemote(request, { root, startedIn = null, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null, history = null } = {}) {
+/** Runs `{ check, commit }`, the check as `{ name, run, ownTemp?, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `startedIn` its commit is named in that folder and `notTested` names the changes there, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`, and with `onPlace` that is called once the run holds its place or goes on without one; the wait for it is in no `seconds`. Its run lines go to `history`, else to the history of the repository at `root`. */
+export async function runRemote(request, { root, startedIn = null, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null, onPlace = null, history = null } = {}) {
   const started = now();
   const seconds = (waitedMs = 0) => Math.round((now() - started - waitedMs) / 1000);
   const { job, reason, name } = jobOf(root, startedIn ?? root, request);
   if (!job) return answerFields({ result: 'refused', reason, check: name ?? null, seconds: seconds() });
   job.log = log ?? ownLog(root, job);
   job.place = place ?? ownPlace(job);
+  job.onPlace = onPlace;
   job.history = history ?? historyOf(root, { commit: job.commit, dir: job.place.queue?.dir });
   const uncommitted = startedIn === null ? undefined : notTestedIn(startedIn, job.commit);
   const notTested = uncommitted && job.mask.clean(uncommitted);

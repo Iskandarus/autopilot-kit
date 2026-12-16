@@ -120,7 +120,7 @@ async function oneRun(job, open, capacity, clock) {
   return { outcome: outcomeOf(waited.task, open, { line, whole }, job.check) };
 }
 
-/** Waits for the run's place in the queue, `job.waitedMs` being how long; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
+/** Waits for the run's place in the queue, `job.waitedMs` being how long, and then tells `job.onPlace`; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
 async function waitForPlace(job, open, clock) {
   const from = clock.now();
   try {
@@ -133,6 +133,7 @@ async function waitForPlace(job, open, clock) {
   } finally {
     job.waitedMs = clock.now() - from;
   }
+  job.onPlace?.();
 }
 
 /** Writes the started line of the run in the history of `job`, from the moment its place was let in. */
