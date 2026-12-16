@@ -35,8 +35,8 @@ function gitLine(folder, args) {
   return result.ok ? result.stdout.trim() : null;
 }
 
-/** The root, the main folder and the git common dir of the repository `folder` is in. */
-function repositoryOf(folder) {
+/** The root, the main folder and the git common dir of the repository `folder` is in; throws NotForCloud outside one. */
+export function repositoryOf(folder) {
   const root = gitLine(folder, ['rev-parse', '--show-toplevel']);
   const common = root && gitLine(folder, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (!common) throw new NotForCloud(`the run cannot go to the cloud: ${folder} is in no git repository`);
@@ -70,7 +70,14 @@ function pathFault(word, depth) {
   return null;
 }
 
-function refuseCommand(words, folder) {
+/** The folder of `folder` from the root of its worktree at `root`, with `/`, empty at the root. */
+export const insideOf = (root, folder) => relative(root, folder).split(/[\\/]/).filter(Boolean).join('/');
+
+/** The commit HEAD of the worktree at `root`, or undefined before the first commit. */
+export const headOf = (root) => gitLine(root, ['rev-parse', '--verify', '--quiet', 'HEAD']) || undefined;
+
+/** Throws NotForCloud when `words`, run in `folder` from the root of its worktree, cannot run in the container. */
+export function refuseCommand(words, folder) {
   const name = programName(words[0]);
   if (ONLY_HERE.includes(name)) throw new NotForCloud(`the run cannot go to the cloud: ${name} runs only here`);
   const depth = folder === '' ? 0 : folder.split('/').length;
@@ -100,36 +107,27 @@ const placeOf = ({ holder, agent, project, what }, { queue, env, words, minutes 
   queue, holder: holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed', agent, project, what: what ?? words.join(' '), minutes,
 }).filter(([, value]) => value !== undefined));
 
-/** Runs `words` in the cloud as `options` of `run cloud` say, `minutes` being those of `--minutes`, and answers its exit code; throws NotForCloud before anything starts for a run that cannot go. */
-export async function runInCloud({ options, minutes, words }, { queue, signal = new AbortController().signal, env = process.env, cwd = process.cwd(), clock = realClock, write = (text) => process.stdout.write(text), err }) {
-  const folder = resolve(cwd, options.cwd ?? '.');
-  const { root, main, common } = repositoryOf(folder);
-  const config = projectConfig(main);
-  refuseProject(config);
-  const inside = relative(root, folder).split(/[\\/]/).filter(Boolean).join('/');
-  refuseCommand(words, inside);
-  const ended = (code, text, log) => {
-    err(`resources run: ${text}${log ?? ''}`);
-    return code;
-  };
+/**
+ * Runs `words` of `run` in the cloud and answers `{ code, text, tail, noVerdict }`, the last line of stderr being `text` and `tail`: `run` holds the `root`, `common`, `config`, `folder` and `inside` of the run, its `check` as the history names it, `tree()` that takes the tree it runs on, its `commit`, `limitMs` and `minutes`, and the `options` its place is named by.
+ */
+export async function cloudVerdict(run, { queue, signal = new AbortController().signal, env = process.env, clock = realClock, write = (text) => process.stdout.write(text), err }) {
+  const { root, common, config, inside, words, check, commit, limitMs, minutes, options } = run;
+  const noVerdict = (reason) => ({ code: NO_VERDICT_CODE, text: `no verdict of the cloud: ${reason}`, reason, tail: '', noVerdict: true });
   const { remote, fromFile, reason } = wholeSection(config.remote);
-  if (!remote) return ended(NO_VERDICT_CODE, `no verdict of the cloud: ${reason}`);
+  if (!remote) return noVerdict(reason);
   let tree;
   try {
-    tree = worktreeTree(root, config.secretFiles);
+    tree = run.tree();
   } catch (error) {
-    return ended(NO_VERDICT_CODE, `no verdict of the cloud: the worktree could not be taken: ${error.message}`);
+    return noVerdict(`the worktree could not be taken: ${error.message}`);
   }
-  const [program, ...args] = words;
-  const commit = gitLine(root, ['rev-parse', '--verify', '--quiet', 'HEAD']) || undefined;
-  const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
-  const check = { ...seenCheck(program, args, { cwd: folder, root, given: options.kind }), run: words, folder: inside, limitMs, free: true };
   const job = {
-    root, remote, check, commit, tree, echo: write,
+    root, remote, commit, tree, echo: write,
+    check: { ...check, run: words, folder: inside, limitMs, free: true },
     mask: masker(fromFile ? namesHider(remote) : null),
     family: familyOf(config.repository.split('/').at(-1)),
     log: ownLog(common),
-    place: placeOf(options, { queue, env, words, minutes: minutes ?? LIMIT_MINUTES }),
+    place: placeOf(options, { queue, env, words, minutes }),
     history: historyOf(root, { commit, dir: queue.dir }),
   };
   const started = clock.now();
@@ -138,5 +136,23 @@ export async function runInCloud({ options, minutes, words }, { queue, signal = 
   if (left.length > 0) err(`resources run: a task may still run in the cloud: ${job.mask.clean(left.join(', '))}`);
   const seconds = Math.round((clock.now() - started - job.waitedMs) / 1000);
   const [code, text] = verdictOf(outcome, limitMs, signal);
-  return ended(code, text, ` (${seconds} s${job.capacity ? ` on ${job.capacity}` : ''}, log ${job.log})`);
+  const tail = ` (${seconds} s${job.capacity ? ` on ${job.capacity}` : ''}, log ${job.log})`;
+  return { code, text, tail, reason: outcome.reason, noVerdict: code === NO_VERDICT_CODE && outcome.result === 'refused' && !outcome.stopped };
+}
+
+/** Runs `words` in the cloud as `options` of `run cloud` say, `minutes` being those of `--minutes`, and answers its exit code; throws NotForCloud before anything starts for a run that cannot go. */
+export async function runInCloud({ options, minutes, words }, { queue, signal, env, cwd = process.cwd(), clock, write, err }) {
+  const folder = resolve(cwd, options.cwd ?? '.');
+  const { root, main, common } = repositoryOf(folder);
+  const config = projectConfig(main);
+  refuseProject(config);
+  const inside = insideOf(root, folder);
+  refuseCommand(words, inside);
+  const [program, ...args] = words;
+  const check = seenCheck(program, args, { cwd: folder, root, given: options.kind });
+  const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
+  const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, tree: () => worktreeTree(root, config.secretFiles) };
+  const { code, text, tail } = await cloudVerdict(run, { queue, signal, env, clock, write, err });
+  err(`resources run: ${text}${tail}`);
+  return code;
 }
