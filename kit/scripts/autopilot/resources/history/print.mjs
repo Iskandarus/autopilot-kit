@@ -142,9 +142,12 @@ const length = (ms) => {
   return `${Math.floor(seconds / 60)}m${pad(seconds % 60)}s`;
 };
 
+/** The minutes of `ms`, to two decimals at most. */
+const minutes = (ms) => Math.round(ms / 600) / 100;
+
 function brackets(one) {
   const added = [];
-  if (one.result === 'overLimit') added.push('ended at 3 min');
+  if (one.result === 'overLimit') added.push(`ended at ${minutes(one.limitMs ?? 3 * 60000)} min`);
   if (one.result === 'timedOut' && one.limitMs) added.push(`limit ${length(one.limitMs)}`);
   if (one.result === 'failed' && one.exitCode) added.push(`exit ${one.exitCode}`);
   if (one.capacity) added.push(one.capacity);

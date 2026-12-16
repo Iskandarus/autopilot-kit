@@ -42,3 +42,18 @@ test('TC-history-command-01 the filters keep the rows they name, and an empty wi
   assert.deepEqual(await count('--hours', '1'), ['No run in that window.']);
   assert.equal((await count('--holder', 'lead')).length, 1);
 });
+
+test('a run ended at the limit here prints that limit in minutes as the project set it', async () => {
+  const ended = (key, startedAt, endedAt, limitMs) => [
+    run(key, startedAt, 'started', { kind: 'run: pytest -q', resource: 'cpu' }),
+    run(key, endedAt, 'finished', { kind: 'run: pytest -q', resource: 'cpu', result: 'overLimit', ms: limitMs, limitMs }),
+  ];
+  const lines = [...ended('run|5', '2026-12-14T10:00:00.000Z', '2026-12-14T10:05:00.000Z', 300000), ...ended('run|6', '2026-12-14T11:00:00.000Z', '2026-12-14T11:00:30.000Z', 30000)];
+
+  const { code, out, err } = await cli(folderWith(lines), ['history']);
+
+  assert.equal(code, 0, err);
+  const rows = out.split('\n');
+  assert.match(rows[0], / {2}run: pytest -q {2}overLimit \[ended at 5 min\]$/);
+  assert.match(rows[1], / {2}run: pytest -q {2}overLimit \[ended at 0\.5 min\]$/);
+});
