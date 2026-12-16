@@ -50,6 +50,15 @@ const stepNow = ({ root }, issue) => stepOf(readCardOrThrow(root, issue)?.status
 
 const workLeft = ({ root }, { pr }, { branch, head }) => unmergedWork(root, branch, { pr, head: () => head });
 
+/** Writes an owner's event to the run's event log; a write that fails is one warning, and the press is acknowledged all the same. */
+function logOwnerEvent(write, subject, effect) {
+  try {
+    write();
+  } catch (error) {
+    console.warn(`The ${subject} was not written: ${error.message}. The ${effect} is acknowledged all the same; the figures of the run miss it.`);
+  }
+}
+
 async function merge(context, event, report) {
   const { ok, refusal, reason, sha } = event.data;
   if (!ok && refusal !== 'merged') {
@@ -66,7 +75,7 @@ async function merge(context, event, report) {
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   const folders = tidyFolders(context.root, read.pull.branch, ok ? undefined : () => workLeft(context, event, read.pull));
   const settled = issue ? { ...await settle(context, event, read), ...closeOthers(context, { pr: event.pr, issue, body: read.pull.body, closes: read.closes }) } : {};
-  if (issue) logMerged(context.root, issue, event.pr);
+  if (issue) logOwnerEvent(() => logMerged(context.root, issue, event.pr), `merged event of issue ${issue} (PR ${event.pr})`, 'merge');
   report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
 
@@ -83,25 +92,17 @@ async function sendBack(context, event, report) {
   if (!moved.row) await addSentBackRow(context, event.issue);
   if (merged) report.merged.push({ ...merged, ...unarchivedOf(moved) });
   else report.sentBack.push({ issue: event.issue, pr: event.pr ?? null, ...unarchivedOf(moved) });
-  logEvent(context.root, 'sent_back', { issue: event.issue });
+  logOwnerEvent(() => logEvent(context.root, 'sent_back', { issue: event.issue }), `sent_back event of issue ${event.issue}`, 'send back');
 }
 
 async function answer(context, event, report) {
   report.answered.push(await takePress(context, event));
 }
 
-function logSkipped(root, event) {
-  try {
-    logEvent(root, 'skipped', { ...(event.issue ? { issue: event.issue } : {}), pr: event.pr });
-  } catch (error) {
-    console.warn(`The skipped event of PR ${event.pr} was not written: ${error.message}. The skip is acknowledged all the same; the figures of the run miss it.`);
-  }
-}
-
 async function skip(context, event, report) {
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   report.skipped.push({ issue: event.issue, pr: event.pr });
-  logSkipped(context.root, event);
+  logOwnerEvent(() => logEvent(context.root, 'skipped', { ...(event.issue ? { issue: event.issue } : {}), pr: event.pr }), `skipped event of PR ${event.pr}`, 'skip');
 }
 
 async function note(context, event, report) {
