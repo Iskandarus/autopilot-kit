@@ -2,9 +2,9 @@
 // The row goes last, since it is all that says the work is still to do: a task that failed on the way keeps it, and the next next does every step again.
 
 import { branchPulls, pickedPull } from '../../gh-rest/pulls.mjs';
-import { logOwnerEvent } from '../../run/events.mjs';
 import { markTask } from '../../leftovers/marks.mjs';
 import { begunTask } from '../../push/task.mjs';
+import { logOwnerEvent } from '../../run/events.mjs';
 import { clearPostedOf, keep, updateState } from '../../service/state.mjs';
 import { mergeKey, setCarried } from '../../service/state/carried.mjs';
 import { dropRow, finishCard } from '../tasks.mjs';
