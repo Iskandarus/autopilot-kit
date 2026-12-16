@@ -24,6 +24,7 @@ import { clearStops } from '../service/state.mjs';
 import { text } from '../service/texts.mjs';
 import { git, run } from '../shell.mjs';
 import { mainFolderRefusal } from '../solo/guard.mjs';
+import { agentCapWarnings } from './agent-caps.mjs';
 import { reportLimits } from './report-limits.mjs';
 
 export async function start(context) {
@@ -43,6 +44,7 @@ export async function start(context) {
   if (!run('gh', ['auth', 'status'], { cwd: root }).ok) warnings.push('gh is not signed in.');
   const device = config().deviceCheck;
   if (device.kind === 'emulator' && !run('adb', ['devices'], { cwd: root }).stdout.includes(device.serial)) warnings.push(`${device.serial} is not running: device checks will fail.`);
+  warnings.push(...agentCapWarnings(root));
   const board = ensureBoard(root);
   warnings.push(...board.warnings);
   const checked = await checkService(service);
