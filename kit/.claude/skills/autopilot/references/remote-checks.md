@@ -80,6 +80,10 @@ When `ready` cannot send `HEAD` because of that, it writes `(nothing goes to the
 - The answer of the gate carries `remote: {ran: [<check>], fellBack: [{check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}], left?: [{check, taskLeft?, taskMayHaveStarted?, startedBy?}], noVerdict?: {check, reason, taskLeft?, taskMayHaveStarted?, startedBy?}}`, and its log one line for each fallback or missing verdict. Each list is in the order of the configuration. `left` is there only when a check that did not fall back (it passed its limit or a signal ended it) left a task that may still run: stop the task `taskLeft` names by hand, or leave it to end at its own limit. In the mode `local` the answer has no `remote` key.
 - The record of `checks N` holds a remote check as it holds a local one, with `remote: true` besides, its `exitCode` the container's and its `durationMs` the whole step but the wait for its place, and `ready` reuses a green one for the same tree under the same checks configuration with no second run.
 
+Known limit: when the machine's queue cannot give a place at all (its state file broken or its lock held too long), each cloud check of a gate goes on without a place, so up to `checks.cloudAtOnce` containers run at once whatever `remote.vcpuAtOnce` says; mend the queue and run the gate again.
+
+Known limit: in `ready` and `baseline` a cloud check that passes in the same moment another fails is named in `remote.ran` and its log shows it passed and then stopped; nothing is recorded, and the next gate runs it again.
+
 ## What a run does
 
 1. Takes its place in the queue of the cloud. The limit of the check starts later, with the task, a place given up while it waits ends the run, and a queue that cannot be read is noted in the log and stops nothing. The last step gives the place back, or leaves it marked while a task may still run.
