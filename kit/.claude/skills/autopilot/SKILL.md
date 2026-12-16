@@ -247,6 +247,7 @@ An interrupted agent is resumed with `SendMessage` only when its context is unde
 
 - **Compact brief**, for a new round of a task: the `git diff --stat` and the findings with your decisions. The approach is left to the notes.
 - **Recovery brief**, for an agent that stopped before its hand-back: why it stopped, and what the worktree shows (`git status`, `git diff --stat`, the last commit). An agent that stops on its turn cap (`maxTurns` of its file) hands back no report: treat it as an agent stopped before its hand-back and start a fresh agent with a recovery brief.
+- Known limit: the turn-cap warning of `start` reads a `maxTurns` with a trailing `#` comment, or a block list of `disallowedTools` with a blank line inside, as not set, and an agent file it cannot read stops `start`; remove the comment or the blank line, or make the file readable.
 
 ### Task notes
 
