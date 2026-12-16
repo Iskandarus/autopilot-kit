@@ -127,14 +127,14 @@ export function checksPass(folder, pr, issue, skip = new Set()) {
   return { ...runGate(checks, log, { skip, history: historyOf(folder), lessons: lessonsOf(folder) }), log };
 }
 
-/** The checks of `ready` for `pr` in `folder` but those named in `skip`, cheap and heavy apart in run order, with the one log they share and the stores of their runs. */
-export function readyPlan(folder, pr, issue, skip = new Set()) {
+/** The checks of `ready` for `pr` in `folder` but those named in `skip`, cheap and heavy apart in run order, with the one log they share and the stores of their runs, the history opened with `runs` as `historyOf` takes them. */
+export function readyPlan(folder, pr, issue, skip = new Set(), runs = {}) {
   const checks = readyChecks(folder, pr.paths).filter(({ name }) => !skip.has(name));
   return {
     cheap: checks.filter(({ cheap }) => cheap),
     heavy: checks.filter(({ cheap }) => !cheap),
     log: logPath(folder, `ready-${issue}-${shortHead(folder)}.log`),
-    history: historyOf(folder),
+    history: historyOf(folder, { commit: pr.head, ...runs }),
     lessons: lessonsOf(folder),
   };
 }

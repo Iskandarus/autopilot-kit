@@ -23,6 +23,7 @@ import { processTerminal } from './relay/limits/terminal.mjs';
 import { leadModelOf } from './relay/session/model.mjs';
 import { playSession } from './relay/session/play.mjs';
 import { stopOnSignals, trackedHost } from './relay/stop/signals.mjs';
+import { logUnmarkedStop } from './relay/stop/unmarked.mjs';
 import { hostedWindows } from './relay/window/hosted.mjs';
 import { closeLeftOvers, recordsFolder } from './relay/window/records.mjs';
 import { config, openProject } from './config/active.mjs';
@@ -46,6 +47,8 @@ async function stopWith(context, stop, previous = null) {
   context.log({ event: 'stopped', reason });
   if (reason !== NOTHING_HANDED) {
     leaveMarker(context.stateDir, { reason, at: new Date(context.now()).toISOString(), told: false, cut: previous?.cut ? previous.why : null, ...(resumeAt ? { resumeAt } : {}) });
+  } else {
+    logUnmarkedStop(context, reason);
   }
   await context.service.notify(stopNotice(stop, context.now()));
 }
@@ -69,6 +72,7 @@ function notClearedNotice(session, { kind, reason }) {
 async function notCleared(context, journal, session, cleared) {
   appendFileSync(journal, `\n- relay: session ${session} was not cleared: ${cleared.reason}\n`);
   context.log({ event: 'not_cleared', session, kind: cleared.kind, reason: cleared.reason });
+  logUnmarkedStop(context, `session ${session} was not cleared: ${cleared.reason}`);
   await context.service.notify(notClearedNotice(session, cleared));
   return 0;
 }

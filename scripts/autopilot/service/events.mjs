@@ -5,23 +5,27 @@ import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { readCardOrThrow } from '../parallel/card/open.mjs';
 import { pullRead } from '../gh-rest/pulls.mjs';
-import { addSentBackRow, postWords, reopenSentBack } from '../parallel/finish/sent-back.mjs';
+import { addSentBackRow, reopenSentBack } from '../parallel/finish/sent-back.mjs';
 import { closedKeys, logMerged, tidyFolders } from '../parallel/finish/tidy.mjs';
+import { closeOthers } from '../parallel/finish/also-closed.mjs';
 import { unmergedWork } from '../parallel/finish/unmerged.mjs';
 import { finishTask, moveTaskOrFail, stepOf } from '../parallel/tasks.mjs';
 import { markTask } from '../leftovers/marks.mjs';
-import { logEvent } from '../run/events.mjs';
+import { logEvent, logOwnerEvent } from '../run/events.mjs';
 import { clearPostedOf, handedOverFrom, keep, requestStop, setHandedOverFrom, tryRead, updateState } from './state.mjs';
 import { mergeKey, readCarried, setCarried } from './state/carried.mjs';
 import { dropAnswered } from './state/questions.mjs';
+import { dropSentBack, keepSentBack, keptSentBack } from './state/sent-back.mjs';
 
 export { DECIDE };
 
+const unarchivedOf = ({ cardUnarchived }) => (cardUnarchived ? { cardUnarchived } : {});
+
 async function keepOpen(context, event, issue) {
   const step = handedOverFrom(context.stateDir, issue, context.stateLock) === 'blocked' ? 'blocked' : 'todo';
-  await moveTaskOrFail(context, issue, step);
+  const moved = await moveTaskOrFail(context, issue, step);
   commentOnce(context.root, issue, `PR #${event.pr} is merged, and the issue stays open for the rest of its work.`, `event ${event.id}`);
-  return { stillOpen: true, status: step };
+  return { stillOpen: true, status: step, ...unarchivedOf(moved) };
 }
 
 async function settle(context, event, { issue, stillOpen }) {
@@ -31,7 +35,7 @@ async function settle(context, event, { issue, stillOpen }) {
   return closedKeys(finished, markTask(issue, { lock: context.ledgerLock }));
 }
 
-/** The pull request, the issue of the merge, whether it stays open and, for a press after the merge, whether the issue it closes was opened again since; the closing issues by GraphQL only for an open issue or none named. */
+/** The pull request, the issue of the merge, whether it stays open and, for a press after the merge, whether the issue it closes was opened again since, and `closes`, the issues the pull request closes, read by GraphQL only for an open issue or none named. */
 function readMerge({ root }, { pr, issue }, late) {
   const pull = pullRead(root, pr);
   if (issue && !issueState(root, issue).open) return { pull, issue, stillOpen: false };
@@ -39,7 +43,7 @@ function readMerge({ root }, { pr, issue }, late) {
   const taskIssue = issue ?? closes[0] ?? null;
   const closesIt = taskIssue !== null && closes.includes(taskIssue);
   const reopened = late && closesIt && (Boolean(issue) || issueState(root, taskIssue).open);
-  return { pull, issue: taskIssue, stillOpen: taskIssue !== null && !closesIt, reopened };
+  return { pull, issue: taskIssue, stillOpen: taskIssue !== null && !closesIt, reopened, closes };
 }
 
 const stepNow = ({ root }, issue) => stepOf(readCardOrThrow(root, issue)?.status ?? '');
@@ -61,20 +65,25 @@ async function merge(context, event, report) {
   }
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   const folders = tidyFolders(context.root, read.pull.branch, ok ? undefined : () => workLeft(context, event, read.pull));
-  const settled = issue ? await settle(context, event, read) : {};
-  if (issue) logMerged(context.root, issue, event.pr);
+  const settled = issue ? { ...await settle(context, event, read), ...closeOthers(context, { pr: event.pr, issue, body: read.pull.body, closes: read.closes }) } : {};
+  if (issue) logOwnerEvent(() => logMerged(context.root, issue, event.pr), `merged event of issue ${issue} (PR ${event.pr})`, 'merge');
   report.merged.push({ pr: event.pr, issue, sha: sha ?? null, ...folders, ...settled, ...(ok ? {} : { mergedBefore: true }) });
 }
 
 async function sendBack(context, event, report) {
-  clearPostedOf(context.stateDir, event.issue, context.stateLock);
-  const merged = reopenSentBack(context, event);
+  const kept = clearPostedOf(context.stateDir, event.issue, context.stateLock, (data) => keptSentBack(data, event));
+  const keep = (entry) => keepSentBack(context.stateDir, event, entry, context.stateLock);
+  const { merged, closedBy } = reopenSentBack(context, event, { merged: kept, keep });
+  if (closedBy) {
+    report.sentBack.push({ issue: event.issue, pr: event.pr, closedBy });
+    return;
+  }
   addLabel(context.root, event.issue, REOPENED_LABEL);
   const moved = await moveTaskOrFail(context, event.issue, 'todo');
   if (!moved.row) await addSentBackRow(context, event.issue);
-  postWords(context.root, event);
-  if (merged) report.merged.push(merged);
-  logEvent(context.root, 'sent_back', { issue: event.issue });
+  if (merged) report.merged.push({ ...merged, ...unarchivedOf(moved) });
+  else report.sentBack.push({ issue: event.issue, pr: event.pr ?? null, ...unarchivedOf(moved) });
+  logOwnerEvent(() => logEvent(context.root, 'sent_back', { issue: event.issue }), `sent_back event of issue ${event.issue}`, 'send back');
 }
 
 async function answer(context, event, report) {
@@ -84,6 +93,7 @@ async function answer(context, event, report) {
 async function skip(context, event, report) {
   if (event.issue) clearPostedOf(context.stateDir, event.issue, context.stateLock);
   report.skipped.push({ issue: event.issue, pr: event.pr });
+  logOwnerEvent(() => logEvent(context.root, 'skipped', { ...(event.issue ? { issue: event.issue } : {}), pr: event.pr }), `skipped event of PR ${event.pr}`, 'skip');
 }
 
 async function note(context, event, report) {
@@ -101,9 +111,11 @@ async function limit(context, event) {
 
 const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
 
-const LISTS = ['notes', 'merged', 'notMerged', 'answered', 'skipped'];
+const LISTS = ['notes', 'merged', 'notMerged', 'answered', 'skipped', 'sentBack'];
 
 const emptyLists = () => Object.fromEntries(LISTS.map((name) => [name, []]));
+
+const withoutEmptySentBack = ({ sentBack, ...lists }) => (sentBack.length > 0 ? { ...lists, sentBack } : lists);
 
 const keyOf = ({ id }) => String(id);
 
@@ -179,10 +191,11 @@ export async function handleEvents(context) {
   const close = (data) => {
     data.lastSeen = Math.max(data.lastSeen, lastSeen);
     dropAnswered(data, step.unacknowledged);
+    dropSentBack(data, step.unacknowledged);
     setCarried(data, step.closing);
   };
   return {
-    owner: { ...step.report, ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
+    owner: { ...withoutEmptySentBack(step.report), ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
     mergesLeft: mergesLeftOf(pending, step.report, notReached),
     settle: (answer) => {
       for (const { pr } of answer.merged.filter(({ onGitHub }) => onGitHub)) step.closing.set(mergeKey(pr), null);

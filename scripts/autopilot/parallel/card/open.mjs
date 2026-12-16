@@ -4,23 +4,29 @@
 import { fieldNamed, findCard, readProject, readValue, readValues } from '../../gh-rest/cards.mjs';
 import { STATUS_FIELD, graphqlCard, graphqlCardOrThrow, projectNumber } from './graphql.mjs';
 
-function restCard(root, number) {
+function restItem(root, number) {
   const project = readProject(root);
-  if (!project) return null;
-  const item = findCard(root, project, number);
-  if (!item || item.archived_at) return null;
-  return { itemId: item.node_id, archived: false, rest: { project, id: item.id } };
+  const item = project ? findCard(root, project, number) : null;
+  return item ? { project, item } : null;
 }
 
-/** Opens the issue's card; never throws. A REST call that failed leaves `error`, a GraphQL read that failed leaves no card, as the old read did. */
-export function openCard(root, number, url) {
+const cardOf = ({ project, item }) => ({ itemId: item.node_id, archived: Boolean(item.archived_at), rest: { project, id: item.id } });
+
+function restCard(root, number) {
+  const found = restItem(root, number);
+  return found && !found.item.archived_at ? cardOf(found) : null;
+}
+
+/** Opens the issue's card; never throws. A REST call that failed leaves `error`, a GraphQL read that failed leaves no card, or with `archivedByRest` the archived card REST showed. */
+export function openCard(root, number, url, { archivedByRest = false } = {}) {
+  let found;
   try {
-    const card = restCard(root, number);
-    if (card) return { number, card, url };
+    found = restItem(root, number);
   } catch (error) {
     return { number, error, url };
   }
-  return { number, card: graphqlCard(root, number), url };
+  if (found && !found.item.archived_at) return { number, card: cardOf(found), url };
+  return { number, card: graphqlCard(root, number) ?? (archivedByRest && found ? cardOf(found) : null), url };
 }
 
 /** The issue's card, or null when it has none; throws when it cannot be read. */

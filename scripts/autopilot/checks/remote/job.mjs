@@ -1,4 +1,4 @@
-// The run of one check of a commit on Fargate: the task definition, the archive upload, a run on FARGATE_SPOT and at most one more on FARGATE, the clean-up of every task, upload and temp file, and the run's place in the machine's queue.
+// The run of one check of a commit, or of a free command of a tree, on Fargate: the task definition, the archive upload, a run on FARGATE_SPOT and at most one more on FARGATE, the clean-up of every task, upload and temp file, the run's place in the machine's queue and its lines in the machine's history.
 
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, createReadStream, createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -6,19 +6,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { takeCloudPlace } from '../../resources/cloud/place.mjs';
+import { cloudMachine, takeCloudPlace } from '../../resources/cloud/place.mjs';
 import { PlaceGone } from '../../resources/queue.mjs';
 import { run } from '../../shell.mjs';
 import { span } from '../run.mjs';
 import { awsCaller } from './aws.mjs';
 import { CONTAINER, taskDefinition } from './definition.mjs';
-import { awaitStop, checkContainer, interrupted, isEntrypointCode, readTaskLog, startTask, stopTask } from './task.mjs';
+import { CODES } from './image/failure.mjs';
+import { awaitStop, checkContainer, containerMsOf, interrupted, isEntrypointCode, readTaskLog, startTask, stopTask } from './task.mjs';
 
 const SPOT = 'FARGATE_SPOT';
 const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 const OWN_TEMP = new URL('./own-temp.mjs', import.meta.url);
+const RESULTS = { pass: 'passed', fail: 'failed', timedOut: 'timedOut' };
 
 class Stopped extends Error {}
 
@@ -29,7 +31,11 @@ function opened(job) {
     temp,
     mask,
     aws: awsCaller(job.remote, temp, mask),
-    write: (text) => appendFileSync(job.log, mask.clean(text)),
+    write: (text) => {
+      const cleaned = mask.clean(text);
+      appendFileSync(job.log, cleaned);
+      job.echo?.(cleaned);
+    },
     end: (outcome) => appendFileSync(job.log, `=> ${endLine(job.check, outcome)}\n\n`),
     refused: (reason) => ({ result: 'refused', exitCode: null, reason: mask.cut(reason) }),
   };
@@ -37,7 +43,7 @@ function opened(job) {
 
 async function archive(job, temp) {
   const tar = join(temp, 'commit.tar');
-  const made = run('git', ['archive', '--format=tar', '-o', tar, job.commit], { cwd: job.root });
+  const made = run('git', ['archive', '--format=tar', '-o', tar, job.tree ?? job.commit], { cwd: job.root });
   if (!made.ok) throw new Error(`git archive failed: ${(made.stderr || made.stdout).trim()}`);
   const gzipped = join(temp, 'commit.tar.gz');
   await pipeline(createReadStream(tar), createGzip(), createWriteStream(gzipped));
@@ -52,13 +58,14 @@ function overridesOf(job, url) {
   return { containerOverrides: [{ name: CONTAINER, command: containerCommand(job.check), environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
 }
 
-function outcomeOf(task, { write, refused }, { line, whole }) {
+function outcomeOf(task, { write, refused }, { line, whole }, check) {
   const container = checkContainer(task);
   const exitCode = container?.exitCode;
   const reasons = [container?.reason, task.stoppedReason].filter(Boolean);
   if (exitCode === 0) return { result: 'pass', exitCode };
   if (reasons.length > 0) write(`${reasons.join('\n')}\n`);
   if (isEntrypointCode(exitCode) && line) return refused(line);
+  if (check.free && exitCode === CODES.command && line) return refused(`the image could not start ${JSON.stringify(check.run[0])}`);
   if (isEntrypointCode(exitCode) && !whole) return refused(`the container ended with ${exitCode} and its log could not be read`);
   if (isEntrypointCode(exitCode)) write(`(the code ${exitCode} is taken as the command's: the log holds no autopilot-entrypoint: line)\n`);
   if (Number.isInteger(exitCode)) return { result: 'fail', exitCode };
@@ -89,6 +96,7 @@ async function oneRun(job, open, capacity, clock) {
   job.tasks.push(entry);
   job.held?.started(entry.arn);
   job.capacity = capacity;
+  job.containerMs = undefined;
   const onStopSent = (ok) => {
     entry.stopSent = true;
     if (!ok) job.taskLeft.push(entry.arn);
@@ -98,6 +106,7 @@ async function oneRun(job, open, capacity, clock) {
   if (waited.lost && waited.ranMs === undefined) return { outcome: refused(waited.lost) };
   entry.stopped = waited.task?.lastStatus === 'STOPPED';
   job.capacity = waited.task?.capacityProviderName ?? capacity;
+  job.containerMs = containerMsOf(waited.task);
   const exitCode = waited.ranMs === undefined ? checkContainer(waited.task ?? {})?.exitCode : undefined;
   const { log, line, whole, aborted } = await readTaskLog(aws, job.family, entry.arn, { exitCode, sleep: clock.sleep, signal: clock.signal });
   write(log.lines.map((line) => `${line}\n`).join(''));
@@ -108,7 +117,7 @@ async function oneRun(job, open, capacity, clock) {
   if (waited.neverRan) return { outcome: refused(`The task was still PENDING at the limit of ${span(job.check.limitMs, job.check.limitMs)}, so the check never ran.`) };
   if (waited.ranMs !== undefined) return { outcome: { result: 'timedOut', exitCode: null, ranMs: waited.ranMs } };
   if (capacity === SPOT && interrupted(waited.task)) return { again: waited.task.stoppedReason || waited.task.stopCode };
-  return { outcome: outcomeOf(waited.task, open, { line, whole }) };
+  return { outcome: outcomeOf(waited.task, open, { line, whole }, job.check) };
 }
 
 /** Waits for the run's place in the queue, `job.waitedMs` being how long; a signal or a place given up by then ends the run, and a queue that gives none leaves it without one. */
@@ -126,9 +135,26 @@ async function waitForPlace(job, open, clock) {
   }
 }
 
+/** Writes the started line of the run in the history of `job`, from the moment its place was let in. */
+function startLines(job, clock) {
+  const { holder, agent, project } = job.place;
+  const check = 'kind' in job.check ? { kind: job.check.kind } : { name: job.check.name, command: job.check.run[0], args: job.check.run.slice(1) };
+  const place = job.held ? { resource: job.held.resource, place: job.held.key } : {};
+  job.runFrom = clock.now();
+  job.run = job.history?.start(check, { holder, agent, project, commit: job.commit, machine: cloudMachine(job.remote), ...place }, clock.now) ?? null;
+}
+
+/** Writes the finished line of the run of `job` that ended as `outcome`: a refusal is no verdict, with the provider and the time of its last task when one ran. */
+function finishLines(job, outcome, clock) {
+  const result = outcome.stopped ? 'stopped' : (RESULTS[outcome.result] ?? 'noVerdict');
+  const ran = { ...(job.capacity ? { capacity: job.capacity } : {}), ...(Number.isFinite(job.containerMs) ? { containerMs: job.containerMs } : {}) };
+  job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, ...ran });
+}
+
 async function runs(job, open, clock) {
   const { refused } = open;
   await waitForPlace(job, open, clock);
+  startLines(job, clock);
   const definition = await taskDefinition(open.aws, job.remote, job.family);
   if (!definition.ok) return refused(definition.reason);
   job.definition = definition.arn;
@@ -183,9 +209,9 @@ const leftOf = (job, outcome) => [...job.taskLeft, ...(outcome.result === 'refus
 
 const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : result === 'refused' && signal.aborted ? 'stopped' : 'failed');
 
-/** Runs `job` and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding the tasks it left and whether one may have started unseen; stops, removes and cleans whatever the end. */
+/** Runs `job`, of `job.tree` when it names one and else of `job.commit`, its run lines going to `job.history` and its log also to `job.echo` when given, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding the tasks it left and whether one may have started unseen; stops, removes and cleans whatever the end. */
 export async function runJob(job, clock) {
-  Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, uploadStarted: false, held: null, waitedMs: 0, endedWaiting: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.commit}-${randomUUID()}.tar.gz` });
+  Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, containerMs: undefined, uploadStarted: false, held: null, run: null, waitedMs: 0, endedWaiting: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.tree ?? job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);
   const { refused, mask } = open;
   let outcome = refused('The run ended before its outcome.');
@@ -204,6 +230,7 @@ export async function runJob(job, clock) {
   }
   if (clock.signal.aborted && outcome.result === 'refused') outcome = { ...refused(`Stopped by ${clock.signal.reason} before the check ended.`), stopped: true };
   outcome = { ...outcome, reason: outcome.reason === undefined ? undefined : mask.clean(outcome.reason) };
+  finishLines(job, outcome, clock);
   open.end(outcome);
   return outcome;
 }

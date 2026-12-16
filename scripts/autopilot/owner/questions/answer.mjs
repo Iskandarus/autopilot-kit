@@ -3,7 +3,7 @@
 import { commentOnce, issueState, questionHash } from '../../parallel/issues.mjs';
 import { STATUS, readCardOrThrow } from '../../parallel/project.mjs';
 import { moveTaskOrFail } from '../../parallel/tasks.mjs';
-import { logEvent } from '../../run/events.mjs';
+import { logEvent, logOwnerEvent } from '../../run/events.mjs';
 import { clearPostedOf, proveWritable } from '../../service/state.mjs';
 import { closeInChat } from '../../service/state/questions.mjs';
 import { lineOf } from './issue.mjs';
@@ -17,17 +17,17 @@ const postAnswer = (root, issue, text, { isOption, mark }) => commentOnce(root, 
 
 const itemOf = (issue, answer, words, open) => ({ issue, answer, ...words, ...(open ? {} : { issueClosed: true }), decide: DECIDE });
 
-/** Carries out an `answer` event of the bot and returns its item; one on a closed issue moves nothing, and neither does one for a question answered in the chat already, which brings those words as `before`. */
+/** Carries out an `answer` event of the bot, its words on the issue before the card, and returns its item, with `cardUnarchived: true` when the card was brought out of the archive; one on a closed issue moves nothing, and neither does one for a question answered in the chat already, which brings those words as `before`. */
 export async function takePress(context, { id, at, issue, data }) {
   const isOption = data.kind ? data.kind !== 'text' : (data.option ?? null) !== null;
   const pressed = isOption ? data.text : null;
   const late = lateAnswer(context, { issue, pressed, at });
   const { open } = issueState(context.root, issue);
   const words = late ?? clearPostedOf(context.stateDir, issue, context.stateLock, settleQuestion(context.root, { issue, id, pressed }));
-  if (!late && open) await moveTaskOrFail(context, issue, 'todo');
   postAnswer(context.root, issue, data.text, { isOption, mark: `event ${id}` });
-  logEvent(context.root, 'answered', { issue });
-  return itemOf(issue, data.text, words, open);
+  const moved = !late && open ? await moveTaskOrFail(context, issue, 'todo') : {};
+  logOwnerEvent(() => logEvent(context.root, 'answered', { issue }), `answered event of issue ${issue}`, 'answer');
+  return { ...itemOf(issue, data.text, words, open), ...(moved.cardUnarchived ? { cardUnarchived: true } : {}) };
 }
 
 function logChatAnswer(root, issue) {

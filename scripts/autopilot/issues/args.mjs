@@ -11,6 +11,13 @@ export function issueNumber(args, usage) {
   return { number: Number(number) };
 }
 
+/** The issue number and whether `flag` follows it, or the usage as a reason. */
+export function issueWithFlag(args, usage, flag) {
+  const [number, ...rest] = args;
+  if (!NUMBER.test(number ?? '') || rest.length > 1 || (rest.length === 1 && rest[0] !== flag)) return { reason: `Usage: ${usage}.` };
+  return { number: Number(number), flagged: rest.length === 1 };
+}
+
 /** The text of the file named after `--body-file`, or a reason when it is missing, unreadable or only whitespace. */
 export function bodyOf(file) {
   let text;

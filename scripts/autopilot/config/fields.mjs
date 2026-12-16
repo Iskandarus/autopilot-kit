@@ -33,6 +33,11 @@ export function list(value, field, each, { empty = false } = {}) {
   return value.map((item, index) => each(item, `${field}[${index}]`));
 }
 
+export function flag(value, field) {
+  if (typeof value !== 'boolean') refuse(field, 'must be true or false');
+  return value;
+}
+
 export function whole(value, field) {
   if (!Number.isInteger(value) || value < 1) refuse(field, 'must be a whole number above 0');
   return value;

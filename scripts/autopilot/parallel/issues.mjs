@@ -65,14 +65,26 @@ export function removeLabel(root, number, label) {
   return result.ok || isNotFound(result);
 }
 
-const CLOSING_READ = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefName closingIssuesReferences(first:10){nodes{number}}}}}';
+const CLOSING_READ = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefName closingIssuesReferences(first:10){nodes{number repository{nameWithOwner}}}}}}';
 
-/** The branch of the pull request and the issues it closes, from one small GraphQL query, since REST lists no closing issues. */
+/** The branch of the pull request and the issues of this repository it closes, from one small GraphQL query, since REST lists no closing issues. */
 export function closingPullRequest(root, pr) {
   const [owner, name] = config().repository.split('/');
   const pull = graphql(root, CLOSING_READ, { owner, name, number: Number(pr) }).data?.repository?.pullRequest;
   if (!pull) throw new Error(`GitHub has no pull request ${pr} in ${config().repository}`);
-  return { branch: pull.headRefName, issues: pull.closingIssuesReferences.nodes.map((issue) => issue.number) };
+  const own = pull.closingIssuesReferences.nodes.filter((issue) => issue.repository.nameWithOwner.toLowerCase() === config().repository.toLowerCase());
+  return { branch: pull.headRefName, issues: own.map((issue) => issue.number) };
+}
+
+const CLOSER_READ = 'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){timelineItems(itemTypes:[CLOSED_EVENT],last:1){nodes{... on ClosedEvent{closer{__typename ... on PullRequest{number}}}}}}}}';
+
+/** The pull request that closed the issue last, or null when a person or a commit did, from one small GraphQL query, since REST does not name it. */
+export function closingPullOf(root, number) {
+  const [owner, name] = config().repository.split('/');
+  const issue = graphql(root, CLOSER_READ, { owner, name, number: Number(number) }).data?.repository?.issue;
+  if (!issue) throw new Error(`GitHub has no issue ${number} in ${config().repository}`);
+  const closer = issue.timelineItems.nodes.at(-1)?.closer;
+  return closer?.__typename === 'PullRequest' ? closer.number : null;
 }
 
 const blockedByPath = (number) => `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`;

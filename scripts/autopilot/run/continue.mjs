@@ -1,5 +1,6 @@
 // The deterministic rule that says whether this session goes on to the next task or hands off.
 
+import { config } from '../config/active.mjs';
 import { mainFolderOf } from '../analyze/read/folders.mjs';
 import { readEvents } from '../analyze/read/journal.mjs';
 import { leadContext } from '../analyze/read/lead-context.mjs';
@@ -23,11 +24,12 @@ function wholeNumber(text, name) {
   return value;
 }
 
-export function handoffTokens(text = process.env[HANDOFF_TOKENS_ENV]) {
-  if (text === undefined) return DEFAULT_HANDOFF_TOKENS;
+export function handoffTokens(text = process.env[HANDOFF_TOKENS_ENV], configured = null) {
+  if (configured != null) return { threshold: configured, source: 'config' };
+  if (text === undefined) return { threshold: DEFAULT_HANDOFF_TOKENS, source: 'default' };
   const value = Number(text);
   if (!/^\d+$/.test(text) || !Number.isSafeInteger(value) || value <= 0) throw new Error(`${HANDOFF_TOKENS_ENV} takes a whole number of tokens above 0, not "${text}".`);
-  return value;
+  return { threshold: value, source: 'env' };
 }
 
 export function parseContinueArgs(args) {
@@ -67,16 +69,16 @@ export function decideContinue({ begun, next, compacted, bound, ownerAskedHandof
 export async function continueStep({ root }, args) {
   const read = leadContext(mainFolderOf(root), process.env.CLAUDE_CODE_SESSION_ID);
   let input;
-  let threshold;
+  let limit;
   try {
     input = parseContinueArgs(args);
   } catch (error) {
     return { ok: false, reason: `${error.message} Usage: continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint].`, ...read };
   }
   try {
-    threshold = handoffTokens();
+    limit = handoffTokens(process.env[HANDOFF_TOKENS_ENV], config().handoffTokens);
   } catch (error) {
     return { ok: false, reason: error.message, ...read };
   }
-  return { ok: true, ...decideContinue({ ...input, compacted: compactedThisSession(root), context: read.context, threshold }), ...read, threshold };
+  return { ok: true, ...decideContinue({ ...input, compacted: compactedThisSession(root), context: read.context, threshold: limit.threshold }), ...read, ...limit };
 }
