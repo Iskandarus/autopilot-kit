@@ -26,6 +26,19 @@ function quietly(action) {
   } catch {}
 }
 
+/** Whole minutes, or tenths of one below a whole. */
+const minutesOf = (ms) => Math.round((ms / MINUTE_MS) * 10) / 10;
+
+/** The limit `localLimit` names for the run in `held`, 0 for none or when naming it threw. */
+function hereLimitOf(localLimit, held) {
+  try {
+    const ms = localLimit?.ms(held);
+    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export const oneAttemptMessage = (resource, reason) => `a place on ${resource} gives one attempt: ${reason}; take a new place with join or run, which goes to the end of the queue`;
 
 function exitOf(child) {
@@ -66,11 +79,12 @@ export async function keepAlive(queue, place, { heartbeatMs = HEARTBEAT_MS, sign
 
 /**
  * The exit code of `command` run in its turn: STOPPED_CODE when `signal` stopped it, TIMEOUT_CODE when it outlived `limitMs`, which is 3 min for a short place, its tree then ended in both cases.
- * `lines.started(held)` is called with the place let in just before the start, and `lines.finished({ code, error, timedOut, stopped, ms, limitMs, short })` once the command ended, before its place is released; what they throw is ignored.
- * `onEnd` takes `{ code, error, timedOut, stopped, ms, output }` after the place is released; what it throws is ignored. The options are data, so a caller can add to them.
+ * `localLimit` is `{ ms(held), moved() }`: `ms` names the limit of the run here just before it starts, 0 for none; a run that outlives it before `limitMs` has its tree ended and its place released as stopped, and answers what `moved()` answers.
+ * `lines.started(held)` is called with the place let in just before the start, and `lines.finished({ code, error, timedOut, overLimit, stopped, ms, limitMs, short })` once the command ended, before its place is released; what they throw is ignored.
+ * `onEnd` takes `{ code, error, timedOut, overLimit, stopped, ms, output }` after the place is released; what it throws is ignored. The options are data, so a caller can add to them.
  * Throws when the command could not be started, after the place is released as failed.
  */
-export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs: givenLimitMs, lines = null, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
+export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs: givenLimitMs, localLimit = null, lines = null, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
   if (then.length > 0) throw new OneAttemptError(queue.oneAttempt(place) ? oneAttemptMessage(place.resource, 'run takes one command') : 'run takes one command');
   const limitMs = isShort(place) ? SHORT_MS : givenLimitMs;
   const advice = isShort(place) ? '; it is no short run: run it again without --short' : '';
@@ -87,6 +101,9 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   const capture = Boolean(onEnd) && stdio === undefined;
   const short = isShort(place);
   quietly(() => lines?.started(held));
+  const hereMs = hereLimitOf(localLimit, held);
+  const moves = hereMs > 0 && !(limitMs > 0 && limitMs <= hereMs);
+  const ranUnderMs = moves ? hereMs : limitMs;
   let child;
   try {
     child = launch(command, args, { cwd, env: withPlace(env, held), stdio: capture ? ['inherit', 'pipe', 'pipe'] : stdio });
@@ -108,17 +125,23 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
     }
   };
   let timedOut = false;
+  let overLimit = false;
   const startedAt = queue.now();
   const exceeded = () => {
-    timedOut = true;
-    err(`resources run: ended after ${Math.round((queue.now() - startedAt) / MINUTE_MS)} min (limit ${Math.round(limitMs / MINUTE_MS)} min)${advice}`);
+    if (moves) {
+      overLimit = true;
+      err(`resources run: ended here after ${minutesOf(queue.now() - startedAt)} min (limit ${minutesOf(hereMs)} min); the same run goes to the cloud`);
+    } else {
+      timedOut = true;
+      err(`resources run: ended after ${Math.round((queue.now() - startedAt) / MINUTE_MS)} min (limit ${Math.round(limitMs / MINUTE_MS)} min)${advice}`);
+    }
     if (stop()) return;
     queue.sleep(heartbeatMs, beating.signal).then(() => {
       err(`resources run: the tree of ${child.pid} could not be ended`);
       abandon({ code: null });
     }, () => {});
   };
-  const limit = limitMs > 0 ? { startedAt, ms: limitMs, exceeded } : null;
+  const limit = ranUnderMs > 0 ? { startedAt, ms: ranUnderMs, exceeded } : null;
   if (signal?.aborted) stop();
   else signal?.addEventListener('abort', stop, { once: true });
   const beat = keepAlive(queue, held, { heartbeatMs, signal: beating.signal, limit });
@@ -128,12 +151,14 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   await beat;
   const stopped = Boolean(signal?.aborted);
   const ms = queue.now() - startedAt;
-  quietly(() => lines?.finished({ code, error, timedOut: timedOut && !stopped, stopped, ms, limitMs, short }));
-  queue.release(held.key, stopped ? 'stopped' : !timedOut && code === 0 && !error ? 'done' : 'failed');
+  const cut = { timedOut: timedOut && !stopped, overLimit: overLimit && !stopped };
+  quietly(() => lines?.finished({ code, error, ...cut, stopped, ms, limitMs: ranUnderMs, short }));
+  queue.release(held.key, stopped || overLimit ? 'stopped' : !timedOut && code === 0 && !error ? 'done' : 'failed');
   try {
-    onEnd?.({ code, error, timedOut: timedOut && !stopped, stopped, ms, output });
+    onEnd?.({ code, error, ...cut, stopped, ms, output });
   } catch {}
   if (stopped) return STOPPED_CODE;
+  if (overLimit) return localLimit.moved();
   if (timedOut) return TIMEOUT_CODE;
   if (error) throw error;
   return code ?? 1;

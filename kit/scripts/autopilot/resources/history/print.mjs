@@ -144,7 +144,7 @@ const length = (ms) => {
 
 function brackets(one) {
   const added = [];
-  if (one.result === 'overLimit') added.push('ended at 3 min');
+  if (one.result === 'overLimit') added.push(`ended at ${Math.round((one.limitMs ?? 3 * 60000) / 60000)} min`);
   if (one.result === 'timedOut' && one.limitMs) added.push(`limit ${length(one.limitMs)}`);
   if (one.result === 'failed' && one.exitCode) added.push(`exit ${one.exitCode}`);
   if (one.capacity) added.push(one.capacity);
