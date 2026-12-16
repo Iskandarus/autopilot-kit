@@ -34,8 +34,11 @@ function heldRefusal(root, number) {
   if (!hold.held) return null;
   const { author, association } = issue;
   const warning = [judge.warning(), hold.warning].filter(Boolean).join(' ');
-  const taken = isReleased(issue.labels) ? ` Its body was changed after the label ${RELEASE_LABEL} was set, or that could not be checked, so the label must be set again.` : '';
-  return { ok: false, held: true, author, association, ...(warning ? { warning } : {}), reason: `Issue ${number} was opened by ${author ?? 'a deleted account'} (${association ?? 'no association'}), who is not one of the repository's people, so it was not begun and nothing changed.${taken} Name it to the owner: only the owner's label ${RELEASE_LABEL} lets it begin.` };
+  const opener = `Issue ${number} was opened by ${author ?? 'a deleted account'} (${association ?? 'no association'}), who is not one of the repository's people`;
+  const answer = { ok: false, held: true, author, association, ...(warning ? { warning } : {}) };
+  if (hold.warning) return { ...answer, retry: true, reason: `${opener}, and whether its body was changed after the label ${RELEASE_LABEL} was set could not be checked, so it was not begun and nothing changed. Call begin again.` };
+  const taken = isReleased(issue.labels) ? ` Its body was changed after the label ${RELEASE_LABEL} was set, so the label must be set again.` : '';
+  return { ...answer, reason: `${opener}, so it was not begun and nothing changed.${taken} Name it to the owner: only the owner's label ${RELEASE_LABEL} lets it begin.` };
 }
 
 export async function begin(context, [number, branch, ...flags]) {

@@ -29,6 +29,8 @@ test('TC-hold-untrusted-routes-05 an outsider\'s edit after the release holds th
 
     assert.equal(begun.ok, false);
     assert.match(begun.reason, /owner-released/);
+    assert.match(begun.reason, /must be set again/);
+    assert.equal(begun.retry, undefined);
     assert.deepEqual(github.commands.filter((line) => line.startsWith('git worktree add')), []);
 
     github.issues[ISSUE].releasedAt = at('12:00:00');
@@ -86,18 +88,28 @@ for (const [name, edit] of Object.entries(HELD_AGAIN)) {
 const warned = (text, refusal) => (text ?? '').includes(`Issue ${ISSUE} is held`) && text.slice(text.indexOf(`Issue ${ISSUE} is held`)).includes(refusal);
 const EDITED = { editor: 'outsider', editedAt: at('11:00:00') };
 
-test('TC-hold-untrusted-routes-06 a failed read of the events holds the row with a warning naming it and the refusal\'s first line', async () => {
+test('TC-hold-untrusted-routes-06 a failed read of the events holds the row, the body and begin with a warning naming it and the refusal\'s first line', async () => {
   const refusal = 'gh: Server Error (HTTP 502)';
   const after = 'Try again in a moment.';
   const twoLines = `${refusal}\n${after}`;
-  const { listed, read } = await nextAndIssue(EDITED, { restFailures: { [EVENTS]: [twoLines, twoLines] } });
+  await inWorld(releasedRow(EDITED), async ({ context, github }) => {
+    const listed = await steps.next(context);
+    const read = await steps.issue(context, [String(ISSUE)]);
+    const begun = await steps.begin(context, [String(ISSUE), 'author/x']);
 
-  assert.deepEqual(listed.held, [HELD]);
-  assert.equal(read.bodyHeld, true);
-  for (const warning of [listed.warning, read.warning]) {
-    assert.ok(warned(warning, refusal), warning);
-    assert.equal(warning.includes(after), false, warning);
-  }
+    assert.deepEqual(listed.held, [HELD]);
+    assert.equal(read.bodyHeld, true);
+    for (const warning of [listed.warning, read.warning, begun.warning]) {
+      assert.ok(warned(warning, refusal), warning);
+      assert.equal(warning.includes(after), false, warning);
+    }
+    assert.equal(begun.ok, false);
+    assert.equal(begun.held, true);
+    assert.equal(begun.retry, true);
+    assert.match(begun.reason, /could not be checked/);
+    assert.doesNotMatch(begun.reason, /must be set again/);
+    assert.deepEqual(github.commands.filter((line) => line.startsWith('git worktree add')), []);
+  }, { restFailures: { [EVENTS]: [twoLines, twoLines, twoLines] } });
 });
 
 test('TC-hold-untrusted-routes-06 issue holds the body with a warning when GraphQL is refused', async () => {
