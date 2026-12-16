@@ -55,10 +55,7 @@ function cloudLimits(check, minutes) {
   return { limitMs, minutes: minutes ?? limitMs / MINUTE_MS };
 }
 
-/**
- * Runs `spec` with `extra` as runQueued does; past the project's limit here the same run goes to the cloud on the worktree as it stood at its start, and when the cloud gives no verdict it runs here once more, in a new place and to its own end.
- * `run` names the run: its `folder`, `words`, the `check` its history names, the `marks` of a check of the catalogue, its `options` and `minutes`; `cloud` holds the `env`, `clock` and `write` of the run in the cloud.
- */
+/** Runs `spec` as runQueued does, past the project's limit here in the cloud on the worktree as it started, and here again to its end when the cloud gives no verdict. */
 export async function runWithLimit(spec, extra, run, cloud = {}) {
   const err = extra.err ?? ((text) => process.stderr.write(`${text}\n`));
   const project = spec.place.resource !== 'cpu' || keptHere(run) ? null : projectOf(run.folder, run.words, err);
