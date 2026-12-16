@@ -34,8 +34,8 @@ function localRuns(context, sha, heavy, { log, history }) {
       return { refusal: noPlaceFor('baseline', check.name, error.message) };
     }
   };
-  const run = async (check, signal, { fellBack }) => {
-    const runHere = (place) => runOneAsync(check, log, { history, signal, place });
+  const run = async (check, signal, { fellBack, log: own = log }) => {
+    const runHere = (place) => runOneAsync(check, own, { history, signal, place });
     if (fellBack) {
       rest ??= await placeFor(heavy.slice(heavy.indexOf(check)), 'the checks the remote run gave no verdict on', signal);
       return rest.refusal ? rest : runHere(rest.place ?? rest.parent);
@@ -47,7 +47,7 @@ function localRuns(context, sha, heavy, { log, history }) {
     const short = check.short ? shortQueue(check) : { queue: null };
     if (short.refusal || !short.queue) return short.refusal ? short : exclusive();
     const minutes = claimMinutes(check, { history });
-    return runShort(short.queue, named(sha, check.name, minutes), check, { log, history, signal, exclusive });
+    return runShort(short.queue, named(sha, check.name, minutes), check, { log: own, history, signal, exclusive });
   };
   return { run, end: (outcome) => rest?.place?.end(outcome) };
 }
