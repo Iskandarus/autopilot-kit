@@ -76,31 +76,31 @@ export function ageOf(at, now) {
 
 const runsWord = (count) => (count === 1 ? 'the last run' : `the last ${count} runs`);
 
-const hereWords = (entry, limitMs) => {
+const hereWords = (entry) => {
   const { here } = entry;
-  const stopped = here.overLimit > 0 ? ` (${here.overLimit} stopped at the limit of ${limitMs / MINUTE_MS} min)` : '';
+  const stopped = here.overLimit > 0 ? ` (${here.overLimit} stopped at the limit)` : '';
   return `${runsWord(here.runs)} of "${entry.kind}" here took ${here.medianMinutes} min${stopped}`;
 };
 
 const cloudWords = (entry) => (entry.cloud ? `in the cloud the last ${entry.cloud.runs === 1 ? 'one' : entry.cloud.runs} took ${entry.cloud.medianMinutes} min` : 'in the cloud it has no run yet');
 
 /** The one line of a record that meets no conflict, for `stderr`. */
-export function recordLine(entry, { now, limitMs }) {
+export function recordLine(entry, { now }) {
   if (entry.hereOnly) return `"${entry.kind}" is recorded as here only: ${entry.hereOnly.why} (${ageOf(entry.hereOnly.at, now)} ago); it runs here to its own end`;
   if (!entry.here) return `"${entry.kind}" has no counted run here yet${entry.cloud ? `; ${cloudWords(entry)}` : ''}`;
-  return `${hereWords(entry, limitMs)}${entry.cloud ? `; ${cloudWords(entry)}` : ''}`;
+  return `${hereWords(entry)}${entry.cloud ? `; ${cloudWords(entry)}` : ''}`;
 }
 
 /** The refusal of a run here that the record sends to the cloud, with both ways on. */
-export const toCloudText = (entry, limitMs) => `${hereWords(entry, limitMs)}; ${cloudWords(entry)}. Run it in the cloud with run cloud, or keep it here with --why "<reason>"`;
+export const toCloudText = (entry) => `${hereWords(entry)}; ${cloudWords(entry)}. Run it in the cloud with run cloud, or keep it here with --why "<reason>"`;
 
 /** The refusal of a run in the cloud of a kind recorded as here only, with both ways on. */
 export const toHereText = (entry, now) => `"${entry.kind}" is recorded as here only: ${entry.hereOnly.why} (${ageOf(entry.hereOnly.at, now)} ago). Run it here with run cpu, or send it to the cloud with --why "<reason>"`;
 
 /** The line `resources kinds` prints for `entry`. */
 export function kindLine(entry, now) {
-  const here = entry.here ? `here ${entry.here.runs} runs, median ${entry.here.medianMinutes} min${entry.here.overLimit > 0 ? `, ${entry.here.overLimit} stopped at the limit` : ''}` : 'here no counted run';
-  const cloud = entry.cloud ? `cloud ${entry.cloud.runs} runs, median ${entry.cloud.medianMinutes} min` : 'cloud no run';
+  const here = entry.here ? `here ${entry.here.runs} ${entry.here.runs === 1 ? 'run' : 'runs'}, median ${entry.here.medianMinutes} min${entry.here.overLimit > 0 ? `, ${entry.here.overLimit} stopped at the limit` : ''}` : 'here no counted run';
+  const cloud = entry.cloud ? `cloud ${entry.cloud.runs} ${entry.cloud.runs === 1 ? 'run' : 'runs'}, median ${entry.cloud.medianMinutes} min` : 'cloud no run';
   const only = entry.hereOnly ? `; here only: ${entry.hereOnly.why} (${ageOf(entry.hereOnly.at, now)} ago)` : '';
   return `${entry.kind}: ${here}; ${cloud}${only}; proposal: ${entry.propose}`;
 }

@@ -3,7 +3,7 @@
 //   run <resource> [place options] [--below-normal] [--cwd <folder>] [--kind <name>] [--why <reason>] -- <command> [args...]
 //   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main] [--why <reason>]   the command, args and priority come from the catalogue of runs
 //   past the project's limit here a cpu run goes to the cloud, see cloud/move.mjs; --why keeps it here to its own end
-//   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] -- <command> [args...]   the worktree as it stands, in the project's cloud
+//   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] [--why "<reason>"] -- <command> [args...]   the worktree as it stands, in the project's cloud
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
 //   kinds [--kind <part>] [--json]   the kinds of runs of this repository in the last 14 days: where the last ones ran, how long they took, and where the next goes
 //   list [--json] [--resource <resource>]

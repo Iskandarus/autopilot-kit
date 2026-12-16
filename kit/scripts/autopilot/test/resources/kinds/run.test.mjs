@@ -29,7 +29,7 @@ test('TC-record-of-kinds-02 a run the record sends to the cloud exits 2, starts 
   assert.deepEqual(kids.started, []);
   assert.equal(placeLines(world.dir, '').length, placesBefore);
   assert.equal(err.length, 1, err.join('\n'));
-  assert.ok(err[0].includes(`the last 2 runs of "${FLUTTER}" here took 5 min (2 stopped at the limit of 5 min); in the cloud the last 2 took 3.5 min`), err[0]);
+  assert.ok(err[0].includes(`the last 2 runs of "${FLUTTER}" here took 5 min (2 stopped at the limit); in the cloud the last 2 took 3.5 min`), err[0]);
   assert.ok(err[0].includes('run cloud') && err[0].includes('--why "<reason>"'), err[0]);
 });
 
