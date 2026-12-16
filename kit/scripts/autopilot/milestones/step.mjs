@@ -1,5 +1,7 @@
 // The step `milestone`: sets or clears an issue's milestone and makes a milestone, through REST alone.
 
+import { config } from '../config/active.mjs';
+import { text } from '../service/texts.mjs';
 import { issuePath, restPages, restWrite } from '../gh-rest/rest.mjs';
 import { reasonOf } from '../issues/args.mjs';
 
@@ -23,7 +25,13 @@ function createOptions(rest) {
   return { options };
 }
 
-function create(root, [title, ...rest]) {
+async function told(service, title, due) {
+  if (!config().release.tellNumber || !service) return {};
+  const sent = await service.notify(due === undefined ? text('releaseNumberUndated', { title }) : text('releaseNumber', { title, date: due })).catch(() => 'failed');
+  return sent === 'sent' ? { told: true } : { told: false, toldReason: sent === 'missing' ? 'The service has no /api/notices yet.' : 'The service did not take the notice.' };
+}
+
+async function create({ root, service }, [title, ...rest]) {
   if (title === undefined || title.startsWith('--')) return refusal('Name the milestone to make: milestone --create <title> [--description <text>] [--due YYYY-MM-DD].');
   const { options, reason } = createOptions(rest);
   if (reason) return refusal(reason);
@@ -31,7 +39,7 @@ function create(root, [title, ...rest]) {
   if (existing) return { ok: true, already: true, number: existing.number, title, url: existing.html_url };
   const body = { title, ...(options.description === undefined ? {} : { description: options.description }), ...(options.due === undefined ? {} : { due_on: `${options.due}T00:00:00Z` }) };
   const made = JSON.parse(restWrite(root, 'POST', 'repos/{owner}/{repo}/milestones', body));
-  return { ok: true, number: made.number, title: made.title, url: made.html_url };
+  return { ok: true, number: made.number, title: made.title, url: made.html_url, ...(await told(service, made.title, options.due)) };
 }
 
 function assign(root, [issue, ...rest]) {
@@ -46,9 +54,9 @@ function assign(root, [issue, ...rest]) {
   return { ok: true, issue: Number(issue), milestone: milestone ? milestone.title : null };
 }
 
-export function milestoneStep(context, args) {
+export async function milestoneStep(context, args) {
   try {
-    return args[0] === '--create' ? create(context.root, args.slice(1)) : assign(context.root, args);
+    return args[0] === '--create' ? await create(context, args.slice(1)) : assign(context.root, args);
   } catch (error) {
     return refusal(reasonOf(error));
   }

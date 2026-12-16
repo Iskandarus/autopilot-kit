@@ -25,5 +25,7 @@
   "relaySessionClosedByHand": "Сессию релея закрыли вручную в её окне ({why}). Новая сессия не начнётся, пока вы не ответите: любое сообщение продолжит её задачи через recover, /stop остановит релей.",
   "notClearedReport": "Релей остановлен: отчёт сессии {session} не удался ({reason}), поэтому сессия не очищена.",
   "notClearedCleanup": "Релей остановлен: отчёт сессии {session} отправлен, но очистку отказались делать ({reason}).",
-  "recommendedSuffix": "(рекомендую)"
+  "recommendedSuffix": "(рекомендую)",
+  "releaseNumber": "Следующий выпуск: {title}, срок {date}.",
+  "releaseNumberUndated": "Следующий выпуск: {title}, срок пока не назван."
 }
