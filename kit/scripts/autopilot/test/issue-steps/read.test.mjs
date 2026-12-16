@@ -21,7 +21,7 @@ test('TC-issue-rest-steps-01 issue answers the title, state, labels, body and co
   const result = await steps.issue(context, [String(ISSUE)]);
 
   assert.deepEqual({ ...result, comments: withoutIds(result.comments) }, {
-    ok: true, number: ISSUE, title: 'Pause an upload', state: 'open', labels: ['reopened', 'on-hold'], body: 'Goal: pause', comments: [{ body: 'first' }, { body: 'second' }],
+    ok: true, number: ISSUE, title: 'Pause an upload', state: 'open', labels: ['reopened', 'on-hold'], author: 'the-owner', association: 'OWNER', trusted: true, body: 'Goal: pause', comments: [{ body: 'first' }, { body: 'second' }], heldComments: [],
   });
   assert.deepEqual(github.commands, [`gh api repos/{owner}/{repo}/issues/${ISSUE}`, pageRead(ISSUE, 1)]);
   assert.equal(github.commands.some((line) => line.startsWith('gh issue')), false);

@@ -5,7 +5,7 @@ import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 
 const ISSUE = 7012;
-const PLAIN = { ok: true, number: ISSUE, title: 'Pause an upload', state: 'open', labels: ['reopened'], body: 'Goal: pause', comments: [] };
+const PLAIN = { ok: true, number: ISSUE, title: 'Pause an upload', state: 'open', labels: ['reopened'], author: 'the-owner', association: 'OWNER', trusted: true, body: 'Goal: pause', comments: [], heldComments: [] };
 
 function arrange({ board = { [ISSUE]: 'In progress' }, ...options } = {}) {
   const github = fakeGitHub({ issues: { [ISSUE]: { state: 'OPEN', title: 'Pause an upload', labels: ['reopened'], body: 'Goal: pause' } }, board, ...options });

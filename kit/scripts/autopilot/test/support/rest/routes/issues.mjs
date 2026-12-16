@@ -1,10 +1,13 @@
 // The fake's REST read of an issue and the list of the open ones with their sub_issues_summary from model.parents, newest first, page by page, and a new issue from the JSON on stdin, numbered one above the highest; from the model's issue as GitHub answers it: the state in lower case, the url as html_url, the body maybe null.
-// The signed-in account is SIGNED_IN, the author of every issue whose model names no other `author`.
+// The signed-in account is SIGNED_IN, the author of every issue and comment whose model names no other `author` (null for a deleted account), with the association OWNER unless it names its `association` (null for none).
 
 import { ISSUE_ID_BASE, issueUrl, json } from '../answers.mjs';
 
 const PAGE = 30;
 export const SIGNED_IN = 'the-owner';
+
+/** The author fields of a model's issue or comment as REST answers them. */
+export const restAuthor = (item) => ({ user: item.author === null ? null : { login: item.author ?? SIGNED_IN }, ...(item.association === null ? {} : { author_association: item.association ?? 'OWNER' }) });
 
 const summaryOf = (model, number) => {
   const parts = Object.keys(model.parents).filter((child) => model.parents[child] === number);
@@ -34,6 +37,7 @@ export default ({ issue, model, journal }) => [
       html_url: issueUrl(number),
       body: target.body ?? null,
       labels: target.labels.map((name) => ({ name })),
+      ...restAuthor(target),
       milestone: milestoneOf(model, target.milestone),
       sub_issues_summary: summaryOf(model, Number(number)),
       ...(target.pull ? { pull_request: { url: issueUrl(number) } } : {}),
@@ -43,6 +47,6 @@ export default ({ issue, model, journal }) => [
     const size = Math.min(Number(query.get('per_page') ?? PAGE), 100);
     const from = (Number(query.get('page') ?? 1) - 1) * size;
     const open = Object.keys(model.issues).map(Number).filter((number) => model.issues[number].state === 'OPEN').sort((a, b) => b - a);
-    return json(open.slice(from, from + size).map((number) => ({ number, state: 'open', title: model.issues[number].title ?? `Task ${number}`, body: model.issues[number].body ?? null, user: { login: model.issues[number].author ?? SIGNED_IN }, author_association: model.issues[number].association ?? 'OWNER', html_url: issueUrl(number), sub_issues_summary: summaryOf(model, number), ...(model.issues[number].pull ? { pull_request: { url: issueUrl(number) } } : {}) })));
+    return json(open.slice(from, from + size).map((number) => ({ number, state: 'open', title: model.issues[number].title ?? `Task ${number}`, body: model.issues[number].body ?? null, ...restAuthor(model.issues[number]), html_url: issueUrl(number), sub_issues_summary: summaryOf(model, number), ...(model.issues[number].pull ? { pull_request: { url: issueUrl(number) } } : {}) })));
   }],
 ];
