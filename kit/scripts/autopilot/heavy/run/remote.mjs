@@ -2,7 +2,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
-import { runOn } from '../../config/active.mjs';
+import { config, runOn } from '../../config/active.mjs';
 import { becauseOf, changedFiles, tellGate } from '../../checks/changes.mjs';
 import { runRemote, watchSignals } from '../../checks/remote/remote.mjs';
 import { commandLine } from '../../checks/run.mjs';
@@ -11,6 +11,7 @@ import { git } from '../../shell.mjs';
 import { noPlaceFor } from './places.mjs';
 
 const SKIPPED = "the worktree is not clean, or its tree is not the pull request head's";
+const MINUTE_MS = 60 * 1000;
 const VERDICTS = ['pass', 'fail', 'timedOut'];
 
 const forRunner = ({ name, command, args, ownTemp, cwd, timeoutMs }, root) => ({ name, run: [command, ...args], ownTemp, folder: relative(root, cwd).split(sep).join('/'), limitMs: timeoutMs });
@@ -60,6 +61,14 @@ function noVerdictOn(check, answer, { summary, log }) {
 
 const stoppedWhile = (stopped) => ({ failures: [], timedOut: [], runs: [], stopped });
 
+/** Notes in `summary` a check marked local that passed here, as `ran` says, in more than the project's limit of a run here. */
+function noteOverLimit(summary, check, ran) {
+  const limit = config().checks.localLimitMinutes;
+  const ms = ran.row?.durationMs;
+  if (!limit || ran.failed || !(ms > limit * MINUTE_MS)) return;
+  summary.overLocalLimit = [...(summary.overLocalLimit ?? []), { check: check.name, minutes: Math.round(ms / MINUTE_MS) }];
+}
+
 async function runInOrder(checks, { commit, fallsBack, summary, root, log, history, local, cloud, clock, signal, toEnd }) {
   const ended = { failures: [], timedOut: [], runs: [] };
   let fellBack = false;
@@ -88,6 +97,7 @@ async function runInOrder(checks, { commit, fallsBack, summary, root, log, histo
       ran = await local(check, signal, { fellBack });
       if (signal?.aborted) return stoppedWhile(ran.refusal ? `${name} waited for a place` : `${name} ran locally`);
       if (ran.refusal) return { ...ran, runs: ended.runs };
+      if (summary && check.local && !fellBack) noteOverLimit(summary, check, ran);
     }
     ended.runs.push(ran);
     if (ran.failed) ended.failures.push(name);
@@ -109,7 +119,7 @@ async function lastLook(signal, result) {
 /**
  * Runs `checks` one after another into `log`, stopping at the first that fails, or with `toEnd` running them all.
  * With a `choice` that holds a commit each but those marked `local` goes through the runner, in the queue place `cloud(check)` names, until one gives no verdict (`refused`): when the choice `fallsBack`, `local(check, signal, { fellBack })` then runs it and every one after it, else the part ends there with nothing run here; a signal ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
- * A remote run writes its run lines in `history`. Answers `{ failures, timedOut, runs, stopped?, remote? }`, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or `{ refusal, why?, runs }` when `local` refuses, the place in the cloud was given up while it waited, or there is no verdict to fall back from; `remote` is `{ ran, fellBack, left?, noVerdict? }`, or `{ skipped }` when a choice that falls back is one.
+ * A remote run writes its run lines in `history`. Answers `{ failures, timedOut, runs, stopped?, remote?, overLocalLimit? }`, the last naming as `{ check, minutes }` each check marked local that passed here past the project's limit of a run here, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or `{ refusal, why?, runs }` when `local` refuses, the place in the cloud was given up while it waited, or there is no verdict to fall back from; `remote` is `{ ran, fellBack, left?, noVerdict? }`, or `{ skipped }` when a choice that falls back is one.
  */
 export async function runHeavyChecks(checks, { choice, root, log, history = null, local, cloud, clock = {}, toEnd = false }) {
   if (!choice) return runInOrder(checks, { local, toEnd });
@@ -121,7 +131,8 @@ export async function runHeavyChecks(checks, { choice, root, log, history = null
   const watch = watchSignals(clock.signals);
   try {
     const result = await runInOrder(checks, { commit, fallsBack, summary, root, log, history, local, cloud, clock, signal: watch.signal, toEnd });
-    return { ...await lastLook(watch.signal, result), remote: summary };
+    const { overLocalLimit, ...remote } = summary;
+    return { ...await lastLook(watch.signal, result), remote, ...(overLocalLimit ? { overLocalLimit } : {}) };
   } finally {
     watch.dispose();
   }
