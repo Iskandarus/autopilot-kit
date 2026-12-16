@@ -4,7 +4,7 @@ import { commentOnce, issueRead, questionMark } from '../parallel/issues.mjs';
 import { STATUS, readCardOrThrow } from '../parallel/project.mjs';
 import { handOverOrRetry } from '../parallel/tasks.mjs';
 import { relatedDecisions } from '../run/decisions/related.mjs';
-import { logEvent } from '../run/events.mjs';
+import { logEvent, logOwnerEvent } from '../run/events.mjs';
 import { keep, markPosted, proveWritable, updateState, wasPosted } from '../service/state.mjs';
 import { keepQuestion, keepUnasked, openQuestion } from '../service/state/questions.mjs';
 import { retryBeforePost } from './before-post.mjs';
@@ -20,11 +20,7 @@ export const sessionData = () => (process.env.CLAUDE_CODE_SESSION_ID ? { session
 
 /** Logs the event of a post the service has just taken; one that cannot be written only warns, so the hand-over goes on. */
 export function logPost(root, step, data) {
-  try {
-    logEvent(root, step, { ...data, ...sessionData() });
-  } catch (error) {
-    console.warn(`The ${step} event of issue ${data.issue} was not written: ${error.message}. The owner has the post all the same; the figures of the run miss it${step === 'ask' ? ', and the answer may come back with an older question' : ''}.`);
-  }
+  logOwnerEvent(() => logEvent(root, step, { ...data, ...sessionData() }), `${step} event of issue ${data.issue}`, `The owner has the post all the same; the figures of the run miss it${step === 'ask' ? ', and the answer may come back with an older question' : ''}.`);
 }
 
 const postedKey = (number, question) => `question ${number} ${questionMark(question)}`;
