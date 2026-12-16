@@ -1,11 +1,12 @@
 // The fixture of the side-by-side cases: the run-on world with `node --test e2e` as a third heavy check and 8 vCPU a run, a fake cloud whose tasks run for scripted minutes of the queue's one clock, checks here that take minutes of it too, and a drive of that clock from one end of a wait to the next.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { useConfig } from '../../../config/active.mjs';
 import { openState } from '../../../service/state.mjs';
 import { replaceRunner } from '../../../shell.mjs';
-import { json, logPage, started, stoppedTask, taskState } from '../../checks/remote/support.mjs';
+import { described, json, logPage, started, stoppedTask, taskState } from '../../checks/remote/support.mjs';
 import { CLOUD } from '../../resources/cloud/support.mjs';
 import { readHistory, readState, settled, turns } from '../../resources/support.mjs';
 import { HOLDER, ISSUE, MINUTE } from '../ready/support.mjs';
@@ -39,8 +40,14 @@ export function sideConfig({ atOnce, runOn = 'cloud', vcpuAtOnce = 24, extra = [
 
 const nameOf = (call) => call.parameters.find((parameter) => parameter.containerOverrides)?.containerOverrides[0].command.join(' ');
 
-/** A fake cloud whose task runs for its `minutes` and stops with its code of `exits` (one a run, the last repeating) or after `noVerdict` minutes with none, `refuse` answering a run-task; `tasks` holds the tasks started and `seen` the places at each call. */
-function fakeCloud(world, { minutes = MINUTES, exits = {}, noVerdict = {}, refuse = {} }) {
+/** A promise the test settles by `release()`, for an answer of the fake cloud to be held on. */
+export const hold = () => {
+  const { promise, resolve } = Promise.withResolvers();
+  return { promise, release: resolve };
+};
+
+/** A fake cloud whose task runs for its `minutes` and stops with its code of `exits` (one a run, the last repeating) or after `noVerdict` minutes with none, `refuse` answering a run-task, `holds` (`{ op, nth, name, until }`) answering the `nth` call of `op`, or the run-task of `name`, only when its `until` promise is released; `tasks` holds the tasks started and `seen` the places at each call. */
+function fakeCloud(world, { minutes = MINUTES, exits = {}, noVerdict = {}, refuse = {}, holds = [] }) {
   const tasks = [];
   const seen = [];
   const clock = () => world.queued.clock.now();
@@ -67,12 +74,21 @@ function fakeCloud(world, { minutes = MINUTES, exits = {}, noVerdict = {}, refus
     const task = tasks.find(({ arn }) => call.args.some((arg) => arg.endsWith(arn.split('/').at(-1))));
     return call.args.includes('--next-token') ? logPage([], 'f/1') : logPage([`${task?.name} said its part`], 'f/1');
   };
+  const counts = new Map();
+  const held = (call, answer) => {
+    const number = (counts.get(call.op) ?? 0) + 1;
+    counts.set(call.op, number);
+    const found = holds.find((one) => one.op === call.op && (one.nth === number || (one.name !== undefined && one.name === nameOf(call))));
+    if (!found) return answer;
+    return found.until.then(() => answer);
+  };
   const script = {
     '*': (call) => {
       seen.push({ at: clock(), op: call.op, places: readState(world.queued.dir) });
       return null;
     },
-    'ecs run-task': runTask,
+    'ecs run-task': (call) => held(call, runTask(call)),
+    'ecs describe-task-definition': (call, fake) => held(call, described(fake)),
     'ecs describe-tasks': describe,
     'logs get-log-events': logEvents,
   };
@@ -113,15 +129,21 @@ export async function sideWorld(mode, { cloud = {}, here = {} } = {}) {
   return Object.assign(world, { tasks: fake.tasks, seen: fake.seen, state, hereLines: checksHere(world, here) });
 }
 
-/** Turns the loop until no archive of a run is being packed and the loop has nothing more to do now. */
+/** How many archives of the gate are made and not uploaded: the temp folder of a job that holds its `commit.tar` and whose `commit.tar.gz` no `s3 cp` has taken yet; a job ended before its upload removes its folder. */
+function packingArchives(world) {
+  const uploaded = new Set(world.fake.of('s3 cp').map((call) => call.args[2]));
+  return readdirSync(tmpdir()).filter((name) => name.startsWith('autopilot-remote-'))
+    .map((name) => join(tmpdir(), name))
+    .filter((folder) => existsSync(join(folder, 'commit.tar')) && !uploaded.has(join(folder, 'commit.tar.gz'))).length;
+}
+
+/** Turns the loop until no archive of a run is being packed and the loop has nothing more to do now; the real archive work takes as long as it takes. */
 async function quiet(world) {
-  const packing = () => world.fake.of('ecs describe-task-definition').length > world.fake.of('s3 cp').length;
-  for (let round = 0; round < 1000; round += 1) {
+  await turns(20);
+  while (packingArchives(world) > 0) {
+    await new Promise((resolve) => setImmediate(resolve));
     await turns(20);
-    if (!packing()) return;
-    await new Promise((resolve) => setTimeout(resolve, 1));
   }
-  throw new Error('an archive was still being packed');
 }
 
 /** Moves the clock from one end of a wait to the next until `running` settles, or until `until()` holds; answers the value, or null when `until` stopped it. */
