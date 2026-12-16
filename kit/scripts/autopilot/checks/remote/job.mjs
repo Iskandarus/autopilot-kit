@@ -19,7 +19,7 @@ const SPOT = 'FARGATE_SPOT';
 const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
-const OWN_TEMP = new URL('./own-temp.mjs', import.meta.url);
+const OWN_TEMP = new URL('./wrappers/own-temp.mjs', import.meta.url);
 const RESULTS = { pass: 'passed', fail: 'failed', timedOut: 'timedOut' };
 
 class Stopped extends Error {}
