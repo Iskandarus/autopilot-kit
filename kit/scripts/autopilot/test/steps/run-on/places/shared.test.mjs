@@ -2,6 +2,7 @@ import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { HOLDER, MINUTE, historyLines, ownLines, untilTrue } from '../../ready/support.mjs';
+import { json } from '../../../checks/remote/support.mjs';
 import { PYTEST } from '../../remote-gates/support.mjs';
 import { runLines } from '../../../resources/history/lines.mjs';
 import { GATES, modeWorld } from '../support.mjs';
@@ -118,5 +119,55 @@ for (const { gate, call, place } of GATES) {
     const ownEnd = lines.findIndex(({ holder, event, what }) => holder === HOLDER && event === 'ended' && what.endsWith(`: ${PYTEST}`));
     const lateIn = lines.findIndex(({ holder, event }) => holder === 'late' && event === 'admitted');
     assert.ok(ownEnd >= 0 && lateIn > ownEnd, JSON.stringify(lines.map(({ holder, event }) => [holder, event])));
+  });
+}
+
+const cloudRefuses = { 'ecs run-task': [json({ tasks: [], failures: [{ reason: 'x' }] })] };
+
+/** The world of `sharedWorld` with `node --test` moved before PYTEST and refused by the cloud, so the gate falls back before the shared check. */
+const fellBackWorld = () => modeWorld({
+  runOn: 'hybrid',
+  local: [PYTEST],
+  change: (raw) => {
+    const [ruff, pytest, node] = raw.checks.areas[0].checks;
+    raw.checks.areas[0].checks = [ruff, node, Object.assign(pytest, { shared: true, timeoutMinutes: LIMIT_MINUTES })];
+  },
+}, { script: cloudRefuses });
+
+/** Answers what `running` gives; once the gate holds or waits for a shared place, gives back its exclusive ones, so a shared place queued behind the gate's own place fails the test instead of hanging it. */
+async function freedIfShared(running, { queue, dir }) {
+  let ended = false;
+  const watched = running.finally(() => { ended = true; });
+  while (!ended) {
+    const own = placesOf(dir, HOLDER);
+    if (own.some(({ exclusive }) => !exclusive)) {
+      for (const { key } of own.filter(({ exclusive }) => exclusive)) {
+        try {
+          queue.release(key);
+        } catch {}
+      }
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return watched;
+}
+
+for (const { gate, call } of GATES) {
+  test(`TC-shared-local-check-04 ${gate} runs a shared check after the cloud fell back in an exclusive place with its usual limit, not a shared one`, async () => {
+    world = await fellBackWorld();
+    const { queued } = world;
+    const seen = [];
+    const calls = slowChecks(queued.clock, { [PYTEST]: [{ minutes: 5 }] }, { before: () => seen.push(...placesOf(queued.dir, HOLDER)) });
+
+    const result = await freedIfShared(call(world), queued);
+
+    assert.equal(result.ok, true, result.reason);
+    assert.deepEqual(result.remote.fellBack.map(({ check }) => check), ['node --test']);
+    assert.deepEqual(seen.map(({ resource, state, exclusive }) => ({ resource, state, exclusive })), [{ resource: 'cpu', state: 'holding', exclusive: true }]);
+    assert.equal(Object.hasOwn(seen[0], 'short'), false);
+    assert.deepEqual(calls.map(({ timeoutMs }) => timeoutMs), [LIMIT_MINUTES * MINUTE]);
+    const joined = ownLines(queued.dir).filter(({ event }) => event === 'joined');
+    assert.ok(joined.length > 0);
+    assert.deepEqual(joined.filter(({ exclusive, short }) => !exclusive || short), []);
   });
 }
