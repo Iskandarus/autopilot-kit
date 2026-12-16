@@ -7,7 +7,15 @@ import { isReleased, RELEASE_LABEL } from './authors.mjs';
 
 export const EDIT_FIELDS = 'lastEditedAt editor { login }';
 
-const lastLine = (error) => error.message.trim().split('\n').at(-1).slice(0, 300);
+const FAILED_LINE = / failed(?: \(tried \d+ times\))?:$/;
+
+/** The first line of gh's own output in an error of a failed command, else the error's first line. */
+function refusalLine(error) {
+  const lines = error.message.split('\n').map((line) => line.trim()).filter(Boolean);
+  const at = lines.findIndex((line) => FAILED_LINE.test(line));
+  return (lines[at + 1] ?? lines[0] ?? 'no reason given').slice(0, 300);
+}
+
 const seconds = (time) => Math.floor(Date.parse(time) / 1000);
 
 /** `{editedAt, editor}` of an issue as GraphQL answers its last edit; both null for a body never edited. */
@@ -34,7 +42,7 @@ export function releasedAt(root, number) {
   return times.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null;
 }
 
-const heldWith = (number, why, error) => ({ held: true, warning: `Issue ${number} is held although it has the label ${RELEASE_LABEL}, since ${why}${error ? `: ${lastLine(error)}` : '.'}` });
+const heldWith = (number, why, error) => ({ held: true, warning: `Issue ${number} is held although it has the label ${RELEASE_LABEL}, since ${why}${error ? `: ${refusalLine(error)}` : '.'}` });
 
 function editHold(root, judge, number, edit) {
   if (edit.refusal) return heldWith(number, 'its last edit could not be read', edit.refusal);

@@ -86,14 +86,18 @@ for (const [name, edit] of Object.entries(HELD_AGAIN)) {
 const warned = (text, refusal) => (text ?? '').includes(`Issue ${ISSUE} is held`) && text.slice(text.indexOf(`Issue ${ISSUE} is held`)).includes(refusal);
 const EDITED = { editor: 'outsider', editedAt: at('11:00:00') };
 
-test('TC-hold-untrusted-routes-06 a failed read of the events holds the row with a warning naming it and the refusal', async () => {
+test('TC-hold-untrusted-routes-06 a failed read of the events holds the row with a warning naming it and the refusal\'s first line', async () => {
   const refusal = 'gh: Server Error (HTTP 502)';
-  const { listed, read } = await nextAndIssue(EDITED, { restFailures: { [EVENTS]: [refusal, refusal] } });
+  const after = 'Try again in a moment.';
+  const twoLines = `${refusal}\n${after}`;
+  const { listed, read } = await nextAndIssue(EDITED, { restFailures: { [EVENTS]: [twoLines, twoLines] } });
 
   assert.deepEqual(listed.held, [HELD]);
-  assert.ok(warned(listed.warning, refusal), listed.warning);
   assert.equal(read.bodyHeld, true);
-  assert.ok(warned(read.warning, refusal), read.warning);
+  for (const warning of [listed.warning, read.warning]) {
+    assert.ok(warned(warning, refusal), warning);
+    assert.equal(warning.includes(after), false, warning);
+  }
 });
 
 test('TC-hold-untrusted-routes-06 issue holds the body with a warning when GraphQL is refused', async () => {
