@@ -71,6 +71,8 @@ export function openHistory({ dir = resourcesDir(), repo = null, older = null, m
     claim: (check, limitMs) => checkClaim(limitMs, entries(check)),
     /** The checks with a run that ended by itself or by its limit, as `<kind> :: <command>`, a free run by its kind alone, and those of the older file. */
     keys: () => [...new Set([...runs().filter((line) => line.kind && OUTCOMES.includes(line.result)).map((line) => (line.command === undefined ? line.kind : `${line.kind} :: ${line.command}`)), ...(older ? Object.keys(readOlder(older)) : [])])],
+    /** The finished lines of the free runs of the repository on this computer and in its cloud, oldest first; none outside a repository. */
+    repoRuns: () => (repo === null ? [] : finishedRuns(dir, now).filter((line) => line.repo === repo && line.command === undefined && (isCloud(line.resource ?? '') || line.machine === machine || String(line.machine ?? '').includes('/')))),
     start,
   };
 }
