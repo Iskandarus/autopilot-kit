@@ -2,10 +2,12 @@
 
 import { isCloud } from '../cloud/rules.mjs';
 import { kindName } from '../kinds.mjs';
+import { PAST_EVENT } from '../past/record.mjs';
 
 const PLACE_EVENTS = ['joined', 'admitted', 'rejoined', 'ended'];
 const HOUR = 60 * 60 * 1000;
 const EMPTY = 'No run in that window.';
+const PAST_RESULT = 'past the queue';
 
 const time = (at) => {
   const ms = Date.parse(at);
@@ -108,13 +110,17 @@ function placeRow(key, place) {
   });
 }
 
+/** The row of a heavy check started past the queue: a time, who and the kind, with no place, length or end. */
+const pastRow = (line) => row({ key: null, from: time(line.at), to: null, source: line, result: PAST_EVENT, extras: { holds: false } });
+
 /** The rows of the history `lines` in the order of their start. */
 export function rowsOf(lines) {
   const places = placesOf(lines);
   const runs = runsOf(lines);
   const named = new Set([...runs.values()].map((run) => (run.finished ?? run.started).place));
   const own = [...places].filter(([key, place]) => !named.has(key) && (place.joined ?? place.admitted)).map(([key, place]) => placeRow(key, place));
-  const all = [...[...runs].map(([key, run]) => runRow(key, run, places)), ...own];
+  const past = lines.filter((line) => line.event === PAST_EVENT).map(pastRow);
+  const all = [...[...runs].map(([key, run]) => runRow(key, run, places)), ...own, ...past];
   return all.sort((a, b) => (Date.parse(a.from) || 0) - (Date.parse(b.from) || 0));
 }
 
@@ -156,12 +162,13 @@ function brackets(one) {
 }
 
 function text(one) {
-  const end = one.to ? clock(one.to) : one.holds ? 'now' : 'no end';
+  const past = one.result === PAST_EVENT;
+  const end = one.to ? clock(one.to) : past ? '-' : one.holds ? 'now' : 'no end';
   const place = one.resource ? `${one.resource}${one.placeKind ? ` ${one.placeKind}` : ''}` : 'no place';
   const who = `${one.holder ?? 'unnamed'}${one.agent ? ` / ${one.agent}` : ''}${one.project ? ` (${one.project})` : ''}`;
   const wait = one.waitMs === null ? '-' : `waited ${length(one.waitMs)}`;
   const own = one.ms === null ? '-' : length(one.ms);
-  return `${one.from ? clock(one.from) : '?'} -> ${end}  ${own}  ${wait}  ${place}  ${who}  ${one.kind ?? one.what ?? '-'}  ${one.result ?? '-'}${brackets(one)}`;
+  return `${one.from ? clock(one.from) : '?'} -> ${end}  ${own}  ${wait}  ${place}  ${who}  ${one.kind ?? one.what ?? '-'}  ${past ? PAST_RESULT : (one.result ?? '-')}${brackets(one)}`;
 }
 
 /** The lines `resources history` prints for `rows`, or the text for an empty window. */
