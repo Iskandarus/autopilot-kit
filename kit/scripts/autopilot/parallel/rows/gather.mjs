@@ -25,13 +25,13 @@ async function listRows(context, boardWarnings, done, ended) {
   const currentRead = testers.requeued ? readRows(context.root, current) : read;
   const { listed, reason } = queueOrReason(context.root, current, currentRead);
   if (!listed) return { ok: false, reason };
-  const { changes, ...lists } = listed;
+  const { changes, authorWarning, held: heldRows, ...lists } = listed;
   lists.removed = await endMergedOnGitHub(context, lists.removed, done, ended);
   await syncRows(context.service, changes, lists.removed);
   const { atOnce, source, warning: atOnceWarning } = effectiveAtOnce(context);
-  const warnings = [...boardWarnings, lists.warning, ...markRows(context.root, lists, currentRead), atOnceWarning].filter(Boolean);
+  const warnings = [...boardWarnings, lists.warning, authorWarning, ...markRows(context.root, lists, currentRead), atOnceWarning].filter(Boolean);
   const held = lists.inFlight.length;
-  return { ...lists, places: { atOnce, source, held, free: Math.max(0, atOnce - held) }, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
+  return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places: { atOnce, source, held, free: Math.max(0, atOnce - held) }, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
 }
 
 /** The lists of rows, or `ok: false` with the `reason` and no list when any read or write on the way fails; both with the `valuesLeft` on disk and, in `merged` and `failed`, the tasks merged on GitHub. `done` is what the owner's events did about merges, `{merged, mergesLeft}`. */
