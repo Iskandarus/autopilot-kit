@@ -10,7 +10,7 @@ const KIT_HAS_V1 = hasGit(join(KIT_FOLDER, '..')) && git(['tag', '-l', 'v1'], KI
 const SEEDED = ['.github/ISSUE_TEMPLATE/bug.md', '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/task.md', 'docs/workflow/test-cases.md', '.mcp.json'];
 const SAMPLE_CONFIG = {
   ...JSON.parse(PROJECT_FILES['autopilot.config.json']),
-  form: { maxCodePoint: 126, maxFileLines: 350, maxFilesPerFolder: 7, docs: { folder: 'docs/', forbiddenExtensions: ['.html', '.css', '.js'], neverExempt: ['.js'] }, owners: [], otherOwner: 'the author of the change', exemptions: [{ rules: ['non-ascii'], path: 'scripts/autopilot/strings.ru.json', reason: 'the Russian texts of the autopilot, kept in one data file' }] },
+  form: { maxCodePoint: 126, maxFileLines: 350, maxFilesPerFolder: 7, docs: { folder: 'docs/', forbiddenExtensions: ['.html', '.css', '.js'], neverExempt: ['.js'] }, owners: [], otherOwner: 'the author of the change', exemptions: [{ rules: ['non-ascii'], path: 'scripts/autopilot/strings.ru.json', reason: 'the Russian texts of the autopilot, kept in one data file' }, { rules: ['file-length'], path: 'autopilot-kit.lock.json', reason: 'the kit writes one line per kit file into it' }] },
 };
 const FILES = {
   ...PROJECT_FILES,
