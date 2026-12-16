@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const KIT_FOLDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
 const read = (path) => readFileSync(join(KIT_FOLDER, path), 'utf8');
 const SKILL = read('.claude/skills/autopilot/SKILL.md');
-const REFERENCE = read('.claude/skills/autopilot/references/unplaced.md');
+const REFERENCE = read('.claude/skills/autopilot/references/session/unplaced.md');
 
 test('TC-unplaced-tasks-07 the step table names unplaced and place', () => {
   assert.ok(TEMP);
