@@ -25,6 +25,14 @@ test('TC-hold-untrusted-authors-01 next holds the Todo rows of an outsider befor
     assert.equal(github.board.get(8101), 'Todo');
     assert.deepEqual(github.comments.filter((comment) => comment.issue === 8101), []);
     assert.deepEqual(journal.filter((line) => line === 'comment 8101' || line.startsWith('board 8101')), []);
+
+    const beganHere = await steps.begin(context, ['8101', 'author/x', '--here']);
+
+    assert.equal(beganHere.ok, false);
+    assert.match(beganHere.reason, /outsider/);
+    assert.match(beganHere.reason, /owner-released/);
+    assert.deepEqual(github.commands.filter((line) => line.startsWith('git worktree add')), []);
+    assert.equal(github.board.get(8101), 'Todo');
   });
 });
 
