@@ -41,7 +41,7 @@ test('TC-hold-untrusted-authors-04 the owner-released label lets the row be take
   });
 });
 
-test('TC-hold-untrusted-authors-04 the row is held again when the owner-released label is removed', async () => {
+test('TC-hold-untrusted-authors-07 the row is held again when the owner-released label is removed', async () => {
   await inWorld(outsiderRow(), async ({ context, github }) => {
     github.issues[ISSUE].labels.push(RELEASE);
     const released = await steps.next(context);
