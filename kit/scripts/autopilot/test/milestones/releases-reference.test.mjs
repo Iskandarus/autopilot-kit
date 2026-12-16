@@ -1,11 +1,10 @@
-import { TEMP } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const KIT_FOLDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
+const KIT_FOLDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const SKILL = readFileSync(join(KIT_FOLDER, '.claude/skills/autopilot/SKILL.md'), 'utf8');
 const RELEASES = readFileSync(join(KIT_FOLDER, '.claude/skills/autopilot/references/releases.md'), 'utf8');
 
@@ -24,7 +23,6 @@ const RULES = [
 ];
 
 test('TC-release-planned-after-tag-06 SKILL.md links the reference, which exists', () => {
-  assert.ok(TEMP);
   assert.match(SKILL, /\]\(references\/releases\.md\)/);
 });
 
