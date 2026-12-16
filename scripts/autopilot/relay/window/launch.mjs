@@ -11,8 +11,8 @@ export function windowEnv(env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !DROPPED.test(name.toUpperCase())));
 }
 
-export function claudeArgs({ name, id, prompt, settings = SETTINGS, model = null }) {
-  return ['--remote-control', name, '--session-id', id, '--permission-mode', 'auto', '--settings', settings, ...modelArgs(model), prompt];
+export function claudeArgs({ name, id, prompt, settings = SETTINGS, model = null, mcp = [] }) {
+  return ['--remote-control', name, '--session-id', id, ...mcp, '--permission-mode', 'auto', '--settings', settings, ...modelArgs(model), prompt];
 }
 
 function quoted(arg) {

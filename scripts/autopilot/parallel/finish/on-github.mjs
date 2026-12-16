@@ -7,15 +7,16 @@ import { begunTask } from '../../push/task.mjs';
 import { clearPostedOf, keep, updateState } from '../../service/state.mjs';
 import { mergeKey, setCarried } from '../../service/state/carried.mjs';
 import { dropRow, finishCard } from '../tasks.mjs';
+import { closeOthers } from './also-closed.mjs';
 import { closedKeys, logMerged, tidyFolders } from './tidy.mjs';
 import { unmergedWork } from './unmerged.mjs';
 
-/** The pull request that merged `branch` as `{pr, sha, head}`, or null when its newest open one, else its newest, is not merged. */
+/** The pull request that merged `branch` as `{pr, sha, head, body}`, or null when its newest open one, else its newest, is not merged. */
 function mergedPull(root, branch) {
   const pulls = branchPulls(root, branch);
   if (!pulls) throw new Error(`The pull requests of ${branch} could not be read, so nothing of the task was tidied up.`);
   const pull = pickedPull(pulls);
-  return pull?.merged_at ? { pr: pull.number, sha: pull.merge_commit_sha ?? null, head: pull.head.sha } : null;
+  return pull?.merged_at ? { pr: pull.number, sha: pull.merge_commit_sha ?? null, head: pull.head.sha, body: pull.body ?? '' } : null;
 }
 
 function forgetMarks({ stateDir, stateLock }, issue) {
@@ -41,7 +42,7 @@ async function endTask(context, issue, task, pull) {
   const ledger = markTask(issue, { lock: context.ledgerLock });
   const finished = finishCard(context, issue);
   logMerged(root, issue, pull.pr);
-  const entry = { pr: pull.pr, issue, sha: pull.sha, ...folders, ...closedKeys(finished, ledger), onGitHub: true };
+  const entry = { pr: pull.pr, issue, sha: pull.sha, ...folders, ...closedKeys(finished, ledger), ...closeOthers(context, { pr: pull.pr, issue, body: pull.body }), onGitHub: true };
   keepReport(context, entry);
   await removeRow(context, issue);
   return entry;

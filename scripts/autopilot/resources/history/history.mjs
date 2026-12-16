@@ -48,14 +48,18 @@ export function openHistory(dir, { now }) {
     return true;
   }
 
+  function linesOf(pickMonths) {
+    const monthNow = monthOf(today());
+    const tail = undrained(dir, monthNow);
+    const held = pickMonths(monthsIn(dir), monthNow).flatMap((month) => readMonth(dir, month));
+    return inOrder([...held, ...owed(dir, tail, held)].map((row) => parsed(row.text)).filter(Boolean));
+  }
+
   return {
     /** The lines of the newest month, the one before it and the undrained part of the single file that parse, oldest first and each once. */
-    recent() {
-      const monthNow = monthOf(today());
-      const tail = undrained(dir, monthNow);
-      const held = lookedUp(monthsIn(dir), monthNow).flatMap((month) => readMonth(dir, month));
-      return inOrder([...held, ...owed(dir, tail, held)].map((row) => parsed(row.text)).filter(Boolean));
-    },
+    recent: () => linesOf(lookedUp),
+    /** The lines of every month and the undrained part of the single file that parse, oldest first and each once. */
+    all: () => linesOf((months) => months),
     append(lines) {
       const day = today();
       mkdirSync(monthsFolder(dir), { recursive: true });

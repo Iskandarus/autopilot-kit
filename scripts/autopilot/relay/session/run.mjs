@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { saveLimits } from '../../parallel/limits.mjs';
 import { runFolder } from '../../run/journal.mjs';
+import { mcpArgs } from '../mcp/servers.mjs';
 import { modelArgs } from './model.mjs';
 import { RATE_LIMIT_EVENT, limitHit, rateLimitsOf } from './limits.mjs';
 
@@ -24,8 +25,8 @@ export const startPrompt = (batch) => `/autopilot${batchWord(batch)} start`;
 
 export const continuePrompt = (batch, journal) => `/autopilot${batchWord(batch)} continue from the journal ${journal}`;
 
-export function sessionArgs(id, model = null, settings = SETTINGS) {
-  return ['-p', '--session-id', id, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--settings', settings, ...modelArgs(model)];
+export function sessionArgs(id, model = null, settings = SETTINGS, mcp = []) {
+  return ['-p', '--session-id', id, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--settings', settings, ...modelArgs(model), ...mcp];
 }
 
 export const sessionEnv = (env = {}) => ({ ...process.env, ...env, [WAIT_CEILING_ENV]: '0' });
@@ -77,12 +78,14 @@ function whyCut(code, closing, idleMs, stderr, result, allStderr) {
 
 export const REAL_CLOCK = { now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (handle) => clearTimeout(handle) };
 
-export function runSession({ root, claude: [command, ...prefix], idleMs, clock = REAL_CLOCK, env = {}, onEvent = () => {}, onSpawn = () => {}, model = null, settings = SETTINGS }, id, prompt) {
+export function runSession({ root, claude: [command, ...prefix], idleMs, clock = REAL_CLOCK, env = {}, onEvent = () => {}, onSpawn = () => {}, onProblem = (text) => process.stderr.write(`${text}\n`), model = null, settings = SETTINGS }, id, prompt) {
+  const { args: mcp, problem } = mcpArgs(root);
+  if (problem) onProblem(`autopilot relay: session ${id} starts with every MCP server of the machine: ${problem}`);
   const logs = join(runFolder(root), 'logs');
   mkdirSync(logs, { recursive: true });
   const stream = createWriteStream(join(logs, `session-${id}.jsonl`));
   return new Promise((resolve) => {
-    const child = spawn(command, [...prefix, ...sessionArgs(id, model, settings)], { cwd: root, env: sessionEnv(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawn(command, [...prefix, ...sessionArgs(id, model, settings, mcp)], { cwd: root, env: sessionEnv(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     onSpawn(child);
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);

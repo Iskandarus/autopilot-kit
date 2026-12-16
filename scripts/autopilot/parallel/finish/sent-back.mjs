@@ -1,7 +1,7 @@
-// A Send back the owner pressed on a task whose issue is closed, as a merge on GitHub leaves it: the merged pull request tidied as a merge is, the words posted, the issue opened again; and the row the roadmap no longer holds.
+// A Send back the owner pressed, its words posted before its card or what closed its issue is read: on a task whose issue is closed, as a merge on GitHub leaves it, the merged pull request tidied as a merge is and the issue opened again, unless another pull request than the one it names closed it; and the row the roadmap no longer holds.
 
 import { pullRead } from '../../gh-rest/pulls.mjs';
-import { commentOnce, issueState, issueView, reopenIssue } from '../issues.mjs';
+import { closingPullOf, commentOnce, issueState, issueView, reopenIssue } from '../issues.mjs';
 import { tidyFolders } from './tidy.mjs';
 import { unmergedWork } from './unmerged.mjs';
 
@@ -16,14 +16,29 @@ function tidyMerged(root, pr) {
   return tidyFolders(root, pull.branch, () => unmergedWork(root, pull.branch, { pr, head: () => pull.head }));
 }
 
-/** Opens the closed issue of the event after its words, with its merged pull request tidied first; answers the entry of `merged` when that pull request was merged, else null; throws at the first step that fails. */
-export function reopenSentBack({ root }, event) {
-  if (issueState(root, event.issue).open) return null;
-  const folders = event.pr ? tidyMerged(root, event.pr) : null;
+function otherCloser(root, { issue, pr }) {
+  if (!pr) return null;
+  const closer = closingPullOf(root, issue);
+  return closer !== null && closer !== Number(pr) ? closer : null;
+}
+
+function keepClosed(root, event, closedBy) {
+  commentOnce(root, event.issue, `The send back of PR #${event.pr} came after PR #${closedBy} closed this issue, so the issue stays closed.`, `event ${event.id} closed by`);
+  return { closedBy };
+}
+
+/** Posts the words of the event first; a closed issue that another pull request than the event's closed stays closed with a line naming it in `closedBy`, any other is opened again after its merged pull request is tidied, with the entry of `merged` when that pull request was merged, handed to `firstTry.keep` before the reopen; an open issue answers the `firstTry.merged` an earlier try kept; throws at the first step that fails. */
+export function reopenSentBack({ root }, event, firstTry) {
+  const { open } = issueState(root, event.issue);
   postWords(root, event);
+  if (open) return firstTry.merged ? { merged: firstTry.merged } : {};
+  const closedBy = otherCloser(root, event);
+  if (closedBy !== null) return keepClosed(root, event, closedBy);
+  const folders = event.pr ? tidyMerged(root, event.pr) : null;
+  const merged = folders ? { pr: event.pr, issue: event.issue, sha: null, ...folders, stillOpen: true, status: 'todo', mergedBefore: true, sentBack: true } : null;
+  if (merged) firstTry.keep(merged);
   reopenIssue(root, event.issue);
-  if (!folders) return null;
-  return { pr: event.pr, issue: event.issue, sha: null, ...folders, stillOpen: true, status: 'todo', mergedBefore: true, sentBack: true };
+  return merged ? { merged } : {};
 }
 
 /** Adds the row of the issue at the top of the roadmap, as a task sent back to Todo; throws when the service refuses it. */

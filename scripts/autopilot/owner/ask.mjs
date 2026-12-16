@@ -53,7 +53,7 @@ async function deliver(context, number, asked) {
       return notTaken(error);
     }
     marked = keep(() => markPosted(stateDir, posted, {}, stateLock, (data) => keepQuestion(data, entry)));
-    logPost(root, 'ask', { issue: Number(number), question: questionLine(question), ...(decisions.length > 0 ? { decisions } : {}), ...(entry.noTask ? { noTask: true } : {}) });
+    logPost(root, 'ask', { issue: Number(number), question: questionLine(question), title: entry.title, ...(entry.options.length > 0 ? { options: entry.options } : {}), ...(decisions.length > 0 ? { decisions } : {}), ...(entry.noTask ? { noTask: true } : {}) });
   }
   const { refusal, ...kept } = await handOverOrRetry(context, number, 'ask', posted, marked);
   return refusal ?? { ok: true, ...kept };

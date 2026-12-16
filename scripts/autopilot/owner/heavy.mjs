@@ -2,7 +2,7 @@
 
 import { runOneAsync } from '../checks/run.mjs';
 import { claimMinutes } from '../gates.mjs';
-import { cpuPlace, heldByParent, noPlaceFor, placeFields, runWithin, takePlace } from '../heavy/run/places.mjs';
+import { cpuPlace, noPlaceFor, parentPlace, placeFields, runWithin, takePlace } from '../heavy/run/places.mjs';
 import { runHeavyChecks } from '../heavy/run/remote.mjs';
 import { runShort } from '../heavy/run/short.mjs';
 import { openQueue } from '../resources/queue.mjs';
@@ -12,21 +12,22 @@ export const WRAPPED_REFUSAL = 'ready queues its heavy checks itself and must be
 /** How the place of `check` in `task` is named, for what its history says it takes. */
 const named = ({ step, what }, check, plan) => ({ step, what: `${what}: ${check.name}`, minutes: claimMinutes(check, plan) });
 
-/** The queue `step` takes its places in, or a refusal when it cannot be read; when the parent process holds a cpu place, `{ queue: null }` for a step that `joinsParent`, else a refusal. */
+/** The queue `step` takes its places in, or a refusal when it cannot be read; when the parent process holds a cpu place, `{ queue: null, parent }` for a step that `joinsParent`, else a refusal. */
 function openPlaces(context, { step, joinsParent = false }) {
   try {
     const queue = context.queue ?? openQueue();
-    if (!heldByParent(queue)) return { queue };
-    return joinsParent ? { queue: null } : { refusal: WRAPPED_REFUSAL };
+    const parent = parentPlace(queue);
+    if (!parent) return { queue };
+    return joinsParent ? { queue: null, parent } : { refusal: WRAPPED_REFUSAL };
   } catch (error) {
     return { refusal: `The processor queue gave ${step} no place: ${error.message}. No heavy check ran; call ${step} again.`, why: error.message };
   }
 }
 
 /** Runs `check` in a place of its own claimed for what its history says it takes, kept by a heartbeat however long it runs, and released as soon as it ends, or with no queue in the place its parent holds; a check marked `short` goes first in a short place, unless the cloud fell back; an abort of `signal` ends the wait and the run. */
-async function runInPlace(queue, task, check, plan, signal, { fellBack = false } = {}) {
-  const run = () => runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons, signal });
-  if (!queue) return run();
+async function runInPlace({ queue, parent }, task, check, plan, signal, { fellBack = false } = {}) {
+  const run = (place) => runOneAsync(check, plan.log, { history: plan.history, lessons: plan.lessons, signal, place });
+  if (!queue) return run(parent);
   const exclusive = async () => {
     let place;
     try {
@@ -34,7 +35,7 @@ async function runInPlace(queue, task, check, plan, signal, { fellBack = false }
     } catch (error) {
       return { refusal: noPlaceFor(task.step, check.name, error.message), why: error.message };
     }
-    return runWithin(place, run, signal);
+    return runWithin(place, () => run(place), signal);
   };
   if (!check.short || fellBack) return exclusive();
   return runShort(queue, named(task, check, plan), check, { log: plan.log, history: plan.history, lessons: plan.lessons, signal, exclusive });
@@ -46,8 +47,8 @@ export async function runHeavy(context, task, plan) {
   let opened = null;
   const local = async (check, signal, { fellBack } = {}) => {
     opened ??= openPlaces(context, task);
-    return opened.refusal ? opened : runInPlace(opened.queue, task, check, plan, signal, { fellBack });
+    return opened.refusal ? opened : runInPlace(opened, task, check, plan, signal, { fellBack });
   };
   const cloud = (check) => ({ queue: context.queue, ...placeFields(named(task, check, plan)) });
-  return runHeavyChecks(plan.heavy, { choice: plan.remote ?? null, root: plan.root, log: plan.log, local, cloud, clock: context.remoteClock, toEnd: plan.toEnd });
+  return runHeavyChecks(plan.heavy, { choice: plan.remote ?? null, root: plan.root, log: plan.log, history: plan.history, local, cloud, clock: context.remoteClock, toEnd: plan.toEnd });
 }

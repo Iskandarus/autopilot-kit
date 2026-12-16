@@ -19,9 +19,16 @@ export const questionLine = (question) => oneLine(question).slice(0, QUESTION_LE
 
 const isAsk = ({ event, question }) => event === 'ask' && Boolean(question);
 
+/** The events of this run's log on `issue`; a folder in place of the log holds none, and any other failed read is thrown. */
 function loggedEvents(root, issue) {
   const journal = currentJournal(root);
-  return journal ? readEvents(eventsPathOf(journal)).events.filter((event) => String(event.issue) === String(issue)) : [];
+  if (!journal) return [];
+  try {
+    return readEvents(eventsPathOf(journal)).events.filter((event) => String(event.issue) === String(issue));
+  } catch (error) {
+    if (error?.code === 'EISDIR') return [];
+    throw error;
+  }
 }
 
 const loggedQuestion = (root, issue) => loggedEvents(root, issue).filter(isAsk).at(-1)?.question ?? null;

@@ -2,13 +2,13 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_FILE, ConfigError, ConfigMissing, folder, folderPattern, list, object, pattern, refuse, relayName, text } from './fields.mjs';
+import { CONFIG_FILE, ConfigError, ConfigMissing, flag, folder, folderPattern, list, object, pattern, refuse, relayName, text } from './fields.mjs';
 import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { remoteSection } from '../checks/remote/section.mjs';
 import { DEVICE_KINDS, KIND, TESTER_GROUPS, unknownKindReason } from './devices/lists.mjs';
-import { ROLE_KEYS, liftedBans, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
+import { ROLE_KEYS, autoMerge, handoffTokens, liftedBans, releaseSection, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
 
@@ -39,11 +39,6 @@ function runOn(value, hasRemote) {
   if (value === undefined) return null;
   if (!RUN_ON.includes(value)) refuse('checks.runOn', 'must be "local", "cloud" or "hybrid"');
   if (value !== 'local' && !hasRemote) refuse('checks.runOn', 'must be "local" without a remote section');
-  return value;
-}
-
-function flag(value, field) {
-  if (typeof value !== 'boolean') refuse(field, 'must be true or false');
   return value;
 }
 
@@ -156,7 +151,7 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans'];
+const TOP = ['repository', 'relayName', 'project', 'service', 'secretVariables', 'handoffTokens', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans', 'autoMerge', 'release'];
 
 export function validConfig(raw) {
   object(raw, '', TOP);
@@ -176,12 +171,15 @@ export function validConfig(raw) {
     project: { owner: text(project.owner, 'project.owner'), number: project.number },
     service: { urlVariable: variable(service.urlVariable, 'service.urlVariable'), tokenVariable: variable(service.tokenVariable, 'service.tokenVariable') },
     secretVariables: list(raw.secretVariables ?? [], 'secretVariables', variable, { empty: true }),
+    handoffTokens: handoffTokens(raw.handoffTokens),
     roles: roleSet,
     agents: agentSet,
     testers: testers(raw.testers, agentSet, Object.keys(roleSet), device.kind),
     securityPaths: securityPaths(raw.securityPaths),
     tasks: tasks(raw.tasks),
     liftedBans: liftedBans(raw.liftedBans),
+    autoMerge: autoMerge(raw.autoMerge),
+    release: releaseSection(raw.release),
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),
