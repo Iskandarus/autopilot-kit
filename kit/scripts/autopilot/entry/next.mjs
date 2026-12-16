@@ -1,5 +1,6 @@
 import { warnOfLowLimits } from '../relay/limits/warn.mjs';
 import { logLimits } from '../run/events.mjs';
+import { releaseReady } from '../milestones/ready.mjs';
 import { gatherRows } from '../parallel/rows/gather.mjs';
 import { relayTookOver } from '../service/lock.mjs';
 import { handleEvents } from '../service/events.mjs';
@@ -34,5 +35,6 @@ export async function next(stepContext) {
   } catch (error) {
     return { ok: false, notes: [], reason: `The owner's events are not readable: ${error.message}` };
   }
-  return events.settle(await withLimitsAndRows(context, events));
+  const answer = events.settle(await withLimitsAndRows(context, events));
+  return answer.stop || answer.ok === false ? answer : { ...answer, ...releaseReady(context) };
 }

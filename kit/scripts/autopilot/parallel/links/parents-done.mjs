@@ -6,7 +6,7 @@ import { boardItems } from '../project.mjs';
 
 const LIST = 'repos/{owner}/{repo}/issues';
 
-const refusalLine = (error) => {
+export const refusalLine = (error) => {
   const lines = error.message.trim().split('\n');
   return (lines[1] ?? lines[0]).trim().slice(0, 300);
 };
