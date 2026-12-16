@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { readState } from '../../resources/support.mjs';
 import { HOLDER, ISSUE, MINUTE } from '../ready/support.mjs';
 import { NODE_TEST, PYTEST } from '../remote-gates/support.mjs';
-import { E2E, HEAVY, QUOTA, VCPU_LIMIT, cloudLines, drive, gatePlaces, readText, sideWorld } from './support.mjs';
+import { E2E, HEAVY, QUOTA, VCPU_LIMIT, cloudLines, drive, gatePlaces, hold, readText, sideWorld } from './support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
@@ -79,4 +79,58 @@ test('TC-cloud-checks-side-by-side-05 the waiting place of node --test e2e given
 
   assert.deepEqual([result.ok, result.reason], [false, `The queue gave checks no place for ${E2E}: the place ${key} is no longer in the queue. Call checks again.`]);
   assertStoppedAll(HEAVY);
+});
+
+const REFUSED = [false, `The cloud gave no verdict on ${NODE_TEST}: ${VCPU_LIMIT}. checks.runOn is "cloud", so nothing ran on this machine.`];
+
+/** Starts `checks N` beside an older record with the refusal of ${NODE_TEST} and `holds`; answers `{ running }`, its promise. */
+async function refusedWith(holds) {
+  world = await sideWorld({ atOnce: 3 }, { cloud: { refuse: { [NODE_TEST]: QUOTA }, holds } });
+  mkdirSync(dirname(world.recordFile()), { recursive: true });
+  writeFileSync(world.recordFile(), OLDER);
+  return { running: world.checks() };
+}
+
+function assertRefused(result) {
+  assert.deepEqual([result.ok, result.reason], REFUSED);
+  assert.equal(result.remote.noVerdict.check, NODE_TEST);
+  assert.equal(world.fake.of('s3 rm').length, world.fake.of('s3 cp').length);
+  assertStoppedAll([PYTEST, E2E]);
+  assert.equal(outcomeOf(NODE_TEST), 'failed');
+}
+
+test('TC-side-by-side-refusal-timing-01 the refusal of node --test stops node --test e2e while its archive is still to be packed', async () => {
+  const describing = hold();
+  const refusing = hold();
+  const { running } = await refusedWith([
+    { op: 'ecs describe-task-definition', nth: 3, until: describing.promise },
+    { op: 'ecs run-task', name: NODE_TEST, until: refusing.promise },
+  ]);
+  await drive(world, running, { until: () => world.fake.of('s3 cp').length === 2 });
+
+  refusing.release();
+  await drive(world, running, { until: () => [NODE_TEST, PYTEST].every((name) => outcomeOf(name) !== undefined) });
+  assert.equal(outcomeOf(E2E), undefined);
+
+  describing.release();
+  const result = await drive(world, running);
+
+  assertRefused(result);
+  assert.equal(world.fake.of('s3 cp').length, 2);
+  assert.equal(world.fake.of('ecs run-task').length, 2);
+  assert.equal(outcomeOf(E2E), 'stopped');
+});
+
+test('TC-side-by-side-refusal-timing-02 the refusal of node --test comes after the archive of node --test e2e is uploaded', async () => {
+  const refusing = hold();
+  const { running } = await refusedWith([{ op: 'ecs run-task', name: NODE_TEST, until: refusing.promise }]);
+  await drive(world, running, { until: () => world.fake.of('s3 cp').length === 3 });
+
+  refusing.release();
+  const result = await drive(world, running);
+
+  assertRefused(result);
+  assert.equal(world.fake.of('s3 cp').length, 3);
+  assert.equal(world.fake.of('ecs run-task').length, 3);
+  assert.equal(outcomeOf(E2E), 'stopped');
 });
