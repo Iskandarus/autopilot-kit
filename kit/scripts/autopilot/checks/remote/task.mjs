@@ -8,7 +8,7 @@ const FAILED_POLLS = 3;
 const STOP_WAIT_MS = 5 * 60 * 1000;
 const LOG_PAGES = 1000;
 const NO_CAPACITY = /capacity is unavailable|insufficient\b.*\bcapacity|no (spot )?capacity/i;
-const ENTRYPOINT_CODES = [120, 121, 122, 125];
+const ENTRYPOINT_CODES = [120, 121, 122, 123, 125];
 const ENTRYPOINT_MARK = 'autopilot-entrypoint: ';
 const REREAD_WAITS_MS = [5 * 1000, 10 * 1000];
 const NO_STREAM = /ResourceNotFoundException|log stream does not exist/i;
@@ -128,6 +128,9 @@ export async function readTaskLog(aws, family, arn, { exitCode, sleep, signal })
 }
 
 export const isEntrypointCode = (exitCode) => ENTRYPOINT_CODES.includes(exitCode);
+
+/** `line` without the mark of the entrypoint's own lines. */
+export const withoutEntrypointMark = (line) => (line.startsWith(ENTRYPOINT_MARK) ? line.slice(ENTRYPOINT_MARK.length) : line);
 
 const timeOf = (value) => (typeof value === 'number' ? value * 1000 : Date.parse(value ?? ''));
 
