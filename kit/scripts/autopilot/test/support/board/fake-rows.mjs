@@ -1,12 +1,18 @@
-// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, labels, body and cards. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
+// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, labels and cards, the author as restAuthor gives it. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
 
 import { config } from '../../../config/active.mjs';
+import { restAuthor } from '../rest/routes/issues.mjs';
 
 const ALIAS = /i(\d+): issue\(number: (\d+)\)/g;
 
 export const isRowsRead = (query) => /i0: issue\(number: \d+\)/.test(query) && query.includes('projectItems(');
 
 const named = (name) => (name ? { name } : null);
+
+function graphqlAuthor(issue) {
+  const { user, author_association: association } = restAuthor(issue);
+  return { author: user, ...(association ? { authorAssociation: association } : {}) };
+}
 
 export function fakeRows(model, issueOf) {
   const onBoard = (number) => model.board.has(number) || model.agents.has(number) || model.testOn.has(number);
@@ -23,7 +29,7 @@ export function fakeRows(model, issueOf) {
   function issueAnswer(number) {
     const issue = issueOf(number);
     const cards = [...foreignCards(number), ...(onBoard(number) ? [ownCard(number)] : [])];
-    return { state: issue.state, body: issue.body, labels: { nodes: issue.labels.map((name) => ({ name })) }, projectItems: { nodes: cards } };
+    return { state: issue.state, body: issue.body, ...graphqlAuthor(issue), labels: { nodes: issue.labels.map((name) => ({ name })) }, projectItems: { nodes: cards } };
   }
 
   return function rowsRead(input) {
