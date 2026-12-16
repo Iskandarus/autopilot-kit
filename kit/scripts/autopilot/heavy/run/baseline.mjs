@@ -1,11 +1,11 @@
-// The checks of baseline on main: all in order and locally without a remote section, else the cheap ones first and then the heavy ones where `checks.runOn` and the mark of each send them, a local one in a cpu place of its own and those after a remote run with no verdict in one place.
+// The checks of baseline on main: all in order and locally without a remote section, else the cheap ones first and then the heavy ones where `checks.runOn` and the mark of each send them, a local one in a cpu place of its own, exclusive, short or shared as it is marked, and those after a remote run with no verdict in one place.
 
 import { runOneAsync } from '../../checks/run.mjs';
 import { config } from '../../config/active.mjs';
 import { baselineChecks, claimMinutes, runChecks, runGate } from '../../gates.mjs';
 import { openQueue } from '../../resources/queue.mjs';
 import { historyOf } from '../history/store.mjs';
-import { cpuPlace, noPlaceFor, parentPlace, placeFields, runFields, runWithin, takePlace } from './places.mjs';
+import { cpuPlace, noPlaceFor, parentPlace, placeFields, runFields, runWithin, sharedPlace, takePlace } from './places.mjs';
 import { commitChoice, runHeavyChecks } from './remote.mjs';
 import { runShort } from './short.mjs';
 
@@ -16,12 +16,12 @@ const named = (sha, what, minutes) => ({ step: 'baseline', what: `baseline ${sha
 /** The local run of the heavy checks that need one, in a place of its own; after a fallback in one place claimed for all that are left, which `end(outcome)` gives back. No place is taken when a parent process holds one. */
 function localRuns(context, sha, heavy, { log, history }) {
   let rest = null;
-  const placeFor = async (checks, what, signal) => {
+  const placeFor = async (checks, what, signal, kind = cpuPlace) => {
     try {
       const queue = context.queue ?? openQueue();
       const minutes = checks.reduce((sum, each) => sum + claimMinutes(each, { history }), 0);
       const parent = parentPlace(queue);
-      return parent ? { place: null, parent } : { place: await takePlace(queue, cpuPlace(named(sha, what, minutes)), { signal }) };
+      return parent ? { place: null, parent } : { place: await takePlace(queue, kind(named(sha, what, minutes)), { signal }) };
     } catch (error) {
       return { refusal: noPlaceFor('baseline', checks[0].name, error.message) };
     }
@@ -40,10 +40,12 @@ function localRuns(context, sha, heavy, { log, history }) {
       rest ??= await placeFor(heavy.slice(heavy.indexOf(check)), 'the checks the remote run gave no verdict on', signal);
       return rest.refusal ? rest : runHere(rest.place ?? rest.parent);
     }
-    const exclusive = async () => {
-      const own = await placeFor([check], check.name, signal);
+    const inPlace = async (kind) => {
+      const own = await placeFor([check], check.name, signal, kind);
       return own.refusal ? own : runWithin(own.place, () => runHere(own.place ?? own.parent), signal);
     };
+    const exclusive = () => inPlace(cpuPlace);
+    if (check.shared) return inPlace(sharedPlace);
     const short = check.short ? shortQueue(check) : { queue: null };
     if (short.refusal || !short.queue) return short.refusal ? short : exclusive();
     const minutes = claimMinutes(check, { history });
