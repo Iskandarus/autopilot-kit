@@ -158,7 +158,7 @@ So the image needs `node` on its PATH. One without it ends every check with `own
 `remote.before`, a list of commands, each an argv array with no shell between, names steps the container runs before every command it is given: before every check of the gates and of the step, and before the command of `run cloud`. A step brings what a check needs and the archive lacks, such as a script of a service that only a fetch brings:
 
 ```json
-"remote": { "account": "main", "image": "autopilot/example:1", "before": [["node", "scripts/fetch.mjs", "--add-project"]] }
+"remote": { "account": "main", "image": "autopilot/example:1", "before": [["node", "tools/fetch.mjs", "--add-project"]] }
 ```
 
 - The step does it with the command and not with the image, as for `ownTemp`, so every image of the contract does it with no rebuild: the container is started with `node --input-type=module -e <the text of wrappers/before.mjs> -- <the root and the steps as JSON> <command>`, the command being the one of the check, or its `ownTemp` wrapper. The log still begins with `$ <command>`, the command as configured. With no `before`, or an empty one, the command is sent as before.
