@@ -55,11 +55,14 @@ function cloudLimits(check, minutes) {
   return { limitMs, minutes: minutes ?? limitMs / MINUTE_MS };
 }
 
+/** Whether the run's own limit ends it at or before the project's limit here, so it can never move. */
+const endsBeforeLimit = (spec, project) => spec.limitMs > 0 && spec.limitMs <= project.limitMs;
+
 /** Runs `spec` as runQueued does, past the project's limit here in the cloud on the worktree as it started, and here again to its end when the cloud gives no verdict. */
 export async function runWithLimit(spec, extra, run, cloud = {}) {
   const err = extra.err ?? ((text) => process.stderr.write(`${text}\n`));
   const project = spec.place.resource !== 'cpu' || keptHere(run) ? null : projectOf(run.folder, run.words, err);
-  if (!project) return runQueued(spec, extra);
+  if (!project || endsBeforeLimit(spec, project)) return runQueued(spec, extra);
   let start = null;
   const ms = () => {
     try {

@@ -6,6 +6,7 @@ import { loadConfig } from '../../../config/load.mjs';
 import { catalogue } from '../../../heavy/catalogue/entries.mjs';
 import { openHistory } from '../../../heavy/history/store.mjs';
 import { openLessons } from '../../../heavy/lessons/store.mjs';
+import { wrapRunner } from '../../../shell.mjs';
 import { environmentOf } from '../in-cloud/support.mjs';
 import { fakeAws, restoreRunner } from '../../checks/remote/support.mjs';
 import { recordRun } from '../../heavy/history/support.mjs';
@@ -56,4 +57,23 @@ test('TC-five-minutes-here-05 with timeoutMinutes 3 the same run ends at 3 min a
   assert.deepEqual(kids.ended.map(({ at }) => at - kids.started[0].at), [3 * MINUTE]);
   assert.deepEqual(world.lessons.list().map(({ kind, count }) => [kind, count]), [['timeout', 1]]);
   assert.deepEqual(fake.calls, []);
+});
+
+test('a named run whose own limit is at or under the limit here takes no tree of its worktree for the cloud', async () => {
+  const world = namedWorld(3);
+  fakeAws({ clock: world.clock });
+  const kids = children(world.clock, [{ pid: 777 }]);
+  const trees = [];
+  const unwrap = wrapRunner((next, command, args, options) => {
+    if (command === 'git' && args[0] === 'write-tree') trees.push(args);
+    return next(command, args, options);
+  });
+  try {
+    const { code, err } = await runHere(ARGV(world.root), { cwd: world.root, clock: world.clock, dir: world.dir, kids, deps: world.deps });
+
+    assert.equal(code, 124, err.join('\n'));
+    assert.deepEqual(trees, []);
+  } finally {
+    unwrap();
+  }
 });
