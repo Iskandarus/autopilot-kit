@@ -8,7 +8,7 @@ Every relay session runs with the kit's `scripts/autopilot/settings.json`, whose
 
 ## What it opens
 
-`"gh api"` is the only value the kit can lift, and it takes out exactly one deny entry, `Bash(gh api *)`. With it, an agent of an unattended session can reach the whole GitHub API: merge a pull request without the bot's Merge button, write to `main`, delete a branch or a repository, change the settings of the repository. The rules of the skill still forbid all of that, but once the ban is lifted nothing but the rules stands in the way. Every other entry of the deny list stays: the pushes that name `main`, force or delete, `gh pr merge`, `gh repo`, the overrides of the hooks and the removals.
+`"gh api"` is the only value the kit can lift, and it takes out exactly one deny entry, `Bash(gh api *)`. With it, an agent of an unattended session can reach the whole GitHub API: merge a pull request without the bot's Merge button, write to `main`, delete a branch or a repository, change the settings of the repository. The rules of the skill still forbid all of that, but once the ban is lifted nothing but the rules stands in the way. Every other entry of the deny list stays: the pushes that name `main`, force or delete, `gh pr merge`, `gh repo`, `gh issue view` (which would show the text of authors outside the repository's people that `issue N` holds), the overrides of the hooks and the removals. With `gh api` lifted, a raw `gh api` read of an issue or its comments skips that hold too, as `read` does not.
 
 The kit only steps aside: it adds no permission. Auto mode and the user's own settings decide each `gh api` call; a user who wants it pre-approved adds it to their own allow list.
 
