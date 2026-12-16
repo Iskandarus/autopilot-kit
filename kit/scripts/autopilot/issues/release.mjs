@@ -22,9 +22,9 @@ const seconds = (time) => Math.floor(Date.parse(time) / 1000);
 export const editOf = (issue) => ({ editedAt: issue.lastEditedAt ?? null, editor: issue.editor?.login ?? null });
 
 /** The last edit of the issue's body from one small GraphQL read, or `{refusal}` when it cannot be read. */
-export function editRead(root, number) {
-  const [owner, name] = config().repository.split('/');
+function editRead(root, number) {
   try {
+    const [owner, name] = config().repository.split('/');
     const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { i0: issue(number: ${Number(number)}) { ${EDIT_FIELDS} } } }`;
     const issue = graphql(root, query, { owner, name }).data?.repository?.i0;
     if (!issue) throw new Error(`the answer holds no issue ${number}`);
@@ -35,7 +35,7 @@ export function editRead(root, number) {
 }
 
 /** The time of the newest `labeled` event of the release label, null when there is none; throws when the events cannot be read. */
-export function releasedAt(root, number) {
+function releasedAt(root, number) {
   const times = restPages(root, issuePath(number, '/events'))
     .filter((event) => event.event === 'labeled' && event.label?.name === RELEASE_LABEL && typeof event.created_at === 'string')
     .map((event) => event.created_at);
