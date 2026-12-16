@@ -60,6 +60,17 @@ for (const { gate, call } of GATES) {
     assert.equal('overLocalLimit' in result, false);
   });
 
+  test(`${gate} in hybrid names node --test marked local that passed in 17 min after pytest -q fell back, and not the unmarked pytest -q`, async () => {
+    world = await modeWorld({ runOn: 'hybrid', local: [NODE_TEST] }, { script: QUOTA });
+    slowChecks(world.queued.clock, { [PYTEST]: [{ minutes: 17 }], [NODE_TEST]: [{ minutes: 17 }] });
+
+    const result = await call(world);
+
+    assert.equal(result.ok, true, result.reason);
+    assert.deepEqual(result.remote.fellBack.map(({ check }) => check), [PYTEST]);
+    assert.deepEqual(result.overLocalLimit, [{ check: NODE_TEST, minutes: 17 }]);
+  });
+
   if (gate === 'baseline') continue;
 
   test(`TC-five-minutes-here-06 ${gate} with no remote section runs pytest -q for its 17 min unstopped and names no check past the limit`, async () => {

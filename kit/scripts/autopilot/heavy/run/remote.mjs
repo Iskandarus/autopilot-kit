@@ -97,7 +97,7 @@ async function runInOrder(checks, { commit, fallsBack, summary, root, log, histo
       ran = await local(check, signal, { fellBack });
       if (signal?.aborted) return stoppedWhile(ran.refusal ? `${name} waited for a place` : `${name} ran locally`);
       if (ran.refusal) return { ...ran, runs: ended.runs };
-      if (summary && check.local && !fellBack) noteOverLimit(summary, check, ran);
+      if (summary && check.local) noteOverLimit(summary, check, ran);
     }
     ended.runs.push(ran);
     if (ran.failed) ended.failures.push(name);
