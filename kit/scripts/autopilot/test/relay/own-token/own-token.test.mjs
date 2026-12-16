@@ -113,5 +113,5 @@ test('TC-relay-denies-own-token-variable-06 the relay document says where the en
   const paragraph = readFileSync(RELAY_DOC, 'utf8').split('\n').find((line) => line.includes('service.tokenVariable') && line.includes('relay-settings.json'));
 
   assert.ok(paragraph);
-  assert.match(paragraph, /already/);
+  assert.match(paragraph, /entry already matches[^.]*no second entry/);
 });
