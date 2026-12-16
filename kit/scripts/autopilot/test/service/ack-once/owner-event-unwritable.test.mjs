@@ -1,6 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { readEvents } from '../../../analyze/read/journal.mjs';
 import { currentJournal, eventsPathOf, runFolder, startJournal } from '../../../run/journal.mjs';
@@ -10,7 +10,8 @@ import { ACK_FAILED, CLOSING, ISSUE, MERGED, PARTIAL, ownerWorld } from './suppo
 const SEND_BACK = { kind: 'send_back', fields: { issue: ISSUE, pr: PARTIAL, data: { text: 'Rename the button.' } } };
 const MERGE = { kind: 'merge', fields: { issue: ISSUE, pr: CLOSING, data: MERGED } };
 const ANSWER = { kind: 'answer', fields: { issue: ISSUE, data: { kind: 'text', text: 'Keep the old name.' } } };
-const LISTS = { send_back: 'sentBack', merge: 'merged', skip: 'skipped' };
+const QUESTION = 'Which name?';
+const LISTS = { send_back: 'sentBack', merge: 'merged', skip: 'skipped', answer: 'answered' };
 const worlds = [];
 
 const runFilesOf = (root) => (existsSync(runFolder(root)) ? readdirSync(runFolder(root)).filter((name) => /^run-.*(\.md|\.events\.jsonl)$/.test(name)) : []);
@@ -19,11 +20,15 @@ afterEach(async () => {
   while (worlds.length > 0) await worlds.pop().service.close();
 });
 
-async function press({ kind, fields }, { journal = true, unwritable = false, times = 1 } = {}, t) {
+async function press({ kind, fields }, { journal = true, unwritable = false, times = 1, asked = false } = {}, t) {
   const world = await ownerWorld();
   worlds.push(world);
   const opened = journal ? startJournal(world.context.root) : null;
-  if (unwritable) mkdirSync(eventsPathOf(opened));
+  if (asked) assert.equal((await steps.ask(world.context, [String(ISSUE), QUESTION, 'Rename (recommended)', 'Keep the name'])).ok, true);
+  if (unwritable) {
+    rmSync(eventsPathOf(opened), { force: true });
+    mkdirSync(eventsPathOf(opened));
+  }
   await world.beginTask();
   world.service.addEvent(kind, fields);
   const warn = t.mock.method(console, 'warn', () => {});
@@ -120,18 +125,23 @@ test('TC-event-log-write-never-fails-press-07 a failed acknowledgement repeats t
   assert.equal(warn.mock.calls.length, 1);
 });
 
-for (const { kind, fields } of [SEND_BACK, MERGE, { kind: 'skip', fields: { issue: ISSUE, pr: CLOSING } }]) {
+for (const { kind, fields } of [SEND_BACK, MERGE, { kind: 'skip', fields: { issue: ISSUE, pr: CLOSING } }, ANSWER]) {
   test(`TC-event-log-write-never-fails-press-08 a ${kind} with no run journal open is acknowledged and prints nothing`, async (t) => {
     const log = t.mock.method(console, 'log', () => {});
-    const { world, answer, warnings } = await press({ kind, fields }, { journal: false }, t);
+    const asked = kind === 'answer';
+    const { world, answer, warnings } = await press({ kind, fields }, { journal: false, asked }, t);
+    const printed = log.mock.calls.length;
+    const journalOpen = currentJournal(world.context.root);
+    const files = runFilesOf(world.context.root);
 
     assert.deepEqual(answer.failed, []);
     assert.equal(answer[LISTS[kind]].length, 1);
     assert.equal(world.acks().length, 1);
     assert.deepEqual(warnings, []);
-    assert.equal(log.mock.calls.length, 0);
-    assert.equal(currentJournal(world.context.root), null);
-    assert.deepEqual(runFilesOf(world.context.root), []);
+    assert.equal(printed, 0);
+    assert.equal(journalOpen, null);
+    assert.deepEqual(files, []);
+    assert.deepEqual(answer[LISTS[kind]], (await press({ kind, fields }, { asked }, t)).answer[LISTS[kind]]);
   });
 }
 
@@ -147,12 +157,14 @@ test('TC-event-log-write-never-fails-press-09 a merge with no issue named is ack
 });
 
 test('TC-event-log-write-never-fails-press-10 an answer pressed in the bot whose event cannot be written is carried out, acknowledged and listed with one warning', async (t) => {
-  const working = await press(ANSWER, {}, t);
-  const { world, answers, warnings } = await press(ANSWER, { unwritable: true, times: 2 }, t);
+  const working = await press(ANSWER, { asked: true }, t);
+  const { world, answers, warnings } = await press(ANSWER, { unwritable: true, times: 2, asked: true }, t);
 
   assert.equal(answers[0].answered.length, 1);
   assert.equal(answers[0].answered[0].issue, ISSUE);
   assert.equal(answers[0].answered[0].answer, 'Keep the old name.');
+  assert.equal(answers[0].answered[0].question, QUESTION);
+  assert.equal('questions' in world.state(), false);
   assert.deepEqual(answers[0].answered, working.answer.answered);
   assert.deepEqual(answers[0].failed, []);
   assert.equal(world.acks().length, 1);
