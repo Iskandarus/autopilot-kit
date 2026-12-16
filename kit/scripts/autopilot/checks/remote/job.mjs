@@ -54,7 +54,12 @@ async function archive(job, temp) {
 const containerCommand = ({ run: configured, ownTemp }) => (ownTemp ? ['node', '--input-type=module', '-e', readFileSync(OWN_TEMP, 'utf8'), '--', ...configured] : configured);
 
 function overridesOf(job, url) {
-  const environment = { AUTOPILOT_ARCHIVE_URL: url, AUTOPILOT_CHECK_FOLDER: job.check.folder, AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)) };
+  const environment = {
+    AUTOPILOT_ARCHIVE_URL: url,
+    AUTOPILOT_CHECK_FOLDER: job.check.folder,
+    AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)),
+    ...(job.commit ? { AUTOPILOT_COMMIT: job.commit } : {}),
+  };
   return { containerOverrides: [{ name: CONTAINER, command: containerCommand(job.check), environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
 }
 
