@@ -3,7 +3,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** The log of the check at `index` of the gate whose log is `log`. */
-export const ownLogOf = (log, index, { name }) => `${log.replace(/\.log$/, '')}-${index + 1}-${name.split(/[^\w.]+/).filter(Boolean).join('-')}.log`;
+const ownLogOf = (log, index, { name }) => `${log.replace(/\.log$/, '')}-${index + 1}-${name.split(/[^\w.]+/).filter(Boolean).join('-')}.log`;
 
 const listed = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
