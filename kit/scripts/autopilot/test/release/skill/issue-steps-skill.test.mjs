@@ -24,3 +24,28 @@ test('TC-issue-rest-steps-07 neither the skill nor quality.md names the gh issue
 test('TC-issue-rest-steps-07 the settings still deny gh api', () => {
   assert.ok(JSON.parse(read('scripts/autopilot/settings.json')).permissions.deny.includes('Bash(gh api *)'));
 });
+
+const sectionOf = (heading, next) => SKILL.slice(SKILL.indexOf(heading), SKILL.indexOf(next, SKILL.indexOf(heading)));
+const NEVER = SKILL.slice(SKILL.indexOf('## Never'));
+const sentencesNaming = (text, word) => text.split(/(?<=\.)\s+|\n/).filter((sentence) => sentence.includes(word));
+
+test('TC-hold-untrusted-authors-06 the skill names the held output of issue N, the brief rule, the held rows of next and leaves owner-released to the owner', () => {
+  const issueRow = SKILL.split('\n').find((line) => line.startsWith('| `issue N` |'));
+  assert.match(issueRow, /`heldComments`/);
+  assert.match(issueRow, /`bodyHeld/);
+
+  const briefRule = SKILL.split('\n').find((line) => /^- Brief an agent\b/.test(line));
+  assert.ok(briefRule, 'no rule about briefs');
+  assert.match(briefRule, /only|other than/);
+  assert.match(briefRule, /`issue N`/);
+  assert.match(briefRule, /`heldComments`[^\n]*to the owner/);
+
+  const heldRow = sectionOf('### What `next` returns', '## The board').split('\n').find((line) => line.startsWith('- `held`:'));
+  assert.ok(heldRow, 'What next returns has no held bullet');
+  assert.match(heldRow, /\{issue, title, author, association\}/);
+  assert.match(heldRow, /the owner puts the label `owner-released`/);
+  assert.match(heldRow, /`places\.held`/);
+
+  assert.match(NEVER, /^- Set or remove the label `owner-released`/m);
+  for (const sentence of sentencesNaming(SKILL.slice(0, SKILL.indexOf('## Never')), 'owner-released')) assert.match(sentence, /the owner (puts|sets|adds)/, sentence);
+});
