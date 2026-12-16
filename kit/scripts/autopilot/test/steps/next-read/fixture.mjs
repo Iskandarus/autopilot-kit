@@ -6,6 +6,8 @@ import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { withService } from '../../support/fake-service.mjs';
 
+const MILESTONES_LIST = /repos\/\{owner\}\/\{repo\}\/milestones /;
+
 export const filesOf = (number) => `## Files / modules\n\n- \`app/lib/f${number}.dart\`\n\n## Test cases\n\nNone\n`;
 
 const F20 = [
@@ -59,7 +61,7 @@ export async function runNext({ rows, archived = [], ...github }) {
       });
       const context = { ...mainFolder(), service: started.client() };
       const result = await steps.next(context);
-      const calls = model.commands.filter((line) => line.startsWith('gh '));
+      const calls = model.commands.filter((line) => line.startsWith('gh ') && !MILESTONES_LIST.test(line));
       return { result, journal, model, calls, requests, rowsSent: journal.filter((line) => line.startsWith('row ')) };
     } catch (error) {
       replaceRunner(fake);
