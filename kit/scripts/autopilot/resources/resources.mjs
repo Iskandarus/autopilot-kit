@@ -2,6 +2,7 @@
 //   join <resource> [place options]   waits for the turn and prints the place as JSON
 //   run <resource> [place options] [--below-normal] [--cwd <folder>] [--kind <name>] -- <command> [args...]
 //   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main]   the command, args and priority come from the catalogue of runs
+//   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] -- <command> [args...]   the worktree as it stands, in the project's cloud
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
 //   list [--json] [--resource <resource>]
 //   history [--hours <n> | --all] [--resource <resource>] [--holder <part>] [--project <name>] [--kind <part>] [--json]   one row per run, 24 hours unless told
@@ -17,6 +18,7 @@ import { runHooks, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
 import { isCloud } from './cloud/rules.mjs';
+import { CLOUD_RUN, NotForCloud, runInCloud } from './cloud/run.mjs';
 import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
 import { openHistory } from './history/history.mjs';
 import { filtered, printed, rowsOf } from './history/print.mjs';
@@ -146,6 +148,14 @@ function namedFrom(options, deps, env, opened) {
   }
 }
 
+/** Runs the command after -- of `run cloud` in the project's cloud and answers its exit code. */
+function cloudRun(options, { queue, signal, env, err, deps }) {
+  const { minutes } = kindOf(options, CLOUD_RUN);
+  for (const name of ['run', 'below-normal', 'exclusive', 'shared', 'pid']) if (options[name] !== undefined) throw new UsageError(`--${name} is not given with run cloud`);
+  if (!options.tail?.length) throw new UsageError('run takes the command after --');
+  return runInCloud({ options, minutes, words: options.tail }, { queue, signal, env, err, cwd: deps.cwd, clock: deps.cloudClock, write: deps.write });
+}
+
 /** The root of the worktree `folder` is in, or `folder` itself outside a repository. */
 function rootOf(folder) {
   try {
@@ -173,6 +183,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
   if (command === 'run') {
     if (options.short && options.run !== undefined) throw new UsageError('--short and --run cannot be given together');
     if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
+    if (resource === CLOUD_RUN) return cloudRun(options, { queue, signal, env, err, deps });
     const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}), ...(deps.endTree ? { endTree: deps.endTree } : {}), err };
     const opened = { dir: queue.dir, now: queue.now };
     if (options.run !== undefined) {
@@ -216,7 +227,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
   throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat, list or history`);
 }
 
-/** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests. */
+/** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests, and for `run cloud` the clock of the run and the writer of its log. */
 export async function main(argv, deps = {}) {
   const env = deps.env ?? process.env;
   const out = deps.out ?? ((text) => process.stdout.write(`${text}\n`));
@@ -227,12 +238,12 @@ export async function main(argv, deps = {}) {
     return await dispatch(command, parse(rest), queue, { env, out, err, signal: deps.signal, launch: deps.launch, lower: deps.lower, deps });
   } catch (error) {
     err(`resources ${command ?? ''}: ${error.message}`);
-    return error instanceof UsageError ? USAGE : 1;
+    return error instanceof UsageError || error instanceof NotForCloud ? USAGE : 1;
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const stopping = new AbortController();
-  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(name, () => stopping.abort());
+  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(name, () => stopping.abort(name));
   process.exitCode = await main(process.argv.slice(2), { signal: stopping.signal });
 }

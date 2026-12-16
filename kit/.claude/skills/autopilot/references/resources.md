@@ -19,13 +19,14 @@ The kit places its queue command once per machine, in `resources/` of the resour
 
 - `cpu` - the processor, for a heavy run: a full test suite, an analyze of a whole project, a build, an emulator boot. It is the one resource a place can share, and the one that knows short places and places that stand alone.
 - A device by its serial (`emulator-5554`, a phone), a port (`port:8080`), `mouse-keyboard` for a drive that clicks and types into desktop windows, and anything else two sessions must not use at once, named plainly. These are always exclusive: a place that asks to share one is stored exclusive.
-- `cloud:<machine>`, for example `cloud:aws/123456789012/us-east-1` - a cloud account that runs heavy checks, see Cloud places below. Only the steps that run a check there take its places; `join` and `run` refuse it with exit 2.
+- `cloud:<machine>`, for example `cloud:aws/123456789012/us-east-1` - a cloud account that runs heavy checks, see Cloud places below. Only the steps that run a check there and `run cloud` (see A run in the cloud below) take its places; `join` and `run` refuse it by that name with exit 2.
 
 ## The command
 
 ```
 node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--cwd <folder>] [--kind <name>] -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --project <name> --what "<which test files>" [--cwd <folder>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs run cloud --holder <session> --agent "<role task>" --project <name> [--what "<words>"] [--kind "<name>"] [--minutes <n>] [--cwd <folder>] -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs join <resource> [--shared | --short | --alone] --holder <session> --agent "<role task>" --project <name> --what "<what>" --minutes <expected> [--pid <pid>]
 node scripts/autopilot/resources/resources.mjs heartbeat --key <key> [--minutes <n>]
 node scripts/autopilot/resources/resources.mjs release --key <key> [--outcome done|failed|stopped]
@@ -82,6 +83,21 @@ Every place names its machine: this computer by its host name, or `aws/<account>
 - A queue that cannot be read never stops a cloud run: it goes on without a place and says so in one line of its log. So does a run whose place is gone by the time its task starts, as after a sleep of the computer or a release by hand.
 - A command of an older kit on the same machine reads a cloud place as a place on a resource it does not know: it never counts it as a use of the processor, and keeps its keys.
 - The file holds what the sessions of this computer do. The runs another computer starts on the same account are not in it, so a place here is no promise of the cloud: its own answer is the last word.
+
+## A run in the cloud
+
+`run cloud` sends one command of an agent to the cloud of the project, with the same words as `run cpu`, so an agent keeps one command for its own runs. It runs in a one-off container of the project's image (`remote.image`, with the size of its checks; see [remote-checks.md](remote-checks.md)) on the worktree `--cwd` names, or the folder the command is started in, as it stands.
+
+- **What goes.** The committed, the uncommitted and the new files of the worktree, but no file git ignores and no file of `secretFiles` in any letter case, staged, committed or on disk. An entry of `secretFiles` is read without its `.` and empty segments and may be a pattern: the file or folder it names and everything it matches as a git pattern from the root, where `*` crosses folders too (`*.pem` matches `k.pem` and `dir/k.pem`), stay on this computer. A copy of the git index in a temp folder takes `git add --all` of the worktree with those files left out, every one of them is then taken out of that copy, outside a sparse checkout's cone too, and `git write-tree` names the tree that `git archive` packs. Nothing is committed and no ref is made; the branch, the real index and the files stay as they were, and git drops the loose objects by itself. The command runs in the folder of the archive that `--cwd` names.
+- **The configuration** is read at each call from the main folder of the repository `--cwd` is in, so the machine's copy of the command runs it too.
+- **The place.** The run waits for its place in the queue of the cloud as a check does (see Cloud places above) and takes none on this computer, where nothing runs. Its `started` and `finished` lines carry its kind (see Runs above), `commit` being `HEAD` of the worktree.
+- **The limit** is 30 minutes, or `--minutes` when that is more; `--minutes` is also the expected time of the place.
+- **The end.** The log of the container goes to stdout as it is read, after `$ <command>`, and to `<git-common-dir>/autopilot/logs/cloud-run-<id>.log`. The last line of stderr names the result, the seconds, the provider and the log: `resources run: passed in the cloud (214 s on FARGATE_SPOT, log <path>)`, or `failed with <n> in the cloud`, `timed out in the cloud at its limit of <n> min`, `stopped by <signal> in the cloud` or `no verdict of the cloud: <reason>` before the brackets. A line before it names a task that may still run.
+- **The exit code** is the command's, 124 past the limit, 130 on a signal and 125 when the cloud gave no verdict: the task could not start, AWS refused a call, the container could not run the command, or the image lacks the program. A container that ends with 127 and the entrypoint's own line `autopilot-entrypoint: the command "<program>" could not be started (...)` is `no verdict of the cloud: the image could not start "<program>"` here; for a check of the configuration 127 stays a failure.
+- **What cannot go** is refused with exit 2 and its reason before anything starts, with no place and no call of AWS: a project with no `remote` section (`this project has no cloud: ...`) or with `checks.runOn` `local` (`this project sends nothing to the cloud: ...`); `cmd`, `powershell` and `pwsh`, which run only here; a word of the command that is a path of this computer (a drive, `/`, `\` or `~` at its start, also after the `=` of an option) or whose `..` leave the repository from the folder of the run; and `--short`, `--alone`, `--shared`, `--exclusive`, `--pid`, `--run` and `--below-normal`.
+- **The names of the account** are hidden in its output and its log as in those of a check (see The names of the account in [remote-checks.md](remote-checks.md)).
+
+Known limit: a `--cwd` reached through a junction, a `subst` drive or a short name is not refused up front, since the folder of the run then seems to leave the repository, and the run ends with no verdict; run it again from the real path.
 
 ## One attempt per place
 
