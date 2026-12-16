@@ -19,13 +19,14 @@ const PULL = Number(process.env.AUTOPILOT_LIVE_PULL ?? 147);
 const viewed = (number, fields) => JSON.parse(gh(['issue', 'view', String(number), '--json', fields], root));
 
 function graphqlIssue(number) {
-  const data = viewed(number, 'url,title,state,labels,body');
-  return { url: data.url, title: data.title, open: data.state === 'OPEN', labels: data.labels.map((label) => label.name), body: data.body ?? '' };
+  const data = viewed(number, 'url,title,state,labels,body,author');
+  return { url: data.url, title: data.title, open: data.state === 'OPEN', labels: data.labels.map((label) => label.name), body: data.body ?? '', author: data.author?.login ?? null };
 }
 
 const restIssue = (number) => {
   const read = { ...issueRead(root, number) };
   delete read.parts;
+  delete read.association;
   return read;
 };
 

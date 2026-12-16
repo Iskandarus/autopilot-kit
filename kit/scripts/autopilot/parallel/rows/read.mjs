@@ -4,7 +4,7 @@ import { AGENT_FIELD } from '../agent.mjs';
 import { config } from '../../config/active.mjs';
 import { graphqlPartial } from '../fields/graphql.mjs';
 import { TEST_ON_FIELD } from '../fields/test-on.mjs';
-import { issueState } from '../issues.mjs';
+import { issueRead } from '../issues.mjs';
 import { graphqlCard } from '../card/graphql.mjs';
 import { STATUS_FIELD } from '../project.mjs';
 
@@ -13,7 +13,7 @@ const BATCH_SIZE = 50;
 const OWNER = '... on User { login } ... on Organization { login }';
 const value = (alias, field) => `${alias}: fieldValueByName(name: ${JSON.stringify(field)}) { ... on ProjectV2ItemFieldSingleSelectValue { name } }`;
 const CARD = `id isArchived project { number owner { ${OWNER} } } ${value('status', STATUS_FIELD)} ${value('agent', AGENT_FIELD)} ${value('testOn', TEST_ON_FIELD)}`;
-const ISSUE = `state body labels(first: 100) { nodes { name } } projectItems(first: 20, includeArchived: true) { nodes { ${CARD} } }`;
+const ISSUE = `state body author { login } authorAssociation labels(first: 100) { nodes { name } } projectItems(first: 20, includeArchived: true) { nodes { ${CARD} } }`;
 
 const queryOf = (numbers) => `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${numbers.map((number, index) => `i${index}: issue(number: ${Number(number)}) { ${ISSUE} }`).join(' ')} } }`;
 
@@ -29,7 +29,7 @@ function cardOf(nodes) {
 }
 
 function entryOf(issue) {
-  return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', card: cardOf(issue.projectItems?.nodes ?? []) };
+  return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', author: issue.author?.login ?? null, association: issue.authorAssociation ?? null, card: cardOf(issue.projectItems?.nodes ?? []) };
 }
 
 const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(issue.labels?.nodes) && Array.isArray(issue.projectItems?.nodes);
@@ -61,8 +61,8 @@ export function readRows(root, rows) {
 export function rowIssue(root, read, number) {
   const found = read.issues?.get(Number(number));
   if (found) return found;
-  const state = issueState(root, number);
-  return { ...state, body: null, card: read.issues ? graphqlCard(root, number) : null };
+  const { open, labels, author, association } = issueRead(root, number);
+  return { open, labels, author, association, body: null, card: read.issues ? graphqlCard(root, number) : null };
 }
 
 /** The body of the row's issue from the read, or null when it holds none. */

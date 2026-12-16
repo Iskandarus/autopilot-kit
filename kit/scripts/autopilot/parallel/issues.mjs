@@ -3,16 +3,17 @@
 import { createHash } from 'node:crypto';
 import { isNotFound, issuePath, restPages, restRead, restSend, restWrite } from '../gh-rest/rest.mjs';
 import { config } from '../config/active.mjs';
+import { authorOf } from '../issues/authors.mjs';
 import { gh } from '../shell.mjs';
 import { graphql } from './fields/graphql.mjs';
 
 export const HOLD_LABEL = 'on-hold';
 export const REOPENED_LABEL = 'reopened';
 
-/** The issue as `{url, title, open, labels, body, parts}` from one REST read; `parts` is `{total, completed}` of its sub-issues. */
+/** The issue as `{url, title, open, labels, body, author, association, parts}` from one REST read; `parts` is `{total, completed}` of its sub-issues. */
 export function issueRead(root, number) {
   const data = restRead(root, issuePath(number));
-  return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '', parts: { total: data.sub_issues_summary?.total ?? 0, completed: data.sub_issues_summary?.completed ?? 0 } };
+  return { url: data.html_url, title: data.title, open: data.state === 'open', labels: (data.labels ?? []).map((label) => label.name), body: data.body ?? '', ...authorOf(data), parts: { total: data.sub_issues_summary?.total ?? 0, completed: data.sub_issues_summary?.completed ?? 0 } };
 }
 
 /** True when the number is a pull request, which GitHub lists among the issues. */
