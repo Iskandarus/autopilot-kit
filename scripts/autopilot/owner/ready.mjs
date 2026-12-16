@@ -27,6 +27,8 @@ function flagsRefusal({ words, flags }) {
 
 const withRemote = (remote) => (remote ? { remote } : {});
 
+const withOverLimit = ({ overLocalLimit }) => (overLocalLimit ? { overLocalLimit } : {});
+
 const refused = ({ refusal, timedOut, remote }) => ({ ok: false, reason: refusal, ...(timedOut ? { timedOut } : {}), ...withRemote(remote) });
 
 const withNotKept = ({ stateNotKept }) => (stateNotKept ? { stateNotKept } : {});
@@ -80,7 +82,7 @@ async function passGates(context, number, pr) {
   if (heavy.refusal) return heavy;
   if (heavy.stopped) return stoppedOn(heavy, gated.plan.log);
   if (heavy.failures.length > 0) return failedOn(heavy, gated.plan.log);
-  return { ...gated, ...withRemote(heavy.remote), ...recordGate(context, number, gated) };
+  return { ...gated, ...withRemote(heavy.remote), ...withOverLimit(heavy), ...recordGate(context, number, gated) };
 }
 
 /** Every gate but the checks for a card marked checked on `head` under the same checks configuration: a gate's refusal, or null when there is no such mark or the head moved. */
@@ -123,7 +125,7 @@ async function soloHandOver(context, number, posted, { pull, reused, remote, ...
   const moved = await moveTask(context, number, 'owner');
   if (!moved.board) return { ok: false, retry: true, reason: 'The checks passed, but the card did not move to Waiting for owner. Call ready --solo again.' };
   const cleared = keep(() => clearPosted(context.stateDir, posted, context.stateLock));
-  return { ok: true, url: pull.url, row: moved.row, ...withReused(reused), ...withRemote(remote), ...withNotKept(gated.stateNotKept ? gated : cleared) };
+  return { ok: true, url: pull.url, row: moved.row, ...withReused(reused), ...withRemote(remote), ...withOverLimit(gated), ...withNotKept(gated.stateNotKept ? gated : cleared) };
 }
 
 /** Posts the card for the `checked` head, marks it and logs its event: `{headMoved}` or `{failed}` when it was not posted, else the `stateNotKept` of the mark. */
@@ -155,7 +157,7 @@ async function botHandOver(context, number, pr, posted, split, gated) {
   if (failed) return { ...failed, ...withNotKept(gated) };
   removeLabel(root, number, REOPENED_LABEL);
   const { refusal, ...kept } = await handOverOrRetry(context, number, 'ready', posted, marked);
-  return refusal ?? { ok: true, ...withReused(reused), ...withRemote(remote), ...withNotKept(gated), ...kept };
+  return refusal ?? { ok: true, ...withReused(reused), ...withRemote(remote), ...withOverLimit(gated), ...withNotKept(gated), ...kept };
 }
 
 async function ready(context, [number, pr, ...rest]) {

@@ -1,9 +1,11 @@
 // The command every session and agent on the machine uses to take its turn on a shared resource; the reference of the autopilot skill, references/resources.md, says how.
 //   join <resource> [place options]   waits for the turn and prints the place as JSON
-//   run <resource> [place options] [--below-normal] [--cwd <folder>] [--kind <name>] -- <command> [args...]
-//   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main]   the command, args and priority come from the catalogue of runs
-//   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] -- <command> [args...]   the worktree as it stands, in the project's cloud
+//   run <resource> [place options] [--below-normal] [--cwd <folder>] [--kind <name>] [--why <reason>] -- <command> [args...]
+//   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main] [--why <reason>]   the command, args and priority come from the catalogue of runs
+//   past the project's limit here a cpu run goes to the cloud, see cloud/move.mjs; --why keeps it here to its own end
+//   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] [--why "<reason>"] -- <command> [args...]   the worktree as it stands, in the project's cloud
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
+//   kinds [--kind <part>] [--json]   the kinds of runs of this repository in the last 14 days: where the last ones ran, how long they took, and where the next goes
 //   list [--json] [--resource <resource>]
 //   history [--hours <n> | --all] [--resource <resource>] [--holder <part>] [--project <name>] [--kind <part>] [--json]   one row per run, 24 hours unless told
 // Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone.
@@ -11,23 +13,26 @@
 
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { config as activeConfig } from '../config/active.mjs';
-import { ConfigMissing } from '../config/load.mjs';
+import { config as activeConfig, runOn } from '../config/active.mjs';
+import { ConfigMissing, loadConfig } from '../config/load.mjs';
 import { NamedRunError, namedRun } from '../heavy/catalogue/named.mjs';
+import { historyOf } from '../heavy/history/store.mjs';
+import { kindLine, kindsOf } from '../heavy/history/kinds.mjs';
 import { runHooks, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
 import { isCloud } from './cloud/rules.mjs';
-import { CLOUD_RUN, NotForCloud, runInCloud } from './cloud/run.mjs';
+import { runWithLimit } from './cloud/move.mjs';
+import { CLOUD_RUN, NotForCloud, repositoryOf, runInCloud } from './cloud/run.mjs';
 import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
 import { openHistory } from './history/history.mjs';
 import { filtered, printed, rowsOf } from './history/print.mjs';
 import { openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
-import { STOPPED_CODE, oneAttemptMessage, runQueued } from './run.mjs';
+import { STOPPED_CODE, oneAttemptMessage } from './run.mjs';
 import { resourcesDir } from './store.mjs';
 
-const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind', 'hours'];
+const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind', 'hours', 'why'];
 const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main', 'all'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
@@ -152,8 +157,26 @@ function namedFrom(options, deps, env, opened) {
 function cloudRun(options, { queue, signal, env, err, deps }) {
   const { minutes } = kindOf(options, CLOUD_RUN);
   for (const name of ['run', 'below-normal', 'exclusive', 'shared', 'pid']) if (options[name] !== undefined) throw new UsageError(`--${name} is not given with run cloud`);
+  if (options.why !== undefined && !options.why.trim()) throw new UsageError('--why takes the reason the run goes to the cloud');
   if (!options.tail?.length) throw new UsageError('run takes the command after --');
   return runInCloud({ options, minutes, words: options.tail }, { queue, signal, env, err, cwd: deps.cwd, clock: deps.cloudClock, write: deps.write });
+}
+
+/** The limit here of the project `folder` is in, in ms; null when it has none or no cloud. */
+function limitHere(folder) {
+  try {
+    const config = loadConfig(repositoryOf(folder).main);
+    return config.remote && runOn(config) !== 'local' && config.checks.localLimitMinutes ? config.checks.localLimitMinutes * 60 * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Prints the kinds of runs of the repository of `folder`, those whose kind holds `part` when given. */
+function printKinds({ kind: part, json }, queue, folder, out) {
+  const now = queue.now();
+  const entries = kindsOf(historyOf(folder, { dir: queue.dir, now: queue.now }).repoRuns(), { limitMs: limitHere(folder), now }).filter((entry) => part === undefined || entry.kind.includes(part));
+  out(json ? JSON.stringify(entries) : entries.length === 0 ? 'No run of a kind in the last 14 days.' : entries.map((entry) => kindLine(entry, now)).join('\n'));
 }
 
 /** The root of the worktree `folder` is in, or `folder` itself outside a repository. */
@@ -168,8 +191,8 @@ function rootOf(folder) {
 async function dispatch(command, options, queue, { env, out, err, signal, launch, lower, deps }) {
   const [resource] = options.positional;
   refuseRetry(command, options, queue, resource, env);
-  for (const [name, allowed] of [['kind', ['history', 'run']], ['hours', ['history']], ['all', ['history']]]) {
-    if (options[name] !== undefined && !allowed.includes(command)) throw new UsageError(`--${name} is given only with ${allowed.join(' and ')}`);
+  for (const [name, allowed] of [['kind', ['history', 'run']], ['hours', ['history']], ['all', ['history']], ['why', ['run']]]) {
+    if (options[name] !== undefined && !allowed.includes(command) && !(name === 'kind' && command === 'kinds')) throw new UsageError(`--${name} is given only with ${allowed.join(' and ')}`);
   }
   if (command === 'join') {
     try {
@@ -184,6 +207,10 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     if (options.short && options.run !== undefined) throw new UsageError('--short and --run cannot be given together');
     if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
     if (resource === CLOUD_RUN) return cloudRun(options, { queue, signal, env, err, deps });
+    if (options.why !== undefined && !options.why.trim()) throw new UsageError('--why takes the reason the run stays here');
+    const cloud = { env, clock: deps.cloudClock, write: deps.write };
+    const { why } = options;
+    const minutes = number(options.minutes, 'minutes');
     const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}), ...(deps.endTree ? { endTree: deps.endTree } : {}), err };
     const opened = { dir: queue.dir, now: queue.now };
     if (options.run !== undefined) {
@@ -191,16 +218,18 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
       const named = namedFrom(options, deps, env, opened);
       const place = { ...placeOf(options, resource, env), what: options.what ?? named.name };
       const { history, lessons } = storesOf(deps, named.cwd, env, opened);
-      const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, now: queue.now });
-      return runQueued({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, lines, onEnd }, extra);
+      const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, why, now: queue.now });
+      const run = { folder: resolve(deps.cwd ?? process.cwd(), named.cwd), words: [named.command, ...named.args], check: named.check, marks: named.marks, options, minutes };
+      return runWithLimit({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, lines, onEnd }, extra, run, cloud);
     }
     if (!options.tail?.length) throw new UsageError('run takes the command after --');
     const [program, ...args] = options.tail;
     const folder = resolve(deps.cwd ?? process.cwd(), options.cwd ?? '.');
     const check = seenCheck(program, args, { cwd: folder, root: rootOf(folder), given: options.kind });
     const { history, lessons } = storesOf(deps, folder, env, opened);
-    const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), now: queue.now });
-    return runQueued({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, lines, onEnd }, extra);
+    const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), why, now: queue.now });
+    const run = { folder, words: options.tail, check, options, minutes };
+    return runWithLimit({ place: placeOf(options, resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, lines, onEnd }, extra, run, cloud);
   }
   if (command === 'history') {
     if (options.all && options.hours !== undefined) throw new UsageError('--all and --hours cannot be given together');
@@ -208,6 +237,10 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     const history = openHistory(queue.dir, { now: queue.now });
     const rows = filtered(rowsOf(history.all()), { ...options, now: queue.now(), hours });
     out(printed(rows, options.json));
+    return 0;
+  }
+  if (command === 'kinds') {
+    printKinds(options, queue, resolve(deps.cwd ?? process.cwd(), options.cwd ?? '.'), out);
     return 0;
   }
   if (command === 'list') {
@@ -224,7 +257,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     out(JSON.stringify({ [command === 'heartbeat' ? 'kept' : 'ended']: done }));
     return done.length > 0 ? 0 : 1;
   }
-  throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat, list or history`);
+  throw new UsageError(`unknown command ${command ?? '(none)'}: join, run, leave, release, heartbeat, list, history or kinds`);
 }
 
 /** Runs the command line `argv` and answers its exit code; `deps` swaps the folder, the clock, the pid probe, the watch and the launcher in tests, and for `run cloud` the clock of the run and the writer of its log. */

@@ -11,7 +11,7 @@ export class NamedRunError extends Error {}
 const wrongFolder = (name, mainRoot) => `the check "${name}" is a heavy run for a task worktree, not the main folder ${mainRoot}: pass --cwd <worktree> or name the main folder with --main`;
 
 /**
- * The run of the catalogue entry `name` in `folder`: its command, args, cwd, priority, limit and the check it is recorded under.
+ * The run of the catalogue entry `name` in `folder`: its command, args, cwd, priority, limit, the marks `local` and `cheap` of its check and the check it is recorded under.
  * Throws NamedRunError for an unknown name and for the main folder without `main`, which it also records as a wrong-folder lesson.
  */
 export function namedRun({ name, folder, main = false }, { config, mainRoot, processFolder, history = null, lessons = null }) {
@@ -24,5 +24,5 @@ export function namedRun({ name, folder, main = false }, { config, mainRoot, pro
     throw new NamedRunError(message);
   }
   const base = folder ?? processFolder;
-  return { command: entry.command, args: entry.args, cwd: entry.subfolder ? join(base, entry.subfolder) : base, belowNormal: entry.priority === 'belowNormal', name: entry.name, limitMs: entry.effectiveMinutes * MINUTE_MS, check: { name: entry.name, command: entry.command, args: entry.args, timeoutMs: entry.configuredMinutes * MINUTE_MS } };
+  return { command: entry.command, args: entry.args, cwd: entry.subfolder ? join(base, entry.subfolder) : base, belowNormal: entry.priority === 'belowNormal', name: entry.name, limitMs: entry.effectiveMinutes * MINUTE_MS, marks: { local: entry.local === true, cheap: entry.cheap === true }, check: { name: entry.name, command: entry.command, args: entry.args, timeoutMs: entry.configuredMinutes * MINUTE_MS, ...(entry.ownTemp ? { ownTemp: true } : {}) } };
 }
