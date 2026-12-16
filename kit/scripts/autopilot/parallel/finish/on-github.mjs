@@ -2,6 +2,7 @@
 // The row goes last, since it is all that says the work is still to do: a task that failed on the way keeps it, and the next next does every step again.
 
 import { branchPulls, pickedPull } from '../../gh-rest/pulls.mjs';
+import { logOwnerEvent } from '../../run/events.mjs';
 import { markTask } from '../../leftovers/marks.mjs';
 import { begunTask } from '../../push/task.mjs';
 import { clearPostedOf, keep, updateState } from '../../service/state.mjs';
@@ -41,7 +42,7 @@ async function endTask(context, issue, task, pull) {
   const folders = tidyFolders(root, task.branch, () => unmergedWork(root, task.branch, { pr: pull.pr, head: () => pull.head }));
   const ledger = markTask(issue, { lock: context.ledgerLock });
   const finished = finishCard(context, issue);
-  logMerged(root, issue, pull.pr);
+  logOwnerEvent(() => logMerged(root, issue, pull.pr), `merged event of issue ${issue} (PR ${pull.pr})`, 'The task is ended all the same; the figures of the run miss it.');
   const entry = { pr: pull.pr, issue, sha: pull.sha, ...folders, ...closedKeys(finished, ledger), ...closeOthers(context, { pr: pull.pr, issue, body: pull.body }), onGitHub: true };
   keepReport(context, entry);
   await removeRow(context, issue);
