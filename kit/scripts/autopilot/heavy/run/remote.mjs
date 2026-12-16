@@ -9,6 +9,7 @@ import { commandLine } from '../../checks/run.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
 import { git } from '../../shell.mjs';
 import { noPlaceFor } from './places.mjs';
+import { runSideBySide } from './side.mjs';
 
 const SKIPPED = "the worktree is not clean, or its tree is not the pull request head's";
 const MINUTE_MS = 60 * 1000;
@@ -69,36 +70,46 @@ function noteOverLimit(summary, check, ran) {
   summary.overLocalLimit = [...(summary.overLocalLimit ?? []), { check: check.name, minutes: Math.round(ms / MINUTE_MS) }];
 }
 
-async function runInOrder(checks, { commit, fallsBack, summary, root, log, history, local, cloud, clock, signal, toEnd }) {
+/** Sends `check` to the cloud into `log`, telling `onPlace` once its place is held: `{ ran }`, `{ fellBack: true }` when it is to run here, `{ stopped }` saying what it did when `signal` ended it, or `{ refused }`. */
+export async function remoteStep(check, { commit, fallsBack, summary, root, history, cloud, clock }, { log, signal, onPlace = null }) {
+  const { name } = check;
+  const place = cloud(check);
+  const answer = await runRemote({ check: forRunner(check, root), commit }, { root, log, place, onPlace, history, now: clock.now, sleep: clock.sleep, signal });
+  const verdict = VERDICTS.includes(answer.result);
+  if (verdict) summary.ran.push(name);
+  if (verdict || signal.aborted) noteLeft(summary, name, answer);
+  if (signal.aborted) return { stopped: answer.waiting ? 'waited for a place in the cloud' : 'ran remotely' };
+  if (answer.waiting) return { refused: { refusal: noPlaceFor(place.agent, name, answer.reason), why: answer.reason } };
+  if (verdict) return { ran: remoteRun(check, answer) };
+  if (!fallsBack) return { refused: { refusal: noVerdictOn(name, answer, { summary, log }) } };
+  summary.fellBack.push({ check: name, reason: answer.reason, ...leftOf(answer) });
+  appendFileSync(log, `(the remote run of ${name} gave no verdict: ${answer.reason}; it runs here)\n\n`);
+  return { fellBack: true };
+}
+
+/** Runs `check` here through `local`, into `log` when one is given: `{ ran }`, `{ stopped }` saying what it did when `signal` ended it, or `{ refused }` when the queue gave it no place. */
+export async function localStep(check, { local, summary }, { signal, fellBack, log }) {
+  const ran = await local(check, signal, { fellBack, ...(log ? { log } : {}) });
+  if (signal?.aborted) return { stopped: ran.refusal ? 'waited for a place' : 'ran locally' };
+  if (ran.refusal) return { refused: ran };
+  if (summary && check.local) noteOverLimit(summary, check, ran);
+  return { ran };
+}
+
+async function runInOrder(checks, { log, signal, toEnd, ...gate }) {
   const ended = { failures: [], timedOut: [], runs: [] };
   let fellBack = false;
   for (const check of checks) {
     const { name } = check;
-    let ran = null;
-    if (commit && !fellBack && !check.local) {
-      const place = cloud(check);
-      const answer = await runRemote({ check: forRunner(check, root), commit }, { root, log, place, history, now: clock.now, sleep: clock.sleep, signal });
-      const verdict = VERDICTS.includes(answer.result);
-      if (verdict) summary.ran.push(name);
-      if (verdict || signal.aborted) noteLeft(summary, name, answer);
-      if (signal.aborted) return stoppedWhile(answer.waiting ? `${name} waited for a place in the cloud` : `${name} ran remotely`);
-      if (answer.waiting) return { refusal: noPlaceFor(place.agent, name, answer.reason), why: answer.reason, runs: ended.runs };
-      if (verdict) {
-        ran = remoteRun(check, answer);
-      } else if (!fallsBack) {
-        return { refusal: noVerdictOn(name, answer, { summary, log }), runs: ended.runs };
-      } else {
-        summary.fellBack.push({ check: name, reason: answer.reason, ...leftOf(answer) });
-        appendFileSync(log, `(the remote run of ${name} gave no verdict: ${answer.reason}; it runs here)\n\n`);
-        fellBack = true;
-      }
+    let step = null;
+    if (gate.commit && !fellBack && !check.local) {
+      step = await remoteStep(check, gate, { log, signal });
+      fellBack ||= step.fellBack === true;
     }
-    if (!ran) {
-      ran = await local(check, signal, { fellBack });
-      if (signal?.aborted) return stoppedWhile(ran.refusal ? `${name} waited for a place` : `${name} ran locally`);
-      if (ran.refusal) return { ...ran, runs: ended.runs };
-      if (summary && check.local) noteOverLimit(summary, check, ran);
-    }
+    if (!step || step.fellBack) step = await localStep(check, gate, { signal, fellBack });
+    if (step.stopped) return stoppedWhile(`${name} ${step.stopped}`);
+    if (step.refused) return { ...step.refused, runs: ended.runs };
+    const { ran } = step;
     ended.runs.push(ran);
     if (ran.failed) ended.failures.push(name);
     if (ran.timedOut) ended.timedOut.push(name);
@@ -117,7 +128,7 @@ async function lastLook(signal, result) {
 }
 
 /**
- * Runs `checks` one after another into `log`, stopping at the first that fails, or with `toEnd` running them all.
+ * Runs `checks` one after another into `log`, stopping at the first that fails, or with `toEnd` running them all; with a commit and `checks.cloudAtOnce` above 1 side by side as `runSideBySide` says.
  * With a `choice` that holds a commit each but those marked `local` goes through the runner, in the queue place `cloud(check)` names, until one gives no verdict (`refused`): when the choice `fallsBack`, `local(check, signal, { fellBack })` then runs it and every one after it, else the part ends there with nothing run here; a signal ends the whole part, whatever the running check answers, and one that comes as the last check ends does too.
  * A remote run writes its run lines in `history`. Answers `{ failures, timedOut, runs, stopped?, remote?, overLocalLimit? }`, the last naming as `{ check, minutes }` each check marked local that passed here past the project's limit of a run here, `runs` holding what each check answered in order and `stopped` saying what ran when the signal came, or `{ refusal, why?, runs }` when `local` refuses, the place in the cloud was given up while it waited, or there is no verdict to fall back from; `remote` is `{ ran, fellBack, left?, noVerdict? }`, or `{ skipped }` when a choice that falls back is one.
  */
@@ -130,7 +141,10 @@ export async function runHeavyChecks(checks, { choice, root, log, history = null
   if (skipped) return { refusal: noVerdictOn(checks[0].name, { reason: skipped }, { summary, log }), runs: [], remote: summary };
   const watch = watchSignals(clock.signals);
   try {
-    const result = await runInOrder(checks, { commit, fallsBack, summary, root, log, history, local, cloud, clock, signal: watch.signal, toEnd });
+    const gate = { commit, fallsBack, summary, root, history, local, cloud, clock };
+    const atOnce = config().checks.cloudAtOnce ?? 1;
+    const along = { log, signal: watch.signal, toEnd };
+    const result = await (atOnce > 1 ? runSideBySide(checks, { ...along, atOnce, gate, remoteStep, localStep }) : runInOrder(checks, { ...gate, ...along }));
     const { overLocalLimit, ...remote } = summary;
     return { ...await lastLook(watch.signal, result), remote, ...(overLocalLimit ? { overLocalLimit } : {}) };
   } finally {

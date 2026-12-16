@@ -73,11 +73,11 @@ async function runAll(context, { issue, worktree, commit, log, header }) {
   const heavy = plan.filter((check) => !check.cheap);
   const first = runChecks(cheap, log, { header, history });
   tellOfChanges(worktree, log, heavy);
-  const { refusal, why, stopped, remote, runs, overLocalLimit } = await runHeavy(context, { step: 'checks', what: `checks ${issue}`, joinsParent: true }, { heavy, root: worktree, log, history, remote: commitChoice(commit), toEnd: true });
+  const { refusal, why, stopped, remote, runs, notRun = heavy.slice(runs.length), overLocalLimit } = await runHeavy(context, { step: 'checks', what: `checks ${issue}`, joinsParent: true }, { heavy, root: worktree, log, history, remote: commitChoice(commit), toEnd: true });
   const withRemote = { ...(remote ? { remote } : {}), ...(overLocalLimit ? { overLocalLimit } : {}) };
   const failed = () => [...first.runs, ...runs].filter((run) => run.failed);
   if (remote?.noVerdict && refusal) return { reason: noVerdict({ failed: failed(), refusal, log }), ...withRemote };
-  if (refusal) return { reason: noPlace({ failed: failed(), notRun: heavy.slice(runs.length), why, log }), ...withRemote };
+  if (refusal) return { reason: noPlace({ failed: failed(), notRun, why, log }), ...withRemote };
   if (stopped) return { reason: `checks was stopped by a signal while ${stopped}, and started nothing more, so no record was written. The output is in ${log}. Run checks again.`, ...withRemote };
   const ended = new Map([...cheap.map((check, index) => [check, first.runs[index]]), ...heavy.map((check, index) => [check, runs[index]])]);
   return { runs: plan.map((check) => ended.get(check)), ...withRemote };
