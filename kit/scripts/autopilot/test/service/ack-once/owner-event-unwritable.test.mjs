@@ -1,15 +1,19 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { readEvents } from '../../../analyze/read/journal.mjs';
-import { eventsPathOf, startJournal } from '../../../run/journal.mjs';
+import { currentJournal, eventsPathOf, runFolder, startJournal } from '../../../run/journal.mjs';
 import { steps } from '../../../skill.mjs';
-import { CLOSING, ISSUE, MERGED, PARTIAL, ownerWorld } from './support.mjs';
+import { ACK_FAILED, CLOSING, ISSUE, MERGED, PARTIAL, ownerWorld } from './support.mjs';
 
 const SEND_BACK = { kind: 'send_back', fields: { issue: ISSUE, pr: PARTIAL, data: { text: 'Rename the button.' } } };
 const MERGE = { kind: 'merge', fields: { issue: ISSUE, pr: CLOSING, data: MERGED } };
+const ANSWER = { kind: 'answer', fields: { issue: ISSUE, data: { kind: 'text', text: 'Keep the old name.' } } };
+const LISTS = { send_back: 'sentBack', merge: 'merged', skip: 'skipped' };
 const worlds = [];
+
+const runFilesOf = (root) => (existsSync(runFolder(root)) ? readdirSync(runFolder(root)).filter((name) => /^run-.*(\.md|\.events\.jsonl)$/.test(name)) : []);
 
 afterEach(async () => {
   while (worlds.length > 0) await worlds.pop().service.close();
@@ -61,7 +65,7 @@ test('TC-event-log-write-never-fails-press-03 a merge whose event cannot be writ
   assert.equal(answer.merged[0].sha, 'abc1234');
   assert.deepEqual(answer.failed, []);
   assert.equal(world.acks().length, 1);
-  assert.equal(world.card()[0], 'Done');
+  assert.deepEqual(world.card(), ['Done', undefined]);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /^The merged event of issue 7012 \(PR 7205\) was not written: .*EISDIR.* The merge is acknowledged all the same; the figures of the run miss it\.$/s);
 });
@@ -104,11 +108,15 @@ test('TC-event-log-write-never-fails-press-07 a failed acknowledgement repeats t
   const warn = t.mock.method(console, 'warn', () => {});
 
   const first = await steps.next(world.context);
+  const comments = world.github.comments.length;
   const second = await steps.next(world.context);
 
-  assert.equal(first.failed.length, 1);
-  assert.equal(first.failed[0].carriedOut, true);
+  assert.deepEqual(first.failed, [{ id: 1, kind: 'send_back', issue: ISSUE, reason: ACK_FAILED, carriedOut: true }]);
   assert.deepEqual(second.sentBack, [{ issue: ISSUE, pr: PARTIAL, again: true }]);
+  assert.deepEqual(second.failed, []);
+  assert.deepEqual(world.card(), ['Todo', 'todo']);
+  assert.equal(world.github.issues[ISSUE].labels.filter((label) => label === 'reopened').length, 1);
+  assert.equal(world.github.comments.length, comments);
   assert.equal(warn.mock.calls.length, 1);
 });
 
@@ -118,9 +126,12 @@ for (const { kind, fields } of [SEND_BACK, MERGE, { kind: 'skip', fields: { issu
     const { world, answer, warnings } = await press({ kind, fields }, { journal: false }, t);
 
     assert.deepEqual(answer.failed, []);
+    assert.equal(answer[LISTS[kind]].length, 1);
     assert.equal(world.acks().length, 1);
     assert.deepEqual(warnings, []);
     assert.equal(log.mock.calls.length, 0);
+    assert.equal(currentJournal(world.context.root), null);
+    assert.deepEqual(runFilesOf(world.context.root), []);
   });
 }
 
@@ -129,7 +140,25 @@ test('TC-event-log-write-never-fails-press-09 a merge with no issue named is ack
 
   assert.deepEqual(answer.failed, []);
   assert.equal(answer.merged[0].issue, ISSUE);
+  assert.deepEqual(answer.merged, (await press({ kind: 'merge', fields: { pr: CLOSING, data: MERGED } }, {}, t)).answer.merged);
   assert.equal(world.acks().length, 1);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /^The merged event of issue 7012 \(PR 7205\) was not written/);
+});
+
+test('TC-event-log-write-never-fails-press-10 an answer pressed in the bot whose event cannot be written is carried out, acknowledged and listed with one warning', async (t) => {
+  const working = await press(ANSWER, {}, t);
+  const { world, answers, warnings } = await press(ANSWER, { unwritable: true, times: 2 }, t);
+
+  assert.equal(answers[0].answered.length, 1);
+  assert.equal(answers[0].answered[0].issue, ISSUE);
+  assert.equal(answers[0].answered[0].answer, 'Keep the old name.');
+  assert.deepEqual(answers[0].answered, working.answer.answered);
+  assert.deepEqual(answers[0].failed, []);
+  assert.equal(world.acks().length, 1);
+  assert.equal(world.github.comments.filter(({ body }) => body.includes('Keep the old name.')).length, 1);
+  assert.deepEqual(answers[1].answered, []);
+  assert.deepEqual(answers[1].failed, []);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /^The answered event of issue 7012 was not written: .*EISDIR.* The answer is acknowledged all the same; the figures of the run miss it\.$/s);
 });
