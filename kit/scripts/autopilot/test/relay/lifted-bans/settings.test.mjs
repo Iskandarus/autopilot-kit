@@ -58,8 +58,8 @@ const withSettings = (args, settings) => args.map((arg, index) => (args[index - 
 function assertLifted(settings) {
   const kit = readJson(SETTINGS);
   assert.deepEqual(settings.permissions.deny, kit.permissions.deny.filter((entry) => entry !== LIFTED_ENTRY));
-  assert.equal(kit.permissions.deny.length, 75);
-  assert.equal(settings.permissions.deny.length, 74);
+  assert.equal(kit.permissions.deny.length, 76);
+  assert.equal(settings.permissions.deny.length, 75);
   assert.equal(settings.permissions.deny.includes(LIFTED_ENTRY), false);
   assert.deepEqual(settings.disabledMcpjsonServers, kit.disabledMcpjsonServers);
   assert.deepEqual(settings.statusLine, kit.statusLine);

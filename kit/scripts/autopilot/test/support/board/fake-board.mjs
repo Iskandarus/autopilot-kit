@@ -93,7 +93,7 @@ export function fakeBoard(model, journal) {
     return [...first, ...cards().filter((number) => !first.includes(number))];
   };
 
-  const issueItem = (number) => ({ id: `ITEM-${number}`, status: model.board.get(number) || undefined, agent: model.agents.get(number), content: { type: 'Issue', number, ...(model.issues[number]?.title ? { title: model.issues[number].title } : {}), repository: model.cardRepositories[number] ?? config().repository } });
+  const issueItem = (number) => ({ id: `ITEM-${number}`, status: model.board.get(number) || undefined, agent: model.agents.get(number), content: { type: 'Issue', number, ...(model.issues[number]?.title ? { title: model.issues[number].title } : {}), ...(typeof model.issues[number]?.body === 'string' ? { body: model.issues[number].body } : {}), repository: model.cardRepositories[number] ?? config().repository } });
   const draftItem = (title) => ({ id: `DRAFT-${title}`, content: { type: 'DraftIssue', title } });
 
   function project([verb, ...rest]) {

@@ -1,11 +1,11 @@
-// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, labels and cards, the author as restAuthor gives it. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
+// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, last edit, labels and cards, the author as restAuthor gives it and the edit from the issue's editedAt and editor (null by default); the single read of an issue's last edit is answered the same way. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
 
 import { config } from '../../../config/active.mjs';
 import { restAuthor } from '../rest/routes/issues.mjs';
 
 const ALIAS = /i(\d+): issue\(number: (\d+)\)/g;
 
-export const isRowsRead = (query) => /i0: issue\(number: \d+\)/.test(query) && query.includes('projectItems(');
+export const isRowsRead = (query) => /i0: issue\(number: \d+\)/.test(query) && (query.includes('projectItems(') || query.includes('lastEditedAt'));
 
 const named = (name) => (name ? { name } : null);
 
@@ -29,7 +29,7 @@ export function fakeRows(model, issueOf) {
   function issueAnswer(number) {
     const issue = issueOf(number);
     const cards = [...foreignCards(number), ...(onBoard(number) ? [ownCard(number)] : [])];
-    return { state: issue.state, body: issue.body, ...graphqlAuthor(issue), labels: { nodes: issue.labels.map((name) => ({ name })) }, projectItems: { nodes: cards } };
+    return { state: issue.state, body: issue.body, ...graphqlAuthor(issue), lastEditedAt: issue.editedAt ?? null, editor: issue.editor ? { login: issue.editor } : null, labels: { nodes: issue.labels.map((name) => ({ name })) }, projectItems: { nodes: cards } };
   }
 
   return function rowsRead(input) {

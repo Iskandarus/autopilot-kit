@@ -109,3 +109,11 @@ const authorsRun = [
 test('TC-read-only-guard-06 the deny list lets through the writes an author makes in a worktree', () => {
   for (const command of [...authorsRun, ...allowed]) assert.deepEqual(deniedBy(command), [], command);
 });
+
+const issueViews = ['gh issue view 402', 'gh issue view 402 --comments', 'gh issue view 402 --json body,comments', 'gh  issue view 402'];
+
+test('TC-hold-untrusted-routes-04 the deny list refuses gh issue view in its forms and still lets the Lead and the authors through', () => {
+  assert.ok(SETTINGS_DENIES.includes('Bash(gh issue view*)'));
+  for (const command of issueViews) assert.notDeepEqual(deniedBy(command), [], command);
+  for (const command of [...allowed, ...authorsRun, 'node scripts/autopilot/skill.mjs issue 402']) assert.deepEqual(deniedBy(command), [], command);
+});
