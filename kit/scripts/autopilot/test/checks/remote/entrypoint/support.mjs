@@ -1,9 +1,14 @@
-// The container that stopped with an exit code and a log of its own: the step run on the fake `aws`, the log read as `reads` say, the waits the step made after the stop.
+// The container that stopped with an exit code and a log of its own: the step run on the fake `aws`, the log read as `reads` say, the waits the step made after the stop; and the project of one check `probe`, run by a gate.
 
+import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
-import { useConfig } from '../../../../config/active.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { config, useConfig } from '../../../../config/active.mjs';
 import { validConfig } from '../../../../config/load.mjs';
+import { checkIn } from '../../../../gates.mjs';
+import { placeFields } from '../../../../heavy/run/places.mjs';
+import { commitChoice, runHeavyChecks } from '../../../../heavy/run/remote.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
 import { failed, fakeAws, logPage, remoteConfig, restoreRunner, runStep, stoppedTask, tempLeft, twoCommits } from '../support.mjs';
 
@@ -62,4 +67,33 @@ export async function stoppedWith(exitCode, reads, { script = {}, interrupt = fa
     text: readFileSync(answer.log, 'utf8'),
     reads: fake.of('logs get-log-events').filter((call) => !call.args.includes('--next-token')).length,
   };
+}
+
+/** Puts in place the project whose check `probe` runs `run` with `fields`, in `checks.always` or with a `folder` as the one check of an area, beside the section `remote` and the `checks` fields given, at commit `a` of two: `{ root, commit }`. */
+export function probeProject(run, { fields = {}, remote, checks = {}, folder = '' } = {}) {
+  const raw = remoteConfig(remote);
+  const probe = { name: 'probe', run, ...fields };
+  Object.assign(raw.checks, checks, folder ? { areas: [{ folder, paths: [`${folder}/`], checks: [probe] }] } : { always: [probe] });
+  const replaced = useConfig(validConfig(raw));
+  previous ??= replaced;
+  const { root, a } = twoCommits();
+  return { root, commit: a };
+}
+
+/** Runs `probe` of the project through the heavy checks of a gate with `choice`, the commit's by default, `local` running a check here: what the gate answers, with the text of its `log`. */
+export async function probeThroughGates({ root, commit }, { choice = commitChoice(commit), local = () => assert.fail('a check ran on this machine') } = {}) {
+  const log = join(root, '..', 'gate.log');
+  writeFileSync(log, '');
+  const clock = { ...fakeClock(), signals: new EventEmitter() };
+  const { always, areas } = config().checks;
+  const checks = [...always.map(checkIn(root)), ...areas.flatMap((area) => area.checks.filter(({ name }) => name === 'probe').map(checkIn(join(root, area.folder))))];
+  const cloud = () => placeFields({ step: 'checks', what: 'probe', minutes: 1 });
+  const answer = await runHeavyChecks(checks, { choice, root, log, local, cloud, clock });
+  return { ...answer, log: readFileSync(log, 'utf8') };
+}
+
+/** The container override of the first `run-task` of `fake`, with its environment as a map. */
+export function sentOverride(fake) {
+  const [override] = fake.of('ecs run-task')[0].parameters[1].containerOverrides;
+  return { ...override, env: Object.fromEntries(override.environment.map(({ name, value }) => [name, value])) };
 }

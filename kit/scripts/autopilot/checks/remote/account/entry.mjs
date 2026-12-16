@@ -10,6 +10,7 @@ export const ACCOUNTS_FILE = 'cloud-accounts.json';
 const THE_FILE = 'the file';
 const BYTE_ORDER_MARK = /^\uFEFF/;
 const ENTRY_KEYS = [...ACCOUNT_KEYS, 'cpu', 'memory'];
+const PROJECT_ONLY = ['before'];
 
 /** A reason that names the file of its own field, so it is the whole line. */
 class Reason extends Error {}
@@ -36,6 +37,8 @@ function entryNamed(name) {
   const all = object(entries(), '');
   if (!Object.hasOwn(all, name)) refuse('it', `has no entry ${name}, which remote.account names`);
   const entry = object(all[name], name);
+  const ownField = PROJECT_ONLY.find((key) => Object.hasOwn(entry, key));
+  if (ownField) refuse(`${name}.${ownField}`, 'is not a field');
   if (Object.keys(entry).some((key) => !ENTRY_KEYS.includes(key))) refuse(name, `holds a field that is not one of ${ENTRY_KEYS.join(', ')}`);
   return entry;
 }
@@ -75,12 +78,12 @@ function sizesOf(project, entry, name) {
 /** The complete section of `remote`: itself, or for one that names an account its part with the entry of the machine's file, field by field. Answers `{ remote, fromFile }`, or `{ reason }` when the file or the entry is at fault. */
 export function wholeSection(remote) {
   if (!remote.account) return { remote, fromFile: false };
-  const { account: name, image } = remote;
+  const { account: name, image, before } = remote;
   try {
     const entry = entryNamed(name);
     const account = accountFields(entry, name);
     const sizes = sizesOf(remote, entry, name);
-    return { remote: { ...account, image: `${registryOf(account)}/${image}`, ...sizes, ...capacityField(entry, name, sizes.cpu) }, fromFile: true };
+    return { remote: { ...account, image: `${registryOf(account)}/${image}`, ...sizes, ...capacityField(entry, name, sizes.cpu), ...(before === undefined ? {} : { before }) }, fromFile: true };
   } catch (error) {
     if (error instanceof Reason) return { reason: error.message };
     if (!(error instanceof ConfigError)) throw error;

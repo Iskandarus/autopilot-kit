@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, createReadStream, createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { cloudMachine, takeCloudPlace } from '../../resources/cloud/place.mjs';
@@ -19,7 +19,9 @@ const SPOT = 'FARGATE_SPOT';
 const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
-const OWN_TEMP = new URL('./own-temp.mjs', import.meta.url);
+const OWN_TEMP = new URL('./wrappers/own-temp.mjs', import.meta.url);
+const BEFORE = new URL('./wrappers/before.mjs', import.meta.url);
+const OVERRIDES_MOST = 8192;
 const RESULTS = { pass: 'passed', fail: 'failed', timedOut: 'timedOut' };
 
 class Stopped extends Error {}
@@ -50,12 +52,31 @@ async function archive(job, temp) {
   return gzipped;
 }
 
-/** The command of the container: the configured one, for a check with `ownTemp` run by the script that looks at its temp folder. */
-const containerCommand = ({ run: configured, ownTemp }) => (ownTemp ? ['node', '--input-type=module', '-e', readFileSync(OWN_TEMP, 'utf8'), '--', ...configured] : configured);
+const wrapped = (script, words) => ['node', '--input-type=module', '-e', readFileSync(script, 'utf8'), '--', ...words];
+
+/** The root of the tree seen from the check's `folder`. */
+const rootFrom = (folder) => posix.relative(posix.join('/', folder), '/') || '.';
+
+/** The command of the container: the configured one, for a check with `ownTemp` run by the script that looks at its temp folder, and with `before` steps run by the script that runs them first. */
+function containerCommand({ run: configured, ownTemp, folder }, before = []) {
+  const command = ownTemp ? wrapped(OWN_TEMP, configured) : configured;
+  return before.length > 0 ? wrapped(BEFORE, [JSON.stringify({ root: rootFrom(folder), steps: before }), ...command]) : command;
+}
 
 function overridesOf(job, url) {
-  const environment = { AUTOPILOT_ARCHIVE_URL: url, AUTOPILOT_CHECK_FOLDER: job.check.folder, AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)) };
-  return { containerOverrides: [{ name: CONTAINER, command: containerCommand(job.check), environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
+  const environment = {
+    AUTOPILOT_ARCHIVE_URL: url,
+    AUTOPILOT_CHECK_FOLDER: job.check.folder,
+    AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)),
+    ...(job.commit ? { AUTOPILOT_COMMIT: job.commit } : {}),
+  };
+  return { containerOverrides: [{ name: CONTAINER, command: containerCommand(job.check, job.remote.before), environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
+}
+
+/** Why the overrides of `job` with the archive's `url` are more than `run-task` takes, or null. */
+function overridesFault(job, url) {
+  const length = JSON.stringify(overridesOf(job, url)).length;
+  return length > OVERRIDES_MOST ? `The overrides of the task take ${length} characters with the command and its steps, more than the ${OVERRIDES_MOST} AWS takes.` : null;
 }
 
 function outcomeOf(task, { write, refused }, { line, whole }, check) {
@@ -80,6 +101,8 @@ async function oneRun(job, open, capacity, clock) {
   if (!presigned.ok) return { outcome: refused(presigned.reason) };
   mask.hide(presigned.text);
   if (clock.signal.aborted) throw new Stopped();
+  const tooLong = overridesFault(job, presigned.text);
+  if (tooLong) return { outcome: refused(tooLong) };
   const { remote } = job;
   const unmarked = job.held?.starting(job.check.limitMs);
   if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
@@ -155,6 +178,8 @@ function finishLines(job, outcome, clock) {
 
 async function runs(job, open, clock) {
   const { refused } = open;
+  const tooLong = overridesFault(job, '');
+  if (tooLong) return refused(tooLong);
   await waitForPlace(job, open, clock);
   startLines(job, clock);
   const definition = await taskDefinition(open.aws, job.remote, job.family);
