@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runOn } from '../../config/active.mjs';
 import { ConfigMissing, loadConfig } from '../../config/load.mjs';
+import { catalogue } from '../../heavy/catalogue/entries.mjs';
 import { runQueued } from '../run.mjs';
 import { LIMIT_MINUTES, NotForCloud, cloudVerdict, headOf, insideOf, refuseCommand, repositoryOf } from './run.mjs';
 import { worktreeTree } from './snapshot.mjs';
@@ -17,6 +18,14 @@ const STAYS = 'the run stays here with no limit';
 /** Whether a run stays here to its own end whatever the project says: a short or alone place, a reason given with --why, or a check marked local or cheap. */
 const keptHere = ({ options, marks = {} }) => Boolean(options.short || options.alone || options.why !== undefined || marks.local || marks.cheap);
 
+const sameWords = (one, other) => one.length === other.length && one.every((word, at) => word === other[at]);
+
+/** The marks `local` and `cheap` of the checks of `config` whose words are exactly `words`, as --run of such a check carries them. */
+function marksOfWords(config, words) {
+  const same = catalogue(config).filter(({ command, args }) => command !== null && sameWords([command, ...args], words));
+  return { local: same.some((entry) => entry.local === true), cheap: same.some((entry) => entry.cheap === true) };
+}
+
 function configOf(main, err) {
   try {
     return loadConfig(main);
@@ -26,8 +35,8 @@ function configOf(main, err) {
   }
 }
 
-/** The project of a run of `words` in `folder` with its limit here in `limitMs`, or null when the run has none: no repository, a kit without the limit, no configuration, no cloud, no limit set, or a command the cloud refuses, the last two said on `err`. */
-function projectOf(folder, words, err) {
+/** The project of a run of `words` in `folder` with its limit here in `limitMs`, or null when the run has none: no repository, a kit without the limit, no configuration, no cloud, no limit set, free words of a check kept here, or a command the cloud refuses, the last two said on `err`. */
+function projectOf({ folder, words, marks, options }, err) {
   let repository;
   try {
     repository = repositoryOf(folder);
@@ -38,6 +47,7 @@ function projectOf(folder, words, err) {
   const config = configOf(repository.main, err);
   const minutes = config?.checks.localLimitMinutes;
   if (!config?.remote || runOn(config) === 'local' || !minutes) return null;
+  if (marks === undefined && keptHere({ options, marks: marksOfWords(config, words) })) return null;
   const inside = insideOf(repository.root, folder);
   try {
     refuseCommand(words, inside);
@@ -61,7 +71,7 @@ const endsBeforeLimit = (spec, project) => spec.limitMs > 0 && spec.limitMs <= p
 /** Runs `spec` as runQueued does, past the project's limit here in the cloud on the worktree as it started, and here again to its end when the cloud gives no verdict. */
 export async function runWithLimit(spec, extra, run, cloud = {}) {
   const err = extra.err ?? ((text) => process.stderr.write(`${text}\n`));
-  const project = spec.place.resource !== 'cpu' || keptHere(run) ? null : projectOf(run.folder, run.words, err);
+  const project = spec.place.resource !== 'cpu' || keptHere(run) ? null : projectOf(run, err);
   if (!project || endsBeforeLimit(spec, project)) return runQueued(spec, extra);
   let start = null;
   const ms = () => {
