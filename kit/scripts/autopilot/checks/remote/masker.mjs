@@ -5,11 +5,16 @@ const HIDDEN = '<hidden>';
 const REASON_LENGTH = 300;
 const CUT_PLACEHOLDER = /<[a-z]*$/i;
 
-/** Hides every string passed to `hide`, every signed parameter of a URL and what `hideNames` hides in the texts it cleans; `cut(text)` is the last line of a text as a reason takes it, all of it hidden before the cut, so no part of a secret or a name is left. */
+const exactly = (line) => line.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+
+/** What finds `secret` in a text whatever line ends it came back with. */
+const patternOf = (secret) => new RegExp(secret.split(/\r?\n/).map(exactly).join('\\r?\\n'), 'g');
+
+/** Hides every string passed to `hide`, the spaces and line ends around it aside and the longest first, every signed parameter of a URL and what `hideNames` hides in the texts it cleans; `cut(text)` is the last line of a text as a reason takes it, all of it hidden before the cut, so no part of a secret or a name is left. */
 export function masker(hideNames = null) {
   const hidden = [];
   const clean = (text) => {
-    const plain = hidden.reduce((value, secret) => value.split(secret).join(HIDDEN), String(text)).replace(SIGNED_PARAMETER, `$1${HIDDEN}`);
+    const plain = hidden.reduce((value, { pattern }) => value.replace(pattern, HIDDEN), String(text)).replace(SIGNED_PARAMETER, `$1${HIDDEN}`);
     return hideNames ? hideNames(plain) : plain;
   };
   const cut = (text) => {
@@ -18,7 +23,10 @@ export function masker(hideNames = null) {
   };
   return {
     hide(secret) {
-      if (secret) hidden.push(secret);
+      const own = String(secret ?? '').trim();
+      if (!own) return;
+      hidden.push({ length: own.length, pattern: patternOf(own) });
+      hidden.sort((one, other) => other.length - one.length);
     },
     clean,
     cut,
