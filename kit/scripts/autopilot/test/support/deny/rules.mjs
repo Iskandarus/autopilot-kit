@@ -26,3 +26,9 @@ export const refusedBy = (deny, command) => deny.filter((entry) => refuses(entry
 
 /** The entries of `deny` whose `*` stands before a trailing `:*`, where Claude Code expands no `*`. */
 export const starredPrefixes = (deny) => deny.filter((entry) => prefixOf(entry)?.includes('*'));
+
+/** The `Bash(...)` entries of `deny` that no row of `table`, pairs of an entry and its command, names. */
+export function unnamedEntries(deny, table) {
+  const named = new Set(table.map(([entry]) => entry));
+  return deny.filter((entry) => ruleOf(entry) !== undefined && !named.has(entry));
+}
