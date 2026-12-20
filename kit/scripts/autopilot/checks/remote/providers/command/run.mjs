@@ -1,6 +1,5 @@
 // The run of one check through the project's script: called once to run it, ended by the kit past its cap, and called once more to clean up, whatever the end.
 
-import { config } from '../../../../config/active.mjs';
 import { endedLine } from '../../../../process-tree/names.mjs';
 import { runAsync } from '../../../../shell.mjs';
 import { span } from '../../../run.mjs';
@@ -35,9 +34,9 @@ function scriptEnvironment({ id, remote, environment }, archive) {
 }
 
 /** Hides in every text of the run its mark, the variables the project names as secret and the values of the environment a script may hold a secret in. */
-function hideSecrets({ mask, environment }) {
+function hideSecrets({ mask, environment, secretVariables }) {
   mask.hide(environment.AUTOPILOT_PROOF_MARK);
-  for (const name of config().secretVariables) mask.hide(process.env[name]);
+  for (const name of secretVariables) mask.hide(process.env[name]);
   for (const [name, value] of Object.entries(process.env)) if (SECRET_NAME.test(name) && value.trim().length >= SHORTEST_SECRET) mask.hide(value);
 }
 

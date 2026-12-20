@@ -57,7 +57,7 @@ function checkNamed(name) {
 
 /** The job of `check`, or of the configured check called `name`, at `root`, its commit named in `folder`, or `{ reason }` when nothing can run. */
 function jobOf(root, folder, { check: given, name = given.name, commit: commitName }) {
-  const { remote: section } = config();
+  const { remote: section, secretVariables } = config();
   if (!section) return { reason: 'autopilot.config.json names no remote section.', name };
   const { check, reason } = given ? { check: given } : checkNamed(name);
   if (!check) return { reason, name };
@@ -65,7 +65,7 @@ function jobOf(root, folder, { check: given, name = given.name, commit: commitNa
   if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
   const { remote, hideNames, account, reason: fault } = wholeSection(section);
   if (!remote) return { reason: fault, name };
-  return { job: { root, remote, account, project: projectName(), mask: masker(hideNames), check, commit } };
+  return { job: { root, remote, account, project: projectName(), secretVariables, mask: masker(hideNames), check, commit } };
 }
 
 const line = (fields) => `${JSON.stringify(fields)}\n`;

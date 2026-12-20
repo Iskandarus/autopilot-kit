@@ -55,6 +55,7 @@ function givenTo(job, open, { now, sleep, signal }) {
     remote,
     command: containerCommand(job),
     environment: containerEnvironment(job),
+    secretVariables: job.secretVariables,
     limitMs: check.limitMs,
     limit: span(check.limitMs, check.limitMs),
     folder: temp,
@@ -172,7 +173,7 @@ export const leftOf = (job, outcome) => [...job.taskLeft, ...(outcome.result ===
 
 const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : result === 'refused' && signal.aborted ? 'stopped' : 'failed');
 
-/** Runs `job`, of `job.tree` when it names one and else of `job.commit`, for `job.project` with the entry `job.account` of the machine's file when its section came from one, its run lines going to `job.history`, its log also to `job.echo` when given and the lines of `job.outputs` to that collector only, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding what it left and whether a container may have started unseen; ends and cleans whatever the end. */
+/** Runs `job`, of `job.tree` when it names one and else of `job.commit`, for `job.project`, whose configuration names its `job.secretVariables`, with the entry `job.account` of the machine's file when its section came from one, its run lines going to `job.history`, its log also to `job.echo` when given and the lines of `job.outputs` to that collector only, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding what it left and whether a container may have started unseen; ends and cleans whatever the end. */
 export async function runJob(job, clock) {
   Object.assign(job, { family: familyOf(job.project), size: null, started: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, containerMs: undefined, held: null, run: null, waitedMs: 0, endedWaiting: false });
   const open = opened(job);

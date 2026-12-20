@@ -130,7 +130,7 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
   }
   const collector = outputs.length > 0 ? outputCollector(outputs) : undefined;
   const job = {
-    root, remote, account, project: config.repository.split('/').at(-1), commit, tree, echo: write, outputs: collector,
+    root, remote, account, project: config.repository.split('/').at(-1), secretVariables: config.secretVariables, commit, tree, echo: write, outputs: collector,
     check: { ...check, run: words, folder: inside, limitMs, free: true },
     mask: masker(hideNames),
     log: ownLog(common),
