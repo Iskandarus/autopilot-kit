@@ -1,4 +1,4 @@
-// The heavy checks of one gate side by side: up to `checks.cloudAtOnce` in the cloud at once with at most one place of the gate waiting in its queue, those that run here one at a time beside them, each into a log of its own that the gate's log gets in configuration order at the end.
+// The heavy checks of one gate side by side: up to `checks.cloudAtOnce` in the cloud at once with at most one place of the gate waiting in its queue, those that run here, by their mark, a choice or a fallback, one at a time beside them, each into a log of its own that the gate's log gets in configuration order at the end.
 
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -18,7 +18,7 @@ function whatRan(entries) {
 function inOrder(summary, checks) {
   const at = (name) => checks.findIndex((check) => check.name === name);
   summary.ran.sort((one, other) => at(one) - at(other));
-  for (const list of [summary.fellBack, summary.left, summary.overLocalLimit]) list?.sort((one, other) => at(one.check) - at(other.check));
+  for (const list of [summary.fellBack, summary.chosen, summary.left, summary.overLocalLimit]) list?.sort((one, other) => at(one.check) - at(other.check));
 }
 
 /** Why the others stop when `entry` ends a gate with no record. */
@@ -61,6 +61,8 @@ export async function runSideBySide(checks, { atOnce, log, signal, toEnd, gate, 
     } else if (step.fellBack) {
       entry.state = 'pending';
       fellBack = true;
+    } else if (step.moves) {
+      Object.assign(entry, { state: 'pending', moved: true });
     } else if (step.refused) {
       ending ??= { entry, refused: step.refused };
       stopOthers(noRecordWhy(entry, step.refused));
@@ -71,7 +73,7 @@ export async function runSideBySide(checks, { atOnce, log, signal, toEnd, gate, 
     nudge();
   }
 
-  function begin(entry, cloud) {
+  function begin(entry, cloud, goes = null) {
     Object.assign(entry, { state: 'running', cloud, stop: new AbortController() });
     if (!entry.made) writeFileSync(entry.log, '');
     entry.made = true;
@@ -84,15 +86,20 @@ export async function runSideBySide(checks, { atOnce, log, signal, toEnd, gate, 
       waiting = null;
       nudge();
     };
-    const step = cloud ? remoteStep(entry.check, gate, { ...options, onPlace }) : localStep(entry.check, gate, { ...options, fellBack });
+    const step = cloud ? remoteStep(entry.check, gate, { ...options, onPlace, goes }) : localStep(entry.check, gate, { ...options, fellBack, goes });
     step.then((answer) => settle(entry, answer), (error) => settle(entry, { error }));
   }
 
   function startWhatCan() {
     if (halted || signal.aborted) return;
-    const pending = (cloud) => entries.find((entry) => entry.state === 'pending' && toCloud(entry) === cloud);
-    while (!waiting && [...running].filter((entry) => entry.cloud).length < atOnce && pending(true)) begin(pending(true), true);
-    if (!here && pending(false)) begin(pending(false), false);
+    const pending = (cloud) => entries.filter((entry) => entry.state === 'pending' && toCloud(entry) === cloud);
+    const [bound] = pending(false);
+    if (!here && bound) begin(bound, false);
+    for (const entry of pending(true)) {
+      if (waiting || [...running].filter(({ cloud }) => cloud).length >= atOnce) break;
+      const goes = entry.moved ? null : (gate.choose?.(entry.check, { hereTaken: here !== null }) ?? null);
+      if (!goes?.later) begin(entry, goes?.to !== 'here', goes);
+    }
   }
 
   for (;;) {

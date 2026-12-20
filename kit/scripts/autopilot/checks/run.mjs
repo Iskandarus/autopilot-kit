@@ -33,14 +33,14 @@ function ownTempFolder() {
 /** The fields of a run line for the `place` a run is made in: its resource and key, none without one. */
 const placeOf = (place) => (place?.key ? { resource: place.resource, place: place.key } : {});
 
-function begin(check, stores, now, capMs = null, place = null) {
+function begin(check, stores, now, { capMs = null, place = null, why } = {}) {
   const temp = check.ownTemp ? ownTempFolder() : null;
   const limitMs = limitOf(check, stores);
   const capped = capMs !== null && capMs < limitMs;
   const timeoutMs = capped ? capMs : limitMs;
   const runLine = stores.history?.start(check, placeOf(place), now) ?? null;
-  const finish = (fields) => runLine?.finish({ ...fields, limitMs: timeoutMs, ...(place?.short ? { short: true } : {}) });
-  return { temp, timeoutMs, capped, finish, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(temp ? { env: temp.env } : {}) } };
+  const finish = (fields) => runLine?.finish({ ...fields, limitMs: timeoutMs, ...(place?.short ? { short: true } : {}), why });
+  return { temp, timeoutMs, capped, capName: place?.short ? 'the short limit' : 'the limit of a run on this computer', finish, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(temp ? { env: temp.env } : {}) } };
 }
 
 export const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);
@@ -81,13 +81,13 @@ function overrun(check, begun, result, log, now) {
   const ranMs = result.durationMs ?? now() - begun.started;
   begun.finish({ result: 'overLimit', exitCode: null, ms: Math.max(0, Math.round(ranMs)) });
   const left = leftovers.length > 0 ? `, and left in its temp folder: ${leftovers.join(', ')}` : '';
-  appendFileSync(log, `$ ${commandLine(check)}\n${result.stdout}${result.stderr}\n=> ${check.name} passed the short limit of ${span(begun.timeoutMs, begun.timeoutMs)}, no verdict${left}\n\n`);
+  appendFileSync(log, `$ ${commandLine(check)}\n${result.stdout}${result.stderr}\n=> ${check.name} passed ${begun.capName} of ${span(begun.timeoutMs, begun.timeoutMs)}, no verdict${left}\n\n`);
   return { failed: true, timedOut: false, overrun: true, row: { name: check.name, command: commandLine(check), exitCode: null, durationMs: Math.max(0, Math.round(ranMs)) } };
 }
 
 /** Runs `check` into `log` through `runner` and answers `{ failed, timedOut, row }`; `place` is the `{ resource, key, short? }` of the place it runs in. */
 export function runOne(check, log, { runner = run, now = Date.now, history = null, lessons = null, place = null } = {}) {
-  const begun = begin(check, { history, lessons }, now, null, place);
+  const begun = begin(check, { history, lessons }, now, { place });
   let result;
   try {
     result = runner(check.command, check.args, begun.options);
@@ -101,9 +101,9 @@ export function runOne(check, log, { runner = run, now = Date.now, history = nul
 
 const unstarted = (error) => ({ ok: false, status: null, timedOut: false, stdout: '', stderr: `${error.message}\n` });
 
-/** Runs `check` as `runOne` does without holding the event loop; a runner that throws is a failed run with its error in the log, and an abort of `signal` ends the run. A run that outlives `capMs` below its limit is ended with its tree and answers `{ overrun: true }`, written as `overLimit` and recorded in no lesson. */
-export async function runOneAsync(check, log, { runner = runAsync, now = Date.now, history = null, lessons = null, signal = null, capMs = null, place = null } = {}) {
-  const begun = begin(check, { history, lessons }, now, capMs, place);
+/** Runs `check` as `runOne` does without holding the event loop; a runner that throws is a failed run with its error in the log, and an abort of `signal` ends the run. A run that outlives `capMs` below its limit is ended with its tree and answers `{ overrun: true }`, written as `overLimit` and recorded in no lesson; `why` is the reason it was sent here, for its finished line. */
+export async function runOneAsync(check, log, { runner = runAsync, now = Date.now, history = null, lessons = null, signal = null, capMs = null, place = null, why } = {}) {
+  const begun = begin(check, { history, lessons }, now, { capMs, place, why });
   let result;
   try {
     result = await runner(check.command, check.args, signal ? { ...begun.options, signal } : begun.options);
