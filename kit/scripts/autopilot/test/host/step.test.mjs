@@ -7,7 +7,7 @@ import { afterEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { useConfig } from '../../config/active.mjs';
 import { SETTINGS } from '../../host/settings.mjs';
-import { ARGS, ID, hostedProject } from './support.mjs';
+import { ARGS, ID, configWith, hostedProject } from './support.mjs';
 
 const SKILL = fileURLToPath(new URL('../../skill.mjs', import.meta.url));
 const LEFT_OVER = '{"permissions":{"deny":[]}}';
@@ -28,6 +28,15 @@ test('TC-host-session-step-01 a project with nothing lifted and a covered token 
   assert.deepEqual(await project.hostSession(...ARGS), expected(project.root));
   assert.match(SETTINGS.replaceAll('\\', '/'), /\/scripts\/autopilot\/settings\.json$/);
   assert.equal(existsSync(project.built), false);
+});
+
+test('TC-host-session-step-01 a project that sets relayName gets it in the name in place of the project name', async () => {
+  const project = hostedProject({ working: { ...configWith(), relayName: 'old name' } });
+
+  const answer = await project.hostSession(...ARGS);
+
+  assert.equal(answer.name, 'old name session 3 continue 1a2b3c4d');
+  assert.deepEqual(answer, { ...expected(project.root), name: 'old name session 3 continue 1a2b3c4d' });
 });
 
 test('TC-host-session-step-01 the command line prints the same answer', () => {
