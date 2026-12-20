@@ -256,7 +256,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (args[0] === 'project') return fields.project(args.slice(1));
     if (args[0] === 'api' && args.includes('query=@-')) return fields.card(Number(args.at(-1).replace('number=', '')));
     if (args[0] === 'api' && args[1] === 'graphql' && args.includes('-i')) return probeRoute();
-    if (args[0] === 'api' && args[1] === 'graphql' && isClosingRead(input)) return closingRead(input);
+    if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isClosingRead(input)) return closingRead(input);
     if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isCloserRead(input)) return closerRead(input);
     if (args[0] === 'api' && args[1] === 'graphql' && !model.limitOut && isRowsRead(input)) return rowsRead(input);
     if (args[0] === 'api' && args[1] === 'graphql') return fields.graphql(input);
