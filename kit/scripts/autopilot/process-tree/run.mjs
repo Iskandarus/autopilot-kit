@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { endedLine } from './names.mjs';
+import { endLeft } from './table/left.mjs';
 import { endAndAwaitGone, endAndAwaitHolders, endOrphan, GONE_BOUND_MS } from './end.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('./supervise.mjs', import.meta.url));
@@ -59,6 +60,12 @@ function endHeldOpen({ heldOpen, ...outcome }, waits) {
   return { ...outcome, ok: outcome.status === 0, stderr: `${stderr}the tree of ${named(heldOpen.holders)}, which held the output open, was ended\n` };
 }
 
+/** Ends what a check that exited by itself at its limit left running, and names it in the answer. */
+function endLeftRunning({ gone, unlisted: unread, ...outcome }, waits) {
+  const { ended, unlisted, note } = endLeft({ ...gone, unlisted: unread }, waits);
+  return { ok: false, ...outcome, ended, ...(unlisted ? { unlisted } : {}), stderr: `${outcome.stderr ?? ''}${endedLine(ended, unlisted)}${note}` };
+}
+
 function answerOf(result, pidFile, waits) {
   let outcome;
   try {
@@ -66,6 +73,7 @@ function answerOf(result, pidFile, waits) {
   } catch {
     return unanswered(result, endOrphan(pidFile, waits));
   }
+  if (outcome.timedOut && outcome.gone) return endLeftRunning(outcome, waits);
   if (outcome.timedOut) {
     const ended = endAndAwaitGone(pidFile, waits);
     return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${survivorLine(ended)}` };

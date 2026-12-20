@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runOne, runOneAsync } from '../../checks/run.mjs';
 import { alive } from '../../process-tree/end.mjs';
 import { endedLine, endNamingTree, LIST_BOUND_MS } from '../../process-tree/names.mjs';
 import { runEndingTree, runEndingTreeAsync } from '../../process-tree/run.mjs';
+import { snapshot } from '../../process-tree/table/processes.mjs';
+import { waitUntilGone } from '../temp/grandchild.mjs';
+import { realCheck } from './exits/real-check.mjs';
 
 const waits = { kill: () => {}, now: () => 0, sleep: () => {}, probe: () => false };
 const processes = [{ pid: 4242, name: 'dart.exe' }, { pid: 4300, name: 'flutter_tester.exe' }];
@@ -119,5 +123,91 @@ test('TC-tree-names-04 TC-tree-list-under-load-03 a real check that outlives its
   for (const pid of pids) {
     assert.match(result.stderr, new RegExp(`\\(${pid}\\)`));
     assert.equal(alive(pid), false);
+  }
+});
+
+const onWindows = process.platform === 'win32';
+const ENDED = 'the tree of the check was ended on its time limit: ';
+const endedLines = (text) => text.split('\n').filter((line) => line.startsWith(ENDED));
+const LOCAL_LIMIT_MS = 5 * 60 * 1000;
+
+const LIMITS = {
+  'its own limit': {
+    outcome: '=> held timed out after',
+    run: async (real, check, log, runs) => runOne({ ...check, timeoutMs: 600 }, log, { runner: (command, args, options) => runs(runEndingTree(command, args, options, { launch: real.launch })) }),
+  },
+  'the limit of a run on this computer': {
+    outcome: '=> held passed the limit of a run on this computer of 5 min, no verdict',
+    run: (real, check, log, runs) => runOneAsync({ ...check, timeoutMs: 3 * LOCAL_LIMIT_MS }, log, {
+      runner: async (command, args, options) => runs(await runEndingTreeAsync(command, args, options, { launch: real.launchAsync })),
+      here: { ms: LOCAL_LIMIT_MS, minutes: 5, sleep: (ms, signal) => real.untilUp(signal), staysAs: () => null },
+    }),
+  },
+};
+
+for (const [limit, { outcome, run }] of Object.entries(LIMITS)) {
+  test(`TC-exit-while-listed-01 a check that exits with 0 before the process list is read at ${limit} has its detached child ended and named`, { skip: !onWindows }, async () => {
+    const real = realCheck({ exits: 'before the list', detached: true });
+    const log = join(real.folder, 'checks.log');
+    try {
+      let answer;
+      let childLived;
+      await run(real, { name: 'held', command: 'node', args: real.args, cwd: real.folder }, log, (result) => {
+        answer = result;
+        childLived = alive(real.pids().child);
+        return result;
+      });
+
+      assert.deepEqual([answer.ok, answer.status, answer.timedOut, childLived], [false, null, true, false]);
+      const text = readFileSync(log, 'utf8');
+      const lines = endedLines(text);
+      assert.equal(lines.length, 1, text);
+      assert.ok(lines[0].includes(`node.exe (${real.pids().child})`), lines[0]);
+      assert.equal(lines[0].includes(`(${real.pids().check})`), false, lines[0]);
+      assert.ok(text.includes(outcome), text);
+    } finally {
+      real.endAll();
+    }
+  });
+}
+
+test('TC-exit-while-listed-02 a check that exits after the process list is read and before its tree is ended has its detached child ended and named once', { skip: !onWindows }, () => {
+  const real = realCheck({ exits: 'after the list', detached: true });
+  try {
+    const answer = runEndingTree('node', real.args, { cwd: real.folder, timeoutMs: 600 }, { launch: real.launch });
+    const childLived = alive(real.pids().child);
+
+    assert.equal(answer.timedOut, true);
+    assert.equal(childLived, false);
+    const lines = endedLines(answer.stderr);
+    assert.equal(lines.length, 1, answer.stderr);
+    assert.equal(lines[0].split(`node.exe (${real.pids().child})`).length, 2, lines[0]);
+  } finally {
+    real.endAll();
+  }
+});
+
+test('TC-exit-while-listed-05 a real check still running at its limit is gone with its child, and both are named from one process list on Windows and as the process group elsewhere', async () => {
+  const real = realCheck({ exits: 'never' });
+  let listsOfTheRunner = 0;
+  const take = (options) => {
+    listsOfTheRunner += 1;
+    return snapshot(options);
+  };
+  try {
+    const limit = new AbortController();
+    real.untilUp().then(() => limit.abort());
+    const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, take });
+
+    assert.deepEqual([answer.status, answer.timedOut], [null, true]);
+    const { check, child } = real.pids();
+    for (const pid of [check, child]) waitUntilGone(pid);
+    const lines = endedLines(answer.stderr);
+    assert.equal(lines.length, 1, answer.stderr);
+    if (onWindows) for (const pid of [check, child]) assert.match(lines[0], new RegExp(`\\S+ \\(${pid}\\)`));
+    else assert.equal(lines[0], `${ENDED}process group ${check}`);
+    assert.equal(real.lists() + listsOfTheRunner, onWindows ? 1 : 0);
+  } finally {
+    real.endAll();
   }
 });
