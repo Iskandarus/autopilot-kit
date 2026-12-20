@@ -21,12 +21,12 @@ export function writeCache(stateDir, cache) {
   writeFileSync(CACHE(stateDir), typeof cache === 'string' ? cache : JSON.stringify(cache));
 }
 
-export async function project({ lock = {}, remote = null, relay = null, github = {} } = {}) {
+export async function project({ lock = {}, remote = null, host = null, github = {} } = {}) {
   return withService({}, (service) => {
     const folder = mainFolder();
     if (lock !== null) writeLock(folder.root, lock);
     const hub = fakeGitHub({ lsRemote: remote, ...github });
-    const context = { ...folder, relay, service: service.client() };
+    const context = { ...folder, host, service: service.client() };
     return { ...folder, service, hub, start: () => steps.start(context), notices: () => service.state.notices.map((notice) => notice.text), calls: () => hub.lsRemoteCalls };
   });
 }

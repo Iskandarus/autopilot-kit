@@ -26,8 +26,8 @@ export function bansLiftedBy(merged) {
   }
 }
 
-/** The line of the start notice of a relay session that names the bans lifted, or none. */
-export function bansLiftedNotice({ root, relay }) {
-  const bans = relay ? bansLiftedBy(mergedConfiguration(root)) : [];
+/** The line of the start notice of a session of a hosted run that names the bans lifted, or none. */
+export function bansLiftedNotice({ root, host }) {
+  const bans = host ? bansLiftedBy(mergedConfiguration(root)) : [];
   return bans.length > 0 ? [text('startBansLifted', { bans: bans.join(', ') })] : [];
 }

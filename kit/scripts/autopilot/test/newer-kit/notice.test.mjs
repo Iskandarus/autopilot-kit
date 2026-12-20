@@ -35,12 +35,12 @@ test('TC-newer-kit-notice-01 a project behind the newest tag is told both tags i
   assert.equal(result.ok, without.ok);
 });
 
-test('TC-newer-kit-notice-01 the relay start carries the same text', async () => {
-  const { start, notices } = await open({ remote: { stdout: listing('v7') }, relay: '4242' });
+test('TC-newer-kit-notice-01 the start under a host carries the same text', async () => {
+  const { start, notices } = await open({ remote: { stdout: listing('v7') }, host: '4242' });
 
   await start();
 
-  assert.deepEqual(notices(), [`${text('startRelay')}\n${update('v6', 'v7')}`]);
+  assert.deepEqual(notices(), [`${text('startHost')}\n${update('v6', 'v7')}`]);
 });
 
 for (const [name, tags, tag, latest] of [

@@ -36,7 +36,7 @@ beforeEach(() => {
   ledger = join(process.env.AUTOPILOT_RESOURCES_DIR, 'leftovers.json');
 });
 
-const run = () => logStep({ root, stateDir: null, relay: true }, ['handoff', '{"reason":"small"}']);
+const run = () => logStep({ root, stateDir: null, host: true }, ['handoff', '{"reason":"small"}']);
 
 test('TC-leftovers-handoff-01 the handoff writes the leftovers of the current session and drops the gone ones from the ledger', () => {
   const qa = folder('qa');

@@ -127,12 +127,12 @@ test('TC-limits-ask-05 a window whose reset time changed warns again', async () 
   assert.equal(notices().length, 2);
 });
 
-test('TC-limits-ask-05 under the relay a window already low at the session start warns once', async () => {
+test('TC-limits-ask-05 under a host a window already low at the session start warns once', async () => {
   limitsFile({ five_hour: [15, inSeconds(2 * HOUR)] });
-  const relayContext = { ...context, relay: String(process.pid) };
+  const hostedContext = { ...context, host: String(process.pid) };
 
-  await steps.next(relayContext);
-  await steps.next(relayContext);
+  await steps.next(hostedContext);
+  await steps.next(hostedContext);
 
   assert.deepEqual(notices(), [limitsWarning('5h', 15)]);
 });

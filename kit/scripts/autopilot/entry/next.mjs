@@ -2,7 +2,7 @@ import { warnOfLowLimits } from '../plan-limits/warn.mjs';
 import { logLimits } from '../run/events.mjs';
 import { releaseReady } from '../milestones/ready.mjs';
 import { gatherRows } from '../parallel/rows/gather.mjs';
-import { relayTookOver } from '../service/lock.mjs';
+import { hostTookOver } from '../service/lock.mjs';
 import { handleEvents } from '../service/events.mjs';
 import { withWaitBudget } from '../service/state/wait-budget.mjs';
 import { mainFolderRefusal } from '../solo/guard.mjs';
@@ -27,7 +27,7 @@ export async function next(stepContext) {
   const context = withWaitBudget(stepContext);
   const held = mainFolderRefusal(context.root, context.stateDir, context.stateLock);
   if (held) return { ok: false, stop: 'now', reason: held };
-  const taken = relayTookOver(context);
+  const taken = hostTookOver(context);
   if (taken) return taken;
   let events;
   try {

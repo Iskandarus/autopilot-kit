@@ -83,7 +83,7 @@ for (const { name, rows, lock = OF_RELAY, since = T, reads } of doubts) {
     }
 
     assert.equal(started.ok, false);
-    assert.ok(started.reason.startsWith(`Not started: the relay holds the autopilot lock (pid ${P}, since ${since})`), started.reason);
+    assert.ok(started.reason.startsWith(`Not started: the run's host holds the autopilot lock (pid ${P}, since ${since})`), started.reason);
     assert.deepEqual(noticeTexts(), []);
     assert.equal(lockBytes(), before);
     assert.equal(forChat.reads(), reads);

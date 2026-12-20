@@ -67,7 +67,7 @@ for (const { name, rows, lock = OF_RELAY, since = T, reads } of doubts) {
 
     const started = await steps.start(chat(forChat));
     assert.equal(started.ok, false);
-    assert.ok(started.reason.startsWith(`Not started: the relay holds the autopilot lock (pid ${P}, since ${since})`), started.reason);
+    assert.ok(started.reason.startsWith(`Not started: the run's host holds the autopilot lock (pid ${P}, since ${since})`), started.reason);
 
     assert.deepEqual(noticeTexts(), []);
     assert.equal(lockBytes(), before);
@@ -93,7 +93,7 @@ const notInTheWay = [
   { name: "next with the chat's own fresh lock", step: 'next', lock: ownFreshLock },
   { name: "wait with the chat's own fresh lock", step: 'wait', lock: ownFreshLock },
   { name: 'start with the lock of a relay whose pid is gone', step: 'start', lock: () => ({ ...OF_RELAY, pid: gonePid() }) },
-  { name: 'next inside a session of the relay that holds the lock', step: 'next', lock: () => OF_RELAY, more: { relay: '4242' }, holder: 'relay' },
+  { name: 'next inside a session of the relay that holds the lock', step: 'next', lock: () => OF_RELAY, more: { host: '4242' }, holder: 'relay' },
 ];
 
 for (const { name, step, lock, more, holder = 'chat' } of notInTheWay) {

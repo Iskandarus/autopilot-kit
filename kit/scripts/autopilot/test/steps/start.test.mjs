@@ -89,7 +89,7 @@ test('a service without the notices route is named in a warning and start goes o
   assert.deepEqual(serviceWarnings, ['The service has no /api/notices yet, so notices do not reach the owner: redeploy it.']);
 });
 
-test('under the relay start leaves the stop requests to the relay and words its notice for the relay', async () => {
+test('under a host start leaves the stop requests to the host and words its notice for it', async () => {
   service = await fakeService();
   service.addEvent('stop', { data: { mode: 'graceful' } });
   const { root, stateDir } = mainFolder();
@@ -97,9 +97,9 @@ test('under the relay start leaves the stop requests to the relay and words its 
   writeFileSync(join(stateDir, 'STOP'), 'from a session');
   fakeGitHub();
 
-  await steps.start({ root, stateDir, relay: '4242', service: service.client() });
+  await steps.start({ root, stateDir, host: '4242', service: service.client() });
 
-  assert.deepEqual(service.state.notices.map((notice) => notice.text), [text('startRelay')]);
+  assert.deepEqual(service.state.notices.map((notice) => notice.text), [text('startHost')]);
   assert.deepEqual(service.state.events.map((event) => [event.kind, event.acked]), [['stop', false]]);
   assert.ok(existsSync(join(stateDir, 'STOP')));
 });
@@ -121,7 +121,7 @@ test('start refuses while a live relay holds the lock, and takes over the lock o
   const refused = await steps.start(context);
 
   assert.equal(refused.ok, false);
-  assert.match(refused.reason, /^Not started: the relay holds the autopilot lock \(pid \d+, since 2026-10-18T11:00:00.000Z\)/);
+  assert.match(refused.reason, /^Not started: the run's host holds the autopilot lock \(pid \d+, since 2026-10-18T11:00:00.000Z\)/);
   assert.deepEqual(service.state.notices, []);
   assert.ok(existsSync(join(stateDir, 'STOP')));
   relayLock(stateDir, spawnSync(process.execPath, ['-e', '']).pid);

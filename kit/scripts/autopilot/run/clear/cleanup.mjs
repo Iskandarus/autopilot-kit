@@ -1,4 +1,4 @@
-// Reports a finished session through the analyzer and clears it and the run's logs only once the report was sent, for the relay and the editor chat alike.
+// Reports a finished session through the analyzer and clears it and the run's logs only once the report was sent, for a host and the editor chat alike.
 
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -57,10 +57,10 @@ export async function reportAndClear({ root, analyzer }, journal, session) {
   return { ok: true, cleared: true, removed: cleared.removed, busy: [...cleared.busy, ...logs.busy], logsRemoved: logs.removed.length };
 }
 
-export async function cleanupStep({ root, analyzer = ANALYZER, relay, stateDir }, [session]) {
+export async function cleanupStep({ root, analyzer = ANALYZER, host, stateDir }, [session]) {
   if (!session) return { ok: false, reason: 'Name the session: cleanup <session id>.' };
   if (!PLAIN_ID.test(session)) return { ok: false, reason: `"${session}" is not a plain session id: nothing was deleted.` };
-  if (relay) return { ok: false, cleared: false, reason: 'A relay session does not run cleanup: the relay reports and clears this session after it ends. Nothing was sent or deleted.' };
+  if (host) return { ok: false, cleared: false, reason: "A session of a run's host does not run cleanup: the host reports and clears this session after it ends. Nothing was sent or deleted." };
   const journal = currentJournal(root);
   if (!journal) return { ok: false, reason: 'There is no open run journal to report: nothing was deleted.' };
   const cleared = await reportAndClear({ root, analyzer }, journal, session);
