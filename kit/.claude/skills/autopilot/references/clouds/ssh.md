@@ -92,7 +92,7 @@ The part of the server in What a run does in [remote-checks.md](../remote-checks
 
 `capacity` in the answer is `ssh`, and `containerMs` in the history the time from the start of the container to its end by the clock of the server.
 
-**When the connection drops**, the container goes on: nothing on the server hangs on a connection. Six looks that fail in a row, a minute or more, end the run as `refused` with the container named. When the answer to the start is lost, the looks say whether the container is there: one that runs goes on, and for one that is not there the folder is removed, without which none can start any more.
+**When the connection drops**, the container goes on: nothing on the server hangs on a connection. Six looks that fail in a row, a minute or more, end the run as `refused` with the container named. When the answer to the start is lost, the looks say whether the container is there: one that runs goes on, and for one that is not there the folder is removed, without which none can start any more. When the folder cannot be removed either, the container is named, since a pull that goes on can still start it.
 
 **What is refused**, with the last line of `ssh`, `scp` or Docker as the reason: a host key that is unknown or changed, a login that needs a password or a passphrase, no Docker or no right to use it, an image that cannot be pulled, and a container that cannot be started. In a line of `ssh` the address behind the name is shown as the name, and the home folder before the folder of a run, `.ssh` or `.docker` as `~`.
 

@@ -219,6 +219,20 @@ for (const { name, file, named } of [
   });
 }
 
+test('TC-ssh-server-04 a container is named when its start was not answered and its folder stays, since a pull that goes on can still start it', async () => {
+  const machine = server();
+  machine.set('state', ENDED);
+  machine.keepFolders();
+
+  const { ran, fake, name } = await ranScript(machine, ['echo'], { script: { start: dropped } });
+
+  assert.deepEqual(fake.ops(), ['copy', 'start', 'look', 'end']);
+  assert.match(fake.answers.at(-1).stdout, / none\n$/);
+  assert.deepEqual(mayRun(ran), [`resources run: a task may still run in the cloud: ${name}`]);
+  assert.ok(ran.stdout.includes(`(the container ${name} with its folder could not be removed from the server: rm: cannot remove `), ran.stdout);
+  assert.deepEqual([machine.ask(fake.home, name, 'start').status, machine.containers()], [0, [name]]);
+});
+
 const RAN = `running 0 false ${FROM} 0001-01-01T00:00:00Z`;
 
 test('TC-ssh-server-05 a look gives the state of a container that runs, and says when there is none', () => {

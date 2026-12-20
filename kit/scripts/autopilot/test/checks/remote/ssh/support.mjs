@@ -55,7 +55,7 @@ function callOf(command, args, options, fake, clock) {
 export function fakeSsh({ clock, script = {}, onCall = () => {} } = {}) {
   const answers = { ...DEFAULTS, ...script };
   const home = mkdtempSync(join(TEMP, 'server-home-'));
-  const fake = { calls: [], home, folder: (name) => join(home, `.autopilot-run-${name}`) };
+  const fake = { calls: [], answers: [], home, folder: (name) => join(home, `.autopilot-run-${name}`) };
   fake.of = (op) => fake.calls.filter((call) => call.op === op);
   fake.ops = () => fake.calls.map(({ op }) => op);
   const inner = replaceRunner(null);
@@ -67,7 +67,8 @@ export function fakeSsh({ clock, script = {}, onCall = () => {} } = {}) {
     if (call.op === 'copy') cpSync(join(options.cwd, args.at(-2)), fake.folder(call.name), { recursive: true });
     const given = answers[call.op];
     const answer = Array.isArray(given) ? given[Math.min(fake.of(call.op).length, given.length) - 1] : given;
-    return answer(call, fake);
+    fake.answers.push(answer(call, fake));
+    return fake.answers.at(-1);
   });
   return fake;
 }

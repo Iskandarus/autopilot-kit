@@ -57,6 +57,7 @@ async function watched(held, startedAt, lost) {
     if (state) {
       told.capacity = CAPACITY;
       unanswered = null;
+      held.mayStart = false;
     }
     if (state?.ended) {
       held.mayRun = false;
@@ -86,8 +87,9 @@ async function attempt(held) {
   if (!copied.ok) return { refused: copied.reason };
   if (signal.aborted) return STOPPED;
   markPlace(held, START_MS + run.limitMs);
-  held.mayRun = true;
+  Object.assign(held, { mayRun: true, mayStart: true });
   const begun = await server.ask('start', signal);
+  held.mayStart = Boolean(begun.lost);
   markPlace(held, (begun.lost ? START_MS : 0) + run.limitMs);
   if (!begun.ok && !begun.lost) {
     held.mayRun = !begun.none;
@@ -98,22 +100,23 @@ async function attempt(held) {
   return watched(held, run.now(), begun.reason);
 }
 
-/** Removes the container with the folder, or the folder alone when no more than a part of it was sent; answers the name of a container that may still run. */
-async function endAll({ run, server, name, folder, mayRun }) {
+/** Removes the container with the folder, or the folder alone when no more than a part of it was sent; answers the name of a container that may still run, or may still start from a folder that stays. */
+async function endAll({ run, server, name, folder, mayRun, mayStart }) {
   if (!folder) return [];
   const ended = folder === 'sent' ? await server.ask('end') : await server.removeFolder();
   if (ended.ok) return [];
-  const what = folder === 'sent' && !ended.none ? `the container ${name} with its folder` : `the folder ${folderOf(name)}`;
+  const isGone = ended.none && !mayStart;
+  const what = folder === 'sent' && !isGone ? `the container ${name} with its folder` : `the folder ${folderOf(name)}`;
   try {
     run.write(`(${what} could not be removed from the server: ${ended.reason})\n`);
   } catch {}
-  return mayRun && !ended.none ? [name] : [];
+  return mayRun && !isGone ? [name] : [];
 }
 
 /** The calls of the contract for `run`; nothing reaches the server before `run()`. */
 export function openRun(run) {
   const name = nameOf(run.id);
-  const held = { run, name, server: serverCaller(run, name), folder: null, mayRun: false, told: {} };
+  const held = { run, name, server: serverCaller(run, name), folder: null, mayRun: false, mayStart: false, told: {} };
   return {
     fault: () => wordsFault(run),
     run: async () => ({ ...await attempt(held), ...held.told }),
