@@ -17,11 +17,13 @@ import { historyOf } from '../../heavy/history/store.mjs';
 import { seenCheck } from '../../heavy/run/record.mjs';
 import { run } from '../../shell.mjs';
 import { STOPPED_CODE, TIMEOUT_CODE } from '../run.mjs';
+import { bringBack, namedOutputs, outputCollector } from './outputs.mjs';
 import { worktreeTree } from './snapshot.mjs';
 
 export const CLOUD_RUN = 'cloud';
 export const NO_VERDICT_CODE = 125;
 export const LIMIT_MINUTES = 30;
+const OUTPUT_MISSED_CODE = 1;
 const MINUTE_MS = 60 * 1000;
 const ONLY_HERE = ['cmd', 'powershell', 'pwsh'];
 const ABSOLUTE = /^(?:[A-Za-z]:[\\/]|[\\/]|~(?:[\\/]|$))/;
@@ -103,16 +105,22 @@ function verdictOf(outcome, limitMs, signal) {
   return [NO_VERDICT_CODE, `no verdict of the cloud: ${outcome.reason}`];
 }
 
+/** The exit code and the words `passed` of a run that passed, once the lines of `bringBack` told on `err` of each output: 1 when one did not come back. */
+function withOutputs([code, text], { lines, missed }, err) {
+  for (const line of lines) err(`resources run: ${line}`);
+  return missed === 0 ? [code, text] : [OUTPUT_MISSED_CODE, `${text}, but ${missed} of ${lines.length} outputs did not come back`];
+}
+
 /** The fields of the run's place in the machine's queue, those not given left out. */
 const placeOf = ({ holder, agent, project, what }, { queue, env, words, minutes }) => Object.fromEntries(Object.entries({
   queue, holder: holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed', agent, project, what: what ?? words.join(' '), minutes,
 }).filter(([, value]) => value !== undefined));
 
 /**
- * Runs `words` of `run` in the cloud and answers `{ code, text, tail, noVerdict }`, the last line of stderr being `text` and `tail`: `run` holds the `root`, `common`, `config`, `folder` and `inside` of the run, its `check` as the history names it, `tree()` that takes the tree it runs on, its `commit`, `limitMs` and `minutes`, and the `options` its place is named by.
+ * Runs `words` of `run` in the cloud and answers `{ code, text, tail, noVerdict }`, the last line of stderr being `text` and `tail`: `run` holds the `root`, `common`, `config`, `folder` and `inside` of the run, its `check` as the history names it, `tree()` that takes the tree it runs on, its `commit`, `limitMs` and `minutes`, the `options` its place is named by, and the `outputs` a run that passes brings back, when it has some.
  */
 export async function cloudVerdict(run, { queue, signal = new AbortController().signal, env = process.env, clock = realClock, write = (text) => process.stdout.write(text), err }) {
-  const { root, common, config, inside, words, check, commit, limitMs, minutes, options } = run;
+  const { root, common, config, inside, words, check, commit, limitMs, minutes, options, outputs = [] } = run;
   const noVerdict = (reason) => ({ code: NO_VERDICT_CODE, text: `no verdict of the cloud: ${reason}`, reason, tail: '', noVerdict: true });
   const { remote, fromFile, reason } = wholeSection(config.remote);
   if (!remote) return noVerdict(reason);
@@ -122,10 +130,12 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
   } catch (error) {
     return noVerdict(`the worktree could not be taken: ${error.message}`);
   }
+  const hideNames = fromFile ? namesHider(remote) : null;
+  const collector = outputs.length > 0 ? outputCollector(outputs) : undefined;
   const job = {
-    root, remote, commit, tree, echo: write,
+    root, remote, commit, tree, echo: write, outputs: collector,
     check: { ...check, run: words, folder: inside, limitMs, free: true },
-    mask: masker(fromFile ? namesHider(remote) : null),
+    mask: masker(hideNames),
     family: familyOf(config.repository.split('/').at(-1)),
     log: ownLog(common),
     place: placeOf(options, { queue, env, words, minutes }),
@@ -137,7 +147,8 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
   const left = [...job.taskLeft, ...(outcome.result === 'refused' && job.taskMayHaveStarted ? [`--started-by ${job.family}`] : [])];
   if (left.length > 0) err(`resources run: a task may still run in the cloud: ${job.mask.clean(left.join(', '))}`);
   const seconds = Math.round((clock.now() - started - job.waitedMs) / 1000);
-  const [code, text] = verdictOf(outcome, limitMs, signal);
+  const ended = verdictOf(outcome, limitMs, signal);
+  const [code, text] = collector && outcome.result === 'pass' ? withOutputs(ended, bringBack(outputs, collector.results(), { root, common, holdsName: (value) => hideNames !== null && hideNames(value) !== value }), err) : ended;
   const tail = ` (${seconds} s${job.capacity ? ` on ${job.capacity}` : ''}, log ${job.log})`;
   return { code, text, tail, reason: outcome.reason, noVerdict: code === NO_VERDICT_CODE && outcome.result === 'refused' && !outcome.stopped };
 }
@@ -150,13 +161,15 @@ export async function runInCloud({ options, minutes, words }, { queue, signal, e
   refuseProject(config);
   const inside = insideOf(root, folder);
   refuseCommand(words, inside);
+  const { outputs, fault } = namedOutputs(options.out ?? [], inside);
+  if (fault) throw new NotForCloud(fault);
   const [program, ...args] = words;
   const check = seenCheck(program, args, { cwd: folder, root, given: options.kind });
   const here = config.checks.localLimitMinutes;
   const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why }, err);
   if (asked.code !== undefined) return asked.code;
   const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
-  const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, tree: () => worktreeTree(root, config.secretFiles) };
+  const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, outputs, tree: () => worktreeTree(root, config.secretFiles) };
   const { code, text, tail } = await cloudVerdict(run, { queue, signal, env, clock, write, err });
   err(`resources run: ${text}${tail}`);
   return code;
