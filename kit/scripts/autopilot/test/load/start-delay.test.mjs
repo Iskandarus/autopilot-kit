@@ -30,9 +30,9 @@ test('TC-load-proof-tests-01 the run limit test passes whole when every process 
   assert.match(output, /^ok \d+ - TC-queued-run-limit-03 /m);
 });
 
-test('TC-load-proof-tests-02 the relay config test passes whole when every process of its relay starts 4000 ms late', () => {
+test('TC-load-proof-tests-02 the project config test passes whole when every process of its steps starts 4000 ms late', () => {
   const output = runDelayed(REPOSITORY);
 
   assert.doesNotMatch(readFileSync(REPOSITORY, 'utf8'), /timeout\s*:/);
-  assert.equal(output.match(/^ok \d+ - TC-autopilot-project-config-02 /gm)?.length, 2);
+  assert.equal(output.match(/^ok \d+ - TC-autopilot-project-config-02 /gm)?.length, 1);
 });
