@@ -9,12 +9,16 @@ const FAILED_POLLS = 3;
 const STOP_WAIT_MS = 5 * 60 * 1000;
 const LOG_PAGES = 1000;
 const NO_CAPACITY = /capacity is unavailable|insufficient\b.*\bcapacity|no (spot )?capacity/i;
+const NO_QUOTA = /limit on the number of\b.*\b(?:vcpus|tasks)\b/i;
 const REREAD_WAITS_MS = [5 * 1000, 10 * 1000];
 const NO_STREAM = /ResourceNotFoundException|log stream does not exist/i;
 
 const taskIdOf = (arn) => arn.split('/').at(-1);
 
 const failureLine = (failures = []) => failures.map(({ reason, detail }) => (detail ? `${reason} (${detail})` : reason)).filter(Boolean).join('; ');
+
+/** Whether `reason` refuses a task for want of capacity or of a quota that a run elsewhere frees. */
+export const isNoRoom = (reason) => NO_CAPACITY.test(reason) || NO_QUOTA.test(reason);
 
 /** Starts the task, asking once more with the same client token when the answer is lost, its reasons cut by `cut`: `{ arn }`, `{ noCapacity: reason }` or `{ refused: reason }`, the last two with `taskMayHaveStarted` when a lost answer leaves it unknown whether a task started. */
 export async function startTask(aws, { cluster, definition, capacity, network, overrides, startedBy, cut }) {

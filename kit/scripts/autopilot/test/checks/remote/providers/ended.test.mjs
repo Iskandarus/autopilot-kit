@@ -191,3 +191,15 @@ for (const end of ['\n', '\r\n', '\n \n']) {
     for (const { log } of [refused, broke]) assert.match(log, /=> pytest -q refused: no route to the box\n\n$/);
   });
 }
+
+for (const { name, answer, noRoom } of [
+  { name: 'a refusal for want of room holds its reason', answer: { refused: 'all boxes are taken', noRoom: true }, noRoom: 'all boxes are taken' },
+  { name: 'another refusal holds none', answer: { refused: 'the box is broken' }, noRoom: undefined },
+  { name: 'a pass holds none', answer: { exitCode: 0, lines: ['12 passed'], readable: true, noRoom: true }, noRoom: undefined },
+]) {
+  test(`the finished line of ${name} in noRoom`, async () => {
+    const { runs } = await ranWith({ run: answer });
+
+    assert.deepEqual([runs.at(-1).event, runs.at(-1).noRoom], ['finished', noRoom]);
+  });
+}
