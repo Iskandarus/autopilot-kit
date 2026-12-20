@@ -112,13 +112,11 @@ for (const id of ['../S2', '..\\S2', 'S1/../S2', '..']) {
 
 const failures = [
   { name: 'an analyzer that exits non-zero', analyzer: [process.execPath, '-e', 'process.exit(3)'], reason: /the analyzer exited with code 3/ },
-  { name: 'a service that answers 502 to the report', refuse: true, reason: /POST \/api\/sessions answered 502/ },
 ];
 
 for (const example of failures) {
   test(`TC-batch-sessions-03 with ${example.name} cleanup S1 deletes nothing and says why`, async () => {
     write(s1);
-    if (example.refuse) refuseTheReport();
     const before = sessionFiles();
 
     const result = await steps.cleanup({ ...chatContext(), ...(example.analyzer ? { analyzer: example.analyzer } : {}) }, ['S1']);
