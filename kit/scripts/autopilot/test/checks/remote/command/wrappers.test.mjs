@@ -82,6 +82,20 @@ test('a program the machine lacks fails a check with 127 and gives run cloud no 
   assert.ok(ran.last.startsWith(`resources run: no verdict of the cloud: the image could not start "${missing}"`), ran.last);
 });
 
+test('TC-own-cloud-script-05 a program the machine lacks gives run cloud no verdict through a script that prints stdout and then stderr', async () => {
+  fakeAws();
+  const { root, api } = world({ remote: COMMAND });
+  const streaming = "env: containerEnvironment(), stdio: 'inherit' });";
+  const capturing = exampleScript().replace(streaming, "env: containerEnvironment(), encoding: 'utf8' });\n  process.stdout.write(ran.stdout + ran.stderr);");
+  assert.ok(capturing.includes('ran.stdout + ran.stderr'));
+  writeFiles(root, { [SCRIPT]: capturing });
+
+  const ran = await runCloud(['--cwd', api, '--', 'nope-nothing']);
+
+  assert.equal(ran.code, 125, ran.last);
+  assert.ok(ran.last.startsWith('resources run: no verdict of the cloud: the image could not start "nope-nothing"'), ran.last);
+});
+
 test('on Windows a script that starts with no program file is refused before anything starts', () => {
   const cwd = mkdtempSync(join(TEMP, 'shim-'));
   writeFiles(cwd, { 'cloud.cmd': '@exit /b 0\r\n', 'cloud.exe': '' });

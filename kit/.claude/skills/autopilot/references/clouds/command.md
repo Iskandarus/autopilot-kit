@@ -63,7 +63,7 @@ The kit wraps the command so that it prints a line with a random mark of this ru
 | a start or a cut head and no end, and the script ended by itself | `refused`: `the script ended with <n> before the check's end was seen` |
 | no start | `refused` with the line of the entrypoint when there is one, else `the script ended with <n> before the check started: <last line>` |
 | two ends with different codes | `refused`, since the script ran the check twice |
-| an end with a code of the entrypoint and its `autopilot-entrypoint:` line right before it, or on the other stream | `refused` with that line |
+| an end with a code of the entrypoint and its `autopilot-entrypoint:` line right before it, anywhere behind it, or on the other stream | `refused` with that line |
 
 `refused` is no verdict: in `hybrid` the check runs on this machine, in `cloud` the gate ends. So a script that loses a part of the output never turns a check green; it only costs another run.
 

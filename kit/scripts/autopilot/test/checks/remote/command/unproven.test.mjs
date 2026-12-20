@@ -67,6 +67,8 @@ const REMOVING = 'removing the machine\n';
 const OWN_LINES = [
   { name: 'on stdout, with words of the script on stderr', output: ({ start, end }) => [`${start}${NO_TEMP}\n${end(125)}`, REMOVING] },
   { name: 'on stdout, with words of the script behind the end', output: ({ start, end }) => [`${start}${NO_TEMP}\n${end(125)}${REMOVING}`, ''] },
+  { name: 'behind the end on stdout, with nothing on stderr', output: ({ start, end }) => [`${start}${end(125)}${NO_TEMP}\n`, ''] },
+  { name: 'behind the end on stdout, between other words', output: ({ start, end }) => [`${start}${end(125)}ExperimentalWarning\n${NO_TEMP}\n${REMOVING}`, ''] },
   { name: 'on stderr, with words of the script after it', output: ({ start, end }) => [`${start}${end(125)}`, `${NO_TEMP}\n${REMOVING}`] },
 ];
 
@@ -77,6 +79,12 @@ for (const { name, output } of OWN_LINES) {
     assert.deepEqual([json.result, json.exitCode, json.reason], ['refused', null, NO_TEMP]);
   });
 }
+
+test('TC-own-cloud-script-02 an end with 0 is a pass with a line of the entrypoint behind it too', async () => {
+  const { json } = await probed({ answers: { run: (call) => ended(0, `${proofOf(call).start}${proofOf(call).end(0)}${NO_TEMP}\n`) } });
+
+  assert.deepEqual([json.result, json.exitCode], ['pass', 0]);
+});
 
 test('TC-own-cloud-script-02 a program the machine lacks gives run cloud no verdict whatever the script says after it', async (t) => {
   fakeAws();
@@ -91,10 +99,12 @@ test('TC-own-cloud-script-02 a program the machine lacks gives run cloud no verd
 });
 
 test('a code of the entrypoint with its line only in the middle of the output is the code of the command', async () => {
-  const { json, log } = await probed({ answers: { run: (call) => ended(0, `${proofOf(call).start}${NO_TEMP}\n1 failed\n${proofOf(call).end(125)}`, REMOVING) } });
+  for (const [behind, stderr] of [['', REMOVING], [REMOVING, '']]) {
+    const { json, log } = await probed({ answers: { run: (call) => ended(0, `${proofOf(call).start}${NO_TEMP}\n1 failed\n${proofOf(call).end(125)}${behind}`, stderr) } });
 
-  assert.deepEqual([json.result, json.exitCode], ['fail', 125]);
-  assert.match(log, /the code 125 is taken as the command's/);
+    assert.deepEqual([json.result, json.exitCode], ['fail', 125]);
+    assert.match(log, /the code 125 is taken as the command's/);
+  }
 });
 
 test('TC-own-cloud-script-02 a command too long for this computer is refused before anything starts', async () => {

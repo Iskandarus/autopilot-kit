@@ -30,7 +30,7 @@ function withoutNotes(lines) {
   return own;
 }
 
-/** One stream of the script: its `lines` without the marked ones, whose rests are in `marked`, the lines `beforeEnd` when the end of the check is in it, the lines the script has `said` itself, and whether its head was `cut`. */
+/** One stream of the script: its `lines` without the marked ones, whose rests are in `marked`, the lines `beforeEnd` and `behindEnd` when the end of the check is in it, the lines the script has `said` itself, and whether its head was `cut`. */
 function streamOf(text, prefix) {
   const all = text.split('\n');
   if (all.at(-1) === '') all.pop();
@@ -44,7 +44,8 @@ function streamOf(text, prefix) {
     marked.push(line.slice(at + prefix.length).trimEnd());
     if (END.test(marked.at(-1))) beforeEnd = [...lines];
   }
-  return { lines, marked, beforeEnd, said: withoutNotes(lines), cut: HEAD_CUT.test(all[0] ?? '') };
+  const said = withoutNotes(lines);
+  return { lines, marked, beforeEnd, behindEnd: beforeEnd && said.slice(beforeEnd.length), said, cut: HEAD_CUT.test(all[0] ?? '') };
 }
 
 /** The output of a script parted by the `mark` of its run: its two `streams`, the `lines` of stdout and then of stderr, whether the command `started`, whether a start `mayBeCut` off, and its `ends` as `{ exitCode, containerMs }`. */
@@ -63,9 +64,9 @@ const isLimitLine = (line, limitMs) => line === `${ENTRYPOINT_MARK}the limit of 
 /** Whether the answer `result` of a call says the system never started the script. */
 export const neverStarted = ({ status, timedOut, stdout, stderr }) => status === null && !timedOut && !stdout && NOT_STARTED.test((stderr ?? '').trimEnd());
 
-/** The entrypoint's own line on how the check ended, or null: right before the end where a stream holds it, and the last one of a stream that does not, where the script may have said more. */
+/** The entrypoint's own line on how the check ended, or null: right before the end or anywhere behind it where a stream holds the end, and the last one of a stream that does not, since the script may have said more. */
 function entrypointLineOf(streams) {
-  const own = streams.map(({ beforeEnd, said }) => lastOf(beforeEnd ?? said.filter(isEntrypointLine)));
+  const own = streams.flatMap(({ beforeEnd, behindEnd, said }) => [lastOf(beforeEnd ?? []), lastOf((behindEnd ?? said).filter(isEntrypointLine))]);
   return own.find(isEntrypointLine) ?? null;
 }
 
