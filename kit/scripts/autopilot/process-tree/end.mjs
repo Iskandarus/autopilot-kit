@@ -8,15 +8,16 @@ import { brief, endProcesses, snapshot, treeOf } from './table/processes.mjs';
 const onWindows = process.platform === 'win32';
 const POLL_MS = 25;
 export const GONE_BOUND_MS = 10000;
+const NOT_FOUND = 128;
 
-const realSleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+export const realSleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** Ends `pid` and every process under it: on Windows its tree, elsewhere its process group. */
+/** Ends `pid` and every process under it: on Windows its tree, elsewhere its process group. On Windows it answers whether `pid`, or a process under it, was `notFound`, and whether any process was `reached`. */
 export function endTree(pid) {
   if (!pid) return;
   if (onWindows) {
-    spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-    return;
+    const { status, stdout } = spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    return { notFound: status === NOT_FOUND, reached: Boolean(stdout?.length) };
   }
   try {
     process.kill(-pid, 'SIGKILL');
@@ -53,7 +54,8 @@ export function endAndAwaitGone(file, { kill = endTree, now = Date.now, sleep = 
   return { pid, stillRunning: left.length > 0 };
 }
 
-function pollUntilGone(running, { now, sleep }) {
+/** Polls `running()` until it answers none or the bound passes; those still running then. */
+export function pollUntilGone(running, { now, sleep }) {
   const deadline = now() + GONE_BOUND_MS;
   let left = running();
   while (left.length > 0 && now() < deadline) {
@@ -99,7 +101,7 @@ export function findHolders(root, { platform = process.platform, take = snapshot
   return holdersOf(take(), root);
 }
 
-const firstLine = (error) => String(error?.message ?? error).split('\n')[0];
+export const firstLine = (error) => String(error?.message ?? error).split('\n')[0];
 
 /** Ends the holders: on Windows each found again by pid and creation time with its tree, elsewhere their process group; the holders it could not end, each with the reason. */
 export function endHolders(holders, { platform = process.platform, end = endProcesses, signal = process.kill } = {}) {

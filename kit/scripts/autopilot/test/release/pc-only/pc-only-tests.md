@@ -16,6 +16,8 @@ The tests that skip on a platform, without a `.git` or without a live variable, 
 | `kit/scripts/autopilot/test/process-tree/arguments.test.mjs` | `TC-spawn-without-shell-05` | off Windows | DEP0190 concerns Windows only |
 | `kit/scripts/autopilot/test/process-tree/refused.test.mjs` | `TC-spawn-without-shell-03` | off Windows | only Windows refuses an argument through cmd |
 | `kit/scripts/autopilot/test/process-tree/tree-names.test.mjs` | `TC-tree-names-04` | off Windows | the listing of the tree of a check is a PowerShell one |
+| `kit/scripts/autopilot/test/process-tree/tree-names.test.mjs` | `TC-exit-while-listed-01` | off Windows | only on Windows is the process list read while the check can exit |
+| `kit/scripts/autopilot/test/process-tree/tree-names.test.mjs` | `TC-exit-while-listed-02` | off Windows | only on Windows is the process list read while the check can exit |
 | `kit/scripts/autopilot/test/resources/run/launch.test.mjs` | `a batch file on Windows in a folder with a space` | off Windows | batch files run only on Windows |
 | `kit/scripts/autopilot/test/resources/run/launch.test.mjs` | `a batch file named without its extension` | off Windows | batch files run only on Windows |
 | `kit/scripts/autopilot/test/steps/ready/reuse/guards.test.mjs` | `TC-reuse-green-checks-01` | off Windows | only Windows paths ignore case |
