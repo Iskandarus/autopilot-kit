@@ -20,7 +20,7 @@ function localRuns(context, sha, heavy, { log, history }) {
     try {
       const queue = context.queue ?? openQueue();
       const minutes = checks.reduce((sum, each) => sum + claimMinutes(each, { history }), 0);
-      const parent = parentPlace(queue);
+      const parent = joined ? null : parentPlace(queue);
       return parent ? { place: null, parent } : { place: await takePlace(queue, kind(named(sha, what, minutes)), { signal, joined }) };
     } catch (error) {
       return { refusal: noPlaceFor('baseline', checks[0].name, error.message) };

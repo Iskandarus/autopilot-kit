@@ -133,6 +133,24 @@ test('a place the parent of checks N holds counts as a free computer, and the ch
   assert.equal(world.cpuJoins(), joined);
 });
 
+for (const { gate, call } of FLAGGED.slice(0, 2)) {
+  test(`TC-cloud-or-computer-01 ${gate} whose parent gives its place back during the first check runs the next one in the place it joined and gives that back`, async () => {
+    world = await choiceWorld({ vcpuAtOnce: 4 });
+    world.fill(60);
+    const parent = world.holdAsParent();
+    const joined = world.cpuJoins();
+    slowChecks(world.queued.clock, { [PYTEST]: [{ minutes: 1 }] }, { during: () => world.queued.queue.release(parent.key) });
+
+    const result = await call(world);
+
+    assert.equal(result.ok, true, result.reason);
+    const own = world.lines().filter(({ holder, key }) => holder === HOLDER && key !== parent.key);
+    assert.equal(world.cpuJoins(), joined + 1);
+    assert.deepEqual(own.map(({ event, outcome }) => [event, outcome]), [['joined', undefined], ['admitted', undefined], ['ended', 'done']]);
+    assert.deepEqual(world.finished().filter(({ kind }) => [PYTEST, NODE_TEST].includes(kind)).map(({ place }) => place), [parent.key, own[0].key]);
+  });
+}
+
 test('a short run on the processor leaves this computer free for a check the full cloud cannot take', async () => {
   world = await choiceWorld({ vcpuAtOnce: 4, cheap: [NODE_TEST] });
   world.fill(60);

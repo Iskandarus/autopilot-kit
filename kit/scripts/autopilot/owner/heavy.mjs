@@ -48,8 +48,8 @@ export async function runHeavy(context, task, plan) {
   if (plan.heavy.length === 0) return { failures: [], timedOut: [], runs: [] };
   let opened = null;
   const local = async (check, signal, { fellBack, log = plan.log, goes } = {}) => {
-    opened ??= openPlaces(context, task);
-    return opened.refusal ? opened : runInPlace(opened, task, check, { ...plan, log }, signal, { fellBack, goes });
+    const places = goes?.joined ? { queue: goes.place.queue } : (opened ??= openPlaces(context, task));
+    return places.refusal ? places : runInPlace(places, task, check, { ...plan, log }, signal, { fellBack, goes });
   };
   const cloud = (check) => ({ queue: context.queue, ...placeFields(named(task, check, plan)) });
   return runHeavyChecks(plan.heavy, { choice: plan.remote ?? null, root: plan.root, log: plan.log, history: plan.history, local, cloud, joinsParent: task.joinsParent, clock: context.remoteClock, toEnd: plan.toEnd });
