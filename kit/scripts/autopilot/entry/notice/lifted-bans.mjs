@@ -7,11 +7,20 @@ import { run } from '../../shell.mjs';
 
 export const MERGED_REF = 'refs/remotes/origin/main';
 
+/** The configuration committed on origin/main as it stands there, unchecked; null when it cannot be read. */
+export function mergedConfiguration(root) {
+  try {
+    const shown = run('git', ['show', `${MERGED_REF}:${CONFIG_FILE}`], { cwd: root });
+    return shown.ok ? JSON.parse(shown.stdout) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The bans `liftedBans` of the configuration committed on origin/main lifts; none when it cannot be read or does not fit. */
 export function mergedBans(root) {
   try {
-    const shown = run('git', ['show', `${MERGED_REF}:${CONFIG_FILE}`], { cwd: root });
-    return shown.ok ? liftedBans(JSON.parse(shown.stdout)?.liftedBans) : [];
+    return liftedBans(mergedConfiguration(root)?.liftedBans);
   } catch {
     return [];
   }

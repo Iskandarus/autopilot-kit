@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_FILE, ConfigError, ConfigMissing, flag, folder, folderPattern, list, object, pattern, refuse, relayName, text } from './fields.mjs';
+import { CONFIG_FILE, ConfigError, ConfigMissing, VARIABLE, flag, folder, folderPattern, list, object, pattern, refuse, relayName, text } from './fields.mjs';
 import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
@@ -12,7 +12,6 @@ import { ROLE_KEYS, autoMerge, handoffTokens, liftedBans, releaseSection, roleRu
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
 
-const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
 const NAME = /^[a-z][a-z0-9-]*$/;
 const WEB_URL = /^https?:\/\/\S+$/;
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/;
