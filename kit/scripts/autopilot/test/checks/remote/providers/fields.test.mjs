@@ -34,9 +34,8 @@ for (const provider of ['gcp', '', 7, null, 'constructor']) {
 test('TC-check-providers-02 with the kit\'s own registry the line names the providers of the kit alone', () => {
   removeFake();
 
-  const line = refusal({ ...REMOTE, provider: 'fake' });
-  assert.deepEqual(line.match(/"\w+"/g), [...providers.keys()].map((name) => `"${name}"`));
-  assert.ok(line.startsWith('autopilot.config.json: remote.provider must be "aws"') && !line.includes('fake'), line);
+  const names = [...providers.keys()].map((name) => `"${name}"`).join(', ').replace(/, (?="[^"]*"$)/, ' or ');
+  assert.equal(refusal({ ...REMOTE, provider: 'fake' }), `autopilot.config.json: remote.provider must be ${names}.`);
 });
 
 const { image, ...noImage } = REMOTE;
