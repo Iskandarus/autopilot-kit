@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { takeCloudPlace } from '../../resources/cloud/place.mjs';
 import { PlaceGone } from '../../resources/queue.mjs';
 import { span } from '../run.mjs';
-import { containerCommand, containerEnvironment, packed } from './container.mjs';
+import { containerCommand, containerEnvironment, mainFolderOf, packed } from './container.mjs';
 import { providerOf } from './providers.mjs';
 import { outcomeOf } from './verdict.mjs';
 
@@ -35,7 +35,7 @@ function opened(job) {
       if (unread) write(`(the log of the task could not be read: ${unread})\n`);
       else if (lines.length === 0) write('(the log of the task is empty)\n');
     },
-    end: (outcome) => appendFileSync(job.log, `=> ${endLine(job.check, outcome)}\n\n`),
+    end: (outcome) => appendFileSync(job.log, `=> ${endLine(job.check.free ? { ...job.check, name: mask.clean(job.check.name) } : job.check, outcome)}\n\n`),
     refused: (reason) => ({ result: 'refused', exitCode: null, reason: mask.cut(reason) }),
     calls: null,
     begun: false,
@@ -55,10 +55,12 @@ function givenTo(job, open, { now, sleep, signal }) {
     remote,
     command: containerCommand(job),
     environment: containerEnvironment(job),
+    secretVariables: job.secretVariables,
     limitMs: check.limitMs,
     limit: span(check.limitMs, check.limitMs),
     folder: temp,
     archive: () => packed(job, temp),
+    main: () => mainFolderOf(job.root),
     complete: job.outputs?.complete,
     now,
     sleep,
@@ -66,14 +68,14 @@ function givenTo(job, open, { now, sleep, signal }) {
     mask,
     write,
     output,
-    starting() {
+    starting(livesMs) {
       open.unnamed = true;
-      const unmarked = job.held?.starting(check.limitMs);
+      const unmarked = job.held?.starting(check.limitMs, livesMs);
       if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
     },
     started(name) {
       open.unnamed = false;
-      job.started.push(name);
+      if (!job.started.includes(name)) job.started.push(name);
       job.held?.started(name);
     },
   };
@@ -125,8 +127,12 @@ async function answerOf(open) {
 
 async function runs(job, open, clock) {
   const provider = providerOf(job.remote);
-  job.size = provider.place(job.remote, { project: job.project, account: job.account });
-  open.calls = provider.open(givenTo(job, open, clock));
+  try {
+    job.size = provider.place(job.remote, { project: job.project, account: job.account });
+    open.calls = provider.open(givenTo(job, open, clock));
+  } finally {
+    open.write(`$ ${job.check.run.join(' ')}\n`);
+  }
   const fault = await open.calls.fault();
   if (fault) return open.refused(fault);
   await waitForPlace(job, open, clock);
@@ -138,7 +144,7 @@ async function runs(job, open, clock) {
   return outcomeOf(answer, job.check, open);
 }
 
-/** The last line of a log: the check by its name as configured, which `ready` looks for, and `outcome`, whose reason is masked. */
+/** The last line of a log: the check by its name, as configured when `ready` looks for it and masked for a free command, and `outcome`, whose reason is masked. */
 const endLine = ({ name, limitMs }, outcome) => ({
   pass: `${name} passed`,
   fail: `${name} failed with ${outcome.exitCode}`,
@@ -167,14 +173,13 @@ export const leftOf = (job, outcome) => [...job.taskLeft, ...(outcome.result ===
 
 const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : result === 'refused' && signal.aborted ? 'stopped' : 'failed');
 
-/** Runs `job`, of `job.tree` when it names one and else of `job.commit`, for `job.project` with the entry `job.account` of the machine's file when its section came from one, its run lines going to `job.history`, its log also to `job.echo` when given and the lines of `job.outputs` to that collector only, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding what it left and whether a container may have started unseen; ends and cleans whatever the end. */
+/** Runs `job`, of `job.tree` when it names one and else of `job.commit`, for `job.project`, whose configuration names its `job.secretVariables`, with the entry `job.account` of the machine's file when its section came from one, its run lines going to `job.history`, its log also to `job.echo` when given and the lines of `job.outputs` to that collector only, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding what it left and whether a container may have started unseen; ends and cleans whatever the end. */
 export async function runJob(job, clock) {
   Object.assign(job, { family: familyOf(job.project), size: null, started: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, containerMs: undefined, held: null, run: null, waitedMs: 0, endedWaiting: false });
   const open = opened(job);
   const { refused, mask } = open;
   let outcome = refused('The run ended before its outcome.');
   try {
-    open.write(`$ ${job.check.run.join(' ')}\n`);
     outcome = await runs(job, open, clock);
   } catch (error) {
     if (!(error instanceof Stopped)) outcome = refused(error.message);

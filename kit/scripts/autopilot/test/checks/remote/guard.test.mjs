@@ -162,3 +162,28 @@ test('the reason of an unexpected error is hidden before its last line is taken'
 test('the reason of an unexpected error that ends with a line end keeps its last line', () => {
   assert.equal(JSON.parse(unexpected(new Error('it broke\nno route\n'))).reason, 'no route');
 });
+
+test('a secret that holds another one is hidden whole, whichever the masker was given first', () => {
+  for (const secrets of [['key-1', 'key-1-and-its-rest'], ['key-1-and-its-rest', 'key-1']]) {
+    const mask = masker();
+    secrets.forEach(mask.hide);
+
+    assert.equal(mask.clean('first key-1-and-its-rest, then key-1'), 'first <hidden>, then <hidden>');
+  }
+});
+
+test('a secret is hidden without the spaces and line ends it was given with, and one of several lines with any line end', () => {
+  for (const [secret, text] of [['key-1\n', 'the key-1 of'], [' key-1\r\n', 'the key-1 of'], ['one\ntwo\n', 'the one\r\ntwo of'], ['one\r\ntwo', 'the one\ntwo of']]) {
+    const mask = masker();
+    mask.hide(secret);
+
+    assert.equal(mask.clean(text), 'the <hidden> of');
+  }
+});
+
+test('a secret with the signs of a pattern is hidden as it stands, and an empty one hides nothing', () => {
+  const mask = masker();
+  for (const secret of ['a.b*(c)$1', '', ' \n', undefined, null]) mask.hide(secret);
+
+  assert.equal(mask.clean('a.b*(c)$1 but not aXb, undefined or null'), '<hidden> but not aXb, undefined or null');
+});

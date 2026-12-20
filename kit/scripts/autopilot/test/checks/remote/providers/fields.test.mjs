@@ -1,6 +1,7 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
+import { providers } from '../../../../checks/remote/providers.mjs';
 import { ConfigError, validConfig } from '../../../../config/load.mjs';
 import { REMOTE, SHORT, remoteConfig } from '../support.mjs';
 import { FAKE, fakeProvider, removeFake } from './support.mjs';
@@ -30,10 +31,11 @@ for (const provider of ['gcp', '', 7, null, 'constructor']) {
   });
 }
 
-test('TC-check-providers-02 with the kit\'s own registry the line names "aws" alone', () => {
+test('TC-check-providers-02 with the kit\'s own registry the line names the providers of the kit alone', () => {
   removeFake();
 
-  assert.equal(refusal({ ...REMOTE, provider: 'fake' }), 'autopilot.config.json: remote.provider must be "aws".');
+  const names = [...providers.keys()].map((name) => `"${name}"`).join(', ').replace(/, (?="[^"]*"$)/, ' or ');
+  assert.equal(refusal({ ...REMOTE, provider: 'fake' }), `autopilot.config.json: remote.provider must be ${names}.`);
 });
 
 const { image, ...noImage } = REMOTE;

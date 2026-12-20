@@ -24,7 +24,7 @@ export async function takeCloudPlace({ machine, vcpu, capacity }, { queue = open
   return {
     resource: held.resource,
     key: held.key,
-    starting: (limitMs) => whyNot(() => queue.mark(held.key, { cloudTask: STARTING, until: new Date(queue.now() + limitMs + MARGIN_MS).toISOString() })),
+    starting: (limitMs, livesMs = limitMs + MARGIN_MS) => whyNot(() => queue.mark(held.key, { cloudTask: STARTING, until: new Date(queue.now() + livesMs).toISOString() })),
     started: (task) => whyNot(() => queue.mark(held.key, { cloudTask: task })),
     async end(outcome, left) {
       beating.abort();

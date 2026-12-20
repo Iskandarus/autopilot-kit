@@ -5,6 +5,7 @@ import { afterEach, test } from 'node:test';
 import { outcomeOf } from '../../../../checks/remote/verdict.mjs';
 import { useConfig } from '../../../../config/active.mjs';
 import { validConfig } from '../../../../config/load.mjs';
+import { readState } from '../../../resources/support.mjs';
 import { runCloud, world } from '../../../resources/in-cloud/support.mjs';
 import { probeProject, restoreWorld } from '../entrypoint/support.mjs';
 import { fakeAws, remoteConfig, restoreRunner, runStep, twoCommits, untar } from '../support.mjs';
@@ -73,6 +74,55 @@ test('a run cloud gives a provider the tree of the worktree as it stands and the
   assert.equal(ran.code, 1, ran.stderr.join('\n'));
 });
 
+const MINUTE = 60 * 1000;
+
+for (const { name, lives, minutes } of [
+  { name: 'says nothing marks its place for the limit and 10 minutes', lives: [], minutes: 40 },
+  { name: 'says how long its run may live marks its place for that time', lives: [55 * MINUTE], minutes: 55 },
+]) {
+  test(`a provider that ${name}`, async (t) => {
+    const at = Date.UTC(2026, 0, 1);
+    t.mock.timers.enable({ apis: ['Date'], now: at });
+    let until = null;
+    fakeProvider({ start: ({ id, starting, started }) => {
+      starting(...lives);
+      started(id);
+      until = readState(process.env.AUTOPILOT_RESOURCES_DIR).find(({ cloudTask }) => cloudTask === id).until;
+    } });
+    previous = useConfig(validConfig(remoteConfig(FAKE)));
+    const { root, a } = twoCommits();
+
+    await runStep(['pytest -q', a], { root });
+
+    assert.equal(Date.parse(until) - at, minutes * MINUTE);
+  });
+}
+
+test('a provider that marks its run anew after a long start keeps the place from then on, and the run is named once', async (t) => {
+  const at = Date.UTC(2026, 0, 1);
+  t.mock.timers.enable({ apis: ['Date'], now: at });
+  let place = null;
+  fakeProvider({
+    start: ({ id, starting, started }) => {
+      for (const lives of [20, 45]) {
+        starting(lives * MINUTE);
+        started(id);
+        t.mock.timers.tick(15 * MINUTE);
+      }
+      place = readState(process.env.AUTOPILOT_RESOURCES_DIR).find(({ cloudTask }) => cloudTask === id);
+    },
+    run: { refused: 'the connection was lost' },
+    end: () => { throw new Error('no connection'); },
+  });
+  previous = useConfig(validConfig(remoteConfig(FAKE)));
+  const { root, a } = twoCommits();
+
+  const { json } = await runStep(['pytest -q', a], { root });
+
+  assert.equal(Date.parse(place.until) - at, 60 * MINUTE);
+  assert.equal(json.taskLeft, place.cloudTask);
+});
+
 const check = { name: 'pytest -q', run: ['pytest', '-q'] };
 
 const ANSWERS = [
@@ -82,6 +132,7 @@ const ANSWERS = [
   { name: 'a code 0 beside a limit', answer: { exitCode: 0, timedOut: true, ranMs: 5 }, result: 'timedOut' },
   { name: 'a code 122 with a log it could not read', answer: { exitCode: 122, lines: [] }, result: 'refused', reason: 'the container ended with 122 and its log could not be read' },
   { name: 'a code 122 with the line in a log not read to its end', answer: { exitCode: 122, lines: [ENTRYPOINT_LINE], unread: 'x', readable: true }, result: 'fail' },
+  { name: 'a code 122 and names the line behind which its log goes on', answer: { exitCode: 122, lines: [ENTRYPOINT_LINE, 'x'], readable: true, entrypoint: ENTRYPOINT_LINE }, result: 'refused', reason: ENTRYPOINT_LINE },
   { name: 'a code 122 with the line', answer: { exitCode: 122, lines: [ENTRYPOINT_LINE], readable: true }, result: 'refused', reason: ENTRYPOINT_LINE },
 ];
 
