@@ -33,10 +33,9 @@ function scriptEnvironment({ id, remote, environment }, archive) {
   };
 }
 
-/** Hides in every text of the run its mark, the variables the project names as secret and the values of the environment a script may hold a secret in. */
-function hideSecrets({ mask, environment, secretVariables }) {
+/** Hides in every text of the run its mark and the values of the environment a script may hold a secret in. */
+function hideSecrets({ mask, environment }) {
   mask.hide(environment.AUTOPILOT_PROOF_MARK);
-  for (const name of secretVariables) mask.hide(process.env[name]);
   for (const [name, value] of Object.entries(process.env)) if (SECRET_NAME.test(name) && value.trim().length >= SHORTEST_SECRET) mask.hide(value);
 }
 
