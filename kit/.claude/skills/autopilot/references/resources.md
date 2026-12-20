@@ -24,8 +24,8 @@ The kit places its queue command once per machine, in `resources/` of the resour
 ## The command
 
 ```
-node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--cwd <folder>] [--kind <name>] -- <command> [args...]
-node scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --project <name> --what "<which test files>" [--cwd <folder>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--temp own|machine] [--cwd <folder>] [--kind <name>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --project <name> --what "<which test files>" [--temp machine] [--cwd <folder>] -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs run cloud --holder <session> --agent "<role task>" --project <name> [--what "<words>"] [--kind "<name>"] [--minutes <n>] [--cwd <folder>] [--why "<reason>"] [--out <path>]... -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs join <resource> [--shared | --short | --alone] --holder <session> --agent "<role task>" --project <name> --what "<what>" --minutes <expected> [--pid <pid>]
 node scripts/autopilot/resources/resources.mjs heartbeat --key <key> [--minutes <n>]
@@ -58,6 +58,16 @@ node scripts/autopilot/resources/resources.mjs history [--hours 24 | --all] [--r
 - A gate ends the short run of a check marked `"short": true` itself, with the 3 minute cap of its own runner and the whole process tree, not through `resources run --short`, so no exit code 124 reaches it: a run past the cap gives no verdict and goes once more in an exclusive place, so a check near 3 minutes runs twice. Mark a check so for a local check of a few test files whose recent passes stay under 2 minutes, never for a whole suite, a build or an analyze. The mark is refused beside `cheap`, in the mode `cloud`, in `hybrid` without `local` and on `checks.form`; adding or removing it keeps the records of `checks N` and the green commits, unlike `local`.
 - Beside that short place a gate gives a check marked `"shared": true` a shared place: no cap and no second run, its own `timeoutMinutes` bounds it. It is let in with the shared and short places of other sessions and waits for an exclusive place that holds or waits before it, as `run cpu --shared` does. Mark a check so for a local check of a few test files that takes longer than a short place allows, never for a whole suite, a build or an analyze, which keep their exclusive place. It is refused where `short` is and beside `short`; adding or removing it keeps the records of `checks N` and the green commits.
 - A copy of the command that answers `unknown option or missing value: --short` is older than short places: take `--shared` there.
+
+### The temp folder of a run
+
+- `--temp own` gives the command a temp folder of its own, `autopilot-run-*` under the temp folder of the caller, as `TEMP`, `TMP` and `TMPDIR` (whatever their letter case on Windows) and so as `os.tmpdir()`; `--temp machine` leaves the temp folder of the caller. Any other word, and `--temp` with `run cloud`, is refused with exit 2 and joins nothing.
+- **Which run gets which.** With no `--temp`, a run with `--short` and a run of a check with `"ownTemp": true` started by `--run <name>` get their own, and every other run, with `--shared`, `--alone` or no flag, sees the temp folder of the caller. A short run is a few named test files that start nothing meant to outlive them. A build can: a compiler or a build daemon keeps the temp folder it was started with and serves the next build from it, so a folder removed under it breaks that build; this is also why the gates ask for `ownTemp` by name.
+- **Why it exists.** A run ended by the queue, at the 3 minutes of a short run, at the limit of a run here or on a signal, never reaches its own clean-up, so the folders its tests made would stay in the temp folder of the machine.
+- **The order at every end.** The folder is made once the place is let in, so a run that waits or is refused makes none; at the end the tree of the command is gone or given up first, then the folder is removed, then the line of the history is written and the place released. A run that goes on to the cloud has its folder removed before it moves, and the run here again after no verdict gets a new one.
+- **What is named.** A command that ended by itself and left something in its folder has it named in one line on stderr, `resources run: the command left in its temp folder: <names>`, and its exit code stays: a run of an agent is no gate. A folder that cannot be removed is named in the same line with the reason, `<path> itself, still held (<code>)`, and the run ends as it would have. The folders on the disk already are not removed by the kit.
+- Known limit: a runner killed at once (`taskkill /F`, a power cut) leaves its folder, which is deleted by hand.
+- Known limit: a process that left the tree of the command and still works in the folder keeps it from being removed; the line names it.
 
 ### The secrets of a command
 
