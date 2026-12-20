@@ -10,7 +10,7 @@ import { validConfig } from '../../../../../config/load.mjs';
 import { sandboxConfig, writeFiles } from '../../../../config/support.mjs';
 import { runCloud, world } from '../../../../resources/in-cloud/support.mjs';
 import { fakeAws, restoreRunner } from '../../support.mjs';
-import { COMMAND, SCRIPT, ended, exampleScript, watchScript } from '../support.mjs';
+import { COMMAND, SCRIPT, ended, exampleScript, proofOf, watchScript } from '../support.mjs';
 
 const SCRIPTS = fileURLToPath(new URL('../../../../../', import.meta.url));
 const VALUES = { EXAMPLE_DATABASE: 'pg://x7', EXAMPLE_OTHER: 'pg://y8' };
@@ -69,3 +69,12 @@ test('TC-own-cloud-script-05 run cloud with the scripts of another project hides
   assert.ok(ran.last.startsWith('resources run: no verdict of the cloud: the script ended with 1 before the check started: no answer of <hidden> nor pg://y8 ('), ran.last);
   assert.match(ran.log, /\nno answer of <hidden> nor pg:\/\/y8\n/);
 });
+
+for (const { name, code, line } of [{ name: 'passes', code: 0, line: 'passed' }, { name: 'fails', code: 3, line: 'failed with 3' }]) {
+  test(`TC-own-cloud-script-05 a secret among the words of a free command that ${name} is hidden in the last line of the log too`, async () => {
+    const { log } = await ranWith({ active: null, words: ['pytest', '--db=pg://x7'], run: (call) => ended(0, proofOf(call).start + proofOf(call).end(code)) });
+
+    assert.ok(log.startsWith('$ pytest --db=<hidden>\n'), log);
+    assert.ok(log.endsWith(`\n=> run: pytest --db=<hidden> ${line}\n\n`), log);
+  });
+}

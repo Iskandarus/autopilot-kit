@@ -148,3 +148,12 @@ test('a variable the project names in secretVariables is hidden whatever its nam
 
   assert.equal(json.reason, 'the script ended with 1 before the check started: no answer of <hidden>');
 });
+
+test('TC-own-cloud-script-01 the last line of the log names a configured check as it is, where ready looks for it, also when a secret has that name', async (t) => {
+  process.env.EXAMPLE_DATABASE = 'probe';
+  t.after(() => delete process.env.EXAMPLE_DATABASE);
+
+  const { log } = await probed({ change: (raw) => { raw.secretVariables = ['EXAMPLE_DATABASE']; }, answers: { run: (call) => ended(0, `${proofOf(call).start}probe ok\n${proofOf(call).end(0)}`) } });
+
+  assert.ok(log.endsWith('\n<hidden> ok\n=> probe passed\n\n'), log);
+});

@@ -35,7 +35,7 @@ function opened(job) {
       if (unread) write(`(the log of the task could not be read: ${unread})\n`);
       else if (lines.length === 0) write('(the log of the task is empty)\n');
     },
-    end: (outcome) => appendFileSync(job.log, `=> ${endLine(job.check, outcome)}\n\n`),
+    end: (outcome) => appendFileSync(job.log, `=> ${endLine(job.check.free ? { ...job.check, name: mask.clean(job.check.name) } : job.check, outcome)}\n\n`),
     refused: (reason) => ({ result: 'refused', exitCode: null, reason: mask.cut(reason) }),
     calls: null,
     begun: false,
@@ -144,7 +144,7 @@ async function runs(job, open, clock) {
   return outcomeOf(answer, job.check, open);
 }
 
-/** The last line of a log: the check by its name as configured, which `ready` looks for, and `outcome`, whose reason is masked. */
+/** The last line of a log: the check by its name, as configured when `ready` looks for it and masked for a free command, and `outcome`, whose reason is masked. */
 const endLine = ({ name, limitMs }, outcome) => ({
   pass: `${name} passed`,
   fail: `${name} failed with ${outcome.exitCode}`,
