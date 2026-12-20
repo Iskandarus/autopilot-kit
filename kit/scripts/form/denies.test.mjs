@@ -117,3 +117,32 @@ test('TC-hold-untrusted-routes-04 the deny list refuses gh issue view in its for
   for (const command of issueViews) assert.notDeepEqual(deniedBy(command), [], command);
   for (const command of [...allowed, ...authorsRun, 'node scripts/autopilot/skill.mjs issue 402']) assert.deepEqual(deniedBy(command), [], command);
 });
+
+const printingText = {
+  'of a pull request': ['gh pr view 55', 'gh pr view 55 --comments', 'gh pr -R a/b view 55', 'gh pr diff 55 --patch', 'gh pr list --json number,body', 'gh pr ls --json body', 'gh pr status --json body'],
+  'of an issue': ['gh issue -R a/b view 5', 'gh issue list --json body', 'gh issue ls --json comments', 'gh issue status --json body'],
+  'found by a search, the status or the board': ['gh search issues queue --json body', 'gh search prs queue --json body', 'gh search commits queue', 'gh status', 'gh project item-list 1 --owner a --format json'],
+  'behind an environment variable': ['GH_REPO=a/b gh issue view 5', 'GH_PAGER=cat gh pr view 55', 'env GH_REPO=a/b gh issue list --json body', 'GH_REPO=a/b gh search commits queue'],
+};
+
+for (const [kind, commands] of Object.entries(printingText)) {
+  test(`TC-hold-pull-text-06 the deny list refuses the gh commands that print the text ${kind}`, () => {
+    for (const command of commands) assert.notDeepEqual(deniedBy(command), [], command);
+  });
+}
+
+const workflowReads = [
+  'node scripts/autopilot/skill.mjs issue 55',
+  'node scripts/autopilot/skill.mjs read repos/{owner}/{repo}/pulls/55/comments --param per_page=50',
+  'gh pr create --title Fix --body-file .scratch/pr-body.md',
+  'gh pr comment 361 --body "Lead review 1: passed."',
+  'gh pr checks 55',
+  'gh pr list --state open',
+  'gh issue list --state open',
+  'gh search issues queue',
+  'gh run view 5 --log-failed',
+];
+
+test('TC-hold-pull-text-06 the deny list lets through the gh commands and the steps the workflow names', () => {
+  for (const command of [...allowed, ...authorsRun, ...workflowReads]) assert.deepEqual(deniedBy(command), [], command);
+});
