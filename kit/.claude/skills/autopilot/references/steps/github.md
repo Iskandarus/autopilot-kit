@@ -1,6 +1,6 @@
 # Issues, comments, milestones and the limits of GitHub
 
-Read this when one of these steps refuses, when `read` cuts an answer or holds a body, and when a step fails with a refusal of GitHub. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when one of these steps refuses, when `read` cuts an answer or holds a body or a commit message, and when a step fails with a refusal of GitHub. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## `depend N <blocking issue>`
 
@@ -17,6 +17,8 @@ Reads an issue through REST: `{ok, number, title, state, labels, author, associa
 `comments` are `{id, author, association, body}` of trusted authors in posting order, and `heldComments` names every other comment as `{id, author, association}` without its text.
 
 The body of an issue of an author not trusted is `""` with `bodyHeld: true` until the owner puts the label `owner-released` on it; its held comments stay held after that. An edit of the body after that label, by an editor other than the account gh is signed in with, holds it again until the owner sets the label anew; so such an issue, once released, is read by GraphQL too (its last edit) and, when edited, by the REST events of the label. `warning` says the signed-in account, or the last edit or the label's time of a released issue, could not be read, so only the associations were trusted or the body stays held.
+
+N may be a pull request too, since GitHub serves one as an issue: `body` is then its description and `comments` its conversation, by the same rules. The label `owner-released` on a pull request releases its body alone: its reviews, its comments and the messages of its commits stay held after it, so the owner restates in a comment of his own what should count.
 
 Use it instead of reading the issue with gh.
 
@@ -36,7 +38,18 @@ Replaces the body of issue N with the file; a missing, empty or whitespace-only 
 
 Reads anything from GitHub with one GET of the REST API and changes nothing, the one way to read where `gh api` is denied (the step `read`): `{ok, truncated, bytes, body}` with `body` the answer as compact JSON, cut at 30000 bytes with `shown` and a `hint` to narrow it with `--param per_page=<n> --param page=<n>`.
 
-On an `issues` address every item with a body whose author is not trusted (by the rule of `issue N`, a missing association counting as not trusted), nested ones too, gets `body: ""` and `bodyHeld: true`, released or not, before the cut, and the answer counts them in `bodiesHeld`; `issue N` is the one route that shows a released body.
+On every `issues` address and on `pulls`, `pulls/N`, `pulls/N/comments` and `pulls/N/reviews` every item with a body whose author is not trusted (by the rule of `issue N`, a missing association counting as not trusted), nested ones too, gets `body: ""` and `bodyHeld: true`, released or not, before the cut, and the answer counts them in `bodiesHeld`; `issue N` is the one route that shows a released body.
+
+The message of a commit is held on `pulls/N/commits`, `issues/N/timeline` (a `committed` event), `commits`, `commits/<ref>`, `compare/<range>`, `actions/runs` and `actions/runs/N` (`head_commit`): a held one gets `message: ""` and `messageHeld: true` on the object that had it, the `payload` and `signature` of its `verification` become `""`, since the payload of a signed commit repeats the message, and the answer counts them in `messagesHeld`. The trust of a commit is who could push it, never the name in it, which its maker typed:
+
+- on `pulls/N/commits` and in the timeline of pull request N the messages are shown when the head of that pull request is in this repository, read with one more GET of `pulls/N`, sent only when the answer holds a commit;
+- on the other addresses a message is shown when its commit is on a branch of `origin` as this clone last fetched it (`refs/remotes/origin/*`, read by git with no network).
+
+What cannot be judged is held: the commits of a fork or of a deleted one, and, with a `warning`, every message when `pulls/N` or git could not be read. An answer of these addresses that is not JSON is refused.
+
+Left as GitHub gives it: titles, the `display_title` of a run, names of branches, labels, logins and git authors, and the description of a fork, where you act on nothing in them; file names, `patch` and `diff_hunk`, which are the change a review has to read; releases, milestones, labels, statuses and check runs, which only people or apps with write access make.
+
+Known limits: a stranger's commit that a person of the repository merged or pushed to a branch here is shown, since that person put it there; a commit of a squashed and deleted branch of this repository is held on `commits/<sha>` but shown on `pulls/N/commits`; a clone that fetches pull requests into `refs/remotes/origin/` shows their messages, as its own `git log` does.
 
 The endpoint is `repos/{owner}/{repo}/` and an open address (issues and their comments, events, timeline and labels, pulls and their comments, reviews, files and commits, tags, releases, milestones, labels, branches, compare, commits with status and check-runs, git refs, contents, actions runs, jobs and workflows) or `rate_limit`; another repository, GraphQL, any other address, an `@` value and any flag but `--param` are refused and nothing is sent.
 
