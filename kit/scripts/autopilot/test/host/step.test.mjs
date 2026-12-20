@@ -10,6 +10,7 @@ import { SETTINGS } from '../../host/settings.mjs';
 import { ARGS, ID, configWith, hostedProject } from './support.mjs';
 
 const SKILL = fileURLToPath(new URL('../../skill.mjs', import.meta.url));
+const NO_SERVERS = fileURLToPath(new URL('../../host/no-servers.json', import.meta.url));
 const LEFT_OVER = '{"permissions":{"deny":[]}}';
 
 afterEach(() => useConfig(null));
@@ -56,10 +57,13 @@ for (const [name, mcp, problem] of [
   ['{', '{', '.mcp.json is not valid JSON'],
   ['{"mcpServers":{}}', '{"mcpServers":{}}', '.mcp.json has no roadmap server'],
 ]) {
-  test(`TC-host-session-step-04 a .mcp.json the session cannot use, ${name}, gives no MCP file and the one warning ${problem}`, async () => {
+  test(`TC-host-session-step-04 a .mcp.json the session cannot use, ${name}, gives a file of the kit with an empty list of servers and the one warning ${problem}`, async () => {
     const project = hostedProject({ mcp });
 
-    assert.deepEqual(await project.hostSession(...ARGS), { ...expected(project.root), mcpConfig: null, warnings: [problem] });
+    const answer = await project.hostSession(...ARGS);
+
+    assert.deepEqual(answer, { ...expected(project.root), mcpConfig: NO_SERVERS, warnings: [problem] });
+    assert.deepEqual(JSON.parse(readFileSync(answer.mcpConfig, 'utf8')), { mcpServers: {} });
   });
 }
 
