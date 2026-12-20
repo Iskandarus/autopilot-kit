@@ -72,7 +72,7 @@ const keptOut = (entry, held, wholeWaits) => held.some((place) => isWhole(place)
 /** Whether the turn of `entry` on its own resource came beside the places `held` there and behind those waiting `before` it. */
 const fits = (entry, held, before) => (isCloud(entry.resource) ? fitsInCloud(entry, held, before) : letIn(entry, held.reduce(marked, {}), before.reduce(marked, {})));
 
-/** The waiting places to let in on one machine, whose places are `entries`; one a whole place keeps out holds back nobody it lets past. */
+/** The waiting places to let in on one machine, whose places are `entries`; a waiter a whole place keeps out holds back no later one. */
 function admissibleOnMachine(entries) {
   const admitted = [];
   const held = entries.filter(holding);

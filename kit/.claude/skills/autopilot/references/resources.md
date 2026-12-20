@@ -78,7 +78,7 @@ Known limit: a kit older than whole places reads one on this computer as a place
 
 Known limit: such a kit reads a whole place of a cloud as a run with no capacity, so it lets its own runs in beside it, and lets it in beside them.
 
-Known limit: the queue knows a session by the name of its holder. A session that holds a place and asks for its next one, or runs a gate, under another name waits behind the whole place, which waits for it: give every command the same `--holder`, or set `AUTOPILOT_RESOURCES_HOLDER`, which the gates read. All commands with no holder count as the one session `unnamed`, and a holder whose agents always hold something keeps a whole place waiting until they stop.
+Known limit: the queue knows a session by the name of its holder. A session that holds a place and asks for its next one, or runs a gate, under another name waits behind the whole place, which waits for it: give every command the same `--holder`, or set `AUTOPILOT_RESOURCES_HOLDER`, which the gates read. All commands with no holder count as the one session `unnamed`, and a holder whose agents always hold something keeps a whole place waiting until they stop. It is also looked for on one machine at a time: with a whole place waiting on this computer and another on a cloud, two sessions that each hold a place on one of the two machines and wait for one on the other can wait for each other, until one of them gives its place back (`release --key <key>`) or its expected end passes.
 
 ### The temp folder of a run
 
