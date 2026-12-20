@@ -1,4 +1,4 @@
-// Every entry of the kit's deny list, each beside a plain command only it is there for: taking any one entry out turns its test red.
+// Entries of the kit's deny list, each beside a plain command only it is there for: taking any one of them out turns its test red. A rule that ends in ":*" is read as Claude Code reads it, as a literal prefix.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,6 +8,8 @@ import { SETTINGS } from '../../host/settings.mjs';
 const deny = () => JSON.parse(readFileSync(SETTINGS, 'utf8')).permissions.deny;
 
 function matches(rule, command) {
+  const prefix = /^(.+):\*$/s.exec(rule.trim())?.[1];
+  if (prefix !== undefined) return command.replace(/[ \t]+/g, ' ').startsWith(prefix);
   let source = rule.trim().replace(/[.+?^${}()|[\]\\'"]/g, '\\$&').replaceAll('*', '.*');
   if (source.endsWith(' .*') && rule.split('*').length === 2) source = `${source.slice(0, -3)}( .*)?`;
   return new RegExp(`^${source}$`, 's').test(command.replace(/[ \t]+/g, ' '));
@@ -28,7 +30,7 @@ const COMMANDS = [
   ['Bash(git push *main"*)', 'git push origin "main"'],
   ['Bash(git push *refs/heads/main*)', 'git push origin HEAD:refs/heads/main'],
   ['Bash(git push * +*)', 'git push origin +ops/x'],
-  ['Bash(git push * :*)', 'git push origin :ops/x'],
+  ['Bash(git push * :*)', 'git push * ops/x'],
   ['Bash(git push *--force)', 'git push --force'],
   ['Bash(git push *--force *)', 'git push --force origin ops/x'],
   ['Bash(git push -f*)', 'git push -f origin ops/x'],
