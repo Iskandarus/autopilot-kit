@@ -43,10 +43,12 @@ for (const [name, plant] of [
     writeFileSync(built, OLD);
     chmodSync(built, 0o444);
   }],
+  ['a read-only second name of another file', ({ kept, built }) => { linkSync(kept, built); chmodSync(kept, 0o444); }],
 ]) {
   test(`${name} at the path is replaced by the built file, and what is outside is kept`, async () => {
     const found = project();
     plant(found);
+    const keptMode = lstatSync(found.kept).mode;
 
     const answer = await found.hostSession(...ARGS);
 
@@ -54,8 +56,10 @@ for (const [name, plant] of [
     assert.equal(lstatSync(found.built).isFile(), true);
     assert.equal(readFileSync(found.built, 'utf8').includes(UNCOVERED), true);
     assert.equal(readFileSync(found.kept, 'utf8'), OLD);
+    assert.equal(lstatSync(found.kept).mode, keptMode);
     assert.deepEqual(readdirSync(found.outside), ['kept.json']);
     assert.deepEqual(found.names(), [BUILT_NAME]);
+    chmodSync(found.kept, 0o666);
   });
 }
 

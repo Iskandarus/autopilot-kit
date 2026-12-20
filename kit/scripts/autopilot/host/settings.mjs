@@ -1,6 +1,6 @@
 // The settings a hosted session runs with: the kit's own, or a copy built before each session without the bans the configuration merged on origin/main lifts and with the project's own token variable denied.
 
-import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, rmdirSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, rmSync, rmdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIFTABLE } from '../config/rules.mjs';
@@ -35,12 +35,12 @@ const attempt = (action) => {
   }
 };
 
-/** Makes `file` one a rename can replace on every system: a folder is refused, a link to a folder is removed without its target, a read-only file becomes writable. */
+/** Makes `file` one a rename can replace on every system: a folder is refused, a link to a folder is removed without its target, a read-only file is removed. */
 function makeReplaceable(file) {
   const found = lstatSync(file, { throwIfNoEntry: false });
   if (found?.isDirectory()) throw Object.assign(new Error('a folder is in its place'), { code: 'EISDIR' });
   if (found?.isSymbolicLink()) attempt(() => rmdirSync(file));
-  if (found?.isFile() && !(found.mode & OWNER_WRITES)) chmodSync(file, found.mode | OWNER_WRITES);
+  if (found?.isFile() && !(found.mode & OWNER_WRITES)) rmSync(file, { force: true });
 }
 
 function write(built, settings) {
