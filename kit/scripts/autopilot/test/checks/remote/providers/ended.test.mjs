@@ -1,0 +1,125 @@
+import '../../../support/sandbox.mjs';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { existsSync, readFileSync } from 'node:fs';
+import { afterEach, test } from 'node:test';
+import { useConfig } from '../../../../config/active.mjs';
+import { validConfig } from '../../../../config/load.mjs';
+import { runLines } from '../../../resources/history/lines.mjs';
+import { readHistory, readState } from '../../../resources/support.mjs';
+import { fakeClock } from '../../../support/clock/fake-clock.mjs';
+import { fakeAws, remoteConfig, restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
+import { FAKE, fakeProvider, removeFake } from './support.mjs';
+
+const dir = process.env.AUTOPILOT_RESOURCES_DIR;
+const MINUTE = 60 * 1000;
+const broken = (message) => () => { throw new Error(message); };
+
+let previous = null;
+
+afterEach(() => {
+  restoreRunner();
+  useConfig(previous);
+  removeFake();
+});
+
+/** The step on the fake provider that answers as `script` says: its line, the text of its log, the provider's calls, the lines this run added to the places and the runs, and the places that stay. */
+async function ranWith(script, { signals } = {}) {
+  const fake = fakeProvider(script);
+  previous = useConfig(validConfig(remoteConfig(FAKE)));
+  const aws = fakeAws();
+  const { root, a } = twoCommits();
+  const [places, runs] = [readHistory(dir).length, runLines(dir).length];
+  const stayed = readState(dir).map(({ key }) => key);
+  const clock = fakeClock();
+  const { code, stdout, json } = await runStep(['pytest -q', a], { root, clock, signals });
+  assert.equal(stdout.split('\n').length, 2, stdout);
+  assert.deepEqual([tempLeft(), aws.calls], [[], []]);
+  return {
+    code, json, fake, clock,
+    log: readFileSync(json.log, 'utf8'),
+    places: readHistory(dir).slice(places),
+    runs: runLines(dir).slice(runs),
+    left: readState(dir).filter(({ key }) => !stayed.includes(key)),
+  };
+}
+
+const ENDED = ['fault', 'run', 'end'];
+
+test('TC-check-providers-05 a run that throws is refused with its error and ended once', async () => {
+  const { code, json, fake, log, left, runs } = await ranWith({ run: broken('it broke') });
+
+  assert.deepEqual([code, json.ok, json.result, json.reason, json.exitCode, json.taskLeft], [1, false, 'refused', 'it broke', null, undefined]);
+  assert.deepEqual([fake.calls, fake.endedWith], [ENDED, ['refused']]);
+  assert.match(log, /=> pytest -q refused: it broke\n\n$/);
+  assert.deepEqual([left, runs.at(-1).result], [[], 'noVerdict']);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
+  test(`TC-check-providers-05 a ${signal} during the run aborts it, ends it once and answers stopped`, async () => {
+    const signals = new EventEmitter();
+    let reason = null;
+    const run = (given) => new Promise((resolve) => {
+      given.signal.addEventListener('abort', () => {
+        reason = given.signal.reason;
+        resolve({ refused: 'the run was let go' });
+      });
+      signals.emit(signal);
+    });
+
+    const { code, json, fake, places, left } = await ranWith({ run }, { signals });
+
+    assert.deepEqual([code, json.result, json.reason, json.stopped], [1, 'refused', `Stopped by ${signal} before the check ended.`, true]);
+    assert.deepEqual([reason, fake.calls], [signal, ENDED]);
+    assert.deepEqual([left, places.at(-1).event, places.at(-1).outcome], [[], 'ended', 'stopped']);
+    assert.equal(signals.listenerCount(signal), 0);
+  });
+}
+
+test('TC-check-providers-05 a name the end gives stands in taskLeft and keeps the place marked', async () => {
+  const { code, json, fake, left } = await ranWith({ end: ['box-7'] });
+
+  assert.deepEqual([code, json.result, json.taskLeft], [0, 'pass', 'box-7']);
+  assert.deepEqual(fake.calls, ENDED);
+  assert.deepEqual(left.map(({ resource, left: name, cloudTask }) => [resource, name, cloudTask]), [['cloud:fake/one', 'box-7', 'box-7']]);
+});
+
+test('TC-check-providers-05 an end that throws leaves the verdict of the run and writes its error into the log', async () => {
+  for (const { run, result } of [{ run: { exitCode: 0, lines: ['ok'], readable: true }, result: 'pass' }, { run: { exitCode: 3, lines: ['no'], readable: true }, result: 'fail' }]) {
+    const { json, fake, log, left } = await ranWith({ run, end: broken('no connection') });
+
+    assert.deepEqual([json.result, json.exitCode, json.taskLeft], [result, run.exitCode, undefined]);
+    assert.deepEqual(fake.calls, ENDED);
+    assert.match(log, /no connection/);
+    assert.deepEqual(left, []);
+  }
+});
+
+test('TC-check-providers-05 a fault takes no place, starts nothing and ends nothing', async () => {
+  const { code, json, fake, places, runs } = await ranWith({ fault: 'the command is too long' });
+
+  assert.deepEqual([code, json.result, json.reason, json.capacity], [1, 'refused', 'the command is too long', null]);
+  assert.deepEqual(fake.calls, ['fault']);
+  assert.deepEqual([places, runs], [[], []]);
+});
+
+test('an end that throws after a run with no exit code names what the run had started and keeps its place', async () => {
+  for (const run of [{ refused: 'the connection was lost' }, { timedOut: true, ranMs: 31 * MINUTE, lines: ['ok'] }]) {
+    const { json, left } = await ranWith({ run, end: broken('no connection') });
+
+    assert.equal(json.taskLeft, 'box-7');
+    assert.deepEqual(left.map(({ left: name }) => name), ['box-7']);
+  }
+});
+
+test('the end comes while the temp folder is there and the place still holds', async () => {
+  let seen = null;
+  const end = ({ folder }) => {
+    seen = [existsSync(folder), readState(dir).some(({ cloudTask, left }) => cloudTask === 'box-7' && left === undefined)];
+    return [];
+  };
+
+  const { json } = await ranWith({ end });
+
+  assert.deepEqual([json.result, seen], ['pass', [true, true]]);
+});
