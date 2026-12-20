@@ -8,7 +8,7 @@ At the project's own rate of 27 runs a day, about 810 runs a month would cost ab
 |---|---|
 | Runs read | 67 of the full test (and 65 of `flutter analyze`, read only for the ticket) |
 | Step, `seconds` (median, quartiles, range) | 672 s, 642 to 800 s, 579 to 1204 s |
-| Tests, as Flutter counts them (median, 51 green logs) | 550 s, 470 to 802 s |
+| Tests, as Flutter counts them (median and range, 51 green logs) | 550 s, 470 to 802 s |
 | Tests in a green run (median) | 6,682, from 5,973 to 7,152, none skipped |
 | Red runs | 11 of 67 (16 percent) |
 | One full run, all in, Spot | mean 0.0255 USD, median 0.0234 |
@@ -58,8 +58,8 @@ The cost is computed from the step's seconds and the formula and unit prices of 
 
 | Run | Task, Spot | Address | Log and upload | All in, Spot | All in, on demand |
 |---|---|---|---|---|---|
-| Median step (672 s, billed 627 s) | 0.02166 | 0.00089 | 0.00087 | 0.0234 | 0.0705 |
-| Mean of the 67 runs (billed 685 s) | 0.02366 | 0.00097 | 0.00087 | 0.0255 | 0.0770 |
+| Median step (672 s, billed 627 s) | 0.02166 | 0.00087 | 0.00087 | 0.0234 | 0.0705 |
+| Mean of the 67 runs (billed 685 s) | 0.02366 | 0.00095 | 0.00087 | 0.0255 | 0.0770 |
 | Cheapest and dearest of the 67 | | | | 0.0201 and 0.0425 | |
 
 The 67 runs cost 1.71 USD in all (computed). The 65 runs of `flutter analyze` of the same gates, a median step of 129 s (106 to 251 s), cost a median of 0.0039 USD each, 0.26 USD in all.
@@ -82,8 +82,8 @@ The three measured projects side by side, on Spot, all in, at the Spot price of 
 | 200 hours of container time, Spot, address included | 25.88 USD | 25.88 USD | 25.88 USD |
 
 - How each was computed: runs a month times the all-in cost of a run. For the kit and tg-resource-manager the cost of a run is that of their single measured run, with only the Spot price of the task part recomputed (226 s and 865 s at 0.12439 USD an hour); for agent-office it is the mean of 67 runs. The kit's and tg-resource-manager's figures rest on one run each and the agent-office figure on 67, so the first two have no spread and the third is the better known.
-- agent-office is 810 runs a month only if the three days read are typical: they are the first three days of the project's gates in the cloud, and a busy period of its work (23, 30 and 15 runs on the three days; the history ends on 2026-12-16 at 20:25 UTC). A quieter month costs proportionally less. tg-resource-manager's own number of runs was not measured, so its 26.0 USD only puts it on the kit's scale.
-- On top of the test run, agent-office also sends `flutter analyze` to the cloud: 788 runs a month at the same rate would cost about 3.2 USD (computed); the other two projects' analyze runs are not in their notes and are not counted.
+- agent-office is 810 runs a month only if the three days read are typical: they are the first three days of the project's gates in the cloud, and a busy period of its work (23, 29 and 15 runs on the three days; the history ends on 2026-12-16 at 20:25 UTC). A quieter month costs proportionally less. tg-resource-manager's own number of runs was not measured, so its 26.0 USD only puts it on the kit's scale.
+- On top of the test run, agent-office also sends `flutter analyze` to the cloud: 788 runs a month at the same rate would cost about 3.1 USD (computed); the other two projects' analyze runs are not in their notes and are not counted.
 - 200 hours of container time cost the same for every project at one size, since the price is by the hour (0.12439 USD times 200, plus 1.00 USD for the addresses). At agent-office's median step that is about 1,070 full runs.
 - The cloud buys the processor, not a faster run: on the PC an analyze and a full run took a median of 533 s of their own place before the cloud (run time only, see below), against 801 s for the two in the cloud. What it removes is the wait for the place.
 
