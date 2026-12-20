@@ -59,7 +59,7 @@ export function recordCommands(fails = () => false) {
   replaceRunner((command, args, options = {}) => {
     if (command === 'git') return systemRun(command, args, options);
     const line = [command, ...args].join(' ');
-    calls.push({ line, cwd: options.cwd, env: options.env });
+    calls.push({ line, cwd: options.cwd });
     const failed = fails(line);
     return { ok: !failed, status: failed ? 1 : 0, timedOut: false, stdout: '', stderr: failed ? 'boom' : '' };
   });

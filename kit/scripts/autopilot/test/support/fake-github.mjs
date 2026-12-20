@@ -19,6 +19,7 @@ import { replaceRunner, systemRun } from '../../shell.mjs';
 import { config } from '../../config/active.mjs';
 import { agentOptions as configuredAgents } from '../../parallel/agent.mjs';
 import { STATUS } from '../../parallel/project.mjs';
+import { keptEnvironment } from './environment/kept.mjs';
 import { fakeBoard } from './board/fake-board.mjs';
 import { fakeRows, isRowsRead } from './board/fake-rows.mjs';
 import { NORMAL } from './rate-limit.mjs';
@@ -37,6 +38,8 @@ const isClosingRead = (input) => (input ?? '').includes('closingIssuesReferences
 const isCloserRead = (input) => (input ?? '').includes('CLOSED_EVENT');
 
 const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a fake issue)\n';
+
+export const GIT_VARIABLES = ['GIT_TERMINAL_PROMPT', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY'];
 
 export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, probe = { exit: 1, stdout: '' }, itemListRefusal = null, itemReadRefusal = null, rowsReadRefusal = null, restFailures = {}, foreignCards = {}, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
   const model = {
@@ -267,7 +270,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
   }
 
   function lsRemoteAnswer(options) {
-    model.lsRemoteCalls.push({ env: options.env, timeoutMs: options.timeoutMs });
+    model.lsRemoteCalls.push({ env: keptEnvironment(options.env, GIT_VARIABLES), timeoutMs: options.timeoutMs });
     const { stdout = '', status = 0, timedOut = false } = model.lsRemote;
     return { ok: status === 0 && !timedOut, status: timedOut ? null : status, timedOut, stdout, stderr: '' };
   }
