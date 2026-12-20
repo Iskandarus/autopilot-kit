@@ -15,6 +15,7 @@ import { historyOf } from '../../heavy/history/store.mjs';
 import { seenCheck } from '../../heavy/run/record.mjs';
 import { run } from '../../shell.mjs';
 import { STOPPED_CODE, TIMEOUT_CODE } from '../run.mjs';
+import { waitsNow } from './choice.mjs';
 import { bringBack, namedOutputs, outputCollector } from './outputs.mjs';
 import { worktreeTree } from './snapshot.mjs';
 
@@ -51,6 +52,9 @@ function projectConfig(main) {
     throw new NotForCloud(`this project has no cloud: ${error.message.replace(/\.$/, '')}`);
   }
 }
+
+/** The name of the project of `config`. */
+export const projectNameOf = ({ repository }) => repository.split('/').at(-1);
 
 function refuseProject(config) {
   if (!config.remote) throw new NotForCloud(`this project has no cloud: ${CONFIG_FILE} has no remote section`);
@@ -130,7 +134,7 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
   }
   const collector = outputs.length > 0 ? outputCollector(outputs) : undefined;
   const job = {
-    root, remote, account, project: config.repository.split('/').at(-1), secretVariables: config.secretVariables, commit, tree, echo: write, outputs: collector,
+    root, remote, account, project: projectNameOf(config), secretVariables: config.secretVariables, commit, tree, echo: write, outputs: collector,
     check: { ...check, run: words, folder: inside, limitMs, free: true },
     mask: masker(hideNames),
     log: ownLog(common),
@@ -162,7 +166,7 @@ export async function runInCloud({ options, minutes, words }, { queue, signal, e
   const [program, ...args] = words;
   const check = seenCheck(program, args, { cwd: folder, root, given: options.kind });
   const here = config.checks.localLimitMinutes;
-  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why }, err);
+  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, waits: () => waitsNow(queue, config.remote, projectNameOf(config)) }, err);
   if (asked.code !== undefined) return asked.code;
   const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
   const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, outputs, tree: () => worktreeTree(root, config.secretFiles) };

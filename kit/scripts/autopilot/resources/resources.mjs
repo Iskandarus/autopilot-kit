@@ -23,7 +23,8 @@ import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
 import { isCloud } from './cloud/rules.mjs';
 import { runWithLimit } from './cloud/move.mjs';
-import { CLOUD_RUN, NotForCloud, repositoryOf, runInCloud } from './cloud/run.mjs';
+import { waitsNow } from './cloud/choice.mjs';
+import { CLOUD_RUN, NotForCloud, projectNameOf, repositoryOf, runInCloud } from './cloud/run.mjs';
 import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
 import { openHistory } from './history/history.mjs';
 import { filtered, printed, rowsOf } from './history/print.mjs';
@@ -164,21 +165,26 @@ function cloudRun(options, { queue, signal, env, err, deps }) {
   return runInCloud({ options, minutes, words: options.tail }, { queue, signal, env, err, cwd: deps.cwd, clock: deps.cloudClock, write: deps.write });
 }
 
-/** The limit here of the project `folder` is in, in ms; null when it has none or no cloud. */
-function limitHere(folder) {
+/** The configuration of the project `folder` is in when it sends runs to a cloud, else null. */
+function cloudProject(folder) {
   try {
     const config = loadConfig(repositoryOf(folder).main);
-    return config.remote && runOn(config) !== 'local' && config.checks.localLimitMinutes ? config.checks.localLimitMinutes * 60 * 1000 : null;
+    return config.remote && runOn(config) !== 'local' ? config : null;
   } catch {
     return null;
   }
 }
 
-/** Prints the kinds of runs of the repository of `folder`, those whose kind holds `part` when given. */
+/** Prints the kinds of runs of the repository of `folder`, those whose kind holds `part` when given, with the wait in each queue now: in JSON as `wait` of each, only while there is one. */
 function printKinds({ kind: part, json }, queue, folder, out) {
   const now = queue.now();
-  const entries = kindsOf(historyOf(folder, { dir: queue.dir, now: queue.now }).repoRuns(), { limitMs: limitHere(folder), now }).filter((entry) => part === undefined || entry.kind.includes(part));
-  out(json ? JSON.stringify(entries) : entries.length === 0 ? 'No run of a kind in the last 14 days.' : entries.map((entry) => kindLine(entry, now)).join('\n'));
+  const project = cloudProject(folder);
+  const minutes = project?.checks.localLimitMinutes;
+  const entries = kindsOf(historyOf(folder, { dir: queue.dir, now: queue.now }).repoRuns(), { limitMs: minutes ? minutes * 60 * 1000 : null, now }).filter((entry) => part === undefined || entry.kind.includes(part));
+  const waits = waitsNow(queue, project?.remote, project && projectNameOf(project));
+  const free = waits?.here === 0 && [0, undefined].includes(waits.cloud);
+  if (json) out(JSON.stringify(entries.map((entry) => ({ ...entry, ...(free ? {} : { wait: waits }) }))));
+  else out(entries.length === 0 ? 'No run of a kind in the last 14 days.' : entries.map((entry) => kindLine(entry, now, waits)).join('\n'));
 }
 
 /** The root of the worktree `folder` is in, or `folder` itself outside a repository. */
