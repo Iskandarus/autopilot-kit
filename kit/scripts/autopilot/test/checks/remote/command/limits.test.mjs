@@ -62,18 +62,19 @@ test('TC-own-cloud-script-03 the limit line is the last one of a script whose ch
 
 const SUPERVISOR = fileURLToPath(new URL('../../../../process-tree/supervise.mjs', import.meta.url));
 
-/** What the supervisor keeps of a script that prints its start, more than it keeps and `last`, and ends with 1. */
-function floodOf({ env }, last) {
-  const program = `process.stdout.write('autopilot-proof-' + process.env.AUTOPILOT_PROOF_MARK + ':start\\n' + 'x'.repeat(5000) + '\\n' + ${JSON.stringify(last)}); process.exitCode = 1;`;
+/** What the supervisor keeps of a script that prints its start, more than it keeps and `last` on `stream`, with `said` on stdout when that is stderr, and ends with 1. */
+function floodOf({ env }, last, { stream = 'stdout', said = '' } = {}) {
+  const program = `process.stdout.write(${JSON.stringify(said)}); process.${stream}.write('autopilot-proof-' + process.env.AUTOPILOT_PROOF_MARK + ':start\\n' + 'x'.repeat(5000) + '\\n' + ${JSON.stringify(last)}); process.exitCode = 1;`;
   const request = { command: 'node', args: ['-e', program], settleMs: 2000, keepBytes: 1000 };
   const answer = JSON.parse(spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], { env, encoding: 'utf8', windowsHide: true }).stdout);
-  assert.match(answer.stdout, /^\[the first \d+ bytes of stdout were cut/);
+  assert.ok(answer[stream].startsWith('[the first ') && answer[stream].includes(` bytes of ${stream} were cut`));
   return { ok: false, ...answer };
 }
 
 for (const { name, run } of [
   { name: 'ended by the kit at its cap', run: (call) => ({ ...floodOf(call, '12 items\n'), status: null, timedOut: true }) },
   { name: 'with the limit line last', run: (call) => floodOf(call, LIMIT_LINE) },
+  { name: 'with nothing on stdout and the limit line last on stderr', run: (call) => floodOf(call, LIMIT_LINE, { stream: 'stderr' }) },
 ]) {
   test(`TC-own-cloud-script-03 a script ${name} whose output lost its head is a timeout`, async () => {
     const { json } = await probed({ check, answers: { run } });
@@ -88,6 +89,17 @@ for (const { name, last, reason } of [
 ]) {
   test(`TC-own-cloud-script-03 a script whose output lost its head and that ${name} gives no verdict`, async () => {
     const { json } = await probed({ check, answers: { run: (call) => floodOf(call, last) } });
+
+    assert.deepEqual([json.result, json.exitCode, json.reason], ['refused', null, reason]);
+  });
+}
+
+for (const { name, cut, reason } of [
+  { name: 'ends by itself', cut: {}, reason: 'the script ended with 1 before the check started: no machine' },
+  { name: 'the kit ended at its cap', cut: { status: null, timedOut: true }, reason: 'the script was ended 40 min after its start and the check never started' },
+]) {
+  test(`TC-own-cloud-script-03 a script that ${name} with a whole stdout of other words says the check never started, though its stderr lost its head`, async () => {
+    const { json } = await probed({ check, answers: { run: (call) => ({ ...floodOf(call, 'no machine\n', { stream: 'stderr', said: 'renting\n' }), ...cut }) } });
 
     assert.deepEqual([json.result, json.exitCode, json.reason], ['refused', null, reason]);
   });

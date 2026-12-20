@@ -48,12 +48,13 @@ function streamOf(text, prefix) {
   return { lines, marked, beforeEnd, behindEnd: beforeEnd && said.slice(beforeEnd.length), said, cut: HEAD_CUT.test(all[0] ?? '') };
 }
 
-/** The output of a script parted by the `mark` of its run: its two `streams`, the `lines` of stdout and then of stderr, whether the command `started`, whether a start `mayBeCut` off, and its `ends` as `{ exitCode, containerMs }`. */
+/** The output of a script parted by the `mark` of its run: its two `streams`, the `lines` of stdout and then of stderr, whether the command `started`, whether a start `mayBeCut` off, which a whole stdout with words rules out, and its `ends` as `{ exitCode, containerMs }`. */
 function provenOutput({ stdout = '', stderr = '' }, mark) {
   const streams = [stdout, stderr].map((text) => streamOf(text, `autopilot-proof-${mark}:`));
+  const [out, err] = streams;
   const marked = streams.flatMap((stream) => stream.marked);
   const ends = marked.map((rest) => END.exec(rest)).filter(Boolean).map(([, exitCode, ms]) => ({ exitCode: Number(exitCode), containerMs: Number(ms) }));
-  return { streams, lines: streams.flatMap(({ lines }) => lines), started: ends.length > 0 || marked.includes(START), mayBeCut: streams.some(({ cut }) => cut), ends };
+  return { streams, lines: streams.flatMap(({ lines }) => lines), started: ends.length > 0 || marked.includes(START), mayBeCut: out.cut || (err.cut && !lastOf(out.said)), ends };
 }
 
 /** How the script ended, in the words of a reason. */
