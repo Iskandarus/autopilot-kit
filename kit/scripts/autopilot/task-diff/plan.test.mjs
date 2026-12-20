@@ -7,7 +7,7 @@ import { useConfig } from '../config/active.mjs';
 import { PR } from '../test/steps/ready/support.mjs';
 import { modeConfig } from '../test/steps/run-on/support.mjs';
 import { gitIn, realWorld } from '../test/steps/changed-files/support.mjs';
-import { settingsIn, withSettings } from './settings.mjs';
+import { settingsIn, withSettings } from '../test/task-diff/settings.mjs';
 
 let world = null;
 

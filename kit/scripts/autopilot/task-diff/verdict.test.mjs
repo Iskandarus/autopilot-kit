@@ -7,7 +7,7 @@ import { steps } from '../skill.mjs';
 import { fakeGitHub } from '../test/support/fake-github.mjs';
 import { fakeService } from '../test/support/fake-service.mjs';
 import { at, gitIn, testerRepos, writeEvents } from '../test/testing/support.mjs';
-import { settingsIn } from './settings.mjs';
+import { settingsIn } from '../test/task-diff/settings.mjs';
 
 const ISSUE = 7440;
 

@@ -8,7 +8,7 @@ import { TEMP } from '../test/support/sandbox.mjs';
 import { patchIdOf } from '../parallel/testing/verdicts.mjs';
 import { run } from '../shell.mjs';
 import { changedPathsArgs, diffEnvironment, pathsOf, patchTextArgs } from './args.mjs';
-import { settingsIn, withSettings } from './settings.mjs';
+import { settingsIn, withSettings } from '../test/task-diff/settings.mjs';
 
 const base = mkdtempSync(join(TEMP, 'task-diff-'));
 const repo = join(base, 'repo');
