@@ -1,19 +1,22 @@
 // The fake's REST pull requests from the model's, as GitHub answers them: one by its number, its files page by page, and the list filtered as GitHub does,
 // where a head of <owner>:<branch> picks the branch, a head without the owner is ignored, and the state is open unless asked; the newest created comes first.
-// A model pull request holds gh's words (state OPEN, CLOSED or MERGED, mergeable MERGEABLE, CONFLICTING or UNKNOWN), its head commit, the sha of its merge, files, body, closes and created date.
+// A model pull request holds gh's words (state OPEN, CLOSED or MERGED, mergeable MERGEABLE, CONFLICTING or UNKNOWN), its head commit, the sha of its merge, files, title, body, closes and created date, its `author` and `association` as an issue does, its `labels`, and `headRepo`, the id of the repository of its head (null for a deleted fork), BASE_REPO by default.
 
 import { config } from '../../../../config/active.mjs';
 import { httpError, json, pullUrl } from '../answers.mjs';
+import { restAuthor } from './issues.mjs';
 
 const DEFAULT_PAGE = 30;
 const LARGEST_PAGE = 100;
 const MERGEABLE = { MERGEABLE: true, CONFLICTING: false, UNKNOWN: null };
+const BASE_REPO = 100;
 const CREATED_BASE = Date.parse('2026-01-01T00:00:00Z');
 
 const ownerName = () => config().repository.split('/')[0];
 const stateOf = (pull) => ((pull.state ?? 'OPEN') === 'OPEN' ? 'open' : 'closed');
 const mergedAt = (pull) => (pull.state === 'MERGED' ? pull.mergedAt ?? '2026-12-09T10:00:00Z' : null);
 const createdAt = (number, pull) => pull.created ?? new Date(CREATED_BASE + Number(number) * 60 * 1000).toISOString();
+const headRepo = ({ headRepo: id = BASE_REPO }) => (id === null ? null : { id });
 const pageSize = (query) => Math.min(Number(query.get('per_page') ?? DEFAULT_PAGE), LARGEST_PAGE);
 
 function headMatches(head, pull) {
@@ -23,12 +26,16 @@ function headMatches(head, pull) {
 const listItem = (number, pull) => ({
   number: Number(number),
   state: stateOf(pull),
+  title: pull.title ?? `Task ${number}`,
+  ...restAuthor(pull),
+  labels: (pull.labels ?? []).map((name) => ({ name })),
   merged_at: mergedAt(pull),
   merge_commit_sha: pull.sha ?? null,
   created_at: createdAt(number, pull),
   body: pull.body ?? null,
   html_url: pullUrl(number),
-  head: { ref: pull.branch, sha: pull.head ?? 'feed000', label: `${ownerName()}:${pull.branch}` },
+  head: { ref: pull.branch, sha: pull.head ?? 'feed000', label: `${ownerName()}:${pull.branch}`, repo: headRepo(pull) },
+  base: { ref: pull.base ?? 'main', repo: { id: BASE_REPO } },
 });
 
 const fullPull = (number, pull) => ({

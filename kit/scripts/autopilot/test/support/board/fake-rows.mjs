@@ -1,11 +1,11 @@
-// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, last edit, labels and cards, the author as restAuthor gives it and the edit from the issue's editedAt and editor (null by default); the single read of an issue's last edit is answered the same way. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
+// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, last edit, labels and cards, the author as restAuthor gives it and the edit from the issue's editedAt and editor (null by default); the single read of the last edit, by issue or issueOrPullRequest, is answered the same way, where issue finds no issue marked `pull`, as on GitHub. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
 
 import { config } from '../../../config/active.mjs';
 import { restAuthor } from '../rest/routes/issues.mjs';
 
-const ALIAS = /i(\d+): issue\(number: (\d+)\)/g;
+const ALIAS = /i(\d+): (issue|issueOrPullRequest)\(number: (\d+)\)/g;
 
-export const isRowsRead = (query) => /i0: issue\(number: \d+\)/.test(query) && (query.includes('projectItems(') || query.includes('lastEditedAt'));
+export const isRowsRead = (query) => /i0: issue(?:OrPullRequest)?\(number: \d+\)/.test(query) && (query.includes('projectItems(') || query.includes('lastEditedAt'));
 
 const named = (name) => (name ? { name } : null);
 
@@ -38,13 +38,13 @@ export function fakeRows(model, issueOf) {
     model.rowsReads += 1;
     const repository = {};
     const errors = [];
-    for (const [, index, number] of query.matchAll(ALIAS)) {
-      const missing = model.issues[number]?.missing === true;
+    for (const [, index, field, number] of query.matchAll(ALIAS)) {
+      const missing = model.issues[number]?.missing === true || (field === 'issue' && model.issues[number]?.pull === true);
       repository[`i${index}`] = missing ? null : issueAnswer(Number(number));
       if (missing) errors.push({ type: 'NOT_FOUND', path: ['repository', `i${index}`], message: `Could not resolve to an Issue with the number of ${number}.` });
-      for (const field of missing ? [] : model.issues[number]?.nulled ?? []) {
-        repository[`i${index}`][field] = null;
-        errors.push({ path: ['repository', `i${index}`, field], message: `Something went wrong while executing your query on ${field}.` });
+      for (const nulled of missing ? [] : model.issues[number]?.nulled ?? []) {
+        repository[`i${index}`][nulled] = null;
+        errors.push({ path: ['repository', `i${index}`, nulled], message: `Something went wrong while executing your query on ${nulled}.` });
       }
     }
     const stdout = JSON.stringify({ data: { repository }, ...(errors.length > 0 ? { errors } : {}) });
