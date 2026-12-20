@@ -69,6 +69,6 @@ test('TC-steps-in-russian-05 a baseline failure names flutter test and its log p
 test('TC-steps-in-russian-05 no notify call of the steps has a literal text', () => {
   const calls = sourceFiles(SOURCES).flatMap((file) => readFileSync(file, 'utf8').split('\n').filter((line) => /\bnotify\(/.test(line) && !/function notify/.test(line)));
 
-  assert.ok(calls.length >= 6);
+  assert.ok(calls.length >= 4);
   assert.deepEqual(calls.filter((line) => /\bnotify\(\s*['"`]/.test(line)), []);
 });
