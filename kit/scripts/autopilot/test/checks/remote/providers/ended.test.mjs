@@ -112,6 +112,30 @@ test('an end that throws after a run with no exit code names what the run had st
   }
 });
 
+const startOnly = ({ starting }) => starting();
+const startAgain = ({ starting, started }) => {
+  starting();
+  started('box-7');
+  starting();
+};
+
+for (const { name, start, end, taskLeft, mayHaveStarted, left } of [
+  { name: 'before any start', start: () => {}, end: [], left: [] },
+  { name: 'after a start nothing named', start: startOnly, end: [], mayHaveStarted: true, left: ['the box of autopilot-example-sandbox'] },
+  { name: 'after a start its end names', start: startOnly, end: ['box-8'], taskLeft: 'box-8', left: ['box-8'] },
+  { name: 'after a start, with an end that throws too', start: startOnly, end: broken('no connection'), mayHaveStarted: true, left: ['the box of autopilot-example-sandbox'] },
+  { name: 'after a start it named', end: [], left: [] },
+  { name: 'after a second start nothing named', start: startAgain, end: ['box-7'], taskLeft: 'box-7', mayHaveStarted: true, left: ['box-7, the box of autopilot-example-sandbox'] },
+]) {
+  test(`a run that throws ${name} ${mayHaveStarted ? 'says that a container may run and keeps its place' : 'says only what its end named'}`, async () => {
+    const { json, fake, left: kept } = await ranWith({ run: broken('it broke'), start, end });
+
+    assert.deepEqual([json.result, json.reason, json.taskLeft], ['refused', 'it broke', taskLeft]);
+    assert.deepEqual([json.taskMayHaveStarted, json.startedBy], mayHaveStarted ? [true, 'autopilot-example-sandbox'] : [undefined, undefined]);
+    assert.deepEqual([fake.calls, kept.map(({ left: words }) => words)], [ENDED, left]);
+  });
+}
+
 test('the end comes while the temp folder is there and the place still holds', async () => {
   let seen = null;
   const end = ({ folder }) => {

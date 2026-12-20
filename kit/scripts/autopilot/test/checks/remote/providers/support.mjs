@@ -13,8 +13,13 @@ export const FAKE = { provider: 'fake', host: 'box', cpu: 4096, memory: 8192 };
 const isWhole = (value) => Number.isInteger(value) && value > 0;
 const whole = 'must be a whole number above 0';
 
-/** Puts the provider `fake` into the registry: `calls` names every call in order, `given` holds what each run got, and `places` the machine's places in `dir` as each `run()` began. `fault`, `run` and `end` are the answers, each a value or a function. */
-export function fakeProvider({ fault = null, run = { exitCode: 0, lines: ['12 passed'], readable: true }, end = [], dir = () => process.env.AUTOPILOT_RESOURCES_DIR } = {}) {
+const startsOne = ({ starting, started }) => {
+  starting();
+  started('box-7');
+};
+
+/** Puts the provider `fake` into the registry: `calls` names every call in order, `given` holds what each run got, and `places` the machine's places in `dir` as each `run()` began. `fault`, `run` and `end` are the answers, each a value or a function, and `start` marks the place before `run` answers. */
+export function fakeProvider({ fault = null, run = { exitCode: 0, lines: ['12 passed'], readable: true }, end = [], start = startsOne, dir = () => process.env.AUTOPILOT_RESOURCES_DIR } = {}) {
   const seen = { calls: [], given: [], places: [], endedWith: [] };
   const answer = (value, ...args) => (typeof value === 'function' ? value(...args) : value);
   const open = (given) => {
@@ -27,8 +32,7 @@ export function fakeProvider({ fault = null, run = { exitCode: 0, lines: ['12 pa
       async run() {
         seen.calls.push('run');
         seen.places.push(readState(dir()));
-        given.starting();
-        given.started('box-7');
+        start(given);
         return answer(run, given);
       },
       async end(result) {

@@ -39,12 +39,15 @@ function opened(job) {
     refused: (reason) => ({ result: 'refused', exitCode: null, reason: mask.cut(reason) }),
     calls: null,
     begun: false,
+    unnamed: false,
+    broke: false,
   };
 }
 
 /** What a provider gets for one run; each field is described in the reference, under The contract of a provider. */
-function givenTo(job, { temp, mask, write, output }, { now, sleep, signal }) {
+function givenTo(job, open, { now, sleep, signal }) {
   const { check, remote, family } = job;
+  const { temp, mask, write, output } = open;
   return {
     id: `${family}-${randomBytes(6).toString('hex')}`,
     family,
@@ -64,10 +67,12 @@ function givenTo(job, { temp, mask, write, output }, { now, sleep, signal }) {
     write,
     output,
     starting() {
+      open.unnamed = true;
       const unmarked = job.held?.starting(check.limitMs);
       if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
     },
     started(name) {
+      open.unnamed = false;
       job.started.push(name);
       job.held?.started(name);
     },
@@ -109,6 +114,15 @@ function finishLines(job, outcome, clock) {
 /** What the container of a run ran on as every text of the run takes it, or null when the provider gives no text. */
 const capacityOf = ({ capacity }, mask) => (typeof capacity === 'string' ? mask.cut(mask.clean(capacity)) || null : null);
 
+async function answerOf(open) {
+  try {
+    return (await open.calls.run()) ?? {};
+  } catch (error) {
+    open.broke = true;
+    throw error;
+  }
+}
+
 async function runs(job, open, clock) {
   const provider = providerOf(job.remote);
   job.size = provider.place(job.remote, { project: job.project, account: job.account });
@@ -118,7 +132,7 @@ async function runs(job, open, clock) {
   await waitForPlace(job, open, clock);
   startLines(job, clock);
   open.begun = true;
-  const answer = (await open.calls.run()) ?? {};
+  const answer = await answerOf(open);
   Object.assign(job, { capacity: capacityOf(answer, open.mask), containerMs: answer.containerMs, taskMayHaveStarted: answer.mayHaveStarted === true });
   if (answer.lines) open.output(answer);
   return outcomeOf(answer, job.check, open);
@@ -132,7 +146,7 @@ const endLine = ({ name, limitMs }, outcome) => ({
   refused: `${name} refused: ${outcome.reason}`,
 }[outcome.result]);
 
-/** Ends a run that had begun and notes in `job` what may still run: what the provider names, and when its end itself failed on a run with no exit code, whatever the run had started. */
+/** Ends a run that had begun and notes in `job` what may still run: what the provider names, when its end itself failed on a run with no exit code whatever the run had started, and a start a run that threw left with no name. */
 async function endCalls(job, open, outcome) {
   if (!open.begun) return;
   try {
@@ -143,6 +157,7 @@ async function endCalls(job, open, outcome) {
       open.write(`(the run could not be ended: ${error.message})\n`);
     } catch {}
   }
+  if (open.broke && open.unnamed && job.taskLeft.every((name) => job.started.includes(name))) job.taskMayHaveStarted = true;
 }
 
 /** The names under which the run of `job` may still go on after its end, the words for a start whose answer was lost among them. */
