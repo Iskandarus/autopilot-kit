@@ -33,3 +33,6 @@ const HOME = /(?:[A-Za-z]:)?[\\/](?:[^:"\n]*[\\/])?(?=\.(?:autopilot-run-|ssh\b|
 
 /** A line of ssh, scp or Docker with `~/` in place of the home folder, here or on the server, whose name is that of a user. */
 export const withShortHome = (line) => line.replace(HOME, '~/');
+
+/** A line of scp with `scp` in place of the path it was started by. */
+export const withShortScp = (line) => line.replace(/^(?:[A-Za-z]:)?[\\/][^:]*[\\/]scp(?:\.exe)?: /, 'scp: ');

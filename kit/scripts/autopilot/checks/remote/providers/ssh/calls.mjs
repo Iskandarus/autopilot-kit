@@ -2,7 +2,7 @@
 
 import { runAsync } from '../../../../shell.mjs';
 import { folderOf } from './folder.mjs';
-import { withHostName, withShortHome } from './names.mjs';
+import { withHostName, withShortHome, withShortScp } from './names.mjs';
 
 const MINUTE_MS = 60 * 1000;
 const LIMITS_MS = { copy: 20 * MINUTE_MS, start: 20 * MINUTE_MS, look: 5 * MINUTE_MS, stop: 5 * MINUTE_MS, end: 2 * MINUTE_MS, remove: 2 * MINUTE_MS };
@@ -20,7 +20,7 @@ const OPTIONS = [
 ].flatMap((option) => ['-o', option]);
 const SAYS_NOTHING = /^(?:(?:scp: )?(?:Connection closed|lost connection)|(?:See|Run) 'docker .*)$/;
 
-const linesOf = (text) => text.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('autopilot-state '));
+const linesOf = (text) => text.split('\n').map((line) => withShortScp(line.trim())).filter((line) => line && !line.startsWith('autopilot-state '));
 
 /** The last line of a failed call that says what went wrong. */
 function reasonOf(word, { status, timedOut, stdout, stderr }, host) {
