@@ -151,3 +151,10 @@ test('the reason of an unexpected error is masked by the job\'s masker', () => {
   const line = JSON.parse(unexpected(new Error(`it broke\nfetching ${url} failed`), { mask, check: 'pytest -q' }));
   assert.deepEqual([line.result, line.check, line.reason], ['refused', 'pytest -q', 'fetching <hidden> failed']);
 });
+
+test('the reason of an unexpected error is hidden before its last line is taken', () => {
+  const mask = masker();
+  mask.hide('first part\nsecond part');
+
+  assert.equal(JSON.parse(unexpected(new Error('the key first part\nsecond part was refused'), { mask })).reason, 'the key <hidden> was refused');
+});

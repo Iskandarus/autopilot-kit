@@ -133,7 +133,7 @@ export async function remoteCheck([name, commit = 'HEAD', ...rest], { out = (tex
 }
 
 function unexpectedFields(error, { mask = masker(), check = process.argv[2] ?? null, seconds = 0, ...fields } = {}) {
-  return answerFields({ result: 'refused', reason: mask.clean(String(error?.message ?? error).split('\n').at(-1)).slice(0, 300), check, seconds, ...fields });
+  return answerFields({ result: 'refused', reason: mask.cut(error?.message ?? error), check, seconds, ...fields });
 }
 
 /** The refused JSON line of an error no step answered, its reason masked by `mask`. */

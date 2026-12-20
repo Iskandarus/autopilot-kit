@@ -112,7 +112,7 @@ function finishLines(job, outcome, clock) {
 }
 
 /** What the container of a run ran on as every text of the run takes it, or null when the provider gives no text. */
-const capacityOf = ({ capacity }, mask) => (typeof capacity === 'string' ? mask.cut(mask.clean(capacity)) || null : null);
+const capacityOf = ({ capacity }, mask) => (typeof capacity === 'string' ? mask.cut(capacity) || null : null);
 
 async function answerOf(open) {
   try {

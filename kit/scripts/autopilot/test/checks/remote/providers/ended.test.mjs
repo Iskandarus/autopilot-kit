@@ -158,3 +158,25 @@ test('the end comes while the temp folder is there and the place still holds', a
 
   assert.deepEqual([json.result, seen], ['pass', [true, true]]);
 });
+
+const LONG_URL = `https://box.example/commit.tar.gz?credential=${'k'.repeat(600)}`;
+const KEY_OF_TWO_LINES = 'credential=one\ncredential=two';
+const thrown = (message) => { throw new Error(message); };
+const refusedWith = (message) => ({ refused: message });
+
+for (const { name, secret } of [{ name: 'a URL longer than a reason', secret: LONG_URL }, { name: 'a text of two lines', secret: KEY_OF_TWO_LINES }]) {
+  for (const { way, answer } of [{ way: 'a refusal', answer: refusedWith }, { way: 'a throw', answer: thrown }]) {
+    test(`${name} that the provider hid leaves no part of it in the reason of ${way}`, async () => {
+      const run = ({ mask }) => {
+        mask.hide(secret);
+        return answer(`the box did not take ${secret} today`);
+      };
+
+      const { json, log, runs, places } = await ranWith({ run });
+
+      assert.equal(json.reason, 'the box did not take <hidden> today');
+      assert.match(log, /=> pytest -q refused: the box did not take <hidden> today\n\n$/);
+      assert.ok(!JSON.stringify([json, log, runs, places]).includes('credential='));
+    });
+  }
+}
