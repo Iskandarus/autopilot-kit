@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path';
 import { afterEach, mock, test } from 'node:test';
 import { runCloud, world } from '../../../resources/in-cloud/support.mjs';
 import { restoreRunner } from '../support.mjs';
-import { CONTAINER, FROM, SERVER, TO, fakeSsh, forgetPlaces } from './support.mjs';
+import { CONTAINER, FROM, SERVER, TO, dropped, fakeSsh, forgetPlaces } from './support.mjs';
 
 afterEach(() => {
   restoreRunner();
@@ -81,6 +81,9 @@ async function ranScript(machine, words, { onCall, script = {} } = {}) {
   const ran = await runCloud(['--cwd', api, '--', ...words]);
   return { ran, fake, name: fake.calls[0].name };
 }
+
+/** The lines of a run that name a container it left. */
+const mayRun = ({ stderr }) => stderr.join('\n').split('\n').filter((line) => line.includes('may still run'));
 
 const ENDED = `exited 0 false ${FROM} ${TO}\n`;
 const WORDS = ["it's", '$HOME', '%PATH%', 'a b', '*', '', 'one\ntwo', '`id`', '"', 'a\\b', "'; id; '"];
@@ -199,8 +202,22 @@ test('TC-ssh-server-05 an end whose folder stays answers 1 with the line of rm, 
   machine.set('cut', 'docker: error during connect: unexpected EOF\n');
   const { ran, name } = await ranScript(machine, ['echo']);
   assert.ok(ran.stdout.includes(`(the folder .autopilot-run-${name} could not be removed from the server: rm: cannot remove `), ran.stdout);
-  assert.ok(!ran.last.includes('may still run'), ran.last);
+  assert.deepEqual(mayRun(ran), []);
 });
+
+for (const { name, file, named } of [
+  { name: 'docker run was reached is named', file: 'cut', named: true },
+  { name: 'the pull failed is not named', file: 'missing', named: false },
+]) {
+  test(`TC-ssh-server-04 a container whose end failed after ${name}`, async () => {
+    const machine = server();
+    machine.set(file, 'docker: error during connect: unexpected EOF\n');
+
+    const { ran, name: container } = await ranScript(machine, ['echo'], { script: { end: dropped } });
+
+    assert.deepEqual(mayRun(ran), named ? [`resources run: a task may still run in the cloud: ${container}`] : []);
+  });
+}
 
 const RAN = `running 0 false ${FROM} 0001-01-01T00:00:00Z`;
 
