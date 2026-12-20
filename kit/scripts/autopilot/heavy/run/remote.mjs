@@ -137,7 +137,11 @@ export async function runHeavyChecks(checks, { choice, root, log, history = null
   if (!choice) return runInOrder(checks, { local, toEnd });
   const { commit, skipped, fallsBack } = choice;
   if (skipped) tellSkipped(checks, choice, log);
-  if (skipped && fallsBack) return { ...await runInOrder(checks, { local, toEnd }), remote: { skipped } };
+  if (skipped && fallsBack) {
+    const here = { summary: {} };
+    const ended = await runInOrder(checks, { local, toEnd, ...here });
+    return { ...ended, remote: { skipped }, ...(here.summary.overLocalLimit ? { overLocalLimit: here.summary.overLocalLimit } : {}) };
+  }
   const summary = { ran: [], fellBack: [] };
   if (skipped) return { refusal: noVerdictOn(checks[0].name, { reason: skipped }, { summary, log }), runs: [], remote: summary };
   const watch = watchSignals(clock.signals);
