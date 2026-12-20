@@ -3,6 +3,7 @@
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../../config/active.mjs';
+import { mergedConfiguration } from '../../entry/notice/lifted-bans.mjs';
 import { SETTINGS, buildSettings } from '../../host/settings.mjs';
 import { reportAndClear } from '../../run/clear/cleanup.mjs';
 import { nextStep } from '../feed/printer.mjs';
@@ -23,7 +24,7 @@ export const BUILT_SETTINGS = 'relay-settings.json';
 
 /** The path `--settings` names for the next session. */
 function sessionSettings({ root, stateDir }) {
-  return buildSettings({ root, built: join(stateDir, BUILT_SETTINGS), variables: [config().service.tokenVariable] }).path ?? SETTINGS;
+  return buildSettings({ merged: mergedConfiguration(root), built: join(stateDir, BUILT_SETTINGS), variables: [config().service.tokenVariable] }).path ?? SETTINGS;
 }
 
 function promptFor(context, previous, journal) {

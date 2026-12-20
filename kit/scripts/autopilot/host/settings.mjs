@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIFTABLE } from '../config/rules.mjs';
-import { mergedBans } from '../entry/notice/lifted-bans.mjs';
+import { bansLiftedBy } from '../entry/notice/lifted-bans.mjs';
 
 export const SETTINGS = join(dirname(dirname(fileURLToPath(import.meta.url))), 'settings.json');
 
@@ -37,10 +37,10 @@ function write(built, settings) {
   writeFileSync(built, `${JSON.stringify(settings, null, 2)}\n`, { flag: 'wx' });
 }
 
-/** The settings file of the next session as `{path}`, with `built` written anew or removed; with a `problem`, `path` is the kit's file when only `bans` stay unlifted and null when a deny would be lost. */
-export function buildSettings({ root, built, variables }) {
+/** The settings file of the next session as `{path}`, with `built` written anew or removed, under the configuration `merged` on origin/main; with a `problem`, `path` is the kit's file when only `bans` stay unlifted and null when a deny would be lost. */
+export function buildSettings({ merged, built, variables }) {
   attempt(() => rmSync(built, { force: true }));
-  const bans = mergedBans(root);
+  const bans = bansLiftedBy(merged);
   const { value: kit, failed: unread } = attempt(kitSettings);
   if (!kit) return { path: null, problem: `The kit's ${basename(SETTINGS)} cannot be read (${unread})` };
   const lifted = new Set(bans.flatMap((name) => LIFTABLE[name]));

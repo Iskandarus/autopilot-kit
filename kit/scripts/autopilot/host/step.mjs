@@ -3,7 +3,7 @@
 import { join } from 'node:path';
 import { PLAIN_ID } from '../analyze/read/folders.mjs';
 import { config, relayName } from '../config/active.mjs';
-import { VARIABLE } from '../config/fields.mjs';
+import { CONFIG_FILE, VARIABLE } from '../config/fields.mjs';
 import { mergedConfiguration } from '../entry/notice/lifted-bans.mjs';
 import { mcpConfig } from './mcp.mjs';
 import { buildSettings } from './settings.mjs';
@@ -26,20 +26,26 @@ function refusalOf(args) {
   return args.length > ARGUMENTS.length ? `"${args[ARGUMENTS.length]}" is an argument too many: ${USAGE}.` : null;
 }
 
-/** The variables that name the project's own token: the merged configuration's and the working file's, one when they are the same. */
-function tokenVariables(root) {
-  const merged = mergedConfiguration(root)?.service?.tokenVariable;
+const ONLY_WORKING = 'only the token variable of the working file is denied';
+
+/** The variables that name the project's own token, of the configuration `merged` on origin/main and of the working file, one when they are the same; a `problem` says why there is none of the merged one. */
+function tokenVariables(merged) {
   const working = config().service.tokenVariable;
-  return [...new Set([typeof merged === 'string' && VARIABLE.test(merged) ? merged : working, working])];
+  if (merged === null) return { variables: [working], problem: `${CONFIG_FILE} on origin/main cannot be read, so no ban is lifted and ${ONLY_WORKING}.` };
+  const variable = merged.service?.tokenVariable;
+  if (typeof variable === 'string' && VARIABLE.test(variable)) return { variables: [...new Set([variable, working])] };
+  return { variables: [working], problem: `service.tokenVariable of ${CONFIG_FILE} on origin/main is missing or not of its form, so ${ONLY_WORKING}.` };
 }
 
 export function hostSessionStep({ root, stateDir }, args) {
   const refusal = refusalOf(args);
   if (refusal) return { ok: false, reason: refusal };
   const [id, number, kind] = args;
-  const { path: settings, problem, bans } = buildSettings({ root, built: join(stateDir, BUILT_SETTINGS), variables: tokenVariables(root) });
+  const merged = mergedConfiguration(root);
+  const { variables, problem: undenied } = tokenVariables(merged);
+  const { path: settings, problem, bans } = buildSettings({ merged, built: join(stateDir, BUILT_SETTINGS), variables });
   if (!settings) return { ok: false, reason: `${problem}, so the session would run without a deny it needs: do not start it.` };
   const { file, problem: unusable } = mcpConfig(root);
-  const warnings = [...(problem ? [`${problem}, so the ban on ${bans.join(', ')} stays.`] : []), ...(unusable ? [unusable] : [])];
+  const warnings = [...(undenied ? [undenied] : []), ...(problem ? [`${problem}, so the ban on ${bans.join(', ')} stays.`] : []), ...(unusable ? [unusable] : [])];
   return { ok: true, name: `${relayName()} session ${number} ${kind} ${id.slice(0, 8)}`, settings, mcpConfig: file, warnings };
 }

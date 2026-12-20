@@ -17,10 +17,10 @@ export function mergedConfiguration(root) {
   }
 }
 
-/** The bans `liftedBans` of the configuration committed on origin/main lifts; none when it cannot be read or does not fit. */
-export function mergedBans(root) {
+/** The bans `liftedBans` of the configuration `merged` lifts; none when there is no configuration or the field does not fit. */
+export function bansLiftedBy(merged) {
   try {
-    return liftedBans(mergedConfiguration(root)?.liftedBans);
+    return liftedBans(merged?.liftedBans);
   } catch {
     return [];
   }
@@ -28,6 +28,6 @@ export function mergedBans(root) {
 
 /** The line of the start notice of a relay session that names the bans lifted, or none. */
 export function bansLiftedNotice({ root, relay }) {
-  const bans = relay ? mergedBans(root) : [];
+  const bans = relay ? bansLiftedBy(mergedConfiguration(root)) : [];
   return bans.length > 0 ? [text('startBansLifted', { bans: bans.join(', ') })] : [];
 }
