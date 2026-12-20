@@ -180,3 +180,14 @@ for (const { name, secret } of [{ name: 'a URL longer than a reason', secret: LO
     });
   }
 }
+
+for (const end of ['\n', '\r\n', '\n \n']) {
+  test(`a reason and a capacity that end with ${JSON.stringify(end)} keep their last line`, async () => {
+    const refused = await ranWith({ run: { refused: `connecting\nno route to the box${end}`, capacity: `spot${end}` } });
+    const broke = await ranWith({ run: broken(`connecting\nno route to the box${end}`) });
+
+    assert.deepEqual([refused.json.reason, refused.json.capacity, refused.runs.at(-1).capacity], ['no route to the box', 'spot', 'spot']);
+    assert.equal(broke.json.reason, 'no route to the box');
+    for (const { log } of [refused, broke]) assert.match(log, /=> pytest -q refused: no route to the box\n\n$/);
+  });
+}

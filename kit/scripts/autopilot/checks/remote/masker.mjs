@@ -13,7 +13,7 @@ export function masker(hideNames = null) {
     return hideNames ? hideNames(plain) : plain;
   };
   const cut = (text) => {
-    const line = clean(text).split('\n').at(-1);
+    const line = clean(text).trimEnd().split('\n').at(-1);
     return line.length > REASON_LENGTH ? line.slice(0, REASON_LENGTH).replace(CUT_PLACEHOLDER, '') : line;
   };
   return {

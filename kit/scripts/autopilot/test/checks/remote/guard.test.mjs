@@ -158,3 +158,7 @@ test('the reason of an unexpected error is hidden before its last line is taken'
 
   assert.equal(JSON.parse(unexpected(new Error('the key first part\nsecond part was refused'), { mask })).reason, 'the key <hidden> was refused');
 });
+
+test('the reason of an unexpected error that ends with a line end keeps its last line', () => {
+  assert.equal(JSON.parse(unexpected(new Error('it broke\nno route\n'))).reason, 'no route');
+});
