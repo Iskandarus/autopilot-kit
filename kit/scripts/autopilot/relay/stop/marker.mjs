@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { text } from '../../service/texts.mjs';
-import { localTime } from '../limits/format.mjs';
+import { localTime } from '../../plan-limits/format.mjs';
 
 export const MARKER_FILE = 'relay-stopped.json';
 
