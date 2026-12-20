@@ -6,59 +6,100 @@ const CAPACITY = 'command';
 const ENTRYPOINT_MARK = 'autopilot-entrypoint: ';
 const START = 'start';
 const END = /^end:(\d+):(\d+)$/;
-const NOT_STARTED = /\bspawn\b.* E[A-Z0-9]+$/;
-
-/** The lines of `text` without the marked ones, whose rests go into `marked`. */
-function ownLines(text, prefix, marked) {
-  const lines = text.split('\n');
-  if (lines.at(-1) === '') lines.pop();
-  return lines.flatMap((line) => {
-    const at = line.indexOf(prefix);
-    if (at === -1) return [line];
-    marked.push(line.slice(at + prefix.length).trimEnd());
-    return at > 0 ? [line.slice(0, at)] : [];
-  });
-}
-
-/** The output of a script parted by the `mark` of its run: the `lines` of stdout and then of stderr, whether the command `started`, and its `ends` as `{ exitCode, containerMs }`. */
-export function provenOutput({ stdout = '', stderr = '' }, mark) {
-  const marked = [];
-  const streams = [stdout, stderr].map((text) => ownLines(text, `autopilot-proof-${mark}:`, marked));
-  const ends = marked.map((rest) => END.exec(rest)).filter(Boolean).map(([, exitCode, ms]) => ({ exitCode: Number(exitCode), containerMs: Number(ms) }));
-  return { streams, lines: streams.flat(), started: ends.length > 0 || marked.includes(START), ends };
-}
+const NOT_STARTED = /^spawn .*\bE[A-Z0-9]+$/;
+const HEAD_CUT = /^\[the first \d+ bytes of \w+ were cut, the last \d+ are kept\]$/;
+const SUPERVISOR_NOTE = new RegExp(`(?:${[
+  'the output was still held open (?:after the check exited|by )',
+  'no process holding the output open was found under ',
+  'the tree of .*, which held the output open, ',
+  'the tree of the check was ended on its time limit: ',
+  'the processes of the tree could not be listed before it was ended: ',
+  'the check with pid \\d+ was still running after ',
+].join('|')}).*$`);
 
 const lastOf = (lines) => lines.map((line) => line.trimEnd()).filter(Boolean).at(-1);
+const isEntrypointLine = (line) => line?.startsWith(ENTRYPOINT_MARK) ?? false;
+
+/** The `lines` of a stream without the notes the supervisor of the script put behind them. */
+function withoutNotes(lines) {
+  const own = [...lines];
+  while (own.length > 0 && SUPERVISOR_NOTE.test(own.at(-1))) {
+    const rest = own.pop().replace(SUPERVISOR_NOTE, '');
+    if (rest) own.push(rest);
+  }
+  return own;
+}
+
+/** One stream of the script: its `lines` without the marked ones, whose rests are in `marked`, the lines `beforeEnd` when the end of the check is in it, the lines the script has `said` itself, and whether its head was `cut`. */
+function streamOf(text, prefix) {
+  const all = text.split('\n');
+  if (all.at(-1) === '') all.pop();
+  const lines = [];
+  const marked = [];
+  let beforeEnd = null;
+  for (const line of all) {
+    const at = line.indexOf(prefix);
+    if (at !== 0) lines.push(at === -1 ? line : line.slice(0, at));
+    if (at === -1) continue;
+    marked.push(line.slice(at + prefix.length).trimEnd());
+    if (END.test(marked.at(-1))) beforeEnd = [...lines];
+  }
+  return { lines, marked, beforeEnd, said: withoutNotes(lines), cut: HEAD_CUT.test(all[0] ?? '') };
+}
+
+/** The output of a script parted by the `mark` of its run: its two `streams`, the `lines` of stdout and then of stderr, whether the command `started`, whether a start `mayBeCut` off, and its `ends` as `{ exitCode, containerMs }`. */
+function provenOutput({ stdout = '', stderr = '' }, mark) {
+  const streams = [stdout, stderr].map((text) => streamOf(text, `autopilot-proof-${mark}:`));
+  const marked = streams.flatMap((stream) => stream.marked);
+  const ends = marked.map((rest) => END.exec(rest)).filter(Boolean).map(([, exitCode, ms]) => ({ exitCode: Number(exitCode), containerMs: Number(ms) }));
+  return { streams, lines: streams.flatMap(({ lines }) => lines), started: ends.length > 0 || marked.includes(START), mayBeCut: streams.some(({ cut }) => cut), ends };
+}
 
 /** How the script ended, in the words of a reason. */
 const endWords = ({ status }) => (Number.isInteger(status) ? `ended with ${status}` : 'was ended by a signal');
 
 const isLimitLine = (line, limitMs) => line === `${ENTRYPOINT_MARK}the limit of ${Math.ceil(limitMs / 1000)} seconds was reached`;
 
-function endAnswer([end, ...others]) {
+/** Whether the answer `result` of a call says the system never started the script. */
+export const neverStarted = ({ status, timedOut, stdout, stderr }) => status === null && !timedOut && !stdout && NOT_STARTED.test((stderr ?? '').trimEnd());
+
+/** The entrypoint's own line on how the check ended, or null: right before the end where a stream holds it, and the last one of a stream that does not, where the script may have said more. */
+function entrypointLineOf(streams) {
+  const own = streams.map(({ beforeEnd, said }) => lastOf(beforeEnd ?? said.filter(isEntrypointLine)));
+  return own.find(isEntrypointLine) ?? null;
+}
+
+function endAnswer({ ends: [end, ...others], streams }) {
   const other = others.find(({ exitCode }) => exitCode !== end.exitCode);
-  return other ? { refused: `the script printed two ends of the check, with ${end.exitCode} and with ${other.exitCode}` } : { ...end, readable: true };
+  return other ? { refused: `the script printed two ends of the check, with ${end.exitCode} and with ${other.exitCode}` } : { ...end, readable: true, entrypoint: entrypointLineOf(streams) };
 }
 
-function startedAnswer(result, { streams }, { limitMs, capMs }) {
-  if (streams.some((lines) => isLimitLine(lastOf(lines), limitMs))) return { timedOut: true, ranMs: limitMs };
+function unendedAnswer(result, { streams, started }, { limitMs, capMs }) {
+  const last = streams.map(({ said }) => lastOf(said));
+  if (last.some((line) => isLimitLine(line, limitMs))) return { timedOut: true, ranMs: limitMs };
   if (result.timedOut) return { timedOut: true, ranMs: capMs };
-  return { refused: `the script ${endWords(result)} before the check's end was seen` };
+  const own = started ? undefined : last.find(isEntrypointLine);
+  return { refused: own ?? `the script ${endWords(result)} before the check's end was seen` };
 }
 
-function unstartedAnswer(result, { lines }, { capMs, mask }) {
-  const shown = mask.clean(lines.join('\n')).split('\n').map((line) => line.trimEnd());
-  const own = shown.filter((line) => line.startsWith(ENTRYPOINT_MARK)).at(-1);
+function unstartedAnswer(result, { streams }, { capMs, mask }) {
+  const shown = mask.clean(streams.flatMap(({ said }) => said).join('\n')).split('\n').map((line) => line.trimEnd());
+  const own = shown.filter(isEntrypointLine).at(-1);
   if (own) return { refused: own };
   if (result.timedOut) return { refused: `the script was ended ${span(capMs, capMs)} after its start and the check never started` };
   const last = lastOf(shown);
-  if (result.status === null && NOT_STARTED.test(last ?? '')) return { refused: `the script could not be started: ${last}` };
+  if (neverStarted(result)) return { refused: `the script could not be started: ${last}` };
   return { refused: `the script ${endWords(result)} before the check started${last ? `: ${last}` : ''}` };
+}
+
+function verdictOf(result, output, limits) {
+  if (output.ends.length > 0) return { capacity: CAPACITY, ...endAnswer(output) };
+  if (output.started || output.mayBeCut) return { capacity: CAPACITY, ...unendedAnswer(result, output, limits) };
+  return unstartedAnswer(result, output, limits);
 }
 
 /** The answer of the contract for the script that ended as `result` on a run limited to `limitMs` and ended by the kit at `capMs`: a pass or a fail only from an end line with the `mark` of the run. */
 export function answerOf(result, { mark, ...limits }) {
   const output = provenOutput(result, mark);
-  if (!output.started) return { lines: output.lines, ...unstartedAnswer(result, output, limits) };
-  return { lines: output.lines, capacity: CAPACITY, ...(output.ends.length > 0 ? endAnswer(output.ends) : startedAnswer(result, output, limits)) };
+  return { lines: output.lines, ...verdictOf(result, output, limits) };
 }

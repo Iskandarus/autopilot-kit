@@ -4,7 +4,8 @@ import { afterEach, test } from 'node:test';
 import { HOLDER } from '../../../steps/ready/support.mjs';
 import { PYTEST } from '../../../steps/remote-gates/support.mjs';
 import { modeWorld } from '../../../steps/run-on/support.mjs';
-import { restoreRunner } from '../support.mjs';
+import { runCloud, world as cloudWorld } from '../../../resources/in-cloud/support.mjs';
+import { fakeAws, restoreRunner } from '../support.mjs';
 import { COMMAND, ended, probed, proofOf, restoreWorld, watchScript } from './support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
@@ -60,6 +61,41 @@ for (const { name, run, reason } of UNPROVEN) {
     assert.deepEqual([calls.map(({ action }) => action), world.fake.calls], [['run', 'end'], []]);
   });
 }
+
+const NO_TEMP = 'autopilot-entrypoint: the temp folder of the check could not be made (ENOSPC)';
+const REMOVING = 'removing the machine\n';
+const OWN_LINES = [
+  { name: 'on stdout, with words of the script on stderr', output: ({ start, end }) => [`${start}${NO_TEMP}\n${end(125)}`, REMOVING] },
+  { name: 'on stdout, with words of the script behind the end', output: ({ start, end }) => [`${start}${NO_TEMP}\n${end(125)}${REMOVING}`, ''] },
+  { name: 'on stderr, with words of the script after it', output: ({ start, end }) => [`${start}${end(125)}`, `${NO_TEMP}\n${REMOVING}`] },
+];
+
+for (const { name, output } of OWN_LINES) {
+  test(`TC-own-cloud-script-02 an end with a code of the entrypoint and its line ${name} gives no verdict`, async () => {
+    const { json } = await probed({ answers: { run: (call) => ended(0, ...output(proofOf(call))) } });
+
+    assert.deepEqual([json.result, json.exitCode, json.reason], ['refused', null, NO_TEMP]);
+  });
+}
+
+test('TC-own-cloud-script-02 a program the machine lacks gives run cloud no verdict whatever the script says after it', async (t) => {
+  fakeAws();
+  const { api } = cloudWorld({ remote: COMMAND });
+  const missing = 'autopilot-entrypoint: the command "nope" could not be started (ENOENT)\n';
+  const { unwrap } = watchScript({ run: (call) => ended(0, `${proofOf(call).start}${missing}${proofOf(call).end(127)}`, REMOVING) });
+  t.after(unwrap);
+
+  const ran = await runCloud(['--cwd', api, '--', 'nope']);
+
+  assert.ok(ran.last.startsWith('resources run: no verdict of the cloud: the image could not start "nope"'), ran.last);
+});
+
+test('a code of the entrypoint with its line only in the middle of the output is the code of the command', async () => {
+  const { json, log } = await probed({ answers: { run: (call) => ended(0, `${proofOf(call).start}${NO_TEMP}\n1 failed\n${proofOf(call).end(125)}`, REMOVING) } });
+
+  assert.deepEqual([json.result, json.exitCode], ['fail', 125]);
+  assert.match(log, /the code 125 is taken as the command's/);
+});
 
 test('the marked lines are found behind a word a log puts before them, with CRLF, behind a line with no end and on either stream', async () => {
   for (const output of [

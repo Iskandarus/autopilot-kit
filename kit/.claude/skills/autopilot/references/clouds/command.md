@@ -58,14 +58,15 @@ The kit wraps the command so that it prints a line with a random mark of this ru
 | Seen in the output | Answer |
 | --- | --- |
 | the line of the end | `pass` or `fail` with that code, whatever the script itself ends with |
-| a start and no end, and the last line of a stream is `autopilot-entrypoint: the limit of <n> seconds was reached`, or the kit ended the script | `timedOut` |
-| a start and no end, and the script ended by itself | `refused`: `the script ended with <n> before the check's end was seen` |
+| a start, or an output so long that its head was cut, and no end, and the last line of a stream is `autopilot-entrypoint: the limit of <n> seconds was reached`, or the kit ended the script | `timedOut` |
+| a start or a cut head and no end, and the script ended by itself | `refused`: `the script ended with <n> before the check's end was seen` |
 | no start | `refused` with the line of the entrypoint when there is one, else `the script ended with <n> before the check started: <last line>` |
 | two ends with different codes | `refused`, since the script ran the check twice |
+| an end with a code of the entrypoint and its `autopilot-entrypoint:` line right before it, or on the other stream | `refused` with that line |
 
 `refused` is no verdict: in `hybrid` the check runs on this machine, in `cloud` the gate ends. So a script that loses a part of the output never turns a check green; it only costs another run.
 
-- **The log** holds the standard output of the script and then its standard error, so print the output of the check as it is, with no word before each line.
+- **The log** holds the standard output of the script and then its standard error, so print the output of the check as it is, with no word before each line. The kit keeps the last 64 MiB of each.
 - **The limit.** The container keeps `AUTOPILOT_LIMIT_SECONDS`, as the entrypoint of the image does by itself. The kit ends the script 10 minutes after that limit, counted from the start of the script, which leaves room to rent a machine and pull an image. With no image and no limit of its own a check that hangs is ended there.
 - **The mark** stands in `AUTOPILOT_PROOF_MARK`. The command of the check, its steps of `before` and the log never get it.
 - **Secrets.** In the log and every answer the kit hides the value of each variable of your environment whose name ends in `token`, `secret`, `password`, `passphrase`, `credentials` or `key`, when it has at least 8 characters. With `remote.account` it also hides the words of the entry's `run` that are a value of 6 characters or more, each as `<run>`. A secret the script gets elsewhere the kit does not know, so the script must not print it.

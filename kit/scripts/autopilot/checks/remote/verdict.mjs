@@ -17,8 +17,7 @@ export function entrypointLine({ lines, unread }) {
 /** `line` without the mark of the entrypoint's own lines. */
 export const withoutEntrypointMark = (line) => (line.startsWith(ENTRYPOINT_MARK) ? line.slice(ENTRYPOINT_MARK.length) : line);
 
-function outcomeOfCode({ exitCode, lines = [], unread, readable }, check, { write, refused }) {
-  const line = entrypointLine({ lines, unread });
+function outcomeOfCode({ exitCode, lines = [], unread, readable, entrypoint: line = entrypointLine({ lines, unread }) }, check, { write, refused }) {
   if (isEntrypointCode(exitCode) && line) return refused(line);
   if (check.free && exitCode === CODES.command && line) return refused(`the image could not start ${JSON.stringify(check.run[0])}`);
   if (isEntrypointCode(exitCode) && !readable) return refused(`the container ended with ${exitCode} and its log could not be read`);

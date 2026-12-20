@@ -132,6 +132,7 @@ const ANSWERS = [
   { name: 'a code 0 beside a limit', answer: { exitCode: 0, timedOut: true, ranMs: 5 }, result: 'timedOut' },
   { name: 'a code 122 with a log it could not read', answer: { exitCode: 122, lines: [] }, result: 'refused', reason: 'the container ended with 122 and its log could not be read' },
   { name: 'a code 122 with the line in a log not read to its end', answer: { exitCode: 122, lines: [ENTRYPOINT_LINE], unread: 'x', readable: true }, result: 'fail' },
+  { name: 'a code 122 and names the line behind which its log goes on', answer: { exitCode: 122, lines: [ENTRYPOINT_LINE, 'x'], readable: true, entrypoint: ENTRYPOINT_LINE }, result: 'refused', reason: ENTRYPOINT_LINE },
   { name: 'a code 122 with the line', answer: { exitCode: 122, lines: [ENTRYPOINT_LINE], readable: true }, result: 'refused', reason: ENTRYPOINT_LINE },
 ];
 
