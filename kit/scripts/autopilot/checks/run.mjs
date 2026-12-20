@@ -40,7 +40,7 @@ function begin(check, stores, now, { capMs = null, place = null, why } = {}) {
   const timeoutMs = capped ? capMs : limitMs;
   const runLine = stores.history?.start(check, placeOf(place), now) ?? null;
   const finish = (fields) => runLine?.finish({ ...fields, limitMs: timeoutMs, ...(place?.short ? { short: true } : {}), why });
-  return { temp, timeoutMs, capped, capName: place?.short ? 'the short limit' : 'the limit of a run on this computer', finish, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(temp ? { env: temp.env } : {}) } };
+  return { temp, timeoutMs, capped, capName: place && !place.short ? 'the limit of a run on this computer' : 'the short limit', finish, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(temp ? { env: temp.env } : {}) } };
 }
 
 export const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);

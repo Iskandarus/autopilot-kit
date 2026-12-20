@@ -96,13 +96,15 @@ function chooserOf({ word, summary, history, cloud, joinsParent }) {
       if (word) tell({ to: 'cloud', reason: word.why });
       return goes('cloud', null);
     }
-    const now = queue.now();
     const limitMs = localLimitMs();
-    const lines = finishedRuns(queue.dir, queue.now);
-    const refusal = size && standingRefusal(lines, size.machine, now);
-    const times = timesOf(history?.runsOf(check, lines) ?? [], { machine: size?.machine, limitMs, now });
+    let now;
+    let refusal;
     let choice;
     try {
+      now = queue.now();
+      const lines = finishedRuns(queue.dir, queue.now);
+      refusal = size && standingRefusal(lines, size.machine, now);
+      const times = timesOf(history?.runsOf(check, lines) ?? [], { machine: size?.machine, limitMs, now });
       choice = joinSooner(queue, { size, word, refusal, times, limitMs }, { requests: { cloud: size && cloudRequest(size, fields), here: cpuRequest(fields) }, parentIn: parentAmong, joinsParent, hereTaken });
     } catch (error) {
       if (word) tell({ to: word.to, reason: word.why });
