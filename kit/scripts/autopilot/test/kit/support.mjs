@@ -19,7 +19,7 @@ export const MANIFEST_V1 = { files: ['scripts/autopilot/', '.githooks/'], exclud
 export const KIT_V1 = {
   'scripts/autopilot/gates.mjs': 'export const gates = 1;\n',
   'scripts/autopilot/skill.mjs': 'export const skill = 1;\n',
-  'scripts/autopilot/relay/old.mjs': 'export const old = 1;\n',
+  'scripts/autopilot/dropped/old.mjs': 'export const old = 1;\n',
   '.githooks/commit-msg': '#!/bin/sh\nexit 0\n',
 };
 
@@ -28,7 +28,7 @@ export const SEEDS = { '.github/pull_request_template.md': '## Kit template\n', 
 export const SOURCE_ONLY = { 'scripts/autopilot/gates.test.mjs': 'test\n', 'scripts/autopilot/test/support.mjs': 'support\n', 'README.md': '# The kit\n' };
 
 export const KIT_V2 = { ...KIT_V1, 'scripts/autopilot/gates.mjs': 'export const gates = 2;\n', 'scripts/autopilot/run/next.mjs': 'export const next = 2;\n' };
-delete KIT_V2['scripts/autopilot/relay/old.mjs'];
+delete KIT_V2['scripts/autopilot/dropped/old.mjs'];
 
 export const PROJECT_FILES = {
   'autopilot.config.json': `${JSON.stringify(sandboxConfig(), null, 2)}\n`,
@@ -61,7 +61,7 @@ export function kitSource() {
   run(['commit', '-q', '-m', 'v1'], work);
   run(['tag', 'v1'], work);
   writeFiles(work, KIT_V2);
-  rmSync(join(work, 'scripts/autopilot/relay/old.mjs'));
+  rmSync(join(work, 'scripts/autopilot/dropped/old.mjs'));
   commitAll(work, 'v2');
   run(['tag', '-a', 'v2', '-m', 'v2'], work);
   writeFiles(work, { 'autopilot-kit.json': JSON.stringify({ ...MANIFEST_V1, files: [...MANIFEST_V1.files, 'autopilot.config.json', '.claude/agents/'] }), 'autopilot.config.json': '{}\n', '.claude/agents/backend.md': '# Kit backend\n' });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { RELAY, takeLock } from '../../service/lock.mjs';
+import { HOST, takeLock } from '../../service/lock.mjs';
 import { steps } from '../../skill.mjs';
 import { BRANCH, ISSUE, contextOf, serviceWithRow } from '../solo/support.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
@@ -14,7 +14,7 @@ const T = '2026-12-14T10:00:00.000Z';
 const P = process.ppid;
 const AFTER = '2026-12-14T11:00:00.000Z';
 const BEFORE = '2026-12-14T09:59:00.000Z';
-const HELD = `the relay holds the autopilot lock (pid ${P}, since ${T})`;
+const HELD = `the run's host holds the autopilot lock (pid ${P}, since ${T})`;
 const NO_REFS = 'git rev-parse --verify';
 
 let service;
@@ -90,7 +90,7 @@ test('TC-relay-lock-reused-pid-03 begin --here refuses over the lock of a live r
 });
 
 const NEW_LOCK = { holder: 'relay', pid: process.pid, at: '2026-12-14T12:00:00.000Z' };
-const NEW_HELD = `the relay holds the autopilot lock (pid ${process.pid}, since ${NEW_LOCK.at})`;
+const NEW_HELD = `the run's host holds the autopilot lock (pid ${process.pid}, since ${NEW_LOCK.at})`;
 
 async function arrangeTakenDuringRead() {
   const taken = {};
@@ -139,7 +139,7 @@ test('a relay is refused over the lock an editor chat took while the process lis
     return [processRow(P, AFTER)];
   });
 
-  const result = takeLock(stateDir, RELAY, { now, take: processes.take });
+  const result = takeLock(stateDir, HOST, { now, take: processes.take });
 
   assert.deepEqual(result, { ok: false, lock: ofChat });
   assert.equal(processes.reads(), 1);

@@ -19,23 +19,23 @@ afterEach(async () => {
 });
 
 for (const [name, origin] of [['origin/main has no field', withBans(undefined)], ['no origin/main at all', null]]) {
-  test(`TC-user-lifts-a-ban-06 ${name}: "gh api" in the working file and on local main adds nothing to the relay start notice`, async () => {
-    found = await project({ lock: null, relay: '4242' });
+  test(`TC-user-lifts-a-ban-06 ${name}: "gh api" in the working file and on local main adds nothing to the notice of a start under a host`, async () => {
+    found = await project({ lock: null, host: '4242' });
     committedConfigs(found.root, { origin, local: LOCAL });
     restore = realShow();
 
     await found.start();
 
-    assert.deepEqual(found.notices(), [text('startRelay')]);
+    assert.deepEqual(found.notices(), [text('startHost')]);
   });
 }
 
 test('TC-user-lifts-a-ban-06 the same repository with "gh api" pushed to origin/main lifts it, so the read above is the merged one', async () => {
-  found = await project({ lock: null, relay: '4242' });
+  found = await project({ lock: null, host: '4242' });
   committedConfigs(found.root, { origin: LOCAL, local: LOCAL });
   restore = realShow();
 
   await found.start();
 
-  assert.deepEqual(found.notices(), [`${text('startRelay')}\n${text('startBansLifted', { bans: 'gh api' })}`]);
+  assert.deepEqual(found.notices(), [`${text('startHost')}\n${text('startBansLifted', { bans: 'gh api' })}`]);
 });

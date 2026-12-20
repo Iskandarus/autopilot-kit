@@ -1,3 +1,8 @@
-// What the steps of a session share with the script that starts it: the variable that marks such a session.
+// What a session knows of the program that hosts its run: the variable that program sets to its pid.
 
-export const RELAY_ENV = 'AUTOPILOT_RELAY';
+import { OLD_HOST_VARIABLE } from '../host/old-names.mjs';
+
+export const HOST_VARIABLE = 'AUTOPILOT_HOST';
+
+/** The pid the host of this run gave the session, or null in an editor chat. */
+export const hostOfRun = (env = process.env) => env[HOST_VARIABLE] || env[OLD_HOST_VARIABLE] || null;

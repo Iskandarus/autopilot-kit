@@ -25,30 +25,30 @@ const context = (extra = {}) => ({ root: harness.root, stateDir: harness.stateDi
 const everything = () => snapshot(harness.projects, harness.temp, harness.runs);
 const clearable = () => Object.keys(snapshot(harness.projects, harness.temp)).filter((path) => /subagents|tool-results|tasks/.test(path.replace(harness.projects, '').replace(harness.temp, '')));
 
-test('TC-report-once-01 cleanup S1 under the relay refuses, starts no analyzer, sends nothing and deletes nothing', async () => {
+test('TC-report-once-01 cleanup S1 under a host refuses, starts no analyzer, sends nothing and deletes nothing', async () => {
   const before = everything();
 
-  const result = await steps.cleanup(context({ relay: 'R1', analyzer: ANALYZER_LOG(marker) }), ['S1']);
+  const result = await steps.cleanup(context({ host: '4242', analyzer: ANALYZER_LOG(marker) }), ['S1']);
 
   assert.equal(result.ok, false);
   assert.equal(result.cleared, false);
-  assert.match(result.reason, /relay reports and clears this session after it ends/);
+  assert.match(result.reason, /host reports and clears this session after it ends/);
   assert.equal(existsSync(marker), false);
   assert.deepEqual(harness.service.state.sessions, []);
   assert.deepEqual(harness.service.state.notices, []);
   assert.deepEqual(everything(), before);
 });
 
-test('TC-report-once-02 under the relay the argument checks answer first and only a plain session id gets the relay refusal', async () => {
-  const relay = context({ relay: 'R1', analyzer: ANALYZER_LOG(marker) });
+test('TC-report-once-02 under a host the argument checks answer first and only a plain session id gets the refusal of a hosted session', async () => {
+  const hosted = context({ host: '4242', analyzer: ANALYZER_LOG(marker) });
 
-  const none = await steps.cleanup(relay, []);
-  const bad = await steps.cleanup(relay, ['../x']);
-  const plain = await steps.cleanup(relay, ['S1']);
+  const none = await steps.cleanup(hosted, []);
+  const bad = await steps.cleanup(hosted, ['../x']);
+  const plain = await steps.cleanup(hosted, ['S1']);
 
   assert.equal(none.reason, 'Name the session: cleanup <session id>.');
   assert.match(bad.reason, /not a plain session id/);
-  assert.match(plain.reason, /relay reports and clears this session after it ends/);
+  assert.match(plain.reason, /host reports and clears this session after it ends/);
   assert.equal(existsSync(marker), false);
 });
 

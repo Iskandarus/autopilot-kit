@@ -25,11 +25,11 @@ test('TC-relay-name-02 a relayName the command line or the app cannot carry is r
 });
 
 test('TC-relay-name-02 a relayName of exactly 64 letters loads', () => {
-  assert.equal(loaded('x'.repeat(64))().relayName, 'x'.repeat(64));
+  assert.equal(loaded('x'.repeat(64))().sessionName, 'x'.repeat(64));
 });
 
 test('TC-relay-name-02 a file with no relayName loads with none', () => {
   const { root } = mainFolder();
   writeConfig(root, sandboxConfig());
-  assert.equal(loadConfig(root).relayName, null);
+  assert.equal(loadConfig(root).sessionName, null);
 });

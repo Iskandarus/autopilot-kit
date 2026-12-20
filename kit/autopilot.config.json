@@ -96,7 +96,7 @@
       { "rules": ["folder-size"], "path": "supabase/migrations/", "reason": "the Supabase CLI reads migrations from one flat folder" },
       { "rules": ["folder-size"], "path": "supabase/rollback/", "reason": "one rollback beside every migration, flat to match the migrations folder" },
       { "rules": ["non-ascii", "file-length"], "name": "\\.arb$", "reason": "the Russian ARB file is the one place a user-visible Russian string may live; gen-l10n reads one template file per language, so an ARB file cannot be split" },
-      { "rules": ["non-ascii"], "path": "scripts/autopilot/strings.ru.json", "reason": "the Russian texts the autopilot steps and the relay send the owner in the bot; they live in one data file so that no Russian is typed into code" },
+      { "rules": ["non-ascii"], "path": "scripts/autopilot/strings.ru.json", "reason": "the Russian texts the autopilot sends the owner in the bot; they live in one data file so that no Russian is typed into code" },
       { "rules": ["non-ascii", "file-length"], "name": "\\.pen$", "reason": "a pen.dev design file holds the interface text as the app shows it, and pen.dev keeps a design in one document" },
       { "rules": ["non-ascii", "file-length", "folder-size"], "name": "^app_localizations(_[a-z_A-Z]+)?\\.dart$", "reason": "generated localizations: edit the ARB files and run the generator instead" },
       { "rules": ["folder-size"], "path": "app/", "exact": true, "reason": "a Flutter project root holds the files the SDK expects there and nowhere else" },

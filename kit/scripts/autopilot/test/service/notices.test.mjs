@@ -40,12 +40,12 @@ function sourceFiles(folder) {
   });
 }
 
-test('TC-steps-in-russian-05 the start notices from the editor and from the relay equal their templates', async () => {
+test('TC-steps-in-russian-05 the start notices from the editor and from a host equal their templates', async () => {
   fakeGitHub();
   await steps.start(context);
-  await steps.start({ ...mainFolder(), relay: '4242', service: context.service });
+  await steps.start({ ...mainFolder(), host: '4242', service: context.service });
 
-  assert.deepEqual(notices(), [text('startEditor'), text('startRelay')]);
+  assert.deepEqual(notices(), [text('startEditor'), text('startHost')]);
 });
 
 test('TC-steps-in-russian-05 a low limit warning sends its template with the window and 12% kept', async () => {

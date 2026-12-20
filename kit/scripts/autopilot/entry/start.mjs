@@ -28,12 +28,12 @@ import { agentCapWarnings } from './agent-caps.mjs';
 import { reportLimits } from './report-limits.mjs';
 
 export async function start(context) {
-  const { root, stateDir, service, relay } = context;
+  const { root, stateDir, service, host } = context;
   const held = mainFolderRefusal(root, stateDir, context.stateLock);
   if (held) return { ok: false, reason: held };
-  if (!relay) {
+  if (!host) {
     const locked = takeLock(stateDir, CHAT, { take: context.processes?.take });
-    if (!locked.ok) return { ok: false, reason: `Not started: ${lockText(locked.lock)}. Let the relay finish, or stop it, before running the autopilot in the editor chat.` };
+    if (!locked.ok) return { ok: false, reason: `Not started: ${lockText(locked.lock)}. Let the run finish, or stop it, before running the autopilot in the editor chat.` };
     clearStops(stateDir);
   }
   const warnings = [];
@@ -52,9 +52,9 @@ export async function start(context) {
   const update = kitUpdate(context);
   const questions = questionsAtStart(context);
   if (checked.usable) {
-    if (!relay) await dropOldStops(context).catch((error) => warnings.push(`Old stop requests are not cleared: ${error.message}`));
+    if (!host) await dropOldStops(context).catch((error) => warnings.push(`Old stop requests are not cleared: ${error.message}`));
     await reportLimits(service);
-    const notice = await service.notify([text(relay ? 'startRelay' : 'startEditor'), ...bansLiftedNotice(context), ...questions.notice, ...(update ? [kitUpdateText(update)] : [])].join('\n'));
+    const notice = await service.notify([text(host ? 'startHost' : 'startEditor'), ...bansLiftedNotice(context), ...questions.notice, ...(update ? [kitUpdateText(update)] : [])].join('\n'));
     if (notice === 'missing') warnings.push('The service has no /api/notices yet, so notices do not reach the owner: redeploy it.');
   }
   const decisions = prepareDecisions(root);

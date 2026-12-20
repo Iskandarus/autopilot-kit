@@ -18,7 +18,7 @@ export function sendRun(service, run, more = ['--session', SESSION]) {
   return main(argv, { service: service.client(), commonDir: undefined });
 }
 
-/** Sends the basic fixture run as the relay does, through the analyzer as a child process; answers what it printed and the configured repository. */
+/** Sends the basic fixture run as a host does, through the analyzer as a child process; answers what it printed and the configured repository. */
 export async function sendByCommand(service) {
   const basic = copyRun('basic');
   const child = childEnvironment();

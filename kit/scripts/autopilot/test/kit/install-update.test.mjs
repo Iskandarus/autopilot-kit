@@ -34,9 +34,9 @@ test('TC-kit-install-update-01 install writes the kit and its lock, a second ins
   const update = kit(root, 'update', '--ref', 'v2');
 
   assert.equal(update.code, 0, update.stderr);
-  assert.deepEqual(porcelain(root), [` D scripts/autopilot/relay/old.mjs`, ` M ${LOCK_FILE}`, ' M scripts/autopilot/gates.mjs', '?? scripts/autopilot/run/next.mjs']);
+  assert.deepEqual(porcelain(root), [` D scripts/autopilot/dropped/old.mjs`, ` M ${LOCK_FILE}`, ' M scripts/autopilot/gates.mjs', '?? scripts/autopilot/run/next.mjs']);
   for (const [path, text] of Object.entries(KIT_V2)) assert.equal(read(root, path), text, path);
-  assert.equal(existsSync(join(root, 'scripts/autopilot/relay')), false);
+  assert.equal(existsSync(join(root, 'scripts/autopilot/dropped')), false);
   assert.deepEqual(lockOf(root), { source: source.url, tag: 'v2', commit: source.commits.v2, files: hashes(KIT_V2) });
   assertProjectFilesKept(root);
   assert.equal(read(root, 'docs/workflow/test-cases.md'), SEEDS['docs/workflow/test-cases.md']);
