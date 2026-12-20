@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { readNames, resolveName } from '../../live/part/imports.mjs';
 
 const AUTOPILOT = join(import.meta.dirname, '..', '..');
-const RELAY = /^(?:relay\/|relay-drivers\/|relay\.mjs$)/;
+const RELAY = /^(?:relay(?:-drivers)?\/|relay\.mjs$)/;
 const NOT_A_STEP = /^(?:live|test)\/|\.test\.mjs$/;
 
 const importsOf = (root, file) => readNames('javascript', readFileSync(join(root, file), 'utf8')).names

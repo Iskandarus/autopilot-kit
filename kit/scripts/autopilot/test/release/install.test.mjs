@@ -12,7 +12,6 @@ const locked = Object.keys(lock.files);
 
 const REQUIRED = [
   'scripts/autopilot/skill.mjs',
-  'scripts/autopilot/relay.mjs',
   'scripts/autopilot/analyze/analyze.mjs',
   'scripts/autopilot/run/journal.mjs',
   'scripts/autopilot/kit/kit.mjs',

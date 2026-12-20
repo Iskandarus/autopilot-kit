@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../skill.mjs';
-import { relayHarness } from '../relay/support.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { BRANCH, ISSUE, PR, contextOf, serviceWithRow } from './support.mjs';
 
@@ -42,21 +41,6 @@ test('TC-solo-main-folder-03 start in an editor chat refuses while the main fold
   assert.equal(result.ok, false);
   assertRefused(result.reason, github);
   assert.equal(existsSync(join(context.stateDir, 'lock.json')), false);
-});
-
-test('TC-solo-main-folder-03 the relay logs refused and exits 0 with no session and no lock while the main folder is on a chat\'s task branch', async () => {
-  const harness = await relayHarness({ sessions: [] });
-  service = harness.service;
-  await leftOnTaskBranch(harness.github, contextOf(service, { root: harness.root, stateDir: harness.stateDir }));
-  const logged = [];
-
-  const code = await harness.start({ log: (entry) => logged.push(entry) });
-
-  assert.equal(code, 0);
-  assert.deepEqual(logged.map(({ event }) => event), ['refused']);
-  assertRefused(logged[0].reason, harness.github);
-  assert.equal(harness.calls().length, 0);
-  assert.equal(existsSync(join(harness.stateDir, 'lock.json')), false);
 });
 
 test('TC-solo-main-folder-03 baseline refuses and runs no check while the main folder is on a chat\'s task branch', async () => {

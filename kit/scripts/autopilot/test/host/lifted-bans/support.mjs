@@ -1,12 +1,10 @@
-// The configuration merged on origin/main as the relay and start read it: a stand-in answer of git show, or a real repository that answers it, and the settings file the relay builds from the kit's.
+// The configuration merged on origin/main as the host step and start read it: a stand-in answer of git show, or a real repository that answers it.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CONFIG_FILE } from '../../../config/fields.mjs';
 import { SETTINGS } from '../../../host/settings.mjs';
 import { MERGED_REF } from '../../../entry/notice/lifted-bans.mjs';
-import { BUILT_SETTINGS } from '../../../relay/session/play.mjs';
 import { replaceRunner, systemRun } from '../../../shell.mjs';
 import { sandboxConfig, writeConfig } from '../../config/support.mjs';
 
@@ -16,8 +14,6 @@ export const MERGED_SHOW = `${MERGED_REF}:${CONFIG_FILE}`;
 export const withBans = (bans) => ({ ...sandboxConfig(), ...(bans === undefined ? {} : { liftedBans: bans }) });
 
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
-
-export const builtPath = (stateDir) => join(stateDir, BUILT_SETTINGS);
 
 /** The settings a session gets with "gh api" lifted: the kit's file with that one deny entry taken out. */
 export function liftedSettings() {

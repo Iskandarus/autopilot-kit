@@ -32,7 +32,7 @@ test('TC-skill-entry-room-02 the entry folder holds at most 7 files and no modul
   const loose = readdirSync(AUTOPILOT, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith('.mjs')).map((entry) => entry.name).sort();
 
   assert.ok(inFolder.length >= 1 && inFolder.length <= 7, `${inFolder.length} files`);
-  assert.deepEqual(loose, ['baseline.mjs', 'gates.mjs', 'relay.mjs', 'shell.mjs', 'skill.mjs']);
+  assert.deepEqual(loose, ['baseline.mjs', 'gates.mjs', 'shell.mjs', 'skill.mjs']);
 });
 
 test('TC-skill-entry-room-03 no step and an unknown step print the same line and exit 2', () => {

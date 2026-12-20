@@ -7,7 +7,7 @@ import { afterEach, test } from 'node:test';
 import { lockHeld } from '../../service/lock.mjs';
 import { text } from '../../service/texts.mjs';
 import { steps } from '../../skill.mjs';
-import { closing, fakeClock as relayClock, relayHarness } from '../relay/support.mjs';
+import { sessionWorld } from '../support/session-world.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
 import { processRow, processTable } from './process-table.mjs';
 
@@ -27,7 +27,7 @@ const noticeTexts = () => harness.service.state.notices.map((notice) => notice.t
 const chat = (processes, more = {}) => ({ root: harness.root, stateDir: harness.stateDir, service: harness.service.client(), processes, ...more });
 
 async function arrange(lock) {
-  harness = await relayHarness({ sessions: [{ closing: closing('nothing_left', 0) }] });
+  harness = await sessionWorld();
   mkdirSync(harness.stateDir, { recursive: true });
   if (lock) writeFileSync(lockFile(), JSON.stringify(lock));
 }
@@ -46,22 +46,6 @@ test('TC-relay-lock-reused-pid-01 start in an editor chat takes the lock of a de
   assert.equal(processes.reads(), 1);
 });
 
-test('TC-relay-lock-reused-pid-01 a relay takes the lock of a dead relay whose pid a later process has and runs its session', async () => {
-  await arrange(OF_RELAY);
-  const processes = edgeOwnsThePid();
-
-  const finished = harness.start({ processes });
-  await harness.pollOrEnd(finished);
-  const held = lockNow();
-  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
-
-  assert.equal(await finished, 0);
-  assert.equal(harness.order.includes('locked'), false);
-  assert.equal(harness.calls().length, 1);
-  assert.deepEqual([held.holder, held.pid], ['relay', process.pid]);
-  assert.equal(processes.reads(), 1);
-});
-
 const failing = (message, code) => () => { throw Object.assign(new Error(message), { code }); };
 
 const doubts = [
@@ -76,21 +60,18 @@ const doubts = [
 ];
 
 for (const { name, rows, lock = OF_RELAY, since = T, reads } of doubts) {
-  test(`TC-relay-lock-reused-pid-02 the lock holds for a chat and for a relay when ${name}`, async () => {
+  test(`TC-relay-lock-reused-pid-02 the lock holds for a chat when ${name}`, async () => {
     await arrange(lock);
     const before = lockBytes();
-    const [forChat, forRelay] = [processTable(rows), processTable(rows)];
+    const forChat = processTable(rows);
 
     const started = await steps.start(chat(forChat));
     assert.equal(started.ok, false);
     assert.ok(started.reason.startsWith(`Not started: the relay holds the autopilot lock (pid ${P}, since ${since})`), started.reason);
-    assert.equal(await harness.start({ processes: forRelay }), 0);
 
-    assert.ok(harness.order.includes('locked'));
-    assert.equal(harness.calls().length, 0);
     assert.deepEqual(noticeTexts(), []);
     assert.equal(lockBytes(), before);
-    assert.deepEqual([forChat.reads(), forRelay.reads()], [reads, reads]);
+    assert.equal(forChat.reads(), reads);
   });
 }
 
@@ -100,42 +81,6 @@ test('a lock whose time is not a full one with a zone holds with no read, though
     assert.equal(lockHeld({ ...OF_RELAY, at }, Date.now(), processes), true, String(at));
     assert.equal(processes.reads(), 0, String(at));
   }
-});
-
-const BORN = T;
-
-for (const { name, clock, at } of [
-  { name: 'the time its process was born when the clock was set back since', clock: '2026-12-14T09:59:00.000Z', at: BORN },
-  { name: 'the time of the clock when that is the later one', clock: '2026-12-14T10:00:03.000Z', at: '2026-12-14T10:00:03.000Z' },
-]) {
-  test(`TC-relay-lock-reused-pid-07 the lock of a relay says ${name}, and a chat is refused over it`, async () => {
-    await arrange(null);
-
-    const finished = harness.start({ ...relayClock(clock), born: Date.parse(BORN) });
-    await harness.pollOrEnd(finished);
-    const lock = lockNow();
-    const started = await steps.start(chat(processTable([processRow(process.pid, BORN)])));
-    const after = lockNow();
-    harness.service.addEvent('stop', { data: { mode: 'graceful' } });
-    await finished;
-
-    assert.deepEqual(lock, { holder: 'relay', pid: process.pid, at });
-    assert.equal(started.ok, false);
-    assert.ok(started.reason?.startsWith('Not started: the relay holds the autopilot lock'), started.reason);
-    assert.deepEqual(after, lock);
-  });
-}
-
-test('a relay that is told nothing of its birth takes it from its own process', async () => {
-  await arrange(null);
-
-  const finished = harness.start(relayClock('2001-01-01T00:00:00.000Z'));
-  await harness.pollOrEnd(finished);
-  const { at } = lockNow();
-  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
-  await finished;
-
-  assert.equal(at, new Date(performance.timeOrigin).toISOString());
 });
 
 const gonePid = () => spawnSync(process.execPath, ['-e', '']).pid;
