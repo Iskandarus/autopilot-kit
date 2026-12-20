@@ -44,12 +44,12 @@ const EXAMPLES = [
 ];
 
 const FORMS = [
-  { form: 'complete', remote: SERVER, told: ({ reason }) => reason },
-  { form: 'short', remote: SERVER_SHORT, told: ({ reason, hidden }) => hidden ?? reason },
+  { form: 'complete', remote: SERVER, machine: 'ssh/build-box', told: ({ reason }) => reason },
+  { form: 'short', remote: SERVER_SHORT, machine: 'ssh/<host>', told: ({ reason, hidden }) => hidden ?? reason },
 ];
 
 for (const { name, script, ops, ...texts } of EXAMPLES) {
-  for (const { form, remote, told } of FORMS) {
+  for (const { form, remote, machine, told } of FORMS) {
     test(`TC-ssh-server-02 ${name} is refused with its last line in the ${form} form, and hybrid runs the check here`, async () => {
       writeAccounts({ server: SERVER_ENTRY });
       world = await modeWorld({ runOn: 'hybrid', change: (raw) => { raw.remote = { ...remote }; } });
@@ -58,7 +58,11 @@ for (const { name, script, ops, ...texts } of EXAMPLES) {
       const result = await world.checks();
 
       assert.equal(result.ok, true, result.reason);
-      assert.deepEqual(result.remote, { ran: [], fellBack: [{ check: PYTEST, reason: told(texts) }] });
+      assert.deepEqual(result.remote, {
+        ran: [],
+        fellBack: [{ check: PYTEST, reason: told(texts) }],
+        chosen: [{ check: PYTEST, machine, reason: `${machine} has a free place (0 of 8 vCPU) and this computer is free too` }],
+      });
       assert.deepEqual(world.localRuns(), [PYTEST, NODE_TEST]);
       assert.deepEqual([fake.ops(), world.fake.calls], [ops, []]);
       for (const { args } of fake.calls) {
