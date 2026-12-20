@@ -25,7 +25,7 @@ async function arrange(lock, rows) {
   const file = join(world.stateDir, 'lock.json');
   writeFileSync(file, JSON.stringify(lock));
   const processes = processTable(rows);
-  const context = { root: world.root, stateDir: world.stateDir, service: world.service.client(), processes, clock: fakeClock({ stepped: true }) };
+  const context = { root: world.root, stateDir: world.stateDir, service: world.service.client(), processes, clock: fakeClock() };
   return { context, processes, bytes: () => readFileSync(file, 'utf8') };
 }
 
@@ -39,12 +39,11 @@ for (const holder of ['host', 'relay']) {
     const before = bytes();
 
     const started = await steps.start(context);
-    const next = await steps.next(context);
-    const waited = await steps.wait(context, ['1']);
-
     assert.equal(started.ok, false);
     assert.equal(started.reason, `Not started: the run's host holds the autopilot lock (pid ${P}, since ${T}). Let the run finish, or stop it, before running the autopilot in the editor chat.`);
-    assert.deepEqual([next.stop, waited.stop], ['now', 'now']);
+
+    assert.equal((await steps.next(context)).stop, 'now');
+    assert.equal((await steps.wait(context, ['1'])).stop, 'now');
     assert.equal(bytes(), before);
   });
 
