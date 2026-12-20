@@ -143,6 +143,21 @@ const workflowReads = [
   'gh run view 5 --log-failed',
 ];
 
+const optionFirst = {
+  'with an option right after gh, gh search or gh project': ['gh -R a/b pr view 55', 'gh -R a/b issue view 5', 'gh --repo a/b pr list --json body', 'gh search --limit 5 commits fix', 'gh search --repo a/b commits fix', 'gh project --owner a item-list 1 --format json'],
+  'behind a variable, the status, the board and an option right after gh': ['GH_PAGER=cat gh status', 'GH_TOKEN=x gh project item-list 1 --owner a --format json', 'GH_PAGER=cat gh -R a/b pr view 55'],
+};
+
+for (const [kind, commands] of Object.entries(optionFirst)) {
+  test(`TC-hold-pull-text-07 the deny list refuses the gh commands that print text ${kind}`, () => {
+    for (const command of commands) assert.notDeepEqual(deniedBy(command), [], command);
+  });
+}
+
+test('TC-hold-pull-text-07 the deny list lets through a list of the board, gh version and all the workflow names', () => {
+  for (const command of [...allowed, ...authorsRun, ...workflowReads, 'gh project item-list 1 --owner a', 'gh version']) assert.deepEqual(deniedBy(command), [], command);
+});
+
 test('TC-hold-pull-text-06 the deny list lets through the gh commands and the steps the workflow names', () => {
   for (const command of [...allowed, ...authorsRun, ...workflowReads]) assert.deepEqual(deniedBy(command), [], command);
 });
