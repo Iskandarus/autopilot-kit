@@ -1,17 +1,17 @@
 // The run of one check through the project's script: called once to run it, ended by the kit past its cap, and called once more to clean up, whatever the end.
 
 import { endedLine } from '../../../../process-tree/names.mjs';
-import { startPlan } from '../../../../process-tree/start.mjs';
 import { runAsync } from '../../../../shell.mjs';
 import { span } from '../../../run.mjs';
-import { answerOf } from './reading.mjs';
+import { answerOf, neverStarted } from './reading.mjs';
+import { lengthFault, startFault } from './start.mjs';
 
 const MINUTE_MS = 60 * 1000;
 const ROOM_MS = 10 * MINUTE_MS;
 const END_MS = 5 * MINUTE_MS;
-const STOPPED = { refused: 'The run was stopped.' };
 const MARGIN_MS = 5 * MINUTE_MS;
 const SECRET_NAME = /(?:token|secret|password|passwd|passphrase|credentials?|key)$/i;
+const STOPPED = { refused: 'The run was stopped.' };
 const SHORTEST_SECRET = 8;
 const GIVEN = [
   'AUTOPILOT_ACTION', 'AUTOPILOT_RUN_ID', 'AUTOPILOT_ARCHIVE', 'AUTOPILOT_ARCHIVE_URL', 'AUTOPILOT_IMAGE', 'AUTOPILOT_CPU', 'AUTOPILOT_MEMORY', 'AUTOPILOT_CONTAINER_VARIABLES',
@@ -39,12 +39,6 @@ function hideSecrets({ mask, environment }) {
   for (const [name, value] of Object.entries(process.env)) if (SECRET_NAME.test(name) && value.trim().length >= SHORTEST_SECRET) mask.hide(value);
 }
 
-/** Why the words of `remote.run` can start nothing with a command behind them in the folder `cwd`, or null: on Windows only a program file takes words of several lines. */
-export function startFault([program], command, { cwd, env = process.env, platform = process.platform }) {
-  const { refused } = startPlan(program, command, { env, cwd, platform });
-  return refused ? `the script could not be started: ${program} is no program file (.exe) found on this computer, and cmd cannot pass the command of a check on` : null;
-}
-
 /** What the script's clean-up that ended as `result` left to say. */
 function endNote(result, mask) {
   const stderr = (result.stderr ?? '').replace(endedLine(result.ended, result.unlisted), '');
@@ -60,7 +54,18 @@ export function openRun(run) {
   const capMs = limitMs + ROOM_MS;
   let environment = null;
   hideSecrets(run);
-  const called = (action, options) => runAsync(program, [...words, ...run.command], { cwd: run.main(), env: { ...environment, AUTOPILOT_ACTION: action }, endTree: true, once: true, ...options });
+  const given = [...words, ...run.command];
+  const called = (action, options) => runAsync(program, given, { cwd: run.main(), env: { ...environment, AUTOPILOT_ACTION: action }, endTree: true, once: true, ...options });
+
+  async function ranScript() {
+    try {
+      return await called('run', { timeoutMs: capMs, signal });
+    } catch (error) {
+      if (!error.syscall?.startsWith('spawn')) throw error;
+      return { ok: false, status: null, timedOut: false, stdout: '', stderr: `${error.message}\n` };
+    }
+  }
+  let leavesNothing = false;
 
   async function cleanUp() {
     try {
@@ -72,21 +77,22 @@ export function openRun(run) {
   }
 
   return {
-    fault: () => startFault(remote.run, [...words, ...run.command], { cwd: run.main() }),
+    fault: () => startFault(remote.run, given, { cwd: run.main() }) ?? lengthFault([program, ...given]),
     async run() {
       const archive = await run.archive();
       if (signal.aborted) return STOPPED;
       environment = scriptEnvironment(run, archive);
       run.starting(capMs + END_MS + MARGIN_MS);
       run.started(run.id);
-      const result = await called('run', { timeoutMs: capMs, signal });
+      const result = await ranScript();
+      leavesNothing = neverStarted(result);
       const answer = answerOf(result, { mark: run.environment.AUTOPILOT_PROOF_MARK, limitMs, capMs, mask });
       if (!signal.aborted) return answer;
       return { ...STOPPED, ...(answer.lines.length > 0 ? { lines: answer.lines } : {}) };
     },
     async end() {
       const fault = environment ? await cleanUp() : null;
-      if (fault === null) return [];
+      if (fault === null || leavesNothing) return [];
       try {
         run.write(fault);
       } catch {}

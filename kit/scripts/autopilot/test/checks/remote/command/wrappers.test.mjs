@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 import '../../../../checks/remote/providers.mjs';
-import { startFault } from '../../../../checks/remote/providers/command/run.mjs';
+import { lengthFault, startFault } from '../../../../checks/remote/providers/command/start.mjs';
+import { runAsync } from '../../../../shell.mjs';
 import { writeFiles } from '../../../config/support.mjs';
 import { runCloud, world } from '../../../resources/in-cloud/support.mjs';
 import { fakeAws, git } from '../support.mjs';
@@ -91,4 +92,22 @@ test('on Windows a script that starts with no program file is refused before any
     assert.equal(fault(program, 'linux'), null);
   }
   assert.equal(fault('cloud.exe', 'win32'), null);
+});
+
+test('the longest command the length check lets through starts on this computer, and the platforms have limits of their own', async () => {
+  const command = (quotes) => ['node', '-e', `/*${'"'.repeat(quotes)}*/`];
+  let [fits, tooMany] = [0, 200000];
+  while (tooMany - fits > 1) {
+    const middle = Math.floor((fits + tooMany) / 2);
+    if (lengthFault(command(middle)) === null) fits = middle;
+    else tooMany = middle;
+  }
+  const [program, ...words] = command(fits);
+
+  const result = await runAsync(program, words, { endTree: true, once: true, timeoutMs: 60000 });
+
+  assert.deepEqual([result.status, result.stderr], [0, '']);
+  const long = ['node', '-e', 'x'.repeat(40000)];
+  assert.match(lengthFault(long, { platform: 'win32' }), /more than the 31742 this computer/);
+  assert.equal(lengthFault(long, { platform: 'linux' }), null);
 });

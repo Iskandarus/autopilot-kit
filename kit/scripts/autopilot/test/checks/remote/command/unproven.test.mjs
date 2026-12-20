@@ -97,6 +97,14 @@ test('a code of the entrypoint with its line only in the middle of the output is
   assert.match(log, /the code 125 is taken as the command's/);
 });
 
+test('TC-own-cloud-script-02 a command too long for this computer is refused before anything starts', async () => {
+  const { json, calls, left } = await probed({ run: ['node', '-e', `//${'x'.repeat(140000)}`], answers: {} });
+
+  assert.equal(json.result, 'refused');
+  assert.match(json.reason, /^the command of the check takes \d+ characters with its steps, more than the \d+ this computer can start the script with$/);
+  assert.deepEqual([calls, json.taskLeft, left], [[], undefined, []]);
+});
+
 test('the marked lines are found behind a word a log puts before them, with CRLF, behind a line with no end and on either stream', async () => {
   for (const output of [
     ({ start, end }) => [`check | ${start}check | ok\ncheck | ${end(3)}`, ''],

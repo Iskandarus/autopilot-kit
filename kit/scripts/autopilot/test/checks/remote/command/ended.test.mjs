@@ -126,3 +126,17 @@ test('TC-own-cloud-script-04 the place stays through the whole clean-up of a scr
   assert.deepEqual([json.result, json.taskLeft, held], ['timedOut', calls[0].env.AUTOPILOT_RUN_ID, true]);
   assert.deepEqual(left.map((place) => [place.resource, place.left]), [[PLACE, json.taskLeft]]);
 });
+
+const tooLong = () => Object.assign(new Error('spawn ENAMETOOLONG'), { code: 'ENAMETOOLONG', syscall: 'spawn' });
+
+for (const { name, answer, reason } of [
+  { name: 'could not be found', answer: () => ended(null, '', 'spawn nope ENOENT\n'), reason: 'the script could not be started: spawn nope ENOENT' },
+  { name: 'the system refused to start', answer: () => { throw tooLong(); }, reason: 'the script could not be started: spawn ENAMETOOLONG' },
+]) {
+  test(`TC-own-cloud-script-04 a script that ${name} leaves nothing behind, though its clean-up could not start either`, async () => {
+    const { json, calls, left } = await probed({ answers: { run: answer, end: answer } });
+
+    assert.deepEqual([json.result, json.reason, json.taskLeft, left], ['refused', reason, undefined, []]);
+    assert.deepEqual(calls.map(({ action }) => action), ['run', 'end']);
+  });
+}

@@ -20,6 +20,7 @@ The kit calls the script, keeps the place in the queue, writes the log and the r
 - With `remote.account` the project writes `{"provider": "command", "account": "rented"}` and the entry of `cloud-accounts.json` holds `run`, with `provider` beside it: `{"rented": {"provider": "command", "run": ["node", "tools/cloud-check.mjs"], "cpu": 8192, "memory": 16384}}`. The sizes may stand in either.
 - The place of a run in the queue of the machine is `cloud:command/<entry>`, or `cloud:command/<project>` for a section with no `account`. So projects that name one entry share one queue, and `vcpuAtOnce` is what keeps them from starting more than the cloud takes.
 - On Windows the first word of `run` has to be a program file (`.exe`) on the PATH, such as `node`, `python` or `bash`: the command of a check has several lines, which cmd cannot pass on to a `.cmd` or a `.bat`. Such a section is refused before anything starts.
+- A command too long for this computer is refused before anything starts too: on Windows the whole line takes about 32,000 characters, each quote in the command counting more than once, and elsewhere one word about 130,000 bytes.
 
 ## The call
 
