@@ -1,0 +1,79 @@
+# The checks, the push, the verdict and `ready`
+
+Read this when `baseline`, `push`, `checks`, `verdict` or `ready` refuses, or answers a key its row in the skill does not explain. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+
+## `baseline`
+
+Runs the checks once on `origin/main` in the main folder and records a green commit; the log is in `<git-common-dir>/autopilot/logs/`. With a `remote` section in the configuration it runs the form check and each `cheap` check locally first, then each heavy check where `checks.runOn` (`local`, `cloud` or `hybrid`) and its mark `local` send it: in the cloud on the commit of `origin/main` with no place on the processor, or here in a place, and answers `remote` unless the mode is `local` (see [references/remote-checks.md](../remote-checks.md)); without one its checks and order stay as they are and it takes no place.
+
+On a commit recorded green, or one a passed `ready` gate covers, it answers `result: "skipped"` and runs no check, with `coveredBy` as in `start` for the second.
+
+`stateNotKept` beside a result says the result holds and was not recorded (see A mark that was not kept).
+
+## `push N [--title "<title>" --body-file <file>]`
+
+Sends the task for review in one call. Takes the branch and the worktree from the task's `begin` event and refuses, changing nothing, when there is no such event, the worktree is on another branch or has uncommitted changes, the branch has no open pull request and the call lacks `--title` or `--body-file`, or `origin/<branch>` holds commits the branch never held.
+
+Otherwise fetches, rebases on `origin/main` when the branch is behind, pushes only the task's branch (`-u` until it tracks its own remote branch, `--force-with-lease` when what was pushed has been rewritten, never `main`), opens the pull request into `main` with the title and the file's text or reuses the open one and leaves its body alone, and moves the card to In review; prints `pr`, `url`, `rebased`, `pushed` and `created`.
+
+A rebase that conflicts is aborted, and the answer is `ok: false` with `conflict: true` and the `files`, the worktree and both branches as they were. Run again with nothing new it pushes and opens nothing.
+
+## `checks N`
+
+Runs the checks `ready` would run (the form check, `checks.always`, and the `checks.areas` whose paths changed against `origin/main`) in the task's worktree, taken from its `begin` event (or the main folder of a chat working alone), at lowered priority, and records the run with its tree, commit, each check's command, exit code, duration and log in `<git-common-dir>/autopilot/checks/N.json`; the log is `logs/checks-N-<sha>.log`. Refuses, running nothing and recording nothing, a worktree with uncommitted changes (ignored files, and files whose line ends alone changed, do not count).
+
+It is the one command for a full run, `node scripts/autopilot/skill.mjs checks N`, called as it is with no `resources.mjs run` around it and in the background, since it may wait for its turn; it goes remote or local by the project's configuration. The form check and each `cheap` check run locally first.
+
+With a `remote` section each heavy check then runs in the cloud on the commit of the worktree with no place on the processor, and the answer carries `remote` (see [references/remote-checks.md](../remote-checks.md)); without one or with `checks.runOn` `local`, for a check marked `local`, and from the first check the cloud gives no verdict on, each heavy check takes an exclusive `cpu` place of its own (a check marked `local` and `short`, or `short` alone in the mode `local`, a short one first, but not after the cloud fell back, see references/remote-checks.md), as in `ready` (`what` `checks N: <check>`).
+
+With `checks.runOn` `cloud` a check with no verdict ends the run instead, with `ok: false`, no record and nothing heavy run here.
+
+Started by `resources.mjs run cpu`, directly or through any shell or npm between, it runs its local checks in the place of that run and takes none; a place taken with `join` is no such place, so release it before the call, or `checks N` waits behind it.
+
+Every check runs, also after one that failed; a failed check answers `ok: false` naming it, and the run is still recorded. A place the queue does not give, or a signal during the part that uses the cloud, answers `ok: false` and records nothing: call it again, after the fix when the reason also names checks that had failed by then.
+
+## `verdict <pr> pass|fail <head>`
+
+Posts the review verdict on the pull request as a fixed comment (`Review verdict`, `Head`, `Patch`, `By` lines) for the head the reviewer read, with the patch id of that head against `origin/main`, fetched first.
+
+The newest verdict of the signed-in account counts, and only while the pull request's change has that patch id, so a plain rebase keeps it and any other change needs a new review. Of the signed-in account's comments the four exact lines, unedited, are a verdict; verdict lines only, or any own comment edited after posting and newer than the newest unedited verdict, are a verdict with no patch, which needs a new review; any other comment is not a verdict.
+
+Any other result or head is refused with the usage, and a failed fetch is refused, each posting nothing.
+
+Known limit: a verdict comment that was deleted is not seen, so the older pass on the same patch counts again; the verdict is posted again with `verdict`.
+
+## `ready N <pr> "<summary in Russian>" [--ru-title "<title in Russian>"]`
+
+Refuses (in this order) a pull request not open or conflicting, a worktree whose commit is not the head of the pull request, a head without the current `origin/main`, an unticked item in the pull request description, a unit or integration case with no test, and failing checks (the form check, `checks.always`, and the `checks.areas` whose paths changed; a check the record of `checks N` shows green, run locally or in the cloud, for the same clean tree, which is also the pull request head's, under the same checks configuration, is not run again and is named in `reused` of the answer and the `ready` event).
+
+While GitHub still shows another head than the one last pushed, it reads the pull request again up to 3 times, 5 s apart, before its gates.
+
+Every gate that needs no processor comes first: the pull request and its head, `origin/main`, the description, the cases, the form check and each check marked `"cheap": true`, so such a refusal answers at once and takes no place in the queue.
+
+With a `remote` section, a clean worktree whose tree is the pull request head's sends each heavy check left to the cloud instead, one after another or side by side as `checks.cloudAtOnce` allows (see references/remote-checks.md), with no place on the processor, and answers `remote` (see [references/remote-checks.md](../remote-checks.md)); a check marked `local`, and one the cloud gives no verdict on with every check after it, takes the place described next, as does every check with `checks.runOn` `local`, while with `cloud` a check with no verdict ends `ready` with `ok: false` and no card.
+
+Only then each heavy check left takes an exclusive `cpu` place of its own (a check marked `short` a short one first) in the machine's queue (holder `AUTOPILOT_RESOURCES_HOLDER`, else the project name, `what` `ready N <pr>: <check>`), one after another in the order of the configuration, claimed for the minutes its passing runs give (see [references/quality.md](../quality.md)); it runs there into the same log, its place kept by a heartbeat however long it runs and released the moment it ends, so the queue moves between checks, and the first check that fails ends `ready` with no further place.
+
+Never wrap `ready` in `resources run`: it then refuses at once, since its own place would wait behind its wrapper forever.
+
+A queue that cannot give a place (its state file not JSON, its lock held too long) answers `ok: false` naming it and the check the place was for, with no further check run and no card.
+
+Otherwise it reads the pull request once more: when the head GitHub shows, or `origin/<branch>` here, is no longer the commit the checks passed on, it answers `ok: false` naming both commits, posts and moves nothing, and the next `ready` checks the new head. Else it posts the ready card with Merge, Send back and Skip, then the card to Waiting for owner (with `--solo` only the move, after the same read).
+
+When every check passed but the pull request could not be read again, the issue's URL and title could not be read, the service did not take the card or the state file could not be written before the post, it answers `retry: true`, and the next `ready` on the same pull request head runs every other gate again but no check and takes no place; a new head, checks run in a worktree that was not clean at that head, another checks configuration, a mark of the passed checks that was not kept, a completed hand-over or the owner's press on a card or question of the issue runs the checks again.
+
+The summary and the title go only to the bot, which speaks Russian; GitHub keeps English.
+
+## Step 5 of One task, in full
+
+5. **The owner.** Done means: every case passes, every criterion has evidence, the checks are green on a head with the current `origin/main`, every finding is triaged, no deviation or question is open, the branch merges cleanly, and the description carries the cases table and the ticked "Done" list.
+
+After a rebase, a conflict or a newly failing test is classified (a bug of this task, of earlier merged code, a brittle test, a contradiction) as in the reference; an agreed case is never edited or skipped without the owner.
+
+Then, on the clean worktree after the last commit and after `push N` (whose rebase changes the tree when `origin/main` moved), `checks N`, and `ready N <pr> "<summary in Russian>"` right after it, so `ready` reuses the checks that passed instead of running them a second time; the author runs `node scripts/autopilot/skill.mjs checks N` as its one full run before its hand-back, which `ready` reuses while the tree stays the same. `ready` sends the summary only to the bot and puts the card in Waiting for owner.
+
+If it prints `"ok":false`, back to step 1 with what it names; a head of the pull request that moved while the checks ran goes there too, since nobody reviewed or checked that commit (a push from another clone is first brought into the worktree with the `git merge --ff-only` the next `ready` names).
+
+With `"retry":true` the checks passed and only the pull request could not be read again, the service did not take the card or the board did not move it to Waiting for owner (the answer names the card), so call `ready` again later: it runs no check again and posts the card only when none went out, so the owner gets no second Merge card.
+
+The owner presses Merge and the service merges; the next `next` tidies up after it. Send back puts the task in Todo with the `reopened` label.

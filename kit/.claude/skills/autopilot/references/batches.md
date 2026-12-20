@@ -66,3 +66,23 @@ When the batch is done and the closing phase is over:
 4. Tell the owner in Russian: the batch is done, what waits on them, and to send `/clear` and then `/autopilot` again; the next session continues from the journal. One Russian line is enough. When the relay is set up, start it instead and say so.
 
 A relay session (`AUTOPILOT_RELAY` set) does none of this: it does not run `cleanup` and does not run the analyzer with `--send`, because the relay sends the one report and clears the session after it ends (`cleanup` is for the editor chat only and refuses under `AUTOPILOT_RELAY`, sending and deleting nothing), and it never tells the owner to send `/clear` or `/autopilot`. Its last message says in Russian that the relay starts the next session itself, after the limit resets when it stopped on a limit and at the reset time when the limits it read carry one, otherwise "after the limit resets".
+
+## The steps in full
+
+### `continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]`
+
+Says whether this session goes on to the next task: `{"continue": true|false, "reason": "owner|compaction|bound|context|size|small", "ask": true|false, "context": <tokens>|null, "threshold": <tokens>}`, with `fallback` when `context` is null. Call it after each task handed to the owner, see Batches. It reads the compaction from the event log of this session and the context of your latest request from its transcript.
+
+When `ask` is true, put one line in Russian to the owner in the chat (the tasks so far, the next one, whether to go on in this session) and go on only on a yes, otherwise run the closing phase.
+
+### `settled shift=<n,n,...>`
+
+Read-only: says whether every task of the shift (see Batches) has ended: `{"ok", "settled", "open": [{"issue", "status", "reason"}]}`. A task has ended in Done, in Cancelled, or in Blocked with every blocker outside the shift; `reason` is `in_progress`, `in_review`, `ready_for_test`, `in_test`, `waiting_owner`, `todo`, `backlog`, `no_status`, `blocked_by_shift` or `blocked_without_blocker`.
+
+### `stalled [minutes]`
+
+Lists the agents of the journal, those not marked `| ended` in their line, whose transcript has not changed for longer than the limit (`AUTOPILOT_STALL_MINUTES` or 30 minutes by default), with task, role and last change; `no transcript` when there is none.
+
+### `recover`
+
+For each task in flight in the journal, prints its worktree's `git status --short` and `git diff --stat origin/main...HEAD`.
