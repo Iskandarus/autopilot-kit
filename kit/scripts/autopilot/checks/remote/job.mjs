@@ -21,6 +21,7 @@ const familyOf = (project) => `autopilot-${project.replace(/[^\w-]/g, '-')}`;
 function opened(job) {
   const temp = mkdtempSync(join(tmpdir(), 'autopilot-remote-'));
   const { mask } = job;
+  for (const name of job.secretVariables) mask.hide(process.env[name]);
   const write = (text) => {
     const cleaned = mask.clean(text);
     appendFileSync(job.log, cleaned);

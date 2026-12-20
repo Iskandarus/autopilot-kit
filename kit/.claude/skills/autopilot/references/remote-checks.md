@@ -123,7 +123,7 @@ The common part finds the check and the commit, packs the archive, wraps the com
 | `family`, `hash` | `autopilot-<project>`, what the runs of a project share, and the commit or the tree the archive holds |
 | `remote` | the complete section, the provider's own fields included |
 | `command`, `environment` | the argv of the container, already wrapped, and its variables but `AUTOPILOT_ARCHIVE_URL`, which the provider adds |
-| `secretVariables` | the names the project gives in `secretVariables`, from the configuration of the project the run is for; a provider never reads the active configuration, which may be of another project or missing |
+| `secretVariables` | the names the project gives in `secretVariables`, from the configuration of the project the run is for; a provider never reads the active configuration, which may be of another project or missing. The common part hides their values in every text of a run before `open`, on every provider |
 | `limitMs`, `limit` | the limit of the check, which `run()` keeps itself, and its words for a reason |
 | `archive()` | packs the `tar.gz` when asked and answers its path on this computer |
 | `folder` | an empty temp folder of the run, removed after `end()` |

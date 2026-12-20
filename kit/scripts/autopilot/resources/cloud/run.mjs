@@ -15,6 +15,7 @@ import { historyOf } from '../../heavy/history/store.mjs';
 import { seenCheck } from '../../heavy/run/record.mjs';
 import { run } from '../../shell.mjs';
 import { STOPPED_CODE, TIMEOUT_CODE } from '../run.mjs';
+import { keptWords } from '../secrets/words.mjs';
 import { waitsNow } from './choice.mjs';
 import { bringBack, namedOutputs, outputCollector } from './outputs.mjs';
 import { worktreeTree } from './snapshot.mjs';
@@ -114,12 +115,12 @@ function withOutputs([code, text], { lines, missed }, err) {
 }
 
 /** The fields of the run's place in the machine's queue, those not given left out. */
-const placeOf = ({ holder, agent, project, what }, { queue, env, words, minutes }) => Object.fromEntries(Object.entries({
-  queue, holder: holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed', agent, project, what: what ?? words.join(' '), minutes,
+const placeOf = ({ holder, agent, project, what }, { queue, env, minutes }) => Object.fromEntries(Object.entries({
+  queue, holder: holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed', agent, project, what, minutes,
 }).filter(([, value]) => value !== undefined));
 
 /**
- * Runs `words` of `run` in the cloud and answers `{ code, text, tail, noVerdict }`, the last line of stderr being `text` and `tail`: `run` holds the `root`, `common`, `config`, `folder` and `inside` of the run, its `check` as the history names it, `tree()` that takes the tree it runs on, its `commit`, `limitMs` and `minutes`, the `options` its place is named by, and the `outputs` a run that passes brings back, when it has some.
+ * Runs `words` of `run` in the cloud and answers `{ code, text, tail, noVerdict }`, the last line of stderr being `text` and `tail`: `run` holds the `root`, `common`, `config`, `folder` and `inside` of the run, its `check` as the history names it, `tree()` that takes the tree it runs on, its `commit`, `limitMs` and `minutes`, the `options` its place is named by with the words of `what` and `why` as they are kept, and the `outputs` a run that passes brings back, when it has some.
  */
 export async function cloudVerdict(run, { queue, signal = new AbortController().signal, env = process.env, clock = realClock, write = (text) => process.stdout.write(text), err }) {
   const { root, common, config, inside, words, check, commit, limitMs, minutes, options, outputs = [] } = run;
@@ -138,7 +139,7 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
     check: { ...check, run: words, folder: inside, limitMs, free: true },
     mask: masker(hideNames),
     log: ownLog(common),
-    place: placeOf(options, { queue, env, words, minutes }),
+    place: placeOf(options, { queue, env, minutes }),
     why: options.why,
     history: historyOf(root, { commit, dir: queue.dir }),
   };
@@ -154,17 +155,19 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
 }
 
 /** Runs `words` in the cloud as `options` of `run cloud` say, `minutes` being those of `--minutes`, and answers its exit code; throws NotForCloud before anything starts for a run that cannot go. */
-export async function runInCloud({ options, minutes, words }, { queue, signal, env, cwd = process.cwd(), clock, write, err }) {
-  const folder = resolve(cwd, options.cwd ?? '.');
+export async function runInCloud({ options: given, minutes, words }, { queue, signal, env, cwd = process.cwd(), clock, write, err }) {
+  const folder = resolve(cwd, given.cwd ?? '.');
   const { root, main, common } = repositoryOf(folder);
   const config = projectConfig(main);
   refuseProject(config);
   const inside = insideOf(root, folder);
   refuseCommand(words, inside);
-  const { outputs, fault } = namedOutputs(options.out ?? [], inside);
+  const { outputs, fault } = namedOutputs(given.out ?? [], inside);
   if (fault) throw new NotForCloud(fault);
   const [program, ...args] = words;
-  const check = seenCheck(program, args, { cwd: folder, root, given: options.kind });
+  const kept = keptWords(folder, env);
+  const options = kept.options(given, kept.command(words));
+  const check = seenCheck(program, args, { cwd: folder, root, given: options.kind, kept });
   const here = config.checks.localLimitMinutes;
   const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, waits: () => waitsNow(queue, config.remote, projectNameOf(config)) }, err);
   if (asked.code !== undefined) return asked.code;
