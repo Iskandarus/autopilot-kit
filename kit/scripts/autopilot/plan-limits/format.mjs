@@ -23,10 +23,6 @@ export function windowLine({ window, left, resetsAt }, now) {
   return text('limitWindowLine', { window, left, reset: resetText(resetsAt * 1000, now) });
 }
 
-export function windowLines(windows, now) {
-  return windows.map((entry) => windowLine(entry, now)).join('\n');
-}
-
 export function resetTexts(resets, now) {
   return Object.fromEntries(Object.entries(resets).map(([window, at]) => [window, resetText(at * 1000, now)]));
 }
