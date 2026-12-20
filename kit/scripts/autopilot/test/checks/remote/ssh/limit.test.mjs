@@ -152,14 +152,25 @@ test('TC-ssh-server-04 a container that ended with 0 and no moment of its start 
   assert.ok(log.includes('12 passed\n'), `${name}: ${log}`);
 });
 
-test('TC-ssh-server-02 an image with no node gives no verdict, and a command that ends with 127 fails', async () => {
-  const line = '[FATAL tini (7)] exec node failed: No such file or directory';
-  const image = await ranWith({ look: [exited(127, { log: `${line}\n` })] });
-  const command = await ranWith({ look: [exited(127, { log: `collected\n${line}\n` })] });
+for (const { name, code, why } of [
+  { name: 'with no node', code: 127, why: 'No such file or directory' },
+  { name: 'for another processor', code: 1, why: 'Exec format error' },
+  { name: 'whose node may not be run', code: 126, why: 'Permission denied' },
+]) {
+  const line = `[FATAL tini (7)] exec node failed: ${why}`;
 
-  assert.deepEqual([image.json.result, image.json.reason], ['refused', `The image holds no node to run the check with: ${line}`]);
-  assert.deepEqual([command.json.result, command.json.exitCode], ['fail', 127]);
-});
+  test(`TC-ssh-server-02 an image ${name} gives no verdict`, async () => {
+    const { json } = await ranWith({ look: [exited(code, { log: `${line}\n` })] });
+
+    assert.deepEqual([json.result, json.exitCode, json.reason], ['refused', null, `The node of the image could not be started: ${line}`]);
+  });
+
+  test(`TC-ssh-server-02 a command that ends with ${code} and has the line of an image ${name} beside another one fails`, async () => {
+    const { json } = await ranWith({ look: [exited(code, { log: `collected\n${line}\n` })] });
+
+    assert.deepEqual([json.result, json.exitCode], ['fail', code]);
+  });
+}
 
 test('an end that fails after the container was seen to end is a note in the log and names nothing that runs', async () => {
   const { json, name, log } = await ranWith({ end: dropped });

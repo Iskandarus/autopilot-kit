@@ -8,19 +8,18 @@ const CAPACITY = 'ssh';
 const LOOK_MS = 10 * 1000;
 const FAILED_LOOKS = 6;
 const LIMIT_CODE = 124;
-const NOT_FOUND_CODE = 127;
-const NO_NODE = /^\[FATAL tini \(\d+\)\] exec node failed: /;
+const NODE_NOT_STARTED = /^\[FATAL tini \(\d+\)\] exec node failed: /;
 const LIMIT_LINE = 'autopilot-entrypoint: the limit of ';
 const STOPPED = { refused: 'The run was stopped.' };
 const NEVER_THERE = /^ssh: |^Unable to negotiate |Host key verification failed|Permission denied \(|^Bad owner or permissions on |: terminating, \d+ bad configuration options$/;
 
 const isWhole = ({ lines, unread }) => !unread && lines.some((line) => line.trim());
 
-/** The answer for a container that ended by itself: no verdict for one that never started or whose image holds no node, and past the limit for one its own entrypoint ended there. */
+/** The answer for a container that ended by itself: no verdict for one that never started or where the node of the image could not be started, and past the limit for one its own entrypoint ended there. */
 function endOf(state, { told, run }) {
   const { exitCode, outOfMemory, startedAt, finishedAt, lines, unread } = state;
   if (startedAt === null) return { refused: `The container ended with ${exitCode} and no moment of its start, so the check never ran.`, lines, unread };
-  if (exitCode === NOT_FOUND_CODE && lines.length === 1 && NO_NODE.test(lines[0])) return { refused: `The image holds no node to run the check with: ${lines[0]}`, lines, unread };
+  if (exitCode !== 0 && lines.length === 1 && NODE_NOT_STARTED.test(lines[0])) return { refused: `The node of the image could not be started: ${lines[0]}`, lines, unread };
   const ranMs = finishedAt >= startedAt ? finishedAt - startedAt : undefined;
   told.containerMs = ranMs;
   if (exitCode === LIMIT_CODE && entrypointLine(state)?.startsWith(LIMIT_LINE)) return { timedOut: true, ranMs: ranMs ?? run.limitMs, lines, unread };
