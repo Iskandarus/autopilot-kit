@@ -4,6 +4,16 @@ The provider `command` of the remote checks: the project names a script, and the
 
 The kit calls the script, keeps the place in the queue, writes the log and the record, and decides the result. The script brings the archive of the commit to a machine, runs the words it was given there and prints what they print. It never decides a result: its own exit code says nothing of the check.
 
+## What the owner sets up
+
+The kit rents nothing, makes no account and keeps no key. What stands outside the kit:
+
+- the script itself, in the project's main folder (the kit starts it there, never from the worktree of a task, so a branch cannot change the script that holds your access), and the program that runs it on this computer's PATH: `node`, `python` or `bash` on Windows too, since the first word of `run` has to be a program file;
+- the access of the script to whatever it rents: its account, its keys or its sign-in, kept where the script reads them and never in the repository or in the variables the kit passes to a container;
+- the machine or the cloud the script reaches, ready for a run: room and cores for as many runs as `vcpuAtOnce` allows at once, `node` on its PATH when the check runs with no image, and the tools of the check;
+- the expiry of whatever costs money, set by the script in the cloud itself, since a computer that loses its power calls no `end`;
+- the section: `remote.provider` `command`, `run`, `cpu` and `memory`, as in The configuration below.
+
 ## The configuration
 
 ```json
@@ -83,6 +93,15 @@ It checks the section, that the program starts, the marked lines, both limits, t
 - Name everything by `AUTOPILOT_RUN_ID`, so `end` finds it with no memory of `run`.
 - Give what costs money an expiry of its own in the cloud, at least the limit and 10 minutes away: a computer that loses its power calls no `end`.
 - Unpack into a new folder each time. A folder that still holds an older commit gives a true result of the wrong code.
+
+## Price and limits
+
+The kit costs nothing here; whatever the script rents does, billed by that cloud and not seen by the kit. The place in the queue, `cloud:command/<entry>` or `cloud:command/<project>`, counts the `cpu` of the section, and `vcpuAtOnce` keeps the projects that share it from starting more runs than the cloud takes.
+
+- The kit ends the script 10 minutes after the limit of the check, counted from the start of the script, then calls it once more with `end` and gives that call 5 minutes. A script that is stopped, or a run past its limit, is ended at once with its process tree.
+- A call of `end` that exits with another code than 0, or runs past its 5 minutes, leaves the run id in `taskLeft` and the place marked until 20 minutes after the limit of the run: look for what is still billed under that name.
+- The log keeps the last 64 MiB of each stream of the script.
+- A command too long for this computer is refused before anything starts: about 32,000 characters on Windows, each quote counting more than once, and one word of about 130,000 bytes elsewhere.
 
 ## An example script
 

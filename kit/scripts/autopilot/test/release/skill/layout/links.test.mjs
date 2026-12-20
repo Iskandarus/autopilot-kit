@@ -4,7 +4,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { test } from 'node:test';
 
-const NAMED_BY_RELAY = 'references/session/lifted-bans.md';
+const NAMED_BY_HOST = 'references/session/lifted-bans.md';
 const LINK = /\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g;
 const SEE_HEADING = /\bsee ([A-Z][^()[\].;]*?) in \[[^\]]+\]\(([^)#\s]+)\)/g;
 
@@ -17,7 +17,7 @@ const inReferences = (from, target) => {
 function linkFindings(folder) {
   const files = references(folder);
   const skill = readSkill('SKILL.md', folder);
-  const unlinked = files.filter((path) => path !== NAMED_BY_RELAY && !skill.includes(`](${path})`)).map((path) => `${path} is not linked from SKILL.md`);
+  const unlinked = files.filter((path) => path !== NAMED_BY_HOST && !skill.includes(`](${path})`)).map((path) => `${path} is not linked from SKILL.md`);
   const broken = ['SKILL.md', ...files].flatMap((from) => {
     const text = readSkill(from, folder);
     const lost = [...text.matchAll(LINK)].map(([, target]) => inReferences(from, target)).filter((path) => path && !files.includes(path)).map((path) => `${from} links ${path}, which does not exist`);
@@ -32,7 +32,7 @@ function linkFindings(folder) {
 
 test('TC-skill-references-02 every reference is linked from SKILL.md, and every link and named heading exists', () => {
   assert.deepEqual(linkFindings(SKILL_FOLDER), []);
-  assert.ok(readFileSync(join(KIT_FOLDER, 'docs/workflow/autopilot/relay.md'), 'utf8').includes(NAMED_BY_RELAY));
+  assert.ok(readFileSync(join(KIT_FOLDER, 'docs/workflow/autopilot/host.md'), 'utf8').includes(NAMED_BY_HOST));
 });
 
 test('TC-skill-references-02 a planted reference with no link is reported by its path', () => {
