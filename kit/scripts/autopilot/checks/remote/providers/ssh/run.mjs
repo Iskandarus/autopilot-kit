@@ -10,7 +10,7 @@ const FAILED_LOOKS = 6;
 const LIMIT_CODE = 124;
 const LIMIT_LINE = 'autopilot-entrypoint: the limit of ';
 const STOPPED = { refused: 'The run was stopped.' };
-const NEVER_THERE = /^ssh: |Host key verification failed|Permission denied \(/;
+const NEVER_THERE = /^ssh: |^Unable to negotiate |Host key verification failed|Permission denied \(/;
 
 const isWhole = ({ lines, unread }) => !unread && lines.some((line) => line.trim());
 

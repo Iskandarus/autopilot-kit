@@ -20,6 +20,8 @@ const ADDRESSES = [
   /(resolve hostname )\S+(?=:)/gi,
   /(connection to )\S+(?= (?:port|closed|timed))/gi,
   /((?:closed by|reset by|disconnected from|disconnect from) (?:[\w ]+ )??)\S+(?= port \d)/gi,
+  /(negotiate with )\S+(?= port \d)/gi,
+  /((?:^|[\s@]))[^\s@]*[.:][^\s@]*[^\s@.:,](?= port \d)/gi,
   /(timeout, server )\S+/gi,
   /((?:^|\s|@))[^\s@]+(?=: Permission denied \()/gi,
 ];

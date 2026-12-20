@@ -24,11 +24,13 @@ const COPY_CLOSED = 'scp: Connection closed';
 const DENIED = 'me@build-box: Permission denied (publickey,password).';
 const NO_IMAGE = 'Error response from daemon: pull access denied for autopilot/example, repository does not exist or may require a login';
 const RUN_FAILED = 'docker: Error response from daemon: failed to create task: exec: "node": executable file not found in $PATH';
+const NO_KEY_TYPE = (address) => `Unable to negotiate with ${address} port 22: no matching host key type found. Their offer: ssh-rsa`;
 const says = (status, ...lines) => () => failed(status, lines.join('\r\n'));
 
 const EXAMPLES = [
   { name: 'an unknown host key', script: { copy: says(255, 'No ED25519 host key is known for build-box and you have requested strict checking.', 'Host key verification failed.', COPY_CLOSED) }, reason: 'Host key verification failed.', ops: ['copy'] },
   { name: 'a login that needs a password', script: { copy: says(255, DENIED, COPY_CLOSED) }, reason: DENIED, hidden: 'me@<host>: Permission denied (publickey,password).', ops: ['copy'] },
+  { name: 'a host key of a type ssh no longer takes', script: { copy: says(255, NO_KEY_TYPE('203.0.113.5'), COPY_CLOSED) }, reason: NO_KEY_TYPE('build-box'), hidden: NO_KEY_TYPE('<host>'), ops: ['copy'] },
   { name: 'a server with no Docker', script: { start: says(1, 'sh: docker: not found') }, reason: 'sh: docker: not found', ops: ['copy', 'start', 'end'] },
   { name: 'an image that cannot be pulled', script: { start: says(1, NO_IMAGE) }, reason: NO_IMAGE, ops: ['copy', 'start', 'end'] },
   { name: 'a container Docker cannot start', script: { start: says(1, RUN_FAILED, '', "Run 'docker run --help' for more information") }, reason: RUN_FAILED, ops: ['copy', 'start', 'end'] },
@@ -102,7 +104,7 @@ test('a host at fault in the entry of the machine runs nothing on it', async () 
   assert.deepEqual([result.remote.fellBack[0].reason, fake.calls], [`cloud-accounts.json: server.host ${FORM}.`, []]);
 });
 
-test('a line of ssh shows the configured host in place of the address behind it', () => {
+test('TC-ssh-server-02 a line of ssh shows the configured host in place of the address behind it', () => {
   for (const [line, shown] of [
     ['ssh: connect to host 203.0.113.5 port 2222: Connection refused', 'ssh: connect to host build-box port 2222: Connection refused'],
     ['ssh: Could not resolve hostname box.example.com: Name or service not known', 'ssh: Could not resolve hostname build-box: Name or service not known'],
@@ -110,6 +112,13 @@ test('a line of ssh shows the configured host in place of the address behind it'
     ['Connection to 203.0.113.5 closed by remote host.', 'Connection to build-box closed by remote host.'],
     ['Timeout, server 203.0.113.5 not responding.', 'Timeout, server build-box not responding.'],
     ['deploy@203.0.113.5: Permission denied (publickey).', 'deploy@build-box: Permission denied (publickey).'],
+    [NO_KEY_TYPE('203.0.113.5'), NO_KEY_TYPE('build-box')],
+    [NO_KEY_TYPE('box'), NO_KEY_TYPE('build-box')],
+    ['ssh_dispatch_run_fatal: Connection to 2001:db8::5 port 22: message authentication code incorrect', 'ssh_dispatch_run_fatal: Connection to build-box port 22: message authentication code incorrect'],
+    ['Received disconnect from 203.0.113.5 port 22:2: Too many authentication failures', 'Received disconnect from build-box port 22:2: Too many authentication failures'],
+    ['Bad packet length from deploy@203.0.113.5 port 22', 'Bad packet length from deploy@build-box port 22'],
+    ['Error response from daemon: no free port 8080', 'Error response from daemon: no free port 8080'],
+    ['Error response from daemon: port 8080 is taken', 'Error response from daemon: port 8080 is taken'],
     ['client_loop: send disconnect: Connection reset by peer', 'client_loop: send disconnect: Connection reset by peer'],
   ]) {
     assert.equal(withHostName(line, 'me@build-box'), shown);
