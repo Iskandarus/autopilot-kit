@@ -18,7 +18,7 @@ const ended = (step, timeoutMs) => {
   return step.status ? { ok: false, status: step.status, timedOut: false, stdout: '', stderr: '', durationMs } : null;
 };
 
-/** Makes each check named in `plan` take the `minutes` of its next step on `clock`, ending at the limit it was given or when its signal aborts; `before(call)` runs as it starts and `during(call, minute)` after each minute. Answers the calls it got as `{ line, timeoutMs, endTree, ranMs }`. */
+/** Makes each check named in `plan` take the `minutes` of its next step on `clock`, ending at the limit it was given, or when its `signal` or the limit `over` aborts; `before(call)` runs as it starts and `during(call, minute)` after each minute. Answers the calls it got as `{ line, timeoutMs, endTree, ranMs }`. */
 export function slowChecks(clock, plan, { before = () => {}, during = () => {} } = {}) {
   const calls = [];
   const take = async (call, step, command, args, options) => {
@@ -28,7 +28,8 @@ export function slowChecks(clock, plan, { before = () => {}, during = () => {} }
       clock.advance(MINUTE);
       call.ranMs += MINUTE;
       await turns();
-      if (options.signal?.aborted && call.ranMs < step.minutes * MINUTE) return { ok: false, status: null, timedOut: false, stdout: '', stderr: '', durationMs: call.ranMs };
+      const cut = options.signal?.aborted || options.over?.aborted;
+      if (cut && call.ranMs < step.minutes * MINUTE) return { ok: false, status: null, timedOut: !options.signal?.aborted, stdout: '', stderr: '', durationMs: call.ranMs };
       during(calls.length, call.ranMs / MINUTE);
     }
     return ended(step, options.timeoutMs) ?? { ...await inner(command, args, options), durationMs: step.minutes * MINUTE };

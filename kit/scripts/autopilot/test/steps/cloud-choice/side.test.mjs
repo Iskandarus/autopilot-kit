@@ -19,7 +19,7 @@ afterEach(async () => {
 
 const pcWorld = async (mode, options) => onPc(await sideWorld({ runOn: 'hybrid', atOnce: 2, vcpuAtOnce: 8, ...mode }, options));
 
-/** Makes the checks of `minutes` take their time of the world's clock here, each to the limit it was given or the abort of its signal; answers each with the minutes it ran. */
+/** Makes the checks of `minutes` take their time of the world's clock here, each to the limit it was given or the abort of its `signal` or of the limit `over`; answers each with the minutes it ran. */
 function limitedHere(minutes) {
   const calls = [];
   const inner = replaceRunner((command, args, options = {}) => {
@@ -34,8 +34,9 @@ function limitedHere(minutes) {
       return durationMs;
     };
     const cut = (timedOut) => ({ ok: false, status: null, timedOut, stdout: '', stderr: '', durationMs: ended() });
-    return world.sleep(Math.min(own, options.timeoutMs), options.signal)
-      .then(async () => (own > options.timeoutMs ? cut(true) : { ...(await inner(command, args, options)), durationMs: ended() }), () => cut(false));
+    const ending = AbortSignal.any([options.signal, options.over].filter(Boolean));
+    return world.sleep(Math.min(own, options.timeoutMs), ending)
+      .then(async () => (own > options.timeoutMs ? cut(true) : { ...(await inner(command, args, options)), durationMs: ended() }), () => cut(!options.signal?.aborted));
   });
   return calls;
 }

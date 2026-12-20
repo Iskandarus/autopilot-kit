@@ -124,10 +124,9 @@ function watchLimit(check, log, here, place) {
 export async function runOneAsync(check, log, { runner = runAsync, now = Date.now, history = null, lessons = null, signal = null, capMs = null, here = null, place = null, why } = {}) {
   const begun = begin(check, { history, lessons }, now, { capMs, place, why });
   const watch = here && here.ms < begun.timeoutMs ? watchLimit(check, log, here, place) : null;
-  const ending = [signal, watch?.over].filter(Boolean);
   let result;
   try {
-    result = await runner(check.command, check.args, ending.length > 0 ? { ...begun.options, signal: AbortSignal.any(ending) } : begun.options);
+    result = await runner(check.command, check.args, { ...begun.options, ...(signal ? { signal } : {}), ...(watch ? { over: watch.over } : {}) });
   } catch (error) {
     result = unstarted(error);
   } finally {
@@ -135,6 +134,6 @@ export async function runOneAsync(check, log, { runner = runAsync, now = Date.no
   }
   if (signal?.aborted && !result.ok) result = { ...result, timedOut: false, stopped: true };
   if (begun.capped && result.timedOut && !result.stopped) return overrun(check, begun, result, log, now, { name: 'the short limit', ms: begun.timeoutMs });
-  if (watch?.over.aborted && !result.ok && !result.stopped && result.status === null) return overrun(check, begun, result, log, now, { name: HERE_LIMIT, ms: here.ms });
+  if (watch?.over.aborted && result.timedOut && !result.stopped) return overrun(check, begun, result, log, now, { name: HERE_LIMIT, ms: here.ms });
   return finish(check, begun, result, log, { lessons, now });
 }
