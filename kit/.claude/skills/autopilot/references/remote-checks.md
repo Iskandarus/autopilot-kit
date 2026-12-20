@@ -101,7 +101,7 @@ Known limit: in `ready` and `baseline` a cloud check that passes in the same mom
 
 What the step gives the container:
 
-- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments. For a check with `"ownTemp": true` the array is wrapped (see A check with ownTemp below), and with `remote.before` that command is wrapped once more (see Steps before the checks below).
+- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments. For a check with `"ownTemp": true` the array is wrapped (see A check with ownTemp below), and with `remote.before` that command is wrapped once more (see Steps before the checks below). For a `run cloud` with `--out` the whole of it is wrapped last (see The outputs of a run below).
 - The image is the configured `image`, a full ECR URI with a tag or a digest, or with `remote.account` that repository in the registry of the account.
 - `AUTOPILOT_ARCHIVE_URL` is a presigned GET of the `tar.gz` of the commit. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit. `AUTOPILOT_COMMIT` is the full 40-hex sha of the commit the run tests, for `run cloud` the commit HEAD of the worktree, which the tree adds its uncommitted changes to; a `run cloud` before the first commit has none. It comes through the overrides of the task, so no image is rebuilt for it, and the entrypoint passes it to the command and its steps as it is.
 - Ephemeral storage is the Fargate default.
@@ -136,6 +136,18 @@ A known limit: a command that prints exactly such a line last and exits with 120
 Known limit: in `run cloud` a program that is there but cannot run (EACCES, such as a script added to git without its executable bit) also ends with 127 and the entrypoint's line, and reads `the image could not start "<program>"`.
 
 The archive holds the committed files of one commit, or for `run cloud` the files of the worktree but those git ignores and those an entry of `secretFiles` names or, as a pattern, matches, in any letter case, staged, committed or on disk, and nothing else: no `.git` folder, no submodule and no Git LFS content, and no file the project ignores. A check that asks git about the project (its files, its history, its branch, its root) therefore fails in the container, while one that makes repositories of its own works; one that only needs the sha of its commit reads `AUTOPILOT_COMMIT`. An image that needs more brings it itself, or a step of `remote.before` brings it for every run.
+
+### The outputs of a run
+
+`run cloud --out` (see A run in the cloud in [resources.md](resources.md)) brings files back through the log of the task, so it needs no other image and nothing more in the account. The step wraps the command, outside the wrappers of `remote.before` and `ownTemp`, as `node --input-type=module -e <wrappers/outputs.mjs> -- <the paths as JSON> <command>`:
+
+- The overrides carry `AUTOPILOT_OUTPUT_MARK`, 32 random hex characters of this run. The wrapper takes it out of the environment of the command, runs the command and ends with its exit code.
+- After an exit of 0, and only then, it prints a line end and the line `autopilot-output-<mark>:start`, so a last line of the command with no line end never runs into a marked one, and then each output as lines of 4096 base64 characters, `autopilot-output-<mark>:<n>:data:<base64>`, and ends it with `autopilot-output-<mark>:<n>:end:<size>:<sha256>`, or prints `autopilot-output-<mark>:<n>:fault:<kind>` for one that is missing, no file, too large, past the total or unreadable. `<n>` is the place of the output in the list: the log never names a path, so nothing the command prints can choose where a file goes.
+- The step takes the marked lines out of the log before it hides the names of the account, so they reach neither stdout nor the log of the run. It writes a file only when its size and sha256 are those of its end line. An output that came back cut makes the log be read again, after waits of 5 and 10 seconds.
+- The folder an output goes into is resolved through every link when the file is written, not when the run starts, and has to be inside the worktree and outside its git folder. The file is written beside its place under a temporary name and renamed over it; on Linux and macOS it keeps the mode of the file it replaces.
+- A file that holds a name of the cloud account is not written. The names are those hidden in the output of a run, so with a project's own complete `remote` section there are none to look for.
+
+The wrapper and the paths count in the 8192 characters AWS takes for the overrides; a run past them starts no task and gets no verdict.
 
 ### A check with ownTemp
 
