@@ -18,6 +18,13 @@ const startsOne = ({ starting, started }) => {
   started('box-7');
 };
 
+/** Puts `provider` as `fake` before the kit's own, so a field it shares with one of them is told as its own. */
+function putFirst(provider) {
+  const own = [...providers].filter(([name]) => name !== 'fake');
+  providers.clear();
+  for (const [name, value] of [['fake', provider], ...own]) providers.set(name, value);
+}
+
 /** Puts the provider `fake` into the registry: `calls` names every call in order, `given` holds what each run got, and `places` the machine's places in `dir` as each `run()` began. `fault`, `run` and `end` are the answers, each a value or a function, and `start` marks the place before `run` answers. */
 export function fakeProvider({ fault = null, run = { exitCode: 0, lines: ['12 passed'], readable: true }, end = [], start = startsOne, dir = () => process.env.AUTOPILOT_RESOURCES_DIR } = {}) {
   const seen = { calls: [], given: [], places: [], endedWith: [] };
@@ -42,7 +49,7 @@ export function fakeProvider({ fault = null, run = { exitCode: 0, lines: ['12 pa
       },
     };
   };
-  providers.set('fake', {
+  putFirst({
     accountKeys: ['host'],
     accountFields: ({ host }, at) => ({ host: text(host, `${at}.host`) }),
     imageField: ({ image }) => (image === undefined ? {} : { image: text(image, 'remote.image') }),

@@ -67,6 +67,8 @@ The kit wraps the command so that it prints a line with a random mark of this ru
 
 A cut head is an output so long that its first part, where the start may have stood, was dropped: that of the standard output, or that of the standard error when the standard output is empty. A whole standard output with words and no start in it says that the check did not start.
 
+A known limit: a command that ends with 120, 121, 122, 123 or 125, or in `run cloud` with 127, and itself prints a line that starts with `autopilot-entrypoint: ` right before its end, behind it or anywhere on the stream that does not hold the end is taken as one that never started. It is refused, never passed.
+
 `refused` is no verdict: in `hybrid` the check runs on this machine, in `cloud` the gate ends. So a script that loses a part of the output never turns a check green; it only costs another run.
 
 - **The log** holds the standard output of the script and then its standard error, so print the output of the check as it is, with no word before each line. The kit keeps the last 64 MiB of each.

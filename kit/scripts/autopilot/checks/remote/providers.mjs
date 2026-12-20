@@ -2,10 +2,11 @@
 
 import { aws } from './providers/aws/provider.mjs';
 import { command } from './providers/command/provider.mjs';
+import { ssh } from './providers/ssh/provider.mjs';
 
 const DEFAULT = 'aws';
 
-export const providers = new Map([[DEFAULT, aws], ['command', command]]);
+export const providers = new Map([[DEFAULT, aws], ['command', command], ['ssh', ssh]]);
 
 /** The name of the provider a section or an entry of the machine's file goes to, the default when it names none. */
 export const providerName = ({ provider = DEFAULT }) => provider;
