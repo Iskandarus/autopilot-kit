@@ -81,7 +81,7 @@ import { qaFolderStep } from './parallel/qa/folder.mjs';
 import { cleanStep } from './parallel/clean/step.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
-import { cleanupStep } from './relay/clear/cleanup.mjs';
+import { cleanupStep } from './run/clear/cleanup.mjs';
 import { RELAY_ENV } from './run/launch.mjs';
 import { recoverStep } from './run/in-flight/recover.mjs';
 import { stalledStep } from './run/in-flight/stalled.mjs';

@@ -1,7 +1,7 @@
 // One session of the relay: its prompt, its header, the session headless or in a window, its footer, its log line, the report and the cleanup.
 
 import { appendFileSync } from 'node:fs';
-import { reportAndClear } from '../clear/cleanup.mjs';
+import { reportAndClear } from '../../run/clear/cleanup.mjs';
 import { nextStep } from '../feed/printer.mjs';
 import { handedOverBy } from '../../run/handoff/handed.mjs';
 import { noteMissingHandoff } from '../../run/handoff/missing.mjs';

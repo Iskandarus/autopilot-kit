@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { main as analyzer } from '../../../analyze/analyze.mjs';
 import { text } from '../../../service/texts.mjs';
 import { steps } from '../../../skill.mjs';
-import { closing, listed, relayHarness, sessionLayout, snapshot, until, write } from '../support.mjs';
+import { closing, listed, relayHarness, sessionLayout, snapshot, until, write } from '../../relay/support.mjs';
 
 let harness;
 let s1;

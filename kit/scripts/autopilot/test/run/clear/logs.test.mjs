@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, utimesSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeEach, test } from 'node:test';
-import { clearLogs } from '../../../relay/clear/logs.mjs';
+import { clearLogs } from '../../../run/clear/logs.mjs';
 import { steps } from '../../../skill.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
-import { snapshot, write } from '../support.mjs';
+import { snapshot, write } from '../../relay/support.mjs';
 
 const SENT = [process.execPath, '-e', 'console.log(JSON.stringify({ ok: true, sent: true }))'];
 const JOURNAL = 'Status: running\n# Autopilot run 2026-10-31 10:00\n\n## Open items\n\n## State\n\n### 101 Demo\n\n- branch: ops/demo\n\n## Previous session\n\n## This session\n';

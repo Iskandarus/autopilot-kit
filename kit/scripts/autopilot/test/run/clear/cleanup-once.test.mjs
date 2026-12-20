@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
-import { closing, relayHarness, sessionLayout, snapshot, until, write } from '../support.mjs';
+import { closing, relayHarness, sessionLayout, snapshot, until, write } from '../../relay/support.mjs';
 
 let harness;
 let s1;
