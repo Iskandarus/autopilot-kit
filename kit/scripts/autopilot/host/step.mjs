@@ -2,7 +2,7 @@
 
 import { join } from 'node:path';
 import { PLAIN_ID } from '../analyze/read/folders.mjs';
-import { config, relayName } from '../config/active.mjs';
+import { config, sessionName } from '../config/active.mjs';
 import { CONFIG_FILE, VARIABLE } from '../config/fields.mjs';
 import { mergedConfiguration } from '../entry/notice/lifted-bans.mjs';
 import { mcpConfig } from './mcp.mjs';
@@ -47,5 +47,5 @@ export function hostSessionStep({ root, stateDir }, args) {
   if (!settings) return { ok: false, reason: `${problem}, so the session would run without a deny it needs: do not start it.` };
   const { file, problem: unusable } = mcpConfig(root);
   const warnings = [...(undenied ? [undenied] : []), ...(problem ? [`${problem}, so the ban on ${bans.join(', ')} stays.`] : []), ...(unusable ? [unusable] : [])];
-  return { ok: true, name: `${relayName()} session ${number} ${kind} ${id.slice(0, 8)}`, settings, mcpConfig: file, warnings };
+  return { ok: true, name: `${sessionName()} session ${number} ${kind} ${id.slice(0, 8)}`, settings, mcpConfig: file, warnings };
 }
