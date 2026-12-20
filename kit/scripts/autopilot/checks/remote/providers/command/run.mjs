@@ -10,6 +10,7 @@ const MINUTE_MS = 60 * 1000;
 const ROOM_MS = 10 * MINUTE_MS;
 const END_MS = 5 * MINUTE_MS;
 const STOPPED = { refused: 'The run was stopped.' };
+const MARGIN_MS = 5 * MINUTE_MS;
 const SECRET_NAME = /(?:token|secret|password|passwd|passphrase|credentials?|key)$/i;
 const SHORTEST_SECRET = 8;
 const GIVEN = [
@@ -76,7 +77,7 @@ export function openRun(run) {
       const archive = await run.archive();
       if (signal.aborted) return STOPPED;
       environment = scriptEnvironment(run, archive);
-      run.starting();
+      run.starting(capMs + END_MS + MARGIN_MS);
       run.started(run.id);
       const result = await called('run', { timeoutMs: capMs, signal });
       const answer = answerOf(result, { mark: run.environment.AUTOPILOT_PROOF_MARK, limitMs, capMs, mask });

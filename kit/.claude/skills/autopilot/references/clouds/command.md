@@ -49,7 +49,7 @@ The words are an argv array. A script that hands them to a shell, as `ssh` does,
 
 After every `run`, whatever its end, the kit makes the same call once more with `AUTOPILOT_ACTION` `end` and the same `AUTOPILOT_RUN_ID`, and gives it 5 minutes. The script ends and removes everything it made under that name. This is the only clean-up that works everywhere, since a script on Windows gets no signal it could catch: when the autopilot is stopped, or a run passes its limit, the running script is ended at once with its process tree, and then `end` is called.
 
-Exit with 0 when nothing is left, also when there was nothing to remove. Any other code, or a call past its 5 minutes, says that something may still run: the answer names the run id in `taskLeft`, the last line the script printed goes into the log, and the place in the queue stays marked until 10 minutes after the limit of the run. The result of the check does not change.
+Exit with 0 when nothing is left, also when there was nothing to remove. Any other code, or a call past its 5 minutes, says that something may still run: the answer names the run id in `taskLeft`, the last line the script printed goes into the log, and the place in the queue stays marked until 20 minutes after the limit of the run, the 10 minutes of its end, the 5 of `end` and 5 more, counted from the start of the script. The result of the check does not change.
 
 ## How the result is decided
 

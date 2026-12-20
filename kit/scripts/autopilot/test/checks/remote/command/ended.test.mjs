@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { afterEach, test } from 'node:test';
 import { HOLDER } from '../../../steps/ready/support.mjs';
+import { openQueue } from '../../../../resources/queue.mjs';
 import { PYTEST } from '../../../steps/remote-gates/support.mjs';
 import { modeWorld } from '../../../steps/run-on/support.mjs';
 import { restoreRunner } from '../support.mjs';
@@ -105,4 +106,23 @@ test('a clean-up that cannot be called names the run too', async () => {
 
   assert.deepEqual([json.result, json.taskLeft], ['pass', calls[0].env.AUTOPILOT_RUN_ID]);
   assert.match(log, /no supervisor/);
+});
+
+test('TC-own-cloud-script-04 the place stays through the whole clean-up of a script that ran to its cap', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
+  let held = null;
+  const run = (call) => {
+    t.mock.timers.tick(40 * MINUTE);
+    return cutOff(proofOf(call).start);
+  };
+  const end = ({ env }) => {
+    t.mock.timers.tick(5 * MINUTE);
+    held = openQueue().list().some(({ cloudTask }) => cloudTask === env.AUTOPILOT_RUN_ID);
+    return cutOff('', `${LAST_LINE}\n`);
+  };
+
+  const { json, calls, left } = await probed({ check: { timeoutMinutes: 30 }, answers: { run, end } });
+
+  assert.deepEqual([json.result, json.taskLeft, held], ['timedOut', calls[0].env.AUTOPILOT_RUN_ID, true]);
+  assert.deepEqual(left.map((place) => [place.resource, place.left]), [[PLACE, json.taskLeft]]);
 });
