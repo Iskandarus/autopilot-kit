@@ -6,7 +6,7 @@ The provider `ssh` of the remote checks: each run is a one-off container in the 
 
 The kit installs nothing on the server, makes no key and opens no file of `~/.ssh`. On the server:
 
-- Docker Engine, with the `docker-init` it brings, and a POSIX `sh` with `date`;
+- Docker Engine, with the `docker-init` it brings, and a POSIX `sh` with `date`. Docker from the snap of Ubuntu does not do: it cannot read the hidden folder of a run;
 - one user for the runs, with a home that can be written to and the right to use Docker (the group `docker`). That right is as good as root on the server, so take a server of your own for this and not one that holds something else;
 - the public key of this computer in the `authorized_keys` of that user;
 - the room and the cores of as many runs as the section allows at once.
@@ -72,7 +72,7 @@ The server keeps the image it has for a tag, so a changed image gets a new tag. 
 The kit costs nothing here; the server does. On 2026-12-20 a rented server of 8 vCPU and 16 GB was listed from 0.0264 EUR an hour and at most 16.49 EUR a month (Hetzner CX43), with the note that it was not available that day. Such a server is billed until it is deleted, also while it stands still, so one that runs a few checks a day costs more than AWS Fargate Spot and one that is busy all day costs less.
 
 - Runs that another computer starts on the same server are not counted, and neither is anything else that runs on it.
-- A container the server itself ends, as at a reboot, reads as `fail` with 137, as a command that was killed does. One that ran out of its memory reads so too, and the log says that it did.
+- A container the server itself ends, as at a reboot, reads as `fail` with the code Docker has for it (143, 137 or 255), as a command that was killed does. One that ran out of its memory reads as `fail` with 137, and the log says that it did.
 - A short check makes 4 connections and every further look, one in 10 seconds, makes one more. A firewall or a `fail2ban` that counts connections has to let this address through.
 - The archive and the pull of an image have 20 minutes each. Pull a large image once by hand.
 - Docker keeps the last 1 to 2 GB of the log of a container, whatever size `daemon.json` sets. A `mode` of `non-blocking` set there still holds and can drop lines.
@@ -96,7 +96,7 @@ The part of the server in What a run does in [remote-checks.md](../remote-checks
 
 **What is refused**, with the last line of `ssh`, `scp` or Docker as the reason: a host key that is unknown or changed, a login that needs a password or a passphrase, no Docker or no right to use it, an image that cannot be pulled, and a container that cannot be started. In a line of `ssh` the address behind the name is shown as the name.
 
-**What is left behind.** `taskLeft` is the name of a container that could not be ended and may still run; it ends itself at its limit. The next start by any run on that server removes every container of the kit whose `autopilot.until` has passed, with its folder in that home, and nothing else: no image, no volume of another container, no container without that label. To end one by hand: `ssh build-box docker rm --force <container>`, and `ssh build-box docker ps --all --filter label=autopilot.until` lists them. A folder a copy left half sent is named in the log of the run when it could not be removed, and no start removes it: `ssh build-box rm -r .autopilot-run-<container>`.
+**What is left behind.** `taskLeft` is the name of a container that could not be ended and may still run; it ends itself at its limit. The next start by any run on that server removes every container of the kit whose `autopilot.until` has passed, with its folder in that home, and nothing else: no image, no volume of another container, no container without that label. To end one by hand: `ssh build-box sh .autopilot-run-<container>/server.sh end`, or `ssh build-box docker rm --force <container>` when its folder is gone already; `ssh build-box docker ps --all --filter label=autopilot.until` lists them. A folder a copy left half sent is named in the log of the run when it could not be removed, and no start removes it: `ssh build-box rm -r .autopilot-run-<container>`. A step killed outright before its container started leaves its folder too, and no log names it: `ssh build-box ls -a` lists the folders.
 
 ## The names of the account
 
