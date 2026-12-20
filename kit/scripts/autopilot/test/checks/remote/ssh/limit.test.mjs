@@ -152,6 +152,15 @@ test('TC-ssh-server-04 a container that ended with 0 and no moment of its start 
   assert.ok(log.includes('12 passed\n'), `${name}: ${log}`);
 });
 
+test('TC-ssh-server-02 an image with no node gives no verdict, and a command that ends with 127 fails', async () => {
+  const line = '[FATAL tini (7)] exec node failed: No such file or directory';
+  const image = await ranWith({ look: [exited(127, { log: `${line}\n` })] });
+  const command = await ranWith({ look: [exited(127, { log: `collected\n${line}\n` })] });
+
+  assert.deepEqual([image.json.result, image.json.reason], ['refused', `The image holds no node to run the check with: ${line}`]);
+  assert.deepEqual([command.json.result, command.json.exitCode], ['fail', 127]);
+});
+
 test('an end that fails after the container was seen to end is a note in the log and names nothing that runs', async () => {
   const { json, name, log } = await ranWith({ end: dropped });
 
