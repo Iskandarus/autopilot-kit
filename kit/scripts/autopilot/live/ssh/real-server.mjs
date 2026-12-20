@@ -53,9 +53,9 @@ async function broughtBack(root) {
 
 function leftOn() {
   const ask = (...words) => systemRun('ssh', ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10', host, ...words], { timeoutMs: MINUTE_MS });
-  const [containers, home] = [ask('docker', 'ps', '--all', '--format', '{{.Names}}'), ask('ls', '-a')];
+  const [containers, home] = [ask('docker', 'ps', '--all', '--no-trunc'), ask('ls', '-a')];
   if (!containers.ok || !home.ok) return ['the server could not be asked'];
-  return `${containers.stdout}\n${home.stdout}`.split('\n').map((line) => line.trim()).filter((line) => line.replace('.autopilot-run-', '').startsWith(FAMILY));
+  return `${containers.stdout}\n${home.stdout}`.match(new RegExp(`(?:\\.autopilot-run-)?${FAMILY}-[0-9a-f]{12}\\b`, 'g')) ?? [];
 }
 
 const root = project(image);
