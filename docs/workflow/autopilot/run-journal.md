@@ -9,7 +9,7 @@ Every autopilot run leaves a journal the Lead works from, an event log, and, onc
 | `run-<...>.history.md` | What left the journal at each handoff; never read back during a run |
 | `decisions/` | The owner's lasting decisions, one file per name in `decisionFiles` of `autopilot.config.json` |
 | `checks/` | The record of the last `checks <issue>` run of each task, one `<issue>.json` per task |
-| `logs/` | The copies of the relay's sessions and the logs of the checks of `ready`, `checks` and `baseline`, including `checks-<issue>-<sha>.log`, the log of a `checks` run |
+| `logs/` | The copies of the sessions of a run's host and the logs of the checks of `ready`, `checks` and `baseline`, including `checks-<issue>-<sha>.log`, the log of a `checks` run |
 
 The record in `checks/` names the log of its run by path and by SHA-256, and `ready` reads both to skip the checks that already passed on the same tree, so a check the task has run green is not run again when the tree is unchanged. The cleanup of the logs folder removes a task's record and its `checks-<issue>-<sha>.log` and `ready-<issue>-*.log` logs once the task is no longer in the journal's `## State`.
 

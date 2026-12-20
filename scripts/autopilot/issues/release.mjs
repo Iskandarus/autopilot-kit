@@ -1,4 +1,4 @@
-// Whether an issue of an author outside the repository's people is held: until the owner's label releases it, and again once an editor not trusted changes its body at or after that label.
+// Whether an issue or a pull request of an author outside the repository's people is held: until the owner's label releases it, and again once an editor not trusted changes its body at or after that label.
 
 import { config } from '../config/active.mjs';
 import { issuePath, restPages } from '../gh-rest/rest.mjs';
@@ -21,11 +21,13 @@ const seconds = (time) => Math.floor(Date.parse(time) / 1000);
 /** `{editedAt, editor}` of an issue as GraphQL answers its last edit; both null for a body never edited. */
 export const editOf = (issue) => ({ editedAt: issue.lastEditedAt ?? null, editor: issue.editor?.login ?? null });
 
-/** The last edit of the issue's body from one small GraphQL read, or `{refusal}` when it cannot be read. */
+const EDIT_OF_EITHER = ['Issue', 'PullRequest'].map((type) => `... on ${type} { ${EDIT_FIELDS} }`).join(' ');
+
+/** The last edit of the body of an issue or a pull request from one small GraphQL read, or `{refusal}` when it cannot be read. */
 function editRead(root, number) {
   try {
     const [owner, name] = config().repository.split('/');
-    const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { i0: issue(number: ${Number(number)}) { ${EDIT_FIELDS} } } }`;
+    const query = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { i0: issueOrPullRequest(number: ${Number(number)}) { ${EDIT_OF_EITHER} } } }`;
     const issue = graphql(root, query, { owner, name }).data?.repository?.i0;
     if (!issue) throw new Error(`the answer holds no issue ${number}`);
     return editOf(issue);

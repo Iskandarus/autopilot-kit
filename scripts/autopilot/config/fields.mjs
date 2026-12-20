@@ -4,6 +4,9 @@ import { isAnywhere, parsePattern } from './patterns.mjs';
 
 export const CONFIG_FILE = 'autopilot.config.json';
 
+/** The form of an environment variable's name. */
+export const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
+
 /** A refusal of a configuration; one of a field holds its name in `field` and what is wrong with it in `problem`. */
 export class ConfigError extends Error {}
 
@@ -60,11 +63,11 @@ export function folder(value, field) {
 }
 
 const UNCARRIED = /["%^&|<>!\u0000-\u001f\u007f]/;
-const RELAY_NAME_LENGTH = 64;
+const SESSION_NAME_LENGTH = 64;
 
-export function relayName(value, field) {
-  if (typeof value !== 'string' || !/\S/.test(value) || value.length > RELAY_NAME_LENGTH || UNCARRIED.test(value)) {
-    refuse(field, `must be 1 to ${RELAY_NAME_LENGTH} characters and hold none of " % ^ & | < > ! or a control character`);
+export function sessionName(value, field) {
+  if (typeof value !== 'string' || !/\S/.test(value) || value.length > SESSION_NAME_LENGTH || UNCARRIED.test(value)) {
+    refuse(field, `must be 1 to ${SESSION_NAME_LENGTH} characters and hold none of " % ^ & | < > ! or a control character`);
   }
   return value;
 }

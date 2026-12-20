@@ -5,6 +5,7 @@ import { coveringGate } from './checks/covers.mjs';
 import { checksConfigHash } from './checks/record.mjs';
 import { logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
+import { splitWord } from './owner/flags.mjs';
 import { pullMain } from './parallel/finish/tidy.mjs';
 import { mergesSince } from './red-main/since.mjs';
 import { logEvent, logOwnerEvent } from './run/events.mjs';
@@ -40,7 +41,9 @@ export function baselineState(context) {
   return { baselineNeeded: false, sha, coveredBy, ...(broughtToMain(root) ? {} : { pulled: false }) };
 }
 
-export async function baseline(context) {
+export async function baseline(context, args = []) {
+  const { word, error } = splitWord(args);
+  if (error) return { ok: false, result: 'refused', reason: error };
   const { root, stateDir, service, stateLock } = context;
   const held = mainFolderRefusal(root, stateDir, stateLock);
   if (held) return { ok: false, result: 'refused', reason: held };
@@ -54,7 +57,7 @@ export async function baseline(context) {
   const coveredBy = coveringGate(context, sha);
   if (coveredBy) return { ok: true, result: 'skipped', sha, coveredBy };
   const log = logPath(root, `baseline-${sha.slice(0, SHORT_SHA)}.log`);
-  const { failures, timedOut, remote, refusal, stopped, overLocalLimit } = await runBaselineChecks(context, sha, log);
+  const { failures, timedOut, remote, refusal, stopped, overLocalLimit } = await runBaselineChecks(context, sha, log, word);
   const withRemote = { ...(remote ? { remote } : {}), ...(overLocalLimit ? { overLocalLimit } : {}) };
   if (refusal) return { ok: false, result: 'refused', reason: refusal, ...withRemote };
   if (stopped) return { ok: false, result: 'refused', reason: `baseline was stopped by a signal while ${stopped}, and started nothing more. The output is in ${log}. Call baseline again.`, ...withRemote };

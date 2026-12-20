@@ -41,6 +41,7 @@ const ownRun = ({ repo, machine }) => (line) => (line.repo ?? null) === repo && 
 /** The runs of `repo` on `machine` in the history in `dir` on the clock `now`, `older` naming the older file and `fields` and `commit` going on its run lines; it never throws. */
 export function openHistory({ dir = resourcesDir(), repo = null, older = null, machine = hostname(), now = Date.now, fields = {}, commit } = {}) {
   const own = ownRun({ repo, machine });
+  const ofRepository = (line) => repo !== null && line.repo === repo && (isCloud(line.resource ?? '') || line.machine === machine || String(line.machine ?? '').includes('/'));
   let read = null;
   let headCommit;
   const runs = () => (read ??= finishedRuns(dir, now).filter(own));
@@ -72,7 +73,12 @@ export function openHistory({ dir = resourcesDir(), repo = null, older = null, m
     /** The checks with a run that ended by itself or by its limit, as `<kind> :: <command>`, a free run by its kind alone, and those of the older file. */
     keys: () => [...new Set([...runs().filter((line) => line.kind && OUTCOMES.includes(line.result)).map((line) => (line.command === undefined ? line.kind : `${line.kind} :: ${line.command}`)), ...(older ? Object.keys(readOlder(older)) : [])])],
     /** The finished lines of the free runs of the repository on this computer and in its cloud, oldest first; none outside a repository. */
-    repoRuns: () => (repo === null ? [] : finishedRuns(dir, now).filter((line) => line.repo === repo && line.command === undefined && (isCloud(line.resource ?? '') || line.machine === machine || String(line.machine ?? '').includes('/')))),
+    repoRuns: () => finishedRuns(dir, now).filter((line) => line.command === undefined && ofRepository(line)),
+    /** Those of the finished `lines` of every run that are of `check` in this repository, on this computer and in any cloud; none outside a repository. */
+    runsOf(check, lines = finishedRuns(dir, now)) {
+      const { kind, command } = runNameOf(check);
+      return lines.filter((line) => line.kind === kind && line.command === command && ofRepository(line));
+    },
     start,
   };
 }

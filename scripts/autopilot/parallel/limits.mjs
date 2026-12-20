@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The plan limits the session reports to its status line, or the relay reads from a headless session's stream: written there, read by the autopilot before it starts a task.
+// The plan limits the session reports to its status line: written there, read by the autopilot before it starts a task.
 // As the status line command: node <repository>/scripts/autopilot/parallel/limits.mjs
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -67,7 +67,7 @@ export function saveLimits(rateLimits) {
 
 const unknownLimits = (reason) => ({ known: false, left: {}, resets: {}, low: [], lowWindows: [], thresholds: thresholds(), reason });
 
-export function readLimits({ byResetTimes = false, now = Date.now() } = {}) {
+export function readLimits() {
   if (!existsSync(FILE)) return unknownLimits('No limits yet: the status line command is not set or has not run.');
   let saved;
   try {
@@ -75,7 +75,8 @@ export function readLimits({ byResetTimes = false, now = Date.now() } = {}) {
   } catch {
     return unknownLimits('The limits file is not readable.');
   }
-  if (!byResetTimes && now - saved.at > STALE_MINUTES * 60 * 1000) return unknownLimits(`The limits are older than ${STALE_MINUTES} minutes.`);
+  const now = Date.now();
+  if (now - saved.at > STALE_MINUTES * 60 * 1000) return unknownLimits(`The limits are older than ${STALE_MINUTES} minutes.`);
   const low = [];
   const lowWindows = [];
   const left = {};
@@ -84,9 +85,8 @@ export function readLimits({ byResetTimes = false, now = Date.now() } = {}) {
   for (const [key, label] of Object.entries(WINDOWS)) {
     const window = saved.rateLimits?.[key];
     if (window?.used_percentage === undefined) continue;
-    const passed = window.resets_at * 1000 < now;
-    if (passed && !byResetTimes) continue;
-    left[label] = passed ? 100 : Math.round(100 - window.used_percentage);
+    if (window.resets_at * 1000 < now) continue;
+    left[label] = Math.round(100 - window.used_percentage);
     resets[label] = window.resets_at;
     if (left[label] <= limits[label]) {
       low.push(`${label} limit ${left[label]}% left (threshold ${limits[label]}%), resets in ${resetsIn(window.resets_at)}`);

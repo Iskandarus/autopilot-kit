@@ -4,7 +4,7 @@ Read this when `begin`, `status` or `finish` refuses, or answers a key its row i
 
 ## The worktree folder
 
-The worktree folder is `worktrees.folder` of `autopilot.config.json`, beside the main folder; on a machine that sets `AUTOPILOT_WORKTREES_ROOT` it is `<root>/<last segment of worktrees.folder>` instead (`<root>/example-wt` for `../example-wt`), and the relay passes the variable to every session.
+The worktree folder is `worktrees.folder` of `autopilot.config.json`, beside the main folder; on a machine that sets `AUTOPILOT_WORKTREES_ROOT` it is `<root>/<last segment of worktrees.folder>` instead (`<root>/example-wt` for `../example-wt`), and the host of the run passes the variable to every session.
 
 Two projects on one machine need different last segments of `worktrees.folder`, since one project's `clean` would otherwise list the other's files and leftovers.
 

@@ -1,8 +1,8 @@
-// The wait step: polls the service for a new event of the owner until the window ends, a stop now is asked or the relay takes over.
+// The wait step: polls the service for a new event of the owner until the window ends, a stop now is asked or the host of a run takes over.
 
 import { LONG_POLL_SECONDS } from '../service/api.mjs';
 import { realClock } from '../service/clock.mjs';
-import { relayTookOver } from '../service/lock.mjs';
+import { hostTookOver } from '../service/lock.mjs';
 import { openState, stopFile, tryRead } from '../service/state.mjs';
 
 const DEFAULT_WAIT_MINUTES = 8;
@@ -29,7 +29,7 @@ async function pollOnce({ service }, { now, sleep }, { after, until, sliceMs }) 
 }
 
 export async function waitStep(context, [minutes]) {
-  const taken = relayTookOver(context);
+  const taken = hostTookOver(context);
   if (taken) return { ownerActed: false, ...taken };
   const { value: after, unread } = tryRead(() => openState(context.stateDir, context.stateLock).data.lastSeen);
   if (unread) return { ok: false, ownerActed: false, reason: `Not waited: ${unread}. Call wait again.` };

@@ -1,11 +1,12 @@
-// Notes in the run journal a session that ended with the closing line but no handoff event, and names such sessions to the next one.
+// Names the sessions that ended with the closing line but no handoff event, from the line a host wrote in the run journal.
 
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { OLD_HOLDER } from '../../host/old-names.mjs';
 import { readableEvents } from './handed.mjs';
 
-const MISSING_LINE = /^- relay: session (\S+) ended with the closing line but without log handoff; the next session rotates its notes first$/gm;
+const MISSING_LINE = new RegExp(`^- (?:host|${OLD_HOLDER}): session (\\S+) ended with the closing line but without log handoff; the next session rotates its notes first$`, 'gm');
 
-export const missingHandoffNote = (session) => `- relay: session ${session} ended with the closing line but without log handoff; the next session rotates its notes first`;
+export const missingHandoffNote = (session) => `- host: session ${session} ended with the closing line but without log handoff; the next session rotates its notes first`;
 
 export function handedOff(events, session) {
   const start = events.findLastIndex((event) => event.event === 'session_start' && event.session === session);
@@ -18,14 +19,6 @@ export function handedOff(events, session) {
 }
 
 const journalText = (journal) => (existsSync(journal) ? readFileSync(journal, 'utf8') : '');
-
-export function noteMissingHandoff(journal, session, closing) {
-  if (!closing || !existsSync(journal)) return false;
-  if (handedOff(readableEvents(journal), session) !== false) return false;
-  if (journalText(journal).includes(missingHandoffNote(session))) return false;
-  appendFileSync(journal, `\n${missingHandoffNote(session)}\n`);
-  return true;
-}
 
 export function handoffMissing(journal, current = process.env.CLAUDE_CODE_SESSION_ID) {
   const events = readableEvents(journal);
