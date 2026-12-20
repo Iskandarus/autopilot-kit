@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { refusedBy } from './rules.mjs';
+
+const refuses = (entry, command) => refusedBy([entry], command).length === 1;
+
+test('TC-deny-colon-push-04 what stands before a trailing :* is taken letter for letter', () => {
+  assert.equal(refuses('Bash(git push * :*)', 'git push origin :ops/x'), false);
+  assert.equal(refuses('Bash(npm *run:*)', 'npm x run'), false);
+  assert.equal(refuses('Bash(npm run:*)', 'npm run build'), true);
+  assert.equal(refuses('Bash(npm run:*)', 'npm test'), false);
+});
+
+test('a trailing :* ends the prefix at a whole word, as Claude Code answered for echo', () => {
+  assert.equal(refuses('Bash(echo ab:*)', 'echo ab'), true);
+  assert.equal(refuses('Bash(echo ab:*)', 'echo ab c'), true);
+  assert.equal(refuses('Bash(echo ab:*)', 'echo abc'), false);
+  assert.equal(refuses('Bash(echo * :*)', 'echo * :b'), false);
+});
+
+test('a * before a trailing :** is any text, as Claude Code answered for echo', () => {
+  for (const command of ['echo a :b', 'echo a :refs/heads/b', 'echo a :', 'echo  a  :b']) assert.equal(refuses('Bash(echo * :**)', command), true, command);
+  assert.equal(refuses('Bash(echo * :**)', 'echo a b:b'), false);
+});

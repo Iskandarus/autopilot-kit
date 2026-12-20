@@ -1,21 +1,12 @@
-// Entries of the kit's deny list, each beside a plain command only it is there for: taking any one of them out turns its test red. A rule that ends in ":*" is read as Claude Code reads it, as a literal prefix.
+// Entries of the kit's deny list, each beside a plain command only it is there for: taking any one of them out turns its test red.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { SETTINGS } from '../../host/settings.mjs';
+import { refusedBy, starredPrefixes } from '../support/deny/rules.mjs';
 
 const deny = () => JSON.parse(readFileSync(SETTINGS, 'utf8')).permissions.deny;
-
-function matches(rule, command) {
-  const prefix = /^(.+):\*$/s.exec(rule.trim())?.[1];
-  if (prefix !== undefined) return command.replace(/[ \t]+/g, ' ').startsWith(prefix);
-  let source = rule.trim().replace(/[.+?^${}()|[\]\\'"]/g, '\\$&').replaceAll('*', '.*');
-  if (source.endsWith(' .*') && rule.split('*').length === 2) source = `${source.slice(0, -3)}( .*)?`;
-  return new RegExp(`^${source}$`, 's').test(command.replace(/[ \t]+/g, ' '));
-}
-
-const refusedBy = (command) => deny().filter((entry) => entry.startsWith('Bash(') && matches(entry.slice(5, -1), command));
 
 const COMMANDS = [
   ['Bash(gh pr merge*)', 'gh pr merge 12 --squash'],
@@ -30,7 +21,7 @@ const COMMANDS = [
   ['Bash(git push *main"*)', 'git push origin "main"'],
   ['Bash(git push *refs/heads/main*)', 'git push origin HEAD:refs/heads/main'],
   ['Bash(git push * +*)', 'git push origin +ops/x'],
-  ['Bash(git push * :*)', 'git push * ops/x'],
+  ['Bash(git push * :**)', 'git push origin :ops/x'],
   ['Bash(git push *--force)', 'git push --force'],
   ['Bash(git push *--force *)', 'git push --force origin ops/x'],
   ['Bash(git push -f*)', 'git push -f origin ops/x'],
@@ -94,9 +85,27 @@ const COMMANDS = [
 for (const [entry, command] of COMMANDS) {
   test(`the deny list holds ${entry} and it refuses ${command}`, () => {
     assert.ok(deny().includes(entry));
-    assert.ok(refusedBy(command).includes(entry), `${command} is refused by ${refusedBy(command).join(' ')}`);
+    assert.deepEqual(refusedBy(deny(), command), [entry]);
   });
 }
+
+test('TC-deny-colon-push-01 one entry refuses a push that deletes a branch by the colon form', () => {
+  const deletions = ['git push origin :ops/x', 'git push origin :refs/heads/ops/x', 'git push -u origin :ops/x', 'git push origin ops/y :ops/x', 'git push  origin  :ops/x', 'git push origin :'];
+  for (const command of deletions) assert.deepEqual(refusedBy(deny(), command), ['Bash(git push * :**)'], command);
+  assert.equal(deny().includes('Bash(git push * :*)'), false);
+});
+
+test('TC-deny-colon-push-02 no entry refuses a push that names both sides of the colon', () => {
+  const pushes = ['git push origin ops/x:ops/x', 'git push -u origin HEAD:ops/x', 'git push origin HEAD:refs/heads/ops/x', 'git push --force-with-lease origin ops/x:ops/x'];
+  for (const command of pushes) assert.deepEqual(refusedBy(deny(), command), [], command);
+});
+
+test('TC-deny-colon-push-03 an entry with a * before a trailing :* is named, and the deny list holds none', () => {
+  const mixed = ['Bash(git push * :*)', 'Bash(*foo:*)'];
+  const plain = ['Bash(npm run test:*)', 'Bash(git push *:main)', 'Bash(git push *:main *)', 'Bash(git push * :**)'];
+  assert.deepEqual(starredPrefixes([...plain, ...mixed]), mixed);
+  assert.deepEqual(starredPrefixes(deny()), []);
+});
 
 for (const tool of ['mcp__github__merge_pull_request', 'mcp__github__push_files', 'mcp__github__create_or_update_file', 'mcp__github__delete_file', 'mcp__github__update_pull_request_branch']) {
   test(`the deny list holds the GitHub tool ${tool}`, () => {

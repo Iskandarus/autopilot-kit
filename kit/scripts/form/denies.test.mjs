@@ -1,21 +1,15 @@
-// The relay's deny list against the commands it must refuse and the ones the Lead runs, under Claude Code's matching of a Bash rule: a `*` is any text, letter case counts, runs of spaces are one.
+// The relay's deny list against the commands it must refuse and the ones the Lead runs, under Claude Code's matching of a Bash rule.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { refusedBy } from '../autopilot/test/support/deny/rules.mjs';
 
 const SETTINGS = join(dirname(fileURLToPath(import.meta.url)), '..', 'autopilot', 'settings.json');
-const rules = JSON.parse(readFileSync(SETTINGS, 'utf8')).permissions.deny.map((rule) => /^Bash\((.*)\)$/.exec(rule)?.[1]).filter(Boolean);
-
-function matches(rule, command) {
-  let source = rule.trim().replace(/[.+?^${}()|[\]\\'"]/g, '\\$&').replaceAll('*', '.*');
-  if (source.endsWith(' .*') && rule.split('*').length === 2) source = `${source.slice(0, -3)}( .*)?`;
-  return new RegExp(`^${source}$`, 's').test(command.replace(/[ \t]+/g, ' '));
-}
-
-const deniedBy = (command) => rules.filter((rule) => matches(rule, command));
+const SETTINGS_DENIES = JSON.parse(readFileSync(SETTINGS, 'utf8')).permissions.deny;
+const deniedBy = (command) => refusedBy(SETTINGS_DENIES, command);
 
 const refused = {
   'a push naming main': ['git push origin main', 'git push -u origin main', 'git push origin HEAD:main', 'git push origin HEAD:refs/heads/main', "git push origin 'main'", 'git push origin "HEAD:main"'],
@@ -36,8 +30,6 @@ const respelled = {
   'a dropped or cleared stash': ['git stash drop', 'git stash clear'],
   'a forced worktree removal, the flag before or after the path': ['git worktree remove -f ../wt/x', 'git worktree remove --force ../wt/x', 'git worktree remove ../wt/x -f', 'git worktree remove ../wt/x --force'],
 };
-
-const SETTINGS_DENIES = JSON.parse(readFileSync(SETTINGS, 'utf8')).permissions.deny;
 
 test('TC-auto-merge-setting-06 the denies of settings.json hold Bash(*AUTOPILOT_TOKEN*)', () => {
   assert.ok(SETTINGS_DENIES.includes('Bash(*AUTOPILOT_TOKEN*)'));
