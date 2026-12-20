@@ -2,9 +2,9 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { currentJournal } from '../run/journal.mjs';
-import { PLAIN_ID, mainFolderOf, projectsFolder } from '../analyze/read/folders.mjs';
-import { sessionsOf, tasksInFlight } from './journal.mjs';
+import { currentJournal } from '../journal.mjs';
+import { PLAIN_ID, mainFolderOf, projectsFolder } from '../../analyze/read/folders.mjs';
+import { sessionsOf, tasksInFlight } from './tasks.mjs';
 
 export const DEFAULT_STALL_MINUTES = 30;
 export const NO_TRANSCRIPT = 'no transcript';

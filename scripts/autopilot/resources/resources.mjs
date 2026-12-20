@@ -3,7 +3,7 @@
 //   run <resource> [place options] [--below-normal] [--cwd <folder>] [--kind <name>] [--why <reason>] -- <command> [args...]
 //   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main] [--why <reason>]   the command, args and priority come from the catalogue of runs
 //   past the project's limit here a cpu run goes to the cloud, see cloud/move.mjs; --why keeps it here to its own end
-//   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] [--why "<reason>"] -- <command> [args...]   the worktree as it stands, in the project's cloud
+//   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] [--why "<reason>"] [--out <path>]... -- <command> [args...]   the worktree as it stands, in the project's cloud, each --out a file it brings back
 //   leave | release [--outcome done|failed|stopped] | heartbeat [--minutes <n>]   with --key <key>, or --holder and --resource
 //   kinds [--kind <part>] [--json]   the kinds of runs of this repository in the last 14 days: where the last ones ran, how long they took, and where the next goes
 //   list [--json] [--resource <resource>]
@@ -33,6 +33,7 @@ import { STOPPED_CODE, oneAttemptMessage } from './run.mjs';
 import { resourcesDir } from './store.mjs';
 
 const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind', 'hours', 'why'];
+const REPEATED = ['out'];
 const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main', 'all'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
@@ -51,6 +52,7 @@ function parse(argv) {
       break;
     } else if (FLAGS.includes(word.slice(2))) options[word.slice(2)] = true;
     else if (VALUED.includes(word.slice(2)) && index + 1 < own.length) options[word.slice(2)] = own[(index += 1)];
+    else if (REPEATED.includes(word.slice(2)) && index + 1 < own.length) options[word.slice(2)] = [...(options[word.slice(2)] ?? []), own[(index += 1)]];
     else throw new UsageError(`unknown option or missing value: ${word}`);
   }
   return options;
@@ -194,6 +196,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
   for (const [name, allowed] of [['kind', ['history', 'run']], ['hours', ['history']], ['all', ['history']], ['why', ['run']]]) {
     if (options[name] !== undefined && !allowed.includes(command) && !(name === 'kind' && command === 'kinds')) throw new UsageError(`--${name} is given only with ${allowed.join(' and ')}`);
   }
+  if (options.out !== undefined && !(command === 'run' && resource === CLOUD_RUN)) throw new UsageError('--out is given only with run cloud');
   if (command === 'join') {
     try {
       out(JSON.stringify(await queue.join(placeOf(options, resource, env), { signal })));

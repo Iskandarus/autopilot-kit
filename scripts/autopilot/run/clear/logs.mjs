@@ -3,8 +3,8 @@
 import { lstatSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { recordsFolder } from '../../checks/record.mjs';
-import { runFolder } from '../../run/journal.mjs';
-import { tasksInFlight } from '../journal.mjs';
+import { runFolder } from '../journal.mjs';
+import { tasksInFlight } from '../in-flight/tasks.mjs';
 import { IN_USE, linkOnTheWay } from './remove.mjs';
 
 const KEPT_SESSIONS = 2;

@@ -1,4 +1,5 @@
 import { authorJudge, isReleased, RELEASE_LABEL } from '../issues/authors.mjs';
+import { holdOf } from '../issues/release.mjs';
 import { commentOnce, issueRead } from '../parallel/issues.mjs';
 import { STATUS } from '../parallel/project.mjs';
 import { assignBranchRole, moveTask } from '../parallel/tasks.mjs';
@@ -20,7 +21,7 @@ function takenFromBacklogNote(root, number) {
 
 const lastLine = (error) => error.message.trim().split('\n').at(-1).slice(0, 300);
 
-/** Null when the issue's author is one of the repository's people or the owner released it, else the answer that refuses it before anything is made. */
+/** Null when the issue's author is one of the repository's people or the owner's release of it stands, else the answer that refuses it before anything is made. */
 function heldRefusal(root, number) {
   let issue;
   try {
@@ -29,10 +30,15 @@ function heldRefusal(root, number) {
     return { ok: false, retry: true, reason: `Issue ${number} could not be read, so its author is not known and it was not begun: ${lastLine(error)}. Call begin again.` };
   }
   const judge = authorJudge(root);
-  if (isReleased(issue.labels) || judge.trusts(issue)) return null;
+  const hold = holdOf(root, judge, number, issue);
+  if (!hold.held) return null;
   const { author, association } = issue;
-  const warning = judge.warning();
-  return { ok: false, held: true, author, association, ...(warning ? { warning } : {}), reason: `Issue ${number} was opened by ${author ?? 'a deleted account'} (${association ?? 'no association'}), who is not one of the repository's people, so it was not begun and nothing changed. Name it to the owner: only the owner's label ${RELEASE_LABEL} lets it begin.` };
+  const warning = [judge.warning(), hold.warning].filter(Boolean).join(' ');
+  const opener = `Issue ${number} was opened by ${author ?? 'a deleted account'} (${association ?? 'no association'}), who is not one of the repository's people`;
+  const answer = { ok: false, held: true, author, association, ...(warning ? { warning } : {}) };
+  if (hold.warning) return { ...answer, retry: true, reason: `${opener}, and whether its body was changed after the label ${RELEASE_LABEL} was set could not be checked, so it was not begun and nothing changed. Call begin again.` };
+  const taken = isReleased(issue.labels) ? ` Its body was changed after the label ${RELEASE_LABEL} was set, so the label must be set again.` : '';
+  return { ...answer, reason: `${opener}, so it was not begun and nothing changed.${taken} Name it to the owner: only the owner's label ${RELEASE_LABEL} lets it begin.` };
 }
 
 export async function begin(context, [number, branch, ...flags]) {

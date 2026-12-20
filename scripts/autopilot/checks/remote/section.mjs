@@ -4,7 +4,7 @@ import { list, object, refuse, text } from '../../config/fields.mjs';
 
 /** The fields that name the account, in the complete section or in an entry of the machine's file. */
 export const ACCOUNT_KEYS = ['profile', 'region', 'cluster', 'bucket', 'subnets', 'securityGroup', 'executionRole', 'vcpuAtOnce'];
-const PROJECT_KEYS = ['image', 'cpu', 'memory'];
+const PROJECT_KEYS = ['image', 'cpu', 'memory', 'before'];
 
 const ACCOUNT_NUMBER = String.raw`(?<!\d)\d{12}(?!\d)`;
 const ENTRY_NAME = new RegExp(`^(?!.*${ACCOUNT_NUMBER})[a-z][a-z0-9-]*$`);
@@ -81,10 +81,16 @@ function sizeFields(value) {
   return { cpu: units, memory: memory(value.memory, units) };
 }
 
+/** The steps the container runs before every command, as `{ before }`, or nothing when none is set. */
+function stepsField({ before }) {
+  if (before === undefined) return {};
+  return { before: list(before, 'remote.before', (step, at) => list(step, at, (word, field) => text(word, field)), { empty: true }) };
+}
+
 function completeSection(value) {
   object(value, 'remote', [...ACCOUNT_KEYS, ...PROJECT_KEYS]);
   const read = { ...accountFields(value, 'remote'), image: text(value.image, 'remote.image', REGISTRY_IMAGE), ...sizeFields(value) };
-  return { ...read, ...capacityField(value, 'remote', read.cpu) };
+  return { ...read, ...capacityField(value, 'remote', read.cpu), ...stepsField(value) };
 }
 
 function ownImage(value) {
@@ -101,7 +107,7 @@ function shortSection(value) {
   const image = ownImage(value.image);
   const units = Object.hasOwn(value, 'cpu') ? cpu(value.cpu) : undefined;
   const size = Object.hasOwn(value, 'memory') ? memory(value.memory, units) : undefined;
-  return { account, image, ...(units === undefined ? {} : { cpu: units }), ...(size === undefined ? {} : { memory: size }) };
+  return { account, image, ...(units === undefined ? {} : { cpu: units }), ...(size === undefined ? {} : { memory: size }), ...stepsField(value) };
 }
 
 export const remoteSection = (value) => (Object.hasOwn(object(value, 'remote'), 'account') ? shortSection(value) : completeSection(value));

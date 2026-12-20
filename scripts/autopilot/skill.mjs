@@ -43,6 +43,8 @@
 //   node scripts/autopilot/skill.mjs read <endpoint> [--param name=value ...]
 //   node scripts/autopilot/skill.mjs milestone <issue> <title|--clear> | milestone --create <title> [--description <text>] [--due YYYY-MM-DD]
 //   node scripts/autopilot/skill.mjs hide-comment <comment node id> [resolved|outdated|duplicate]
+//   node scripts/autopilot/skill.mjs untouched save <agent id> [--worktree <path>]
+//   node scripts/autopilot/skill.mjs untouched check <agent id>
 //   node scripts/autopilot/skill.mjs settled shift=<n,n,...>
 //   node scripts/autopilot/skill.mjs continue begun=<n> [next=<n>] [bound=<n|all>] [ownerAskedHandoff] [checkpoint]
 // What is specific to the project comes from autopilot.config.json at the root of the main folder; a file that does not fit stops every step with exit 2.
@@ -63,6 +65,7 @@ import { pushStep } from './push/step.mjs';
 import { issueStep } from './issues/read.mjs';
 import { commentStep, editBodyStep } from './issues/write.mjs';
 import { readStep } from './read-github/step.mjs';
+import { untouchedStep } from './untouched/step.mjs';
 import { milestoneStep } from './milestones/step.mjs';
 import { hideCommentStep } from './parallel/links/hide-comment.mjs';
 import { subissueStep } from './parallel/links/subissue.mjs';
@@ -78,10 +81,10 @@ import { qaFolderStep } from './parallel/qa/folder.mjs';
 import { cleanStep } from './parallel/clean/step.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
-import { cleanupStep } from './relay/clear/cleanup.mjs';
-import { RELAY_ENV } from './relay/session/run.mjs';
-import { recoverStep } from './relay/recover.mjs';
-import { stalledStep } from './relay/stalled.mjs';
+import { cleanupStep } from './run/clear/cleanup.mjs';
+import { RELAY_ENV } from './run/launch.mjs';
+import { recoverStep } from './run/in-flight/recover.mjs';
+import { stalledStep } from './run/in-flight/stalled.mjs';
 import { continueStep } from './run/continue.mjs';
 import { logStep } from './run/events.mjs';
 import { decideStep } from './run/decisions/decide.mjs';
@@ -146,6 +149,7 @@ export const steps = {
   read: async (context, args) => readStep(context, args),
   milestone: async (context, args) => milestoneStep(context, args),
   'hide-comment': async (context, args) => hideCommentStep(context, args),
+  untouched: async (context, args) => untouchedStep(context, args),
   settled: async (context, args) => settledStep(context, args),
   continue: async (context, args) => continueStep(context, args),
 };

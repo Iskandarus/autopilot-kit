@@ -8,11 +8,12 @@ import { commitChoice } from '../heavy/run/remote.mjs';
 import { sessionData } from '../owner/ask.mjs';
 import { runHeavy } from '../owner/heavy.mjs';
 import { begunTask } from '../push/task.mjs';
-import { logEvent } from '../run/events.mjs';
+import { logEvent, logOwnerEvent } from '../run/events.mjs';
 import { mainFolderTask, tryRead } from '../service/state.mjs';
-import { git } from '../shell.mjs';
+import { git, must } from '../shell.mjs';
 import { currentBranch } from '../solo/guard.mjs';
 import { changedFiles, namedFiles, tellGate } from './changes.mjs';
+import { changedPathsArgs, diffEnvironment, pathsOf } from '../task-diff/args.mjs';
 import { checksConfigHash, logHeader, sha256, writeRecord } from './record.mjs';
 
 const USAGE = 'checks <issue>';
@@ -37,7 +38,7 @@ function taskRefusal(issue, task) {
 
 const headOf = (worktree) => ({ commit: git(['rev-parse', 'HEAD'], worktree), tree: git(['rev-parse', 'HEAD^{tree}'], worktree) });
 
-const changedPaths = (worktree) => git(['diff', '--name-only', 'refs/remotes/origin/main...HEAD'], worktree).split('\n').map((line) => line.trim()).filter(Boolean);
+const changedPaths = (worktree) => pathsOf(must('git', changedPathsArgs('refs/remotes/origin/main...HEAD'), { cwd: worktree, env: diffEnvironment() }));
 
 /** Why the worktree no longer matches `head`: the changed files named, an empty text when only HEAD moved, or null when it does match. */
 function movedFrom(worktree, head) {
@@ -102,7 +103,7 @@ export async function checksStep(context, [number, ...rest]) {
   const failed = runs.filter((run) => run.failed);
   const failures = failed.map(({ row }) => row.name);
   const result = failures.length === 0 ? 'pass' : 'fail';
-  logEvent(context.root, 'checks', { issue, tree: head.tree, commit: head.commit, result, ...(failures.length > 0 ? { failed: failures } : {}), log, ...sessionData() });
+  logOwnerEvent(() => logEvent(context.root, 'checks', { issue, tree: head.tree, commit: head.commit, result, ...(failures.length > 0 ? { failed: failures } : {}), log, ...sessionData() }), `checks event of issue ${issue}`, 'The record of the run is kept all the same; the figures of the run miss it.');
   if (failures.length > 0) {
     return { ok: false, reason: `Failed on the worktree head: ${namesOf(failed)}. The output is in ${log}. Fix on the branch, commit and run checks again.`, timedOut: failed.filter(({ timedOut }) => timedOut).map(({ row }) => row.name), ...head, checks, ...remote };
   }

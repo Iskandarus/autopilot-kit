@@ -1,6 +1,10 @@
 // Applies the form section of the configuration to a file: its exemption, its owner and whether docs/ may hold it.
 
+const LOCK_FILE = 'autopilot-kit.lock.json';
+const BUILT_IN_LOCK = { rules: ['file-length'], path: LOCK_FILE, exact: true, reason: 'the kit writes one line per kit file into it' };
+
 export function exemptionOf(form, file, rule) {
+  if (rule === 'file-length' && file === LOCK_FILE) return BUILT_IN_LOCK;
   const name = file.slice(file.lastIndexOf('/') + 1);
   return form.exemptions.find((item) => {
     if (!item.rules.includes(rule)) return false;

@@ -1,4 +1,4 @@
-import { warnOfLowLimits } from '../relay/limits/warn.mjs';
+import { warnOfLowLimits } from '../plan-limits/warn.mjs';
 import { logLimits } from '../run/events.mjs';
 import { releaseReady } from '../milestones/ready.mjs';
 import { gatherRows } from '../parallel/rows/gather.mjs';

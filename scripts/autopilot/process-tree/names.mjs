@@ -1,6 +1,6 @@
 // Names the processes of a check's tree before the tree is ended, and words the line that says which were ended.
 
-import { snapshot, treeOf } from '../relay/window/processes.mjs';
+import { snapshot, treeOf } from './table/processes.mjs';
 import { endTree } from './end.mjs';
 
 export const LIST_BOUND_MS = 20000;

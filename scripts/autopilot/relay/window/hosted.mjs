@@ -5,7 +5,7 @@ import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { EXIT_WAIT_MS, endWindow } from './host.mjs';
 import { exitOf, startLine } from './launch.mjs';
-import { createdOf, snapshot } from './processes.mjs';
+import { createdOf, snapshot } from '../../process-tree/table/processes.mjs';
 import { recordPath } from './records.mjs';
 
 const SESSION_HOST = fileURLToPath(new URL('./session-host.mjs', import.meta.url));

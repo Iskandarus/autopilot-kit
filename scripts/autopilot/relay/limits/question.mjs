@@ -1,7 +1,7 @@
 // The question an explicit start asks on the terminal when a plan limit is low.
 
 import { text } from '../../service/texts.mjs';
-import { figureLines, thresholdLines } from './format.mjs';
+import { figureLines, thresholdLines } from '../../plan-limits/format.mjs';
 
 export const START_NOW = 'start';
 export const WAIT = 'wait';

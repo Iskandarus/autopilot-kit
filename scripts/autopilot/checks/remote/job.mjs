@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, createReadStream, createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { cloudMachine, takeCloudPlace } from '../../resources/cloud/place.mjs';
@@ -19,7 +19,10 @@ const SPOT = 'FARGATE_SPOT';
 const ON_DEMAND = 'FARGATE';
 const UPLOAD_MS = 20 * 60 * 1000;
 const MAX_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
-const OWN_TEMP = new URL('./own-temp.mjs', import.meta.url);
+const OWN_TEMP = new URL('./wrappers/own-temp.mjs', import.meta.url);
+const BEFORE = new URL('./wrappers/before.mjs', import.meta.url);
+const OUTPUTS = new URL('./wrappers/outputs.mjs', import.meta.url);
+const OVERRIDES_MOST = 8192;
 const RESULTS = { pass: 'passed', fail: 'failed', timedOut: 'timedOut' };
 
 class Stopped extends Error {}
@@ -50,12 +53,33 @@ async function archive(job, temp) {
   return gzipped;
 }
 
-/** The command of the container: the configured one, for a check with `ownTemp` run by the script that looks at its temp folder. */
-const containerCommand = ({ run: configured, ownTemp }) => (ownTemp ? ['node', '--input-type=module', '-e', readFileSync(OWN_TEMP, 'utf8'), '--', ...configured] : configured);
+const wrapped = (script, words) => ['node', '--input-type=module', '-e', readFileSync(script, 'utf8'), '--', ...words];
+
+/** The root of the tree seen from the check's `folder`. */
+const rootFrom = (folder) => posix.relative(posix.join('/', folder), '/') || '.';
+
+/** The command of the container: the configured one, for a check with `ownTemp` run by the script that looks at its temp folder, with `before` steps run by the script that runs them first, and with `outputs` run by the script that prints them after. */
+function containerCommand({ run: configured, ownTemp, folder }, before = [], outputs = null) {
+  const own = ownTemp ? wrapped(OWN_TEMP, configured) : configured;
+  const command = before.length > 0 ? wrapped(BEFORE, [JSON.stringify({ root: rootFrom(folder), steps: before }), ...own]) : own;
+  return outputs ? wrapped(OUTPUTS, [JSON.stringify(outputs.paths), ...command]) : command;
+}
 
 function overridesOf(job, url) {
-  const environment = { AUTOPILOT_ARCHIVE_URL: url, AUTOPILOT_CHECK_FOLDER: job.check.folder, AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)) };
-  return { containerOverrides: [{ name: CONTAINER, command: containerCommand(job.check), environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
+  const environment = {
+    AUTOPILOT_ARCHIVE_URL: url,
+    AUTOPILOT_CHECK_FOLDER: job.check.folder,
+    AUTOPILOT_LIMIT_SECONDS: String(Math.ceil(job.check.limitMs / 1000)),
+    ...(job.commit ? { AUTOPILOT_COMMIT: job.commit } : {}),
+    ...(job.outputs ? { AUTOPILOT_OUTPUT_MARK: job.outputs.mark } : {}),
+  };
+  return { containerOverrides: [{ name: CONTAINER, command: containerCommand(job.check, job.remote.before, job.outputs), environment: Object.entries(environment).map(([name, value]) => ({ name, value })) }] };
+}
+
+/** Why the overrides of `job` with the archive's `url` are more than `run-task` takes, or null. */
+function overridesFault(job, url) {
+  const length = JSON.stringify(overridesOf(job, url)).length;
+  return length > OVERRIDES_MOST ? `The overrides of the task take ${length} characters with the command and its steps, more than the ${OVERRIDES_MOST} AWS takes.` : null;
 }
 
 function outcomeOf(task, { write, refused }, { line, whole }, check) {
@@ -80,6 +104,8 @@ async function oneRun(job, open, capacity, clock) {
   if (!presigned.ok) return { outcome: refused(presigned.reason) };
   mask.hide(presigned.text);
   if (clock.signal.aborted) throw new Stopped();
+  const tooLong = overridesFault(job, presigned.text);
+  if (tooLong) return { outcome: refused(tooLong) };
   const { remote } = job;
   const unmarked = job.held?.starting(job.check.limitMs);
   if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
@@ -109,8 +135,9 @@ async function oneRun(job, open, capacity, clock) {
   job.capacity = waited.task?.capacityProviderName ?? capacity;
   job.containerMs = containerMsOf(waited.task);
   const exitCode = waited.ranMs === undefined ? checkContainer(waited.task ?? {})?.exitCode : undefined;
-  const { log, line, whole, aborted } = await readTaskLog(aws, job.family, entry.arn, { exitCode, sleep: clock.sleep, signal: clock.signal });
-  write(log.lines.map((line) => `${line}\n`).join(''));
+  const complete = exitCode === 0 ? job.outputs?.complete : undefined;
+  const { log, line, whole, aborted } = await readTaskLog(aws, job.family, entry.arn, { exitCode, sleep: clock.sleep, signal: clock.signal, complete });
+  write((job.outputs ? job.outputs.take(log.lines) : log.lines).map((line) => `${line}\n`).join(''));
   if (log.reason) write(`(the log of the task could not be read: ${log.reason})\n`);
   else if (log.lines.length === 0) write('(the log of the task is empty)\n');
   if (aborted) throw new Stopped();
@@ -155,6 +182,8 @@ function finishLines(job, outcome, clock) {
 
 async function runs(job, open, clock) {
   const { refused } = open;
+  const tooLong = overridesFault(job, '');
+  if (tooLong) return refused(tooLong);
   await waitForPlace(job, open, clock);
   startLines(job, clock);
   const definition = await taskDefinition(open.aws, job.remote, job.family);
@@ -211,7 +240,7 @@ const leftOf = (job, outcome) => [...job.taskLeft, ...(outcome.result === 'refus
 
 const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : result === 'refused' && signal.aborted ? 'stopped' : 'failed');
 
-/** Runs `job`, of `job.tree` when it names one and else of `job.commit`, its run lines going to `job.history` and its log also to `job.echo` when given, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding the tasks it left and whether one may have started unseen; stops, removes and cleans whatever the end. */
+/** Runs `job`, of `job.tree` when it names one and else of `job.commit`, its run lines going to `job.history`, its log also to `job.echo` when given and the lines of `job.outputs` to that collector only, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding the tasks it left and whether one may have started unseen; stops, removes and cleans whatever the end. */
 export async function runJob(job, clock) {
   Object.assign(job, { tasks: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, containerMs: undefined, uploadStarted: false, held: null, run: null, waitedMs: 0, endedWaiting: false, object: `s3://${job.remote.bucket}/checks/${job.family}/${job.tree ?? job.commit}-${randomUUID()}.tar.gz` });
   const open = opened(job);

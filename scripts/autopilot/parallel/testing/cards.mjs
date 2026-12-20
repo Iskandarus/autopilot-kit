@@ -11,6 +11,7 @@ import { STATUS_FIELD, graphqlCardOrThrow } from '../card/graphql.mjs';
 import { STATUS, statusByIssue } from '../project.mjs';
 import { assignAgent, moveTask } from '../tasks.mjs';
 import { logEvent } from '../../run/events.mjs';
+import { changedPathsArgs, diffEnvironment, pathsOf } from '../../task-diff/args.mjs';
 import { run } from '../../shell.mjs';
 import { groupsOfTestOn, testOnOf, without } from './groups.mjs';
 import { standingOf } from './verdicts.mjs';
@@ -90,8 +91,8 @@ export async function toReview(context, issue, task) {
 }
 
 function changedPaths(task) {
-  const listed = task ? run('git', ['diff', '--name-only', 'refs/remotes/origin/main...HEAD'], { cwd: task.worktree }) : null;
-  return listed?.ok ? listed.stdout.split('\n').map((line) => line.trim()).filter(Boolean) : [];
+  const listed = task ? run('git', changedPathsArgs('refs/remotes/origin/main...HEAD'), { cwd: task.worktree, env: diffEnvironment() }) : null;
+  return listed?.ok ? pathsOf(listed.stdout) : [];
 }
 
 function derivedNeed(root, issue, task) {

@@ -1,6 +1,6 @@
 // The ways the entrypoint of a check image itself fails, each with the exit code of its container.
 
-export const CODES = { download: 120, unpack: 121, folder: 122, limit: 124, contract: 125, command: 127 };
+export const CODES = { download: 120, unpack: 121, folder: 122, before: 123, limit: 124, contract: 125, command: 127 };
 
 /** A failure of the entrypoint, not of the command: `why` names its code in CODES. */
 export class Failure extends Error {

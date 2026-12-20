@@ -5,6 +5,7 @@ import { relative, sep } from 'node:path';
 import { config, runOn } from '../../config/active.mjs';
 import { becauseOf, changedFiles, tellGate } from '../../checks/changes.mjs';
 import { runRemote, watchSignals } from '../../checks/remote/remote.mjs';
+import { withoutEntrypointMark } from '../../checks/remote/task.mjs';
 import { commandLine } from '../../checks/run.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
 import { git } from '../../shell.mjs';
@@ -57,7 +58,7 @@ function noVerdictOn(check, answer, { summary, log }) {
   const reason = String(answer.reason);
   summary.noVerdict = { check, reason, ...leftOf(answer) };
   appendFileSync(log, `(the remote run of ${check} gave no verdict: ${reason}; checks.runOn is "cloud", so it does not run here)\n\n`);
-  return `The cloud gave no verdict on ${check}: ${reason.replace(/\.$/, '')}. checks.runOn is "cloud", so nothing ran on this machine.${mayStillRun(answer)}`;
+  return `The cloud gave no verdict on ${check}: ${withoutEntrypointMark(reason).replace(/\.$/, '')}. checks.runOn is "cloud", so nothing ran on this machine.${mayStillRun(answer)}`;
 }
 
 const stoppedWhile = (stopped) => ({ failures: [], timedOut: [], runs: [], stopped });
@@ -136,7 +137,11 @@ export async function runHeavyChecks(checks, { choice, root, log, history = null
   if (!choice) return runInOrder(checks, { local, toEnd });
   const { commit, skipped, fallsBack } = choice;
   if (skipped) tellSkipped(checks, choice, log);
-  if (skipped && fallsBack) return { ...await runInOrder(checks, { local, toEnd }), remote: { skipped } };
+  if (skipped && fallsBack) {
+    const here = { summary: {} };
+    const ended = await runInOrder(checks, { local, toEnd, ...here });
+    return { ...ended, remote: { skipped }, ...(here.summary.overLocalLimit ? { overLocalLimit: here.summary.overLocalLimit } : {}) };
+  }
   const summary = { ran: [], fellBack: [] };
   if (skipped) return { refusal: noVerdictOn(checks[0].name, { reason: skipped }, { summary, log }), runs: [], remote: summary };
   const watch = watchSignals(clock.signals);
