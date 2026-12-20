@@ -1,4 +1,4 @@
-// The deny rules of a settings file read as Claude Code matches them: a `*` is any text, a trailing `:*` ends a literal prefix of whole words, letter case counts and a run of spaces is one.
+// A model of how Claude Code matches the deny rules of a settings file: a "*" is any text, a trailing ":*" ends a literal prefix of whole words, letter case counts and a run of spaces is one. It does not split a chain, drop quotes or skip a leading variable, so Claude Code refuses some commands it lets through.
 
 const BASH_ENTRY = /^Bash\((.*)\)$/s;
 const PREFIX_RULE = /^(.+):\*$/s;
