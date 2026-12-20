@@ -82,7 +82,7 @@ import { cleanStep } from './parallel/clean/step.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
 import { cleanupStep } from './relay/clear/cleanup.mjs';
-import { RELAY_ENV } from './relay/session/run.mjs';
+import { RELAY_ENV } from './run/launch.mjs';
 import { recoverStep } from './relay/recover.mjs';
 import { stalledStep } from './relay/stalled.mjs';
 import { continueStep } from './run/continue.mjs';

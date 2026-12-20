@@ -8,11 +8,12 @@ import { noteMissingHandoff } from '../handoff.mjs';
 import { newestEventId } from '../owner.mjs';
 import { recoverPrompt, recoverStep } from '../recover.mjs';
 import { startJournal } from '../../run/journal.mjs';
+import { RELAY_ENV } from '../../run/launch.mjs';
 import { sessionSettings } from '../settings.mjs';
 import { track } from '../stop/signals.mjs';
 import { modelNote } from './model.mjs';
 import { runInteractiveSession, windowName } from './interactive.mjs';
-import { RELAY_ENV, continuePrompt, runSession, startPrompt, stopTree } from './run.mjs';
+import { continuePrompt, runSession, startPrompt, stopTree } from './run.mjs';
 
 const HALTED = { halted: true };
 

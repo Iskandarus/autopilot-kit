@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { saveLimits } from '../../parallel/limits.mjs';
 import { runFolder } from '../../run/journal.mjs';
+import { batchWord } from '../../run/launch.mjs';
 import { mcpArgs } from '../mcp/servers.mjs';
 import { modelArgs } from './model.mjs';
 import { RATE_LIMIT_EVENT, limitHit, rateLimitsOf } from './limits.mjs';
@@ -15,11 +16,8 @@ const STATUSES = ['batch_done', 'nothing_left', 'stopped'];
 const STDERR_TAIL = 2000;
 const EXIT_GRACE_MS = 2000;
 
-export const RELAY_ENV = 'AUTOPILOT_RELAY';
 export const WAIT_CEILING_ENV = 'CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS';
 const BACKGROUND_STOPPED = /Background tasks still running (.*?) after the last turn [(](.*?)[)]; stopping them/;
-
-export const batchWord = (batch) => (batch ? ` batch=${batch}` : '');
 
 export const startPrompt = (batch) => `/autopilot${batchWord(batch)} start`;
 

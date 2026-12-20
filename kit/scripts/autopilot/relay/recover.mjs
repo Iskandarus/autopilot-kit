@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { currentJournal } from '../run/journal.mjs';
 import { run } from '../shell.mjs';
 import { tasksInFlight } from './journal.mjs';
-import { batchWord } from './session/run.mjs';
+import { batchWord } from '../run/launch.mjs';
 
 function shown(result, empty) {
   if (!result.ok) return `not readable: ${(result.stderr || result.stdout).trim().split(/\r?\n/).at(-1) ?? ''}`.trim();
