@@ -1,0 +1,63 @@
+// The calls to the server of a run: `scp` for its folder and `ssh` for each word of `server.sh`, none of which asks a person anything, with the error of one as one line and the state of the container read from its answer.
+
+import { runAsync } from '../../../../shell.mjs';
+import { folderOf } from './folder.mjs';
+import { withHostName } from './names.mjs';
+
+const MINUTE_MS = 60 * 1000;
+const LIMITS_MS = { copy: 20 * MINUTE_MS, start: 20 * MINUTE_MS, look: 5 * MINUTE_MS, stop: 5 * MINUTE_MS, end: 2 * MINUTE_MS, remove: 2 * MINUTE_MS };
+const NO_ANSWER = 255;
+const OPTIONS = [
+  'BatchMode=yes', 'StrictHostKeyChecking=yes', 'ConnectTimeout=10', 'ServerAliveInterval=10', 'ServerAliveCountMax=3', 'ForwardAgent=no', 'ClearAllForwardings=yes',
+].flatMap((option) => ['-o', option]);
+const SAYS_NOTHING = /^(?:(?:scp: )?(?:Connection closed|lost connection)|(?:See|Run) 'docker .*)$/;
+
+const linesOf = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+
+/** The last line of a failed call that says what went wrong. */
+function reasonOf(word, { status, timedOut, stdout, stderr }, host) {
+  if (timedOut) return `The server did not answer "${word}" within ${LIMITS_MS[word] / MINUTE_MS} min.`;
+  const lines = linesOf(stderr || stdout || '');
+  const said = lines.filter((line) => !SAYS_NOTHING.test(line)).at(-1) ?? lines.at(-1);
+  return said ? withHostName(said, host) : `The call "${word}" of the server ended with ${status}.`;
+}
+
+/** True when nobody knows what the server did: no exit status, a timeout, or the 255 of ssh itself. */
+const lostAnswer = ({ status, timedOut }) => status === null || timedOut || status === NO_ANSWER;
+
+const instant = (text) => {
+  const at = Date.parse(text);
+  return at > 0 ? at : null;
+};
+
+function outputOf(stdout, name, code) {
+  const mark = `\nautopilot-log ${name}\n`;
+  const from = stdout.indexOf(mark);
+  const body = (from < 0 ? stdout : stdout.slice(from + mark.length)).replace(/\n$/, '');
+  return { lines: body === '' ? [] : body.split('\n'), ...(code === '0' ? {} : { unread: `docker logs ended with ${code}` }) };
+}
+
+/** What an answer of `server.sh` says of the container `name`, or null when it says nothing: `{ status, ended }`, for one that ended with its `exitCode`, `outOfMemory`, the moments it `startedAt` and `finishedAt` or null, and its `lines`. */
+export function stateIn(stdout, name) {
+  const mark = `\nautopilot-state ${name} `;
+  const at = stdout.lastIndexOf(mark);
+  if (at < 0) return null;
+  const [status, exitCode, outOfMemory, startedAt, finishedAt, logCode] = stdout.slice(at + mark.length).split('\n')[0].trim().split(' ');
+  if (logCode === undefined) return { status, ended: false, startedAt: instant(startedAt) };
+  return { status, ended: true, exitCode: Number(exitCode), outOfMemory: outOfMemory === 'true', startedAt: instant(startedAt), finishedAt: instant(finishedAt), ...outputOf(stdout.slice(0, at), name, logCode) };
+}
+
+/** The caller of the server of `run` for its container `name`; each call answers `{ ok: true, state }` or `{ ok: false, reason, lost }`, and ends at once when `signal` aborts. */
+export function serverCaller({ remote: { host }, folder, mask }, name) {
+  const call = async (word, command, args, signal) => {
+    const result = await runAsync(command, args, { cwd: folder, timeoutMs: LIMITS_MS[word], endTree: true, signal });
+    if (result.ok) return { ok: true, state: stateIn(`\n${result.stdout ?? ''}`, name) };
+    return { ok: false, reason: mask.cut(reasonOf(word, result, host)), lost: lostAnswer(result) };
+  };
+  const remote = (word, words, signal) => call(word, 'ssh', ['-T', ...OPTIONS, host, ...words], signal);
+  return {
+    copy: (signal) => call('copy', 'scp', [...OPTIONS, '-r', folderOf(name), `${host}:`], signal),
+    ask: (word, signal) => remote(word, ['sh', `${folderOf(name)}/server.sh`, word], signal),
+    removeFolder: () => remote('remove', ['rm', '-rf', folderOf(name)]),
+  };
+}

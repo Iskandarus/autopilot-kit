@@ -1,0 +1,115 @@
+// The run of one check on a server over SSH: its folder sent, its container started and looked at until it ends or passes its limit, and the end of both.
+
+import { entrypointLine } from '../../verdict.mjs';
+import { serverCaller } from './calls.mjs';
+import { folderOf, makeFolder, nameOf, wordsFault } from './folder.mjs';
+
+const CAPACITY = 'ssh';
+const LOOK_MS = 10 * 1000;
+const FAILED_LOOKS = 6;
+const LIMIT_CODE = 124;
+const LIMIT_LINE = 'autopilot-entrypoint: the limit of ';
+const STOPPED = { refused: 'The run was stopped.' };
+const NEVER_THERE = /^ssh: |Host key verification failed|Permission denied \(/;
+
+const isWhole = ({ lines, unread }) => !unread && lines.some((line) => line.trim());
+
+/** The answer for a container that ended by itself; one its own entrypoint ended at the limit is past it. */
+function endOf(state, { told, run }) {
+  const { exitCode, outOfMemory, startedAt, finishedAt, lines, unread } = state;
+  const ranMs = startedAt !== null && finishedAt >= startedAt ? finishedAt - startedAt : undefined;
+  told.containerMs = ranMs;
+  if (exitCode === LIMIT_CODE && entrypointLine(state)?.startsWith(LIMIT_LINE)) return { timedOut: true, ranMs: ranMs ?? run.limitMs, lines, unread };
+  const reasons = outOfMemory ? [`(the container ran out of its memory of ${run.remote.memory} MiB)`] : [];
+  return { exitCode, lines, unread, readable: isWhole(state), reasons };
+}
+
+/** Stops the container once past the limit, at `ranMs`, and answers with the log it left. */
+async function pastLimit(held, ranMs) {
+  const { ok, state, reason } = await held.server.ask('stop');
+  if (!ok || !state?.ended) return { timedOut: true, ranMs, lines: [], unread: reason ?? 'the container did not stop' };
+  held.mayRun = false;
+  return { timedOut: true, ranMs, lines: state.lines, unread: state.unread };
+}
+
+/** Looks at the container until it ends, passes its limit counted from `startedAt`, is gone or was not seen in FAILED_LOOKS looks; `lost` is why the answer to its start was lost, when it was. */
+async function watched(held, startedAt, lost) {
+  let unanswered = lost;
+  const { run: { now, sleep, signal, limitMs, limit }, server, name, told } = held;
+  for (let failed = 0; failed < FAILED_LOOKS;) {
+    try {
+      await sleep(LOOK_MS, signal);
+    } catch {
+      return STOPPED;
+    }
+    const { state, reason } = await server.ask('look', signal);
+    if (state?.status === 'none' && unanswered) return { refused: `The answer to the start of the container was lost, and it is not there: ${unanswered}` };
+    if (state?.status === 'none') {
+      held.mayRun = false;
+      return { refused: `The container ${name} is no longer on the server.` };
+    }
+    if (state) {
+      told.capacity = CAPACITY;
+      unanswered = null;
+    }
+    if (state?.ended) {
+      held.mayRun = false;
+      return endOf(state, held);
+    }
+    if (signal.aborted) return STOPPED;
+    failed = state ? 0 : failed + 1;
+    held.unseen = reason ?? 'the server answered with no state of it';
+    const ranMs = now() - startedAt;
+    if (!state || ranMs < limitMs) continue;
+    if (state.startedAt === null) return { refused: `The container had not started by the limit of ${limit}, so the check never ran.` };
+    return pastLimit(held, ranMs);
+  }
+  return { refused: `The container ${name} could not be seen in ${FAILED_LOOKS} looks in a row: ${held.unseen}` };
+}
+
+async function attempt(held) {
+  const { run, server, name, told } = held;
+  const { signal } = run;
+  const archive = await run.archive();
+  if (signal.aborted) return STOPPED;
+  makeFolder(run, name, archive);
+  held.folder = 'sending';
+  const copied = await server.copy(signal);
+  held.folder = copied.ok ? 'sent' : NEVER_THERE.test(copied.reason) ? null : 'part';
+  if (!copied.ok) return { refused: copied.reason };
+  if (signal.aborted) return STOPPED;
+  run.starting();
+  run.started(name);
+  held.mayRun = true;
+  const begun = await server.ask('start', signal);
+  if (!begun.ok && !begun.lost) {
+    held.mayRun = false;
+    return { refused: begun.reason };
+  }
+  if (begun.state) told.capacity = CAPACITY;
+  if (signal.aborted) return STOPPED;
+  return watched(held, run.now(), begun.reason);
+}
+
+/** Removes the container with the folder, or the folder alone when no more than a part of it was sent; answers the name of a container that may still run. */
+async function endAll({ run, server, name, folder, mayRun }) {
+  if (!folder) return [];
+  const ended = folder === 'sent' ? await server.ask('end') : await server.removeFolder();
+  if (ended.ok) return [];
+  const what = folder === 'sent' ? `the container ${name} with its folder` : `the folder ${folderOf(name)}`;
+  try {
+    run.write(`(${what} could not be removed from the server: ${ended.reason})\n`);
+  } catch {}
+  return mayRun ? [name] : [];
+}
+
+/** The calls of the contract for `run`; nothing reaches the server before `run()`. */
+export function openRun(run) {
+  const name = nameOf(run.id);
+  const held = { run, name, server: serverCaller(run, name), folder: null, mayRun: false, told: {} };
+  return {
+    fault: () => wordsFault(run),
+    run: async () => ({ ...await attempt(held), ...held.told }),
+    end: () => endAll(held),
+  };
+}

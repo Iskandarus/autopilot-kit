@@ -1,0 +1,119 @@
+import '../../../support/sandbox.mjs';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { afterEach, test } from 'node:test';
+import { useConfig } from '../../../../config/active.mjs';
+import { NODE_TEST, PYTEST } from '../../../steps/remote-gates/support.mjs';
+import { modeWorld } from '../../../steps/run-on/support.mjs';
+import { fakeClock } from '../../../support/clock/fake-clock.mjs';
+import { restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
+import { DROPPED, SERVER, created, dropped, exited, fakeSsh, forgetPlaces, running, useServer } from './support.mjs';
+
+const MINUTE = 60 * 1000;
+
+let previous = null;
+
+afterEach(() => {
+  restoreRunner();
+  useConfig(previous);
+});
+
+async function ranWith(script, { signal, at = 'look' } = {}) {
+  previous = useServer();
+  forgetPlaces();
+  const { root, a } = twoCommits();
+  const clock = fakeClock();
+  const signals = new EventEmitter();
+  const fake = fakeSsh({ clock, script, onCall: ({ op }) => {
+    if (signal && op === at) signals.emit(signal);
+  } });
+  const { json } = await runStep(['pytest -q', a], { root, clock, signals });
+  assert.deepEqual(tempLeft(), []);
+  return { json, fake, name: fake.calls[0].name, log: readFileSync(json.log, 'utf8') };
+}
+
+test('TC-ssh-server-04 a container that still runs 30 min after its start is stopped once, and its log is in the log', async () => {
+  const { json, fake, log } = await ranWith({ look: [running] });
+
+  assert.deepEqual([json.result, json.exitCode, json.taskLeft], ['timedOut', null, undefined]);
+  const [stop, ...more] = fake.of('stop');
+  assert.deepEqual([stop.at - fake.of('start')[0].at, more], [30 * MINUTE, []]);
+  assert.deepEqual(fake.ops().slice(-2), ['stop', 'end']);
+  assert.equal(log, '$ pytest -q\ncollected 12 items\n=> pytest -q timed out after 30 min (limit 30 min)\n\n');
+});
+
+test('TC-ssh-server-04 a container its own entrypoint ended at the limit timed out too', async () => {
+  const line = 'autopilot-entrypoint: the limit of 1800 seconds was reached';
+  const to = '2026-12-20T12:30:00.5Z';
+  const own = await ranWith({ look: [...Array(5).fill(dropped), exited(124, { log: `collected\n${line}\n`, to })] });
+  const command = await ranWith({ look: [exited(124, { log: 'my own 124\n' })] });
+
+  assert.deepEqual([own.json.result, own.fake.of('stop').length], ['timedOut', 0]);
+  assert.match(own.log, /the limit of 1800 seconds was reached\n=> pytest -q timed out after 30 min \(limit 30 min\)\n\n$/);
+  assert.deepEqual([command.json.result, command.json.exitCode], ['fail', 124]);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
+  test(`TC-ssh-server-04 a ${signal} while the container runs ends it and is refused as stopped`, async () => {
+    const { json, fake } = await ranWith({ look: [running] }, { signal });
+
+    assert.deepEqual([json.result, json.reason, json.stopped, json.taskLeft], ['refused', `Stopped by ${signal} before the check ended.`, true, undefined]);
+    assert.deepEqual(fake.ops(), ['copy', 'start', 'look', 'end']);
+  });
+}
+
+for (const [at, ops] of [['copy', ['copy', 'end']], ['start', ['copy', 'start', 'end']]]) {
+  test(`a signal during the ${at} starts nothing more and ends what was sent`, async () => {
+    const { json, fake } = await ranWith({}, { signal: 'SIGINT', at });
+
+    assert.deepEqual([json.stopped, fake.ops()], [true, ops]);
+  });
+}
+
+test('TC-ssh-server-04 a signal ends the gate, and nothing runs on this computer', async () => {
+  const world = await modeWorld({ runOn: 'hybrid', change: (raw) => { raw.remote = { ...SERVER }; } });
+  try {
+    const fake = fakeSsh({ script: { look: [running] }, onCall: ({ op }) => {
+      if (op === 'look') world.fake.signals.emit('SIGINT');
+    } });
+
+    const result = await world.checks();
+
+    assert.equal(result.ok, false);
+    assert.deepEqual(fake.ops(), ['copy', 'start', 'look', 'end']);
+    assert.deepEqual(world.localRuns().filter((line) => line === PYTEST || line === NODE_TEST), []);
+  } finally {
+    await world.close();
+  }
+});
+
+test('TC-ssh-server-04 an end that fails names the container that may still run', async () => {
+  const signalled = await ranWith({ look: [running], end: dropped }, { signal: 'SIGINT' });
+  const pastLimit = await ranWith({ look: [running], stop: dropped, end: dropped });
+
+  assert.deepEqual([signalled.json.result, signalled.json.taskLeft], ['refused', signalled.name]);
+  assert.deepEqual([pastLimit.json.result, pastLimit.json.taskLeft], ['timedOut', pastLimit.name]);
+  assert.ok(pastLimit.log.includes(`(the log of the task could not be read: ${DROPPED})`), pastLimit.log);
+});
+
+test('an end that fails after the container was seen to end is a note in the log and names nothing that runs', async () => {
+  const { json, name, log } = await ranWith({ end: dropped });
+
+  assert.deepEqual([json.result, json.taskLeft], ['pass', undefined]);
+  assert.ok(log.includes(`(the container ${name} with its folder could not be removed from the server: ${DROPPED})\n`), log);
+});
+
+test('TC-ssh-server-04 a container that ran out of memory fails with 137, and the log says so', async () => {
+  const { json, log } = await ranWith({ look: [exited(137, { log: 'collected\n', outOfMemory: true })] });
+
+  assert.deepEqual([json.result, json.exitCode], ['fail', 137]);
+  assert.match(log, /collected\n\(the container ran out of its memory of 16384 MiB\)\n=> pytest -q failed with 137\n\n$/);
+});
+
+test('a container that was made and never ran by the limit gives no verdict', async () => {
+  const { json, fake } = await ranWith({ start: dropped, look: [created] });
+
+  assert.deepEqual([json.result, json.reason], ['refused', 'The container had not started by the limit of 30 min, so the check never ran.']);
+  assert.deepEqual(fake.ops().slice(-2), ['look', 'end']);
+});
