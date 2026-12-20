@@ -32,6 +32,7 @@ The tests that skip on a platform, without a `.git` or without a live variable, 
 |---|---|---|---|
 | `kit/scripts/autopilot/test/temp/orphan/held-open.test.mjs` | `TC-held-open-tree-02` | on Windows | a process group exists only on POSIX |
 | `kit/scripts/autopilot/test/checks/remote/image/command.test.mjs` | `a command that ends itself with SIGKILL gives 137` | on Windows | the exit code 137 of SIGKILL exists only on POSIX |
+| `kit/scripts/autopilot/test/resources/cloud-outputs/written.test.mjs` | `an output that replaces a file keeps its mode` | on Windows | the permission bits of a file exist only on POSIX |
 
 ## Needs .git
 
