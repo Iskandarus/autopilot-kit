@@ -1,7 +1,7 @@
 // The outputs of `run cloud --out`: refused before the run when they could land outside the repository, taken out of the task's log by the run's mark before anything masks it, and written byte for byte into the worktree after an exit of 0.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 
 export const MOST_OUTPUTS = 10;
@@ -138,7 +138,7 @@ const lstatOf = (path) => {
   }
 };
 
-/** Writes `bytes` at `path` of the worktree at `root` through a temp file and a rename, its folder checked as it is by then, and answers why it could not, or null. */
+/** Writes `bytes` at `path` of the worktree at `root` through a temp file and a rename, with the mode of the file it replaces, its folder checked as it is by then, and answers why it could not, or null. */
 function writeOutput({ root, common }, path, bytes) {
   try {
     const real = { root: realpathSync.native(root), common: realpathSync.native(common) };
@@ -155,8 +155,9 @@ function writeOutput({ root, common }, path, bytes) {
     const there = lstatOf(file);
     if (there && !there.isFile()) return 'its place in the worktree is no file';
     const temp = join(folder, `.${basename(target)}.${randomUUID().slice(0, 8)}.autopilot-output`);
-    writeFileSync(temp, bytes, { flag: 'wx' });
     try {
+      writeFileSync(temp, bytes, { flag: 'wx' });
+      if (there && process.platform !== 'win32') chmodSync(temp, there.mode & 0o777);
       renameSync(temp, file);
     } catch (error) {
       rmSync(temp, { force: true });
