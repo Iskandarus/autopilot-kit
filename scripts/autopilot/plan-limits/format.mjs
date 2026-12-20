@@ -1,6 +1,6 @@
 // The plan-limit figures worded for the owner: a window, what is left of it and when it resets.
 
-import { text } from '../../service/texts.mjs';
+import { text } from '../service/texts.mjs';
 
 const two = (value) => String(value).padStart(2, '0');
 

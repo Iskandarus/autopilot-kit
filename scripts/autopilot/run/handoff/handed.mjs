@@ -1,7 +1,7 @@
 // Counts the tasks a relay session handed to the owner from the ready and ask events stamped with its session id.
 
-import { belongsToTask, readEvents } from '../analyze/read/journal.mjs';
-import { eventsPathOf } from '../run/journal.mjs';
+import { belongsToTask, readEvents } from '../../analyze/read/journal.mjs';
+import { eventsPathOf } from '../journal.mjs';
 
 const HANDING_EVENTS = ['ready', 'ask'];
 

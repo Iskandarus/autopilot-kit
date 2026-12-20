@@ -1,8 +1,8 @@
 // The warning a session sends the owner once per window when it falls to the threshold or below.
 
-import { readLimits } from '../../parallel/limits.mjs';
-import { keep, updateState } from '../../service/state.mjs';
-import { text } from '../../service/texts.mjs';
+import { readLimits } from '../parallel/limits.mjs';
+import { keep, updateState } from '../service/state.mjs';
+import { text } from '../service/texts.mjs';
 import { windowLine } from './format.mjs';
 
 /** Warns the owner of the windows not warned of yet; a warning that could not be kept is not sent, and `stateNotKept` says so. */

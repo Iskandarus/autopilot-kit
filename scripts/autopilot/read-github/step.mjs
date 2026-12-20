@@ -1,9 +1,11 @@
-// The step `read <endpoint> [--param name=value ...]`: one GET of an open address of the project's own repository, printed as compact JSON and cut at a limit.
+// The step `read <endpoint> [--param name=value ...]`: one GET of an open address of the project's own repository, printed as compact JSON and cut at a limit, the bodies of untrusted authors held first on an issue address.
 
 import { readArgs } from '../gh-rest/rest.mjs';
 import { gh } from '../shell.mjs';
 import { reasonOf } from '../issues/args.mjs';
+import { authorJudge } from '../issues/authors.mjs';
 import { endpointRefusal } from './endpoints.mjs';
+import { heldBodies, holdsBodies } from './held.mjs';
 
 export const LIMIT_BYTES = 30000;
 
@@ -63,11 +65,25 @@ function compact(raw) {
   }
 }
 
+function heldAnswer(root, raw) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: 'read refuses the answer: it is not JSON, so the bodies of authors outside the repository\'s people could not be held.' };
+  }
+  const judge = authorJudge(root);
+  const { value, held } = heldBodies(judge, parsed);
+  const warning = judge.warning();
+  return { ok: true, ...cut(JSON.stringify(value)), bodiesHeld: held, ...(warning ? { warning } : {}) };
+}
+
 export function readStep(context, args) {
   const { endpoint, fields, reason } = parseArgs(args);
   if (reason) return { ok: false, reason };
   try {
-    return { ok: true, ...cut(compact(gh(readArgs(endpoint, fields), context.root))) };
+    const raw = gh(readArgs(endpoint, fields), context.root);
+    return holdsBodies(endpoint) ? heldAnswer(context.root, raw) : { ok: true, ...cut(compact(raw)) };
   } catch (error) {
     return { ok: false, reason: reasonOf(error) };
   }

@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { brief, endProcesses, snapshot, treeOf } from '../relay/window/processes.mjs';
+import { brief, endProcesses, snapshot, treeOf } from './table/processes.mjs';
 
 const onWindows = process.platform === 'win32';
 const POLL_MS = 25;

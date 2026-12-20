@@ -1,5 +1,5 @@
 import { readLimits } from '../parallel/limits.mjs';
-import { resetTexts } from '../relay/limits/format.mjs';
+import { resetTexts } from '../plan-limits/format.mjs';
 
 export async function reportLimits(service) {
   const { left, resets, low, thresholds, reason } = readLimits();

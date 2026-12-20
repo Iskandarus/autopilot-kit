@@ -1,8 +1,8 @@
-// Reads what the relay steps need from a run journal: the tasks in flight with their worktrees and agents, and the sessions of its events.
+// Reads from a run journal the tasks in flight with their worktrees and agents, and the sessions of its events.
 
-import { readEvents } from '../analyze/read/journal.mjs';
-import { eventsPathOf } from '../run/journal.mjs';
-import { STATE_HEADINGS } from '../run/sections.mjs';
+import { readEvents } from '../../analyze/read/journal.mjs';
+import { eventsPathOf } from '../journal.mjs';
+import { STATE_HEADINGS } from '../sections.mjs';
 
 export function tasksInFlight(text) {
   const tasks = [];

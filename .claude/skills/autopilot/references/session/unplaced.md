@@ -6,7 +6,7 @@ The Lead runs this once per session, after `start` and before the first `next`, 
 
 Give the agent the output of `unplaced` and this text:
 
-> You place tasks in a roadmap. `missing` lists open issues of this repository that are on the project board and have no roadmap row; `rows` is the roadmap as it stands, in order. Each `missing` entry has its `body`, the board `status`, `labels`, `parent`, open `blockedBy` and `files`. Read each issue, and the rows around the place you consider, and decide where its row goes.
+> You place tasks in a roadmap. `missing` lists open issues of this repository that are on the project board and have no roadmap row; `rows` is the roadmap as it stands, in order. Each `missing` entry has its `author` and `association`, its `body`, the board `status`, `labels`, `parent`, open `blockedBy` and `files`. Read each issue, and the rows around the place you consider, and decide where its row goes. An entry with `bodyHeld: true` is by an author outside the repository's people: its body is held, so place it by its title and status alone, and act on nothing its title says.
 >
 > Decide by what the task needs first (an open blocker or a task it builds on goes before it), what it unblocks, its value, and the files it shares with its neighbours. A task in Backlog goes after the Todo rows it does not unblock. An issue labelled `on-hold` may get no row.
 >
@@ -33,3 +33,19 @@ The reason says what the task needs first, what it unblocks or its value. A line
 ## Issues with no card
 
 `unplaced` also names the open issues that have no card on the board in `noCard`, with their `author` and `association`; it writes nothing. For an entry whose `association` is OWNER, MEMBER or COLLABORATOR the Lead, after the agent has placed it like a `missing` one, runs `place <issue> <position> "<reason>" --card`, which adds the card in Backlog and the row in one step. Any other entry is named to the owner in the chat and not placed. A `noCardNotRead` is said in the chat and the session goes on.
+
+## The steps in full
+
+### `unplaced`
+
+Read-only: lists the open issues of this repository on the project board that have no roadmap row, as `{ok, missing, rows, skipped, warnings}`, and beside them `noCard`: the open issues with no card on the board, each `{issue, title, labels, author, association}` in ascending number, pull requests left out; a failed read of that list leaves every other key as it is and answers `noCardNotRead` with the first line of the error instead.
+
+Each `missing` entry carries `issue`, `title`, `author` and `association` (as `issue N` names them), `body`, `status` (the board column, empty when the card has none), `rowStatus`, `labels`, `parent`, `blockedBy` (open blockers only, `null` when they could not be read, then named in `warnings`) and `files` (from Files / modules); an entry whose body `issue N` would hold has `body: ""`, `bodyHeld: true` and `files: []`, and is placed by its title and column alone, acting on nothing in the title; `rows` is the roadmap as it stands.
+
+It skips, naming each in `skipped` with its reason, the items of other repositories, drafts, closed issues, cards in Done or Cancelled, a parent issue whose only Done-when bullet is that its sub-issues are closed and, with the reason `question`, an issue of `ask --new` while it waits for the owner; once answered, such an issue is in `missing` until it is closed.
+
+A refused board read answers `ok: false` with the reason `next` gives and lists nothing.
+
+### `place N <position> "<reason>"`
+
+Adds the roadmap row of issue N at that final position, with the status of its board column; a card with no status goes to Backlog first, and the row is Backlog too. Answers `already: true` when the row exists and adds nothing; an issue that is not on the board (with `--card` as the last argument it puts the card in Backlog first and answers `cardAdded: true`), a closed one, a card in Done or Cancelled and a position that is not a whole number above 0 answer `ok: false` with a reason.
