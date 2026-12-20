@@ -22,3 +22,10 @@ test('a * before a trailing :** is any text, as Claude Code answered for echo', 
   for (const command of ['echo a :b', 'echo a :refs/heads/b', 'echo a :', 'echo  a  :b']) assert.equal(refuses('Bash(echo * :**)', command), true, command);
   assert.equal(refuses('Bash(echo * :**)', 'echo a b:b'), false);
 });
+
+test('TC-denies-behind-a-prefix-03 a rule refuses a command as it stands or without the variables in front of it', () => {
+  for (const command of ['A=b echo a', 'A=b B=c echo a', 'A="b c" echo a', "A='b c' echo a", 'A= echo a', 'A=b  echo a']) assert.equal(refuses('Bash(echo a*)', command), true, command);
+  assert.equal(refuses('Bash(echo a:*)', 'A=b echo a c'), true);
+  assert.equal(refuses('Bash(*SECRET*)', 'SECRET=1 echo a'), true);
+  for (const command of ['echo x A=b echo a', 'env A=b echo a']) assert.equal(refuses('Bash(echo a*)', command), false, command);
+});
