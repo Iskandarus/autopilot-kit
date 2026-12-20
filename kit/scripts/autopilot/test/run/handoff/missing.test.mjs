@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handedOff, missingHandoffNote } from '../../../run/handoff/missing.mjs';
 
-const NOTE = '- relay: session S1 ended with the closing line but without log handoff; the next session rotates its notes first';
+const NOTE = '- host: session S1 ended with the closing line but without log handoff; the next session rotates its notes first';
 
 const event = (name, data = {}) => ({ ts: '2026-10-18T12:00:00Z', event: name, ...data });
 

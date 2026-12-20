@@ -23,7 +23,7 @@ async function afterFirstSession() {
   appendFileSync(run.journal, `\n${missingHandoffNote('S1')}\n`);
 }
 
-test('TC-closing-line-anywhere-07 start names the session the relay noted as without handoff, read before the new session_start is logged', async () => {
+test('TC-closing-line-anywhere-07 start names the session a host noted as without handoff, read before the new session_start is logged', async () => {
   await afterFirstSession();
   as('S2');
 
@@ -42,7 +42,7 @@ test('TC-closing-line-anywhere-07 start names nothing when the session handed of
   assert.deepEqual(handed.handoffMissing, []);
 });
 
-test('TC-closing-line-anywhere-07 start names nothing when the journal holds no relay line', async () => {
+test('TC-closing-line-anywhere-07 start names nothing when the journal holds no line of a host', async () => {
   before = process.env.CLAUDE_CODE_SESSION_ID;
   as('S1');
   run = await startedRun();
