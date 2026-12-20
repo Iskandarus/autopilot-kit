@@ -1,7 +1,7 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { keptWords } from '../../../../resources/secrets/words.mjs';
 import { wrapRunner } from '../../../../shell.mjs';
@@ -62,12 +62,18 @@ for (const { name, at } of [{ name: 'a main folder', at: (root) => root }, { nam
   });
 }
 
-test('a folder on a drive that is not there takes no names from the folder of the process', { skip: process.platform !== 'win32' && 'only Windows has drives' }, () => {
-  const drive = [...'QRSTUVWXYZ'].map((letter) => `${letter}:/`).find((path) => !existsSync(path));
+/** A folder outside every repository that is not there: on a drive that is not there either where the computer has drives. */
+function nowhere() {
+  if (resolve('/') === '/') return join(folder('plain'), 'not', 'there');
+  return join([...'QRSTUVWXYZ'].map((letter) => `${letter}:/`).find((path) => !existsSync(path)), 'work');
+}
+
+test('a folder that is not there takes no names from the folder of the process', () => {
+  const path = nowhere();
   const before = process.cwd();
   process.chdir(project(A));
   try {
-    assert.equal(kept(`${drive}work`), WORDS.join(' '));
+    assert.equal(kept(path), WORDS.join(' '));
   } finally {
     process.chdir(before);
   }
