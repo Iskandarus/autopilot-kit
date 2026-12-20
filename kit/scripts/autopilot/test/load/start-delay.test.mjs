@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PRELOAD = pathToFileURL(fileURLToPath(new URL('../support/load/start-delay.mjs', import.meta.url))).href;
 const TREE = fileURLToPath(new URL('../heavy/run/tree.test.mjs', import.meta.url));
-const REPOSITORY = fileURLToPath(new URL('../config/repository.test.mjs', import.meta.url));
+const STEPS = fileURLToPath(new URL('../host/step.test.mjs', import.meta.url));
 const START_DELAY_MS = 4000;
 const LAST_RESORT_MS = 10 * 60 * 1000;
 
@@ -30,9 +30,9 @@ test('TC-load-proof-tests-01 the run limit test passes whole when every process 
   assert.match(output, /^ok \d+ - TC-queued-run-limit-03 /m);
 });
 
-test('TC-load-proof-tests-02 the relay config test passes whole when every process of its relay starts 4000 ms late', () => {
-  const output = runDelayed(REPOSITORY);
+test('TC-load-proof-tests-02 the host session step test passes whole when every process of its steps starts 4000 ms late', () => {
+  const output = runDelayed(STEPS);
 
-  assert.doesNotMatch(readFileSync(REPOSITORY, 'utf8'), /timeout\s*:/);
-  assert.equal(output.match(/^ok \d+ - TC-autopilot-project-config-02 /gm)?.length, 2);
+  assert.doesNotMatch(readFileSync(STEPS, 'utf8'), /timeout\s*:/);
+  assert.equal(output.match(/^ok \d+ - TC-host-session-step-01 /gm)?.length, 3);
 });

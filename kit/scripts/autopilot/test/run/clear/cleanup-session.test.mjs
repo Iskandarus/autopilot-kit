@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
-import { relayHarness, sessionLayout, write } from '../../relay/support.mjs';
+import { sessionLayout, sessionWorld, write } from '../../support/session/world.mjs';
 
 let harness;
 
@@ -18,7 +18,7 @@ const EVENTS = [
 ].join('');
 
 beforeEach(async () => {
-  harness = await relayHarness({ ids: [], sessions: [] });
+  harness = await sessionWorld();
   write(sessionLayout(harness, 'S1'));
   writeFileSync(join(harness.runs, 'run-2026-10-18-1100.events.jsonl'), EVENTS);
 });

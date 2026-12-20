@@ -67,12 +67,11 @@ function judgedLock(stateDir, inTheWay, now, take) {
   return { lock, held: false };
 }
 
-/** `born` is when the process of the holder was created; the lock is never dated before it. */
-export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now(), born = now, take } = {}) {
+export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now(), take } = {}) {
   const ofAnother = (lock) => lock && (lock.holder !== holder || (holder === RELAY && lock.pid !== pid));
   const { lock, held } = judgedLock(stateDir, ofAnother, now, take);
   if (held) return { ok: false, lock };
-  write(stateDir, holder, pid, Math.max(now, born));
+  write(stateDir, holder, pid, now);
   return { ok: true };
 }
 
@@ -87,11 +86,6 @@ export function renewChatLock(stateDir, now = Date.now(), { take } = {}) {
   if (held) return { ok: false, lock };
   write(stateDir, CHAT, lock?.holder === CHAT ? lock.pid : process.pid, now);
   return { ok: true };
-}
-
-export function releaseLock(stateDir, holder, pid = process.pid) {
-  const lock = readLock(stateDir);
-  if (lock?.holder === holder && lock.pid === pid) rmSync(lockPath(stateDir), { force: true });
 }
 
 export function releaseChatLock(stateDir) {

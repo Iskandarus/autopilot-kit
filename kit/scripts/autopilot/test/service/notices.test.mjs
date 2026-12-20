@@ -5,13 +5,12 @@ import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, test } from 'node:test';
-import { stopNotice } from '../../relay/stop/limit-wait.mjs';
 import { saveLimits } from '../../parallel/limits.mjs';
 import { text } from '../../service/texts.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
-import { RESUME_COMMAND, limitsWarning, maskResets } from '../support/notices.mjs';
+import { limitsWarning, maskResets } from '../support/notices.mjs';
 
 const SOURCES = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHA = '5e1f00d0000000000000000000000000000000aa';
@@ -67,17 +66,9 @@ test('TC-steps-in-russian-05 a baseline failure names flutter test and its log p
   assert.ok(notices()[0].includes(result.log));
 });
 
-test('TC-steps-in-russian-05 the relay stop notices equal their templates with the placeholders filled', () => {
-  const resumeAt = Date.parse('2026-10-18T15:02:00.000Z');
-
-  assert.equal(stopNotice({ reason: 'plan limits low: 5h 12% left', resumeAt }), text('relayStoppedResume', { reason: 'plan limits low: 5h 12% left', at: '18.10 20:02' }));
-  assert.equal(stopNotice({ reason: 'plan limit reached: unknown', limit: true }), text('relayStoppedByHand', { reason: 'plan limit reached: unknown', command: RESUME_COMMAND }));
-  assert.equal(stopNotice({ reason: 'stop requested' }), text('relayStopped', { reason: 'stop requested' }));
-});
-
-test('TC-steps-in-russian-05 no notify call of the steps and the relay has a literal text', () => {
+test('TC-steps-in-russian-05 no notify call of the steps has a literal text', () => {
   const calls = sourceFiles(SOURCES).flatMap((file) => readFileSync(file, 'utf8').split('\n').filter((line) => /\bnotify\(/.test(line) && !/function notify/.test(line)));
 
-  assert.ok(calls.length >= 6);
+  assert.ok(calls.length >= 4);
   assert.deepEqual(calls.filter((line) => /\bnotify\(\s*['"`]/.test(line)), []);
 });

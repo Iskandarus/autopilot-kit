@@ -16,7 +16,6 @@ import { fakeService } from '../support/fake-service.mjs';
 import { sandboxConfig, writeConfig } from './support.mjs';
 
 const SKILL = fileURLToPath(new URL('../../skill.mjs', import.meta.url));
-const RELAY = fileURLToPath(new URL('../../relay.mjs', import.meta.url));
 const ANALYZE = fileURLToPath(new URL('../../analyze/analyze.mjs', import.meta.url));
 const LAST_RESORT_MS = 10 * 60 * 1000;
 const SANDBOX_TOKEN = 'k-sb-9f3c1e';
@@ -50,7 +49,7 @@ const EXAMPLES = [
   ['a hooks path with a backslash', changed((raw) => { raw.hooksPath = '..\\\\hooks'; }), 'hooksPath'],
 ];
 
-const RUNS = [[SKILL, 'start'], [SKILL, 'next'], [SKILL, 'begin', '7', 'backend/login'], [RELAY], [ANALYZE, '--send']];
+const RUNS = [[SKILL, 'start'], [SKILL, 'next'], [SKILL, 'begin', '7', 'backend/login'], [ANALYZE, '--send']];
 
 function leaves(value) {
   if (typeof value === 'string') return [value];

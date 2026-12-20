@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../../skill.mjs';
 import { fakeService } from '../../../support/fake-service.mjs';
-import { relayHarness, sessionLayout, write } from '../../../relay/support.mjs';
+import { sessionLayout, sessionWorld, write } from '../../../support/session/world.mjs';
 import { copyRun } from '../../support.mjs';
 import { SCHEMA_GET, SESSION_POST, reportRequests, sendRun } from '../support.mjs';
 
@@ -37,7 +37,7 @@ for (const [name, second] of DUPLICATES) {
 }
 
 test('TC-session-data-send-06 cleanup S1 on a duplicate answer clears the session', async () => {
-  const harness = await relayHarness({ ids: [], sessions: [] });
+  const harness = await sessionWorld();
   service = harness.service;
   write(sessionLayout(harness, 'S1'));
   writeFileSync(join(harness.runs, 'run-2026-10-18-1100.events.jsonl'), '{"ts":"2026-10-18T11:00:00.000Z","event":"session_start","session":"S1"}\n');

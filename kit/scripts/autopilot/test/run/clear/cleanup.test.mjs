@@ -4,9 +4,8 @@ import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { main as analyzer } from '../../../analyze/analyze.mjs';
-import { text } from '../../../service/texts.mjs';
 import { steps } from '../../../skill.mjs';
-import { closing, listed, relayHarness, sessionLayout, snapshot, until, write } from '../../relay/support.mjs';
+import { listed, sessionLayout, sessionWorld, snapshot, write } from '../../support/session/world.mjs';
 
 let harness;
 let s1;
@@ -18,12 +17,11 @@ function runFiles({ runs }) {
   writeFileSync(join(runs, 'run-2026-10-18-1100.metrics.json'), '{"run":"2026-10-18"}\n');
 }
 
-async function setUp(sessions = [{ closing: closing('nothing_left', 0) }]) {
-  harness = await relayHarness({ ids: ['S1', 'S2'], sessions: [] });
+async function setUp() {
+  harness = await sessionWorld();
   s1 = sessionLayout(harness, 'S1');
   write(sessionLayout(harness, 'S2'));
   runFiles(harness);
-  harness.plan(sessions.map((session) => ({ ...session, files: s1 })));
 }
 
 const everything = () => snapshot(harness.projects, harness.temp, harness.runs);
@@ -54,33 +52,11 @@ beforeEach(() => setUp());
 
 afterEach(() => harness.service.close());
 
-test('TC-batch-sessions-02 the relay sends the report of S1 first and then clears only its subagents, tool results and task outputs', async () => {
-  const before = { ...everything(), ...s1 };
-  const atReport = metricsAtReport();
-  const finished = harness.start();
-  await harness.pollOrEnd(finished);
-  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
-  assert.equal(await finished, 0);
-
-  const reported = harness.order.findIndex((entry) => /^report S1$/.test(entry));
-  assert.ok(reported >= 0, 'the report reached the service');
-  assert.ok(reported < harness.order.indexOf('cleared S1'), 'the report came before the clearing');
-  const after = everything();
-  assert.deepEqual(shortNames(after), shortNames(before).filter((name) => !CLEARED.includes(name)));
-  for (const path of Object.keys(s1).filter((file) => /S1\.jsonl$|scratchpad/.test(file))) assert.equal(after[path], s1[path]);
-  for (const [path, content] of Object.entries(sessionLayout(harness, 'S2'))) assert.equal(after[path], content);
-  assert.equal(after[harness.journal], before[harness.journal]);
-  assert.equal(after[join(harness.runs, 'run-2026-10-18-1100.events.jsonl')], before[join(harness.runs, 'run-2026-10-18-1100.events.jsonl')]);
-  assert.equal(JSON.parse(atReport.text).run, '2026-10-18');
-  assert.equal(after[metricsPath()], atReport.text);
-});
-
 test('TC-batch-sessions-02 the next report still counts the subagents of S1 after S1 was cleared', async () => {
-  const finished = harness.start();
-  await harness.pollOrEnd(finished);
-  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
-  await finished;
-  const reported = JSON.parse(readFileSync(join(harness.runs, 'run-2026-10-18-1100.metrics.json'), 'utf8'));
+  write(s1);
+  const cleared = await steps.cleanup(chatContext(), ['S1']);
+  assert.equal(cleared.ok, true);
+  const reported = JSON.parse(readFileSync(metricsPath(), 'utf8'));
 
   const next = await analyzer([harness.journal]);
 
@@ -136,40 +112,32 @@ for (const id of ['../S2', '..\\S2', 'S1/../S2', '..']) {
 
 const failures = [
   { name: 'an analyzer that exits non-zero', analyzer: [process.execPath, '-e', 'process.exit(3)'], reason: /the analyzer exited with code 3/ },
-  { name: 'a service that answers 502 to the report', refuse: true, reason: /POST \/api\/sessions answered 502/ },
 ];
 
 for (const example of failures) {
-  test(`TC-batch-sessions-03 with ${example.name} nothing is deleted, the owner is told, the relay stops and the journal says S1 was not cleared`, async () => {
-    if (example.refuse) refuseTheReport();
+  test(`TC-batch-sessions-03 with ${example.name} cleanup S1 deletes nothing and says why`, async () => {
+    write(s1);
     const before = sessionFiles();
 
-    const code = await harness.start(example.analyzer ? { analyzer: example.analyzer } : {});
+    const result = await steps.cleanup({ ...chatContext(), ...(example.analyzer ? { analyzer: example.analyzer } : {}) }, ['S1']);
 
-    const after = sessionFiles();
-    assert.equal(code, 0);
-    assert.deepEqual(Object.keys(after).sort(), [...Object.keys(before), ...Object.keys(s1)].sort());
-    assert.equal(harness.calls().length, 1);
-    assert.equal(harness.service.state.notices.length, 1);
-    assert.match(harness.service.state.notices[0].text, /S1/);
-    assert.match(harness.service.state.notices[0].text, example.reason);
-    assert.match(readFileSync(harness.journal, 'utf8'), /session S1 was not cleared: /);
-    assert.equal(harness.order.includes('cleared S1'), false);
+    assert.equal(result.ok, false);
+    assert.equal(result.kind, 'report_failed');
+    assert.match(result.reason, example.reason);
+    assert.deepEqual(sessionFiles(), before);
   });
 }
 
-test('TC-batch-sessions-03 a refused cleanup after a sent report gets its own notice, and the relay stops', async () => {
+test('TC-batch-sessions-03 a refused cleanup after a sent report is told as such and keeps the folder behind the link', async () => {
   const outside = mkdtempSync(join(dirname(harness.root), 'outside-'));
   writeFileSync(join(outside, 'keep.txt'), 'not the session');
   symlinkSync(outside, join(harness.projects, 'S1'), 'junction');
-  harness.plan([{ closing: closing('nothing_left', 0) }]);
 
-  const code = await harness.start();
+  const result = await steps.cleanup(chatContext(), ['S1']);
 
-  assert.equal(code, 0);
+  assert.equal(result.ok, false);
+  assert.equal(result.kind, 'cleanup_refused');
+  assert.ok(result.reason.startsWith('A link or not a plain folder on the way'));
   assert.equal(harness.service.state.sessions.length, 1);
-  assert.equal(harness.service.state.notices.length, 1);
-  assert.ok(harness.service.state.notices[0].text.startsWith(text('notClearedCleanup', { session: 'S1', reason: 'A link or not a plain folder on the way' }).slice(0, -2)));
   assert.equal(readFileSync(join(outside, 'keep.txt'), 'utf8'), 'not the session');
-  assert.match(readFileSync(harness.journal, 'utf8'), /session S1 was not cleared: /);
 });

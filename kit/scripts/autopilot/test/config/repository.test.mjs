@@ -1,18 +1,14 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { openProject, useConfig } from '../../config/active.mjs';
 import { steps } from '../../skill.mjs';
-import { IDS } from '../relay/ends/support.mjs';
-import { closing, relayHarness, until } from '../relay/support.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { sandboxConfig, writeConfig } from './support.mjs';
 
 const ISSUE = 7;
 const SANDBOX = 'example-owner/example-sandbox';
-const quiet = { out: { isTTY: false, write: () => {} } };
 
 let outerRepository;
 let previousConfig;
@@ -50,23 +46,4 @@ test('TC-autopilot-project-config-02 every gh call of the steps goes to example-
   assert.equal(github.ghRepositories.length, calls.length);
   for (const repository of github.ghRepositories) assert.equal(repository, SANDBOX);
   assert.equal(process.env.GH_REPO, undefined);
-});
-
-test('TC-autopilot-project-config-02 a relay session started after the project is opened gets no GH_REPO in its environment', async () => {
-  const harness = await relayHarness({ ids: IDS, windows: [] });
-  closeService = () => harness.service.close();
-  writeConfig(harness.root, sandboxConfig());
-  assert.equal(openProject(harness.root).repository, SANDBOX);
-  harness.plan([{ closing: closing('batch_done', 1), files: { [join(harness.stateDir, 'STOP')]: 'graceful' } }]);
-
-  const finished = harness.start({ interactive: false, batch: 3, ...quiet });
-  const ended = {};
-  finished.then((code) => { ended.code = code; }, (error) => { ended.error = error; });
-  await until(() => 'code' in ended || 'error' in ended, 'the relay to end');
-  if (ended.error) throw ended.error;
-  assert.equal(ended.code, 0);
-
-  const [call] = harness.calls();
-  assert.equal(call.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS, '0');
-  assert.equal(call.env.GH_REPO, undefined);
 });

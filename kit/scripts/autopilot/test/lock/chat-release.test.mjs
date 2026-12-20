@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { cleanupStep } from '../../run/clear/cleanup.mjs';
 import { replacePriority } from '../../process-tree/priority.mjs';
-import { runRelay } from '../../relay.mjs';
 import { startJournal } from '../../run/journal.mjs';
 import { logStep } from '../../run/events.mjs';
 import { CHAT, RELAY, lockText, readLock, renewChatLock, takeLock } from '../../service/lock.mjs';
@@ -42,10 +41,7 @@ test('TC-release-chat-lock-01 cleanup in the editor chat sends the report and re
 
   assert.equal(result.ok, true);
   assert.equal(existsSync(lockFile), false);
-  const entries = [];
-  const code = await runRelay({ root, stateDir, halted: true, log: (entry) => entries.push(entry), terminal: { isTTY: false } });
-  assert.equal(code, 0);
-  assert.equal(entries.some((entry) => entry.event === 'locked'), false);
+  assert.equal(takeLock(stateDir, RELAY).ok, true);
 });
 
 test('TC-release-chat-lock-02 run_finished in the editor chat removes the chat lock and still reports the logs; a relay lock stays', () => {
@@ -117,52 +113,44 @@ test('TC-release-chat-lock-05 a chat lock renewed at 119 minutes keeps the relay
   assert.equal(takeLock(stateDir, RELAY, { pid: 4242, now: start + 239 * MINUTE + 1000 }).ok, true);
 });
 
-test('TC-release-chat-lock-06 the relay locked line names the editor chat, its age and when it lapses; a relay lock keeps the old wording', async () => {
-  const { root, stateDir, lockFile } = project();
+test('TC-release-chat-lock-06 the locked line names the editor chat, its age and when it lapses; a relay lock keeps the old wording', () => {
+  const { stateDir, lockFile } = project();
   writeFileSync(lockFile, JSON.stringify({ holder: CHAT, pid: 7, at: '2026-11-19T10:00:00.000Z' }));
   const now = Date.parse('2026-11-19T10:30:00.000Z');
-  const entries = [];
 
-  const code = await runRelay({ root, stateDir, now: () => now, log: (entry) => entries.push(entry), terminal: { isTTY: false } });
+  const taken = takeLock(stateDir, RELAY, { now });
 
-  assert.equal(code, 0);
-  const locked = entries.find((entry) => entry.event === 'locked');
-  assert.match(locked.reason, /editor chat/);
-  assert.match(locked.reason, /30 min/);
-  assert.match(locked.reason, /2026-11-19T12:00:00\.000Z/);
+  assert.equal(taken.ok, false);
+  const reason = lockText(taken.lock, now);
+  assert.match(reason, /editor chat/);
+  assert.match(reason, /30 min/);
+  assert.match(reason, /2026-11-19T12:00:00\.000Z/);
   assert.equal(lockText({ holder: RELAY, pid: 5, at: '2026-11-19T10:00:00.000Z' }), 'the relay holds the autopilot lock (pid 5, since 2026-11-19T10:00:00.000Z)');
 });
 
-test('TC-chat-lock-test-stable-01 the editor chat lock is still held at a fake 10:30Z whatever the machine clock says', async () => {
-  const { root, stateDir, lockFile } = project();
+test('TC-chat-lock-test-stable-01 the editor chat lock is still held at a fake 10:30Z whatever the machine clock says', () => {
+  const { stateDir, lockFile } = project();
   writeFileSync(lockFile, JSON.stringify({ holder: CHAT, pid: 7, at: '2026-11-19T10:00:00.000Z' }));
   const now = Date.parse('2026-11-19T10:30:00.000Z');
-  const entries = [];
   const realDateNow = Date.now;
   Date.now = () => Date.parse('2030-01-01T00:00:00.000Z');
 
   try {
-    await runRelay({ root, stateDir, now: () => now, log: (entry) => entries.push(entry), terminal: { isTTY: false } });
+    assert.equal(takeLock(stateDir, RELAY, { now }).ok, false);
   } finally {
     Date.now = realDateNow;
   }
-
-  assert.equal(entries.filter((entry) => entry.event === 'locked').length, 1);
 });
 
-test('TC-chat-lock-test-stable-02 the relay judges a chat lock by its own clock, not the machine clock', async () => {
-  const { root, stateDir, lockFile } = project();
+test('TC-chat-lock-test-stable-02 a chat lock is judged by the clock it is given, not the machine clock', () => {
+  const { stateDir, lockFile } = project();
   const longAgo = Date.parse('2020-01-01T10:00:00.000Z');
   writeFileSync(lockFile, JSON.stringify({ holder: CHAT, pid: 7, at: new Date(longAgo).toISOString() }));
-  const entries = [];
 
-  await runRelay({ root, stateDir, now: () => longAgo + 30 * MINUTE, log: (entry) => entries.push(entry), terminal: { isTTY: false } });
-  assert.equal(entries.filter((entry) => entry.event === 'locked').length, 1);
+  assert.equal(takeLock(stateDir, RELAY, { now: longAgo + 30 * MINUTE }).ok, false);
 
   const later = project();
   const at = Date.now();
   writeFileSync(later.lockFile, JSON.stringify({ holder: CHAT, pid: 7, at: new Date(at).toISOString() }));
-  const laterEntries = [];
-  await runRelay({ root: later.root, stateDir: later.stateDir, halted: true, now: () => at + 121 * MINUTE, log: (entry) => laterEntries.push(entry), terminal: { isTTY: false } });
-  assert.equal(laterEntries.some((entry) => entry.event === 'locked'), false);
+  assert.equal(takeLock(later.stateDir, RELAY, { now: at + 121 * MINUTE }).ok, true);
 });

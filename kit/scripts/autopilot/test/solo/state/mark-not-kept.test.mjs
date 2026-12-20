@@ -6,7 +6,6 @@ import { afterEach, test } from 'node:test';
 import { mainFolderTask, setMainFolderTask } from '../../../service/state.mjs';
 import { replaceRunner } from '../../../shell.mjs';
 import { steps } from '../../../skill.mjs';
-import { relayHarness } from '../../relay/support.mjs';
 import { LOCK_HELD, busyState, heldLock } from '../../service/state/held-lock.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 import { BRANCH, ISSUE, PR, contextOf, serviceWithRow } from '../support.mjs';
@@ -106,24 +105,14 @@ test('done-here changes nothing while the state file cannot be read', async (t) 
   assert.deepEqual(github.commands.filter((line) => MOVES_THE_FOLDER.test(line)), []);
 });
 
-test("start and the relay refuse a main folder on a task branch with the state file's error when it cannot be read", async (t) => {
-  const harness = await relayHarness({ sessions: [] });
-  service = harness.service;
-  harness.github.branch = BRANCH;
-  const folder = { root: harness.root, stateDir: harness.stateDir };
-  const stateLock = heldLock(folder).clock;
-  busyState(t, folder);
-  const logged = [];
+test("start refuses a main folder on a task branch with the state file's error when it cannot be read", async (t) => {
+  const { context } = await arrange({ status: 'todo', branch: BRANCH });
+  busyState(t, context);
 
-  const started = await steps.start({ ...contextOf(service, folder), stateLock });
-  const code = await harness.start({ stateLock, log: (entry) => logged.push(entry) });
+  const started = await steps.start(context);
 
   assert.equal(started.ok, false);
-  assert.equal(code, 0);
-  assert.deepEqual(logged.map(({ event }) => event), ['refused']);
-  for (const reason of [started.reason, logged[0].reason]) {
-    assert.match(reason, /The main folder is on ops\/demo-here/);
-    assert.match(reason, BUSY);
-  }
-  assert.equal(existsSync(join(harness.stateDir, 'lock.json')), false);
+  assert.match(started.reason, /The main folder is on ops\/demo-here/);
+  assert.match(started.reason, BUSY);
+  assert.equal(existsSync(join(context.stateDir, 'lock.json')), false);
 });

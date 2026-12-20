@@ -26,8 +26,3 @@ export function mcpConfig(root) {
   const problem = problemOf(file);
   return { file: problem ? null : file, problem };
 }
-
-export function mcpArgs(root) {
-  const { file, problem } = mcpConfig(root);
-  return { args: file ? ['--strict-mcp-config', '--mcp-config', file] : [], problem };
-}

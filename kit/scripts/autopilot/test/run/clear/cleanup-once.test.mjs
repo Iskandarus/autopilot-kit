@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
-import { closing, relayHarness, sessionLayout, snapshot, until, write } from '../../relay/support.mjs';
+import { sessionLayout, sessionWorld, snapshot, write } from '../../support/session/world.mjs';
 
 let harness;
 let s1;
@@ -13,9 +13,8 @@ let marker;
 const ANALYZER_LOG = (file) => [process.execPath, '-e', `require('node:fs').appendFileSync(${JSON.stringify(file)}, 'ran')`];
 
 beforeEach(async () => {
-  harness = await relayHarness({ ids: ['S1', 'S2'], sessions: [] });
+  harness = await sessionWorld();
   s1 = sessionLayout(harness, 'S1');
-  harness.plan([{ closing: closing('nothing_left', 0), files: s1 }]);
   write(s1);
   marker = join(harness.stateDir, 'analyzer-ran.txt');
 });
@@ -59,19 +58,6 @@ test('TC-report-once-03 cleanup S1 in the editor chat sends one report and clear
   assert.equal(result.ok, true);
   assert.equal(result.cleared, true);
   assert.equal(harness.service.state.sessions.length, 1);
-  const left = clearable();
-  assert.deepEqual(left, []);
-});
-
-test('TC-report-once-04 the relay sends one report after the session, before it clears S1', async () => {
-  const finished = harness.start();
-  await harness.pollOrEnd(finished);
-  harness.service.addEvent('stop', { data: { mode: 'graceful' } });
-  assert.equal(await finished, 0);
-
-  assert.equal(harness.service.state.sessions.length, 1);
-  const reported = harness.order.findIndex((entry) => /^report /.test(entry));
-  assert.ok(reported >= 0 && reported < harness.order.indexOf('cleared S1'));
   const left = clearable();
   assert.deepEqual(left, []);
 });
