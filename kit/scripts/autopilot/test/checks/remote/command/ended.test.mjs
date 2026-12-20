@@ -140,3 +140,9 @@ for (const { name, answer, reason } of [
     assert.deepEqual(calls.map(({ action }) => action), ['run', 'end']);
   });
 }
+
+test('TC-own-cloud-script-04 a clean-up that ends with 0 leaves nothing, also when a process it started holds its output', async () => {
+  const { json, left } = await probed({ answers: { run: passing, end: () => ({ ...ended(0, '', 'no process holding the output open was found under the check with pid 7, so none was ended\n'), ok: false }) } });
+
+  assert.deepEqual([json.result, json.taskLeft, left], ['pass', undefined, []]);
+});

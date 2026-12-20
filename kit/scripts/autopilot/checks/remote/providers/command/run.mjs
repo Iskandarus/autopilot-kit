@@ -70,7 +70,7 @@ export function openRun(run) {
   async function cleanUp() {
     try {
       const result = await called('end', { timeoutMs: END_MS });
-      return result.ok ? null : endNote(result, mask);
+      return result.status === 0 ? null : endNote(result, mask);
     } catch (error) {
       return `(the clean-up of the script could not run: ${error.message})\n`;
     }
