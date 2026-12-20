@@ -106,6 +106,9 @@ function finishLines(job, outcome, clock) {
   job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, why: job.why, ...ran });
 }
 
+/** What the container of a run ran on as every text of the run takes it, or null when the provider gives no text. */
+const capacityOf = ({ capacity }, mask) => (typeof capacity === 'string' ? mask.cut(mask.clean(capacity)) || null : null);
+
 async function runs(job, open, clock) {
   const provider = providerOf(job.remote);
   job.size = provider.place(job.remote, { project: job.project, account: job.account });
@@ -116,7 +119,7 @@ async function runs(job, open, clock) {
   startLines(job, clock);
   open.begun = true;
   const answer = (await open.calls.run()) ?? {};
-  Object.assign(job, { capacity: answer.capacity ?? null, containerMs: answer.containerMs, taskMayHaveStarted: answer.mayHaveStarted === true });
+  Object.assign(job, { capacity: capacityOf(answer, open.mask), containerMs: answer.containerMs, taskMayHaveStarted: answer.mayHaveStarted === true });
   if (answer.lines) open.output(answer);
   return outcomeOf(answer, job.check, open);
 }
