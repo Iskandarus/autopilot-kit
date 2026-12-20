@@ -17,14 +17,16 @@ export function cloudOf(remote, project) {
   return whole ? { size: providerOf(whole).place(whole, { project, account }), hideNames } : null;
 }
 
-/** The last refusal of the cloud `machine` for want of room among the finished `lines`, as `{ text, until }`, while it stands at `now`: 10 minutes, or until a later run there had a container; else null. */
+/** The last refusal of the cloud `machine` for want of room among the finished `lines`, as its text, while it stands at `now`: 10 minutes, or until a later run there had a container; else null. */
 export function standingRefusal(lines, machine, now) {
   const there = lines.filter((line) => line.machine === machine);
   const at = there.findLastIndex((line) => line.noRoom);
   if (at < 0 || there.slice(at + 1).some((line) => Number.isFinite(line.containerMs))) return null;
-  const until = Date.parse(there[at].at) + REFUSAL_MS;
-  return now <= until ? { text: there[at].noRoom, until } : null;
+  return now <= Date.parse(there[at].at) + REFUSAL_MS ? there[at].noRoom : null;
 }
+
+/** Why no run goes to `machine` while its refusal `text` stands. */
+export const noRoomText = (machine, text) => `${machine} had no room for a run less than 10 min ago: ${text}`;
 
 /** Whether a place asked for with `request` would be let in at once among `entries`, and in how many ms it is expected when not. */
 function standingOf(entries, now, request) {
@@ -87,7 +89,7 @@ function byRecordAndQueues({ machine, size, times, limitMs, cloud, here }) {
 /** Where a run goes as `{ to, reason, told }` in the order of the rules: the word of the model, a refusal that stands, then the record and the queues as `entries` hold them at `now`. */
 function choiceFor({ size, word, refusal, times, limitMs }, { entries, now, request, parentHolds, only }) {
   if (word) return { to: word.to, reason: word.why, told: true };
-  if (refusal) return { to: 'here', reason: `${size.machine} had no room for a run less than 10 min ago: ${refusal.text}`, told: true };
+  if (refusal) return { to: 'here', reason: noRoomText(size.machine, refusal), told: true };
   if (only) return { to: 'cloud', told: false };
   const here = parentHolds ? { free: true, waitMs: 0 } : standingOf(entries, now, request);
   return byRecordAndQueues({ machine: size.machine, size, times, limitMs, cloud: cloudStanding(entries, now, size), here });

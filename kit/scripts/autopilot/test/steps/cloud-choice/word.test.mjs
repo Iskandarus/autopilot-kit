@@ -89,7 +89,7 @@ for (const { gate, call } of FLAGGED) {
 
     assert.equal(result.ok, true, result.reason);
     assert.equal(runTasks(), 1);
-    assert.deepEqual(calls.map(({ timeoutMs }) => timeoutMs > 17 * MINUTES || timeoutMs), [5 * MINUTES, true]);
+    assert.deepEqual(calls.map(({ ranMs }) => ranMs), [5 * MINUTES, 17 * MINUTES]);
     assert.deepEqual(result.remote.fellBack, [{ check: PYTEST, reason: REFUSED }]);
     const ran = (there) => world.finished().filter(({ kind, machine }) => kind === PYTEST && (machine === AWS) === there).map(({ result: end, limitMs }) => [end, limitMs === 5 * MINUTES]);
     assert.deepEqual([ran(false), ran(true)], [[['overLimit', true], ['passed', false]], [['noVerdict', false]]]);
@@ -107,17 +107,4 @@ test('a check ended at 5 min here that passes in the cloud counts as a cloud run
   assert.equal(calls.length, 1);
   assert.deepEqual(result.remote.ran, [PYTEST, NODE_TEST]);
   assert.deepEqual(world.heavyRows(result), [PYTEST, NODE_TEST].map((name) => ({ name, exitCode: 0, remote: true })));
-});
-
-test('a check a refusal sent here 4 min before it ends is ended no sooner than the refusal', async () => {
-  world = await choiceWorld({ cheap: [NODE_TEST] }, { script: { 'ecs run-task': [refusedWith(VCPU_LIMIT)] }, oneClock: true });
-  await world.checks();
-  world.queued.clock.advance(MINUTES);
-  const calls = slowChecks(world.queued.clock, { [PYTEST]: [{ minutes: 8 }] });
-
-  const result = await world.checks();
-
-  assert.equal(result.ok, true, result.reason);
-  assert.equal(runTasks(), 1);
-  assert.deepEqual(calls.map(({ timeoutMs }) => timeoutMs), [9 * MINUTES]);
 });

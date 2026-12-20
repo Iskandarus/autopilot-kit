@@ -4,6 +4,7 @@ import { afterEach, test } from 'node:test';
 import { replaceRunner } from '../../../shell.mjs';
 import { HOLDER, MINUTE, historyLines } from '../ready/support.mjs';
 import { NODE_TEST, PYTEST } from '../remote-gates/support.mjs';
+import { logsText } from '../run-on/short-support.mjs';
 import { E2E, drive, sideWorld } from '../side-by-side/support.mjs';
 import { AWS, PC, onPc, ranBefore } from './support.mjs';
 
@@ -18,18 +19,23 @@ afterEach(async () => {
 
 const pcWorld = async (mode, options) => onPc(await sideWorld({ runOn: 'hybrid', atOnce: 2, vcpuAtOnce: 8, ...mode }, options));
 
-/** Makes the checks of `minutes` take their time of the world's clock here, each to the limit it was given; answers their calls. */
+/** Makes the checks of `minutes` take their time of the world's clock here, each to the limit it was given or the abort of its signal; answers each with the minutes it ran. */
 function limitedHere(minutes) {
   const calls = [];
   const inner = replaceRunner((command, args, options = {}) => {
     const line = [command, ...args].join(' ');
     if (minutes[line] === undefined) return inner(command, args, options);
-    calls.push([line, options.timeoutMs]);
+    const { clock } = world.queued;
+    const startedAt = clock.now();
     const own = minutes[line] * MINUTE;
-    const durationMs = Math.min(own, options.timeoutMs);
-    return world.sleep(durationMs, options.signal).then(async () => (own > options.timeoutMs
-      ? { ok: false, status: null, timedOut: true, stdout: '', stderr: '', durationMs }
-      : { ...(await inner(command, args, options)), durationMs }));
+    const ended = () => {
+      const durationMs = clock.now() - startedAt;
+      calls.push([line, durationMs / MINUTE]);
+      return durationMs;
+    };
+    const cut = (timedOut) => ({ ok: false, status: null, timedOut, stdout: '', stderr: '', durationMs: ended() });
+    return world.sleep(Math.min(own, options.timeoutMs), options.signal)
+      .then(async () => (own > options.timeoutMs ? cut(true) : { ...(await inner(command, args, options)), durationMs: ended() }), () => cut(false));
   });
   return calls;
 }
@@ -86,8 +92,22 @@ test('with cloudAtOnce 2 a check chosen to run here that outlives 5 min goes to 
   const result = await drive(world, world.checks());
 
   assert.equal(result.ok, true, result.reason);
-  assert.deepEqual(calls, [[PYTEST, 5 * MINUTE], [NODE_TEST, 5 * MINUTE]]);
+  assert.deepEqual(calls, [[PYTEST, 5], [NODE_TEST, 2]]);
   assert.deepEqual(result.remote.ran, [PYTEST]);
   assert.deepEqual(world.tasks.map(({ name }) => name), [PYTEST]);
   assert.equal(mostHere(), 1);
+});
+
+test('TC-cloud-or-computer-06 with cloudAtOnce 2 a check chosen to run here that reaches 5 min after the cloud gave no verdict on the other one runs on to its end, once', async () => {
+  world = await pcWorld({ extra: [] }, { cloud: { noVerdict: { [PYTEST]: 1 } } });
+  const calls = limitedHere({ [PYTEST]: 2, [NODE_TEST]: 7 });
+
+  const result = await drive(world, world.checks());
+
+  assert.equal(result.ok, true, result.reason);
+  assert.deepEqual(chosenMachines(result), [[PYTEST, AWS], [NODE_TEST, PC]]);
+  assert.deepEqual(calls, [[NODE_TEST, 7], [PYTEST, 2]]);
+  assert.deepEqual(world.tasks.map(({ name }) => name), [PYTEST]);
+  assert.ok(logsText(world.github).includes(`(${NODE_TEST} reached the limit of a run on this computer of 5 min; it runs on here to its own end, as the cloud gave no verdict on ${PYTEST})`));
+  assert.equal(logsText(world.github).includes('it goes to the cloud'), false);
 });

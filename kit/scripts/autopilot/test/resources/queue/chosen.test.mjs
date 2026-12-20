@@ -87,9 +87,9 @@ test('a refusal stands to 10 min of age on its own cloud alone, and a later cont
   const refused = { at: isoAt(0), machine: AWS, noRoom: 'full' };
   const ran = (minute, machine = AWS) => ({ at: isoAt(minute * MINUTE), machine, containerMs: 1000 });
 
-  assert.deepEqual(standingRefusal([refused], AWS, 10 * MINUTE), { text: 'full', until: 10 * MINUTE });
+  assert.equal(standingRefusal([refused], AWS, 10 * MINUTE), 'full');
   assert.equal(standingRefusal([refused], AWS, 10 * MINUTE + 1), null);
   assert.equal(standingRefusal([refused], 'aws/210987654321/us-east-1', MINUTE), null);
   assert.equal(standingRefusal([refused, ran(2)], AWS, 3 * MINUTE), null);
-  assert.deepEqual(standingRefusal([ran(0), refused, ran(2, 'fake/one')], AWS, 3 * MINUTE)?.text, 'full');
+  assert.equal(standingRefusal([ran(0), refused, ran(2, 'fake/one')], AWS, 3 * MINUTE), 'full');
 });

@@ -35,7 +35,7 @@ function localRuns(context, sha, heavy, { log, history }) {
     }
   };
   const run = async (check, signal, { fellBack, log: own = log, goes = null }) => {
-    const runHere = (place) => runOneAsync(check, own, { history, signal, place, capMs: goes?.capMs, why: goes?.why });
+    const runHere = (place) => runOneAsync(check, own, { history, signal, place, here: goes?.limit, why: goes?.why });
     if (fellBack) {
       rest ??= await placeFor(heavy.slice(heavy.indexOf(check)), 'the checks the remote run gave no verdict on', signal);
       return rest.refusal ? rest : runHere(rest.place ?? rest.parent);

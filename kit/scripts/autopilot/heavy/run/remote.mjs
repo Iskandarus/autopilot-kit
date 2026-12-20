@@ -9,7 +9,7 @@ import { runRemote, watchSignals } from '../../checks/remote/remote.mjs';
 import { withoutEntrypointMark } from '../../checks/remote/verdict.mjs';
 import { commandLine } from '../../checks/run.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
-import { cloudOf, joinSooner, standingRefusal } from '../../resources/cloud/choice.mjs';
+import { cloudOf, joinSooner, noRoomText, standingRefusal } from '../../resources/cloud/choice.mjs';
 import { cloudRequest } from '../../resources/cloud/place.mjs';
 import { finishedRuns } from '../../resources/history/runs.mjs';
 import { openQueue } from '../../resources/queue.mjs';
@@ -80,32 +80,33 @@ function noteOverLimit(summary, check, ran) {
 const localLimitMs = () => (config().checks.localLimitMinutes ? config().checks.localLimitMinutes * MINUTE_MS : null);
 
 /**
- * The chooser of a gate in `hybrid`: called with a check at its turn it joins the queue the check goes to and answers `{ to, why?, capMs, place?, joined?, leave() }` for its step, or `{ later: true }` for one that is to go here while the gate already runs one here (`hereTaken`).
- * `why` is the reason of the model's `word`; `capMs` is the limit of a run here the gate chose itself, which ends no sooner than the refusal that sent it here. A choice there was is told in `summary.chosen`.
+ * The chooser of a gate in `hybrid`: called with a check at its turn it joins the queue the check goes to and answers `{ to, why?, limit, place?, joined?, leave() }` for its step, or `{ later: true }` for one that is to go here while the gate already runs one here (`hereTaken`).
+ * `why` is the reason of the model's `word`; `limit` is the one of a run here the gate chose itself, at which it ends when there is a cloud to go to then. A choice there was is told in `summary.chosen`.
  */
 function chooserOf({ word, summary, history, cloud, joinsParent }) {
   return (check, { hereTaken = false } = {}) => {
     const { queue = openQueue(), ...fields } = cloud(check);
     const { size = null, hideNames } = cloudOf(config().remote, projectName()) ?? {};
+    const shown = (text) => (hideNames ? hideNames(text) : text);
     const tell = ({ to, reason }) => {
-      const shown = (text) => (hideNames ? hideNames(text) : text);
       summary.chosen = [...(summary.chosen ?? []), { check: check.name, machine: to === 'here' ? queue.machine : shown(size?.machine ?? 'the cloud'), reason: shown(reason) }];
     };
-    const goes = (to, joined, extra = {}) => ({ to, why: word?.why, capMs: null, joined, place: { queue, ...fields, joined }, leave() {}, ...extra });
+    const goes = (to, joined, extra = {}) => ({ to, why: word?.why, limit: null, joined, place: { queue, ...fields, joined }, leave() {}, ...extra });
     if (!size && word?.to !== 'here') {
       if (word) tell({ to: 'cloud', reason: word.why });
       return goes('cloud', null);
     }
     const limitMs = localLimitMs();
-    let now;
-    let refusal;
+    const limited = Boolean(limitMs) && !word;
+    const minutesHere = limited ? Math.min(fields.minutes, limitMs / MINUTE_MS) : fields.minutes;
+    const refusalIn = (lines, now) => standingRefusal(lines, size.machine, now);
     let choice;
     try {
-      now = queue.now();
+      const now = queue.now();
       const lines = finishedRuns(queue.dir, queue.now);
-      refusal = size && standingRefusal(lines, size.machine, now);
+      const refusal = size && refusalIn(lines, now);
       const times = timesOf(history?.runsOf(check, lines) ?? [], { machine: size?.machine, limitMs, now });
-      choice = joinSooner(queue, { size, word, refusal, times, limitMs }, { requests: { cloud: size && cloudRequest(size, fields), here: cpuRequest(fields) }, parentIn: parentAmong, joinsParent, hereTaken });
+      choice = joinSooner(queue, { size, word, refusal, times, limitMs }, { requests: { cloud: size && cloudRequest(size, fields), here: cpuRequest({ ...fields, minutes: minutesHere }) }, parentIn: parentAmong, joinsParent, hereTaken });
     } catch (error) {
       if (word) tell({ to: word.to, reason: word.why });
       return goes(word?.to ?? 'cloud', () => Promise.reject(error));
@@ -114,7 +115,17 @@ function chooserOf({ word, summary, history, cloud, joinsParent }) {
     if (choice.told) tell(choice);
     const { place } = choice;
     return goes(choice.to, place && (({ signal }) => queue.wait(place.key, { signal })), {
-      capMs: word || !limitMs ? null : Math.max(limitMs, refusal ? refusal.until - now : 0),
+      limit: limited ? {
+        ms: limitMs,
+        minutes: fields.minutes,
+        sleep: queue.sleep,
+        staysAs() {
+          const [fallen] = summary.fellBack;
+          if (fallen) return `the cloud gave no verdict on ${fallen.check}`;
+          const refused = refusalIn(finishedRuns(queue.dir, queue.now), queue.now());
+          return refused && shown(noRoomText(size.machine, refused));
+        },
+      } : null,
       leave() {
         if (place) queue.leave(place.key);
       },
@@ -145,7 +156,7 @@ export async function remoteStep(check, { commit, fallsBack, summary, root, hist
   return { fellBack: true };
 }
 
-/** Runs `check` here through `local`, into `log`, in the place and under the limit `goes` chose for it when given: `{ ran }`, `{ stopped }` saying what it did when `signal` ended it, `{ moves: true }` when it outlived that limit and is to go to the cloud, or `{ refused }` when the queue gave it no place. */
+/** Runs `check` here through `local`, into `log`, in the place and under the limit `goes` chose for it when given: `{ ran }`, `{ stopped }` saying what it did when `signal` ended it, `{ moves: true }` when it was ended at that limit and is to go to the cloud, or `{ refused }` when the queue gave it no place. */
 export async function localStep(check, { local, summary }, { signal, fellBack, log, goes = null }) {
   const ran = await local(check, signal, { fellBack, log, goes });
   if (ran.refusal) goes?.leave();

@@ -21,7 +21,7 @@ export const refusedWith = (reason) => json({ tasks: [], failures: [{ reason }] 
 /** Names the computer of `world` PC-1 in its queue and gives it the readers of the cases. */
 export function onPc(world) {
   const { dir, clock } = world.queued;
-  const queue = openQueue({ dir, now: clock.now, sleep: clock.sleep, wait: clock.wait, alive: () => true, watch: null, machine: PC });
+  const queue = openQueue({ dir, now: clock.now, sleep: world.sleep ?? clock.sleep, wait: clock.wait, alive: () => true, watch: null, machine: PC });
   world.queued.queue = queue;
   world.context.queue = queue;
   return Object.assign(world, {
@@ -32,6 +32,9 @@ export function onPc(world) {
     fill: (minutes, extra) => queue.enqueue(cloudPlace('another', { vcpu: 4, capacity: 4, minutes, ...extra })),
   });
 }
+
+/** Writes the refusal of a run of another session in the cloud for want of vCPU into the history of `world`. */
+export const refusedElsewhere = (world) => ranBefore(world, 'suite of another project', 0, { machine: AWS, count: 1, result: 'noVerdict', noRoom: VCPU_LIMIT });
 
 /** The cloud world of `mode`, in `hybrid` unless it names another. */
 export const choiceWorld = async (mode = {}, options) => onPc(await cloudWorld({ runOn: 'hybrid', ...mode }, options));

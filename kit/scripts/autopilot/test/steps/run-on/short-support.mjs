@@ -18,15 +18,18 @@ const ended = (step, timeoutMs) => {
   return step.status ? { ok: false, status: step.status, timedOut: false, stdout: '', stderr: '', durationMs } : null;
 };
 
-/** Makes each check named in `plan` take the `minutes` of its next step on `clock`, ending at the limit it was given; `before(call)` runs as it starts. Answers the calls it got as `{ line, timeoutMs, endTree }`. */
-export function slowChecks(clock, plan, { before = () => {} } = {}) {
+/** Makes each check named in `plan` take the `minutes` of its next step on `clock`, ending at the limit it was given or when its signal aborts; `before(call)` runs as it starts and `during(call, minute)` after each minute. Answers the calls it got as `{ line, timeoutMs, endTree, ranMs }`. */
+export function slowChecks(clock, plan, { before = () => {}, during = () => {} } = {}) {
   const calls = [];
-  const take = async (step, command, args, options) => {
+  const take = async (call, step, command, args, options) => {
     await before(calls.length);
     const waited = Math.min(step.minutes * MINUTE, options.timeoutMs);
-    for (let spent = 0; spent < waited; spent += MINUTE) {
+    for (call.ranMs = 0; call.ranMs < waited;) {
       clock.advance(MINUTE);
+      call.ranMs += MINUTE;
       await turns();
+      if (options.signal?.aborted && call.ranMs < step.minutes * MINUTE) return { ok: false, status: null, timedOut: false, stdout: '', stderr: '', durationMs: call.ranMs };
+      during(calls.length, call.ranMs / MINUTE);
     }
     return ended(step, options.timeoutMs) ?? { ...await inner(command, args, options), durationMs: step.minutes * MINUTE };
   };
@@ -35,8 +38,9 @@ export function slowChecks(clock, plan, { before = () => {} } = {}) {
     const steps = plan[line];
     if (!steps) return inner(command, args, options);
     const step = steps[Math.min(calls.filter((call) => call.line === line).length, steps.length - 1)];
-    calls.push({ line, timeoutMs: options.timeoutMs, endTree: options.endTree });
-    return take(step, command, args, options);
+    const call = { line, timeoutMs: options.timeoutMs, endTree: options.endTree };
+    calls.push(call);
+    return take(call, step, command, args, options);
   });
   return calls;
 }

@@ -38,15 +38,22 @@ export const runFields = (step) => {
 /** What `step` answers when the queue gave it no place for `check`, `why` being the reason. */
 export const noPlaceFor = (step, check, why) => `The queue gave ${step} no place for ${check}: ${why}. Call ${step} again.`;
 
-/** Joins the queue with `place`, or with `joined` as that call waits for a place joined before, and keeps it alive; answers `{ resource, key, short, end(outcome) }`, `end` giving it back as `done`, `failed` or `stopped`. Throws when the queue gives no place or `signal` aborts the wait for it. */
+/** Joins the queue with `place`, or with `joined` as that call waits for a place joined before, and keeps it alive; answers `{ resource, key, short, lengthen(minutes), end(outcome) }`, `lengthen` claiming it for `minutes` from now on and `end` giving it back as `done`, `failed` or `stopped`. Throws when the queue gives no place or `signal` aborts the wait for it. */
 export async function takePlace(queue, place, { signal, joined = null } = {}) {
   const held = await (joined ? joined({ signal }) : queue.join(place, { signal }));
   const beating = new AbortController();
-  const beat = keepAlive(queue, held, { heartbeatMs: Math.min(HEARTBEAT_MS, (place.minutes * MINUTE_MS) / 2), signal: beating.signal });
+  const claim = { key: held.key, minutes: held.minutes };
+  const beat = keepAlive(queue, claim, { heartbeatMs: Math.min(HEARTBEAT_MS, (held.minutes * MINUTE_MS) / 2), signal: beating.signal });
   return {
     resource: held.resource,
     key: held.key,
     short: held.short === true,
+    lengthen(minutes) {
+      claim.minutes = minutes;
+      try {
+        queue.heartbeat(held.key, { minutes });
+      } catch {}
+    },
     async end(outcome) {
       beating.abort();
       await beat;
