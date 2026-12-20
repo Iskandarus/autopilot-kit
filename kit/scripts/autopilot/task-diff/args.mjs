@@ -1,11 +1,22 @@
-// The git arguments that read a task's change the same whatever git settings the machine has.
+// The git arguments and environment that read a task's change the same whatever git settings the machine has.
 
-const FIXED = ['--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-relative', '--ignore-submodules=none'];
+const FIXED = ['--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-relative', '--ignore-submodules=none', '-O/dev/null'];
+
+const PATCH_SETTINGS = ['core.quotepath=false', 'core.bigfilethreshold=512m', 'core.attributesfile=/dev/null'];
 
 /** The arguments listing the paths a range changed, NUL separated, a moved file listed by both its paths. */
 export const changedPathsArgs = (range) => ['diff', '--name-only', '-z', ...FIXED, range];
 
 /** The arguments printing the text of a range's diff, fixed for `git patch-id`. */
-export const patchTextArgs = (range) => ['-c', 'core.quotepath=false', 'diff', ...FIXED, '-U3', '--diff-algorithm=default', '--src-prefix=a/', '--dst-prefix=b/', '--indent-heuristic', range];
+export const patchTextArgs = (range) => [
+  ...PATCH_SETTINGS.flatMap((setting) => ['-c', setting]),
+  'diff', ...FIXED, '-U3', '--inter-hunk-context=0', '--diff-algorithm=default', '--indent-heuristic', '--full-index', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/', range,
+];
+
+/** The environment of a diff read: the one of the process without the variable that overrides the context width. */
+export function diffEnvironment() {
+  const { GIT_DIFF_OPTS: _dropped, ...rest } = process.env;
+  return rest;
+}
 
 export const pathsOf = (text) => text.split('\0').filter(Boolean);
