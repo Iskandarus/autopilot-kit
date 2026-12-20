@@ -173,7 +173,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'rev-parse HEAD' && model.head) return ok(model.head);
     const tree = /^rev-parse (\S+)\^\{tree\}$/.exec(line);
     if (tree) return treeOf(tree[1] === 'HEAD' ? model.head : tree[1], line);
-    if (line === 'diff --name-only -z --no-color --no-ext-diff --no-textconv --no-renames --no-relative --ignore-submodules=none refs/remotes/origin/main...HEAD') return ok(model.changed.map((path) => `${path}\0`).join(''));
+    if (line === 'diff --name-only -z --no-color --no-ext-diff --no-textconv --no-renames --no-relative --ignore-submodules=none -O/dev/null refs/remotes/origin/main...HEAD') return ok(model.changed.map((path) => `${path}\0`).join(''));
     if (line === 'pull --ff-only') journal.push('git pull');
     if (args[0] === 'switch') {
       const created = args.indexOf('-c');
