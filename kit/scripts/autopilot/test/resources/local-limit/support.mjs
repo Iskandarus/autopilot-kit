@@ -59,11 +59,11 @@ export function children(clock, plan) {
   return { launch, endTree, started, ended };
 }
 
-/** One call of `run cpu` with the place options of the cases and `argv`, on `clock` and the queue folder `dir`, its children from `kids`; answers the exit code, the lines of stderr and stdout. */
-export async function runHere(argv, { cwd, clock, dir, kids, signal, deps = {} }) {
+/** One call of `run` on `resource`, the processor unless told, with the place options of the cases and `argv`, on `clock` and the queue folder `dir`, its children from `kids`; answers the exit code, the lines of stderr and stdout. */
+export async function runHere(argv, { cwd, clock, dir, kids, signal, resource = 'cpu', deps = {} }) {
   const err = [];
   let stdout = '';
-  const code = await main(['run', 'cpu', ...PLACE, ...argv], {
+  const code = await main(['run', resource, ...PLACE, ...argv], {
     dir, now: clock.now, sleep: clock.sleep, alive: () => true, watch: null,
     launch: kids.launch, endTree: kids.endTree, lower: () => {},
     cwd, cloudClock: clock, signal,
