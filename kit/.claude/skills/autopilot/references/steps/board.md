@@ -1,6 +1,6 @@
 # The card and its fields
 
-Read this when a step answers `agent` or `testOn` with `ok: false`, when a card did not move or the board is not readable, and when `start` or `next` prints `valuesLeft`. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when a step answers `agent` or `testOn` with `ok: false`, when a card did not move or the board is not readable, when `start` or `next` prints `valuesLeft`, and when the session has no `roadmap` tools. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## The columns Backlog and Ready for test
 

@@ -2,6 +2,7 @@
 // Needs a signed-in claude, the network and at least one MCP server of the user; it runs two sessions of one short turn. Run by name from the repository root:
 //   AUTOPILOT_LIVE_CLAUDE=1 node --test kit/scripts/autopilot/live/host/no-servers.test.mjs
 // Without AUTOPILOT_LIVE_CLAUDE the case skips. It prints counts only, never the name of a server or a tool, and removes the transcript folder of its temp project.
+// A session stopped at its limit of 5 minutes can leave the processes of the user's servers running; end those by hand.
 
 import { hostedProject, ARGS } from '../../test/host/support.mjs';
 import assert from 'node:assert/strict';
