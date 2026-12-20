@@ -1,6 +1,6 @@
 # Placing the tasks that have no roadmap row
 
-The Lead runs this once per session, after `start` and before the first `next`, in the editor chat and in a relay session, and only when `unplaced` lists something in `missing`. It is one `Explore` call, `model: sonnet`, `effort: medium`, in the background; it only reads and returns text, and the Lead adds the rows.
+The Lead runs this once per session, after `start` and before the first `next`, in the editor chat and in a hosted session, and only when `unplaced` lists something in `missing`. It is one `Explore` call, `model: sonnet`, `effort: medium`, in the background; it only reads and returns text, and the Lead adds the rows.
 
 ## The prompt
 

@@ -1,16 +1,21 @@
-// Who acts on the owner's events, the relay or an editor chat run, never both: a lock in .autopilot/ names the holder, its pid and when it was taken.
+// Who acts on the owner's events, the host of a run or an editor chat run, never both: a lock in .autopilot/ names the holder, its pid and when it was taken.
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { OLD_HOLDER } from '../host/old-names.mjs';
 import { snapshot } from '../process-tree/table/processes.mjs';
 
 export const LOCK_FILE = 'lock.json';
-export const RELAY = 'relay';
+export const HOST = 'host';
 export const CHAT = 'chat';
 export const CHAT_LOCK_MINUTES = 120;
 const PROCESS_LIST_LIMIT_MS = 30000;
 const CREATED_SLACK_MS = 5000;
 const FULL_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;
+
+const HOST_HOLDERS = [HOST, OLD_HOLDER];
+
+const ofHost = (lock) => HOST_HOLDERS.includes(lock?.holder);
 
 const lockPath = (stateDir) => join(stateDir, LOCK_FILE);
 
@@ -44,7 +49,7 @@ function pidReused({ pid, at }, take) {
 
 export function lockHeld(lock, now = Date.now(), { take = snapshot } = {}) {
   if (!lock) return false;
-  if (lock.holder === RELAY) return Number.isInteger(lock.pid) && processAlive(lock.pid) && !pidReused(lock, take);
+  if (ofHost(lock)) return Number.isInteger(lock.pid) && processAlive(lock.pid) && !pidReused(lock, take);
   return now - Date.parse(lock.at) < CHAT_LOCK_MINUTES * 60 * 1000;
 }
 
@@ -67,12 +72,11 @@ function judgedLock(stateDir, inTheWay, now, take) {
   return { lock, held: false };
 }
 
-/** `born` is when the process of the holder was created; the lock is never dated before it. */
-export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now(), born = now, take } = {}) {
-  const ofAnother = (lock) => lock && (lock.holder !== holder || (holder === RELAY && lock.pid !== pid));
+export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now(), take } = {}) {
+  const ofAnother = (lock) => lock && (ofHost(lock) ? !HOST_HOLDERS.includes(holder) || lock.pid !== pid : lock.holder !== holder);
   const { lock, held } = judgedLock(stateDir, ofAnother, now, take);
   if (held) return { ok: false, lock };
-  write(stateDir, holder, pid, Math.max(now, born));
+  write(stateDir, holder, pid, now);
   return { ok: true };
 }
 
@@ -83,15 +87,10 @@ export function heldLock(stateDir, now = Date.now(), { take } = {}) {
 }
 
 export function renewChatLock(stateDir, now = Date.now(), { take } = {}) {
-  const { lock, held } = judgedLock(stateDir, (found) => found?.holder === RELAY, now, take);
+  const { lock, held } = judgedLock(stateDir, ofHost, now, take);
   if (held) return { ok: false, lock };
   write(stateDir, CHAT, lock?.holder === CHAT ? lock.pid : process.pid, now);
   return { ok: true };
-}
-
-export function releaseLock(stateDir, holder, pid = process.pid) {
-  const lock = readLock(stateDir);
-  if (lock?.holder === holder && lock.pid === pid) rmSync(lockPath(stateDir), { force: true });
 }
 
 export function releaseChatLock(stateDir) {
@@ -106,12 +105,12 @@ function chatLockText(lock, now) {
   return `the editor chat holds the autopilot lock (pid ${lock.pid}, since ${lock.at}, ${age} min old, lapses ${lapse})`;
 }
 
-export const lockText = (lock, now = Date.now()) => (lock.holder === RELAY ? `the relay holds the autopilot lock (pid ${lock.pid}, since ${lock.at})` : chatLockText(lock, now));
+export const lockText = (lock, now = Date.now()) => (ofHost(lock) ? `the run's host holds the autopilot lock (pid ${lock.pid}, since ${lock.at})` : chatLockText(lock, now));
 
-/** Null while this run may act on the owner's events; a stop now when an editor chat run lost its lock to the relay. */
-export function relayTookOver({ relay, stateDir, processes }) {
-  if (relay) return null;
+/** Null while this run may act on the owner's events; a stop now when an editor chat run lost its lock to the host of a run. */
+export function hostTookOver({ host, stateDir, processes }) {
+  if (host) return null;
   const held = renewChatLock(stateDir, Date.now(), { take: processes?.take });
   if (held.ok) return null;
-  return { ok: false, stop: 'now', reason: `Stopped: ${lockText(held.lock)}, so this chat acts on nothing more. Let the relay run, or stop it before running the autopilot in the editor chat again.` };
+  return { ok: false, stop: 'now', reason: `Stopped: ${lockText(held.lock)}, so this chat acts on nothing more. Let the run finish, or stop it, before running the autopilot in the editor chat again.` };
 }

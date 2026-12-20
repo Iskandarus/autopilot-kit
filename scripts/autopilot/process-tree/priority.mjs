@@ -39,7 +39,7 @@ export function tellCheckRefusal(code) {
   tell('a check', code, 'it and the checks after it');
 }
 
-/** Sets this process back to normal when it runs lower, say under a relay; a refusal is not told. */
+/** Sets this process back to normal when it runs lower, say under a host; a refusal is not told. */
 export function raiseToNormal() {
   try {
     if (calls.get(process.pid) > 0) calls.set(process.pid, constants.priority.PRIORITY_NORMAL);

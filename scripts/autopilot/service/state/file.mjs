@@ -84,10 +84,11 @@ function loadOrSetAside(file, clock) {
   }
 }
 
-function replace(file, data, clock) {
+/** Writes `text` to `file` whole: into a temporary file beside it, which is then renamed over it, tried again for a few seconds while the system keeps `file` busy. */
+export function replaceWhole(file, text, clock) {
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {
-    writeFileSync(temp, JSON.stringify(data, null, 2));
+    writeFileSync(temp, text);
     retried(() => renameSync(temp, file), BUSY, clock);
   } finally {
     try {
@@ -140,7 +141,7 @@ export function updateState(stateDir, change, clock, onUndropped = undefined) {
   return underLock(file, clock, () => {
     const data = using(file, () => loadOrSetAside(file, clock));
     const result = change(data);
-    using(file, () => replace(file, data, clock));
+    using(file, () => replaceWhole(file, JSON.stringify(data, null, 2), clock));
     return result;
   }, onUndropped);
 }

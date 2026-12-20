@@ -4,7 +4,7 @@
 //   node scripts/autopilot/skill.mjs next
 //   node scripts/autopilot/skill.mjs unplaced
 //   node scripts/autopilot/skill.mjs place <issue> <position> "<reason>"
-//   node scripts/autopilot/skill.mjs baseline
+//   node scripts/autopilot/skill.mjs baseline [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs begin <issue> <branch> [--here]
 //   node scripts/autopilot/skill.mjs qa-folder <desktop|mobile> <commit>
 //   node scripts/autopilot/skill.mjs clean [--yes]
@@ -17,9 +17,9 @@
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
-//   node scripts/autopilot/skill.mjs checks <issue>
+//   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head>
-//   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
+//   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]
@@ -35,6 +35,7 @@
 //   node scripts/autopilot/skill.mjs stalled [minutes]
 //   node scripts/autopilot/skill.mjs recover
 //   node scripts/autopilot/skill.mjs cleanup <session id>
+//   node scripts/autopilot/skill.mjs host-session <session id> <number> <start|continue|recover>
 //   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
 //   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
 //   node scripts/autopilot/skill.mjs issue <issue> [--card]
@@ -82,7 +83,7 @@ import { cleanStep } from './parallel/clean/step.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
 import { cleanupStep } from './run/clear/cleanup.mjs';
-import { RELAY_ENV } from './run/launch.mjs';
+import { hostOfRun } from './run/launch.mjs';
 import { recoverStep } from './run/in-flight/recover.mjs';
 import { stalledStep } from './run/in-flight/stalled.mjs';
 import { continueStep } from './run/continue.mjs';
@@ -93,6 +94,7 @@ import { promotionsStep } from './run/decisions/promotions.mjs';
 import { openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { connect, settingsFromEnvironment } from './service/api.mjs';
+import { hostSessionStep } from './host/step.mjs';
 import { git } from './shell.mjs';
 import { doneHere } from './solo/here.mjs';
 import { agent, status, depend, limit } from './entry/board.mjs';
@@ -154,8 +156,15 @@ export const steps = {
   continue: async (context, args) => continueStep(context, args),
 };
 
+/** The steps a program that hosts the sessions calls, which the Lead never runs. */
+export const hostSteps = {
+  'host-session': async (context, args) => hostSessionStep(context, args),
+};
+
+const everyStep = { ...steps, ...hostSteps };
+
 /** Runs one step at normal priority, except `qa-folder`, whose builds keep the priority of the session; only the checks a step starts run lower. */
-export async function runStep(step, context, args, table = steps) {
+export async function runStep(step, context, args, table = everyStep) {
   if (step !== KEEPS_PRIORITY) raiseToNormal();
   return table[step](context, args);
 }
@@ -167,9 +176,9 @@ async function main() {
   try {
     const root = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
     openProject(root);
-    context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), relay: process.env[RELAY_ENV] || null };
-    if (!steps[step]) {
-      print({ ok: false, reason: `Unknown step "${step}". Steps: ${Object.keys(steps).join(', ')}.` });
+    context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), host: hostOfRun() };
+    if (!everyStep[step]) {
+      print({ ok: false, reason: `Unknown step "${step}". Steps: ${Object.keys(everyStep).join(', ')}.` });
       process.exitCode = 2;
       return;
     }

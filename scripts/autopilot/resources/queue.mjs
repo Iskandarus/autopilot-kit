@@ -92,12 +92,11 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
 
   const find = (entries, key) => entries.find((entry) => entry.key === key) ?? null;
 
-  function enqueue(request) {
-    const at = now();
+  function placeFrom(request, at) {
     const joinedAt = iso(at);
     const minutes = minutesOf(request.minutes);
     const nonce = randomBytes(3).toString('hex');
-    const place = {
+    return {
       ...request,
       machine: machineOf(request),
       exclusive: exclusiveOn(request.resource, request.exclusive),
@@ -110,12 +109,36 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
       waiterPid: pid,
       key: [request.resource, request.holder, joinedAt, request.pid ?? '', nonce].join('|'),
     };
+  }
+
+  function joinedLine(place, at) {
+    const retried = retryOf(store.history(), place, at);
+    return line('joined', place, retried ? { retryOf: retried } : {});
+  }
+
+  function enqueue(request) {
+    const at = now();
+    const place = placeFrom(request, at);
     const after = transact((entries, lines) => {
-      const retried = retryOf(store.history(), place, at);
-      lines.push(line('joined', place, retried ? { retryOf: retried } : {}));
+      lines.push(joinedLine(place, at));
       return [...entries, place];
     });
     return find(after, place.key) ?? place;
+  }
+
+  /** Joins with the request `pick(entries, at)` answers for the queues as they stand at `at`, the look and the join being one change; the place, or null when it answers none. */
+  function enqueueChosen(pick) {
+    let place = null;
+    const after = transact((entries, lines) => {
+      const at = now();
+      const current = settle(entries, lines);
+      const request = pick(current.entries, at);
+      if (!request) return current.changed ? current.entries : null;
+      place = placeFrom(request, at);
+      lines.push(joinedLine(place, at));
+      return [...current.entries, place];
+    });
+    return place && (find(after, place.key) ?? place);
   }
 
   function heartbeat(key, { minutes } = {}) {
@@ -227,7 +250,9 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     now,
     oneAttempt: (request) => oneAttemptPlace({ resource: request.resource, exclusive: exclusiveOn(request.resource, request.exclusive) === true }, oneAttempt),
     sleep,
+    machine,
     enqueue,
+    enqueueChosen,
     wait,
     join: (request, options) => wait(enqueue(request).key, options),
     heartbeat,

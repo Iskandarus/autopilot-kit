@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs one configured check of a commit in a one-off AWS Fargate Spot container and prints one JSON line, as a local run answers: the result, the exit code, the log, the capacity and the seconds.
+// Runs one configured check of a commit in a one-off container of the provider the project's remote section names and prints one JSON line, as a local run answers: the result, the exit code, the log, the capacity and the seconds.
 //   node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 //   <commit> is a name in the folder the command is started in, HEAD by default; the configuration, the log and the archive are those of the main folder.
 //   Exits 0 on pass, 1 on fail, timedOut or refused, and 2 when autopilot.config.json does not load. The container it runs to is described in .claude/skills/autopilot/references/remote-checks.md.
@@ -17,10 +17,8 @@ import { placeFields } from '../../heavy/run/places.mjs';
 import { git, run } from '../../shell.mjs';
 import { changedFiles, namedFiles } from '../changes.mjs';
 import { wholeSection } from './account/entry.mjs';
-import { namesHider } from './account/names.mjs';
-import { masker } from './aws.mjs';
-import { familyOf } from './definition.mjs';
 import { runJob } from './job.mjs';
+import { masker } from './masker.mjs';
 
 const USAGE = 'remote.mjs <check> [<commit>]';
 const MINUTE_MS = 60 * 1000;
@@ -59,15 +57,15 @@ function checkNamed(name) {
 
 /** The job of `check`, or of the configured check called `name`, at `root`, its commit named in `folder`, or `{ reason }` when nothing can run. */
 function jobOf(root, folder, { check: given, name = given.name, commit: commitName }) {
-  const { remote: section } = config();
+  const { remote: section, secretVariables } = config();
   if (!section) return { reason: 'autopilot.config.json names no remote section.', name };
   const { check, reason } = given ? { check: given } : checkNamed(name);
   if (!check) return { reason, name };
   const commit = commitOf(folder, commitName);
   if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
-  const { remote, fromFile, reason: fault } = wholeSection(section);
+  const { remote, hideNames, account, reason: fault } = wholeSection(section);
   if (!remote) return { reason: fault, name };
-  return { job: { root, remote, mask: masker(fromFile ? namesHider(remote) : null), check, commit, family: familyOf(projectName()) } };
+  return { job: { root, remote, account, project: projectName(), secretVariables, mask: masker(hideNames), check, commit } };
 }
 
 const line = (fields) => `${JSON.stringify(fields)}\n`;
@@ -100,8 +98,8 @@ function ownLog(root, job) {
 /** How the step names its own place in the machine's queue, for the limit of its check. */
 const ownPlace = ({ check, commit }) => placeFields({ step: 'remote', what: `remote ${commit.slice(0, SHORT_SHA)}: ${check.name}`, minutes: check.limitMs / MINUTE_MS });
 
-/** Runs `{ check, commit }`, the check as `{ name, run, ownTemp?, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `startedIn` its commit is named in that folder and `notTested` names the changes there, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`, and with `onPlace` that is called once the run holds its place or goes on without one; the wait for it is in no `seconds`. Its run lines go to `history`, else to the history of the repository at `root`. */
-export async function runRemote(request, { root, startedIn = null, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null, onPlace = null, history = null } = {}) {
+/** Runs `{ check, commit }`, the check as `{ name, run, ownTemp?, folder, limitMs }` or the `name` of a configured one, at `root` and answers the fields of its JSON line, never throwing; with `log` its log is appended to that file, with `startedIn` its commit is named in that folder and `notTested` names the changes there, with `signal` that ends it in place of the watch of `signals`, and with `place` its place in the machine's queue is named by those fields, in that `queue`, and with `onPlace` that is called once the run holds its place or goes on without one; the wait for it is in no `seconds`. Its run lines go to `history`, else to the history of the repository at `root`, the finished one with `why` it was sent to the cloud when given. */
+export async function runRemote(request, { root, startedIn = null, log = null, now = Date.now, sleep = (ms, signal) => delay(ms, undefined, { signal }), signals, signal = null, place = null, onPlace = null, history = null, why } = {}) {
   const started = now();
   const seconds = (waitedMs = 0) => Math.round((now() - started - waitedMs) / 1000);
   const { job, reason, name } = jobOf(root, startedIn ?? root, request);
@@ -109,10 +107,11 @@ export async function runRemote(request, { root, startedIn = null, log = null, n
   job.log = log ?? ownLog(root, job);
   job.place = place ?? ownPlace(job);
   job.onPlace = onPlace;
+  job.why = why;
   job.history = history ?? historyOf(root, { commit: job.commit, dir: job.place.queue?.dir });
   const uncommitted = startedIn === null ? undefined : notTestedIn(startedIn, job.commit);
   const notTested = uncommitted && job.mask.clean(uncommitted);
-  const taskLeft = () => job.taskLeft?.map((arn) => job.mask.clean(arn));
+  const taskLeft = () => job.taskLeft?.map((name) => job.mask.clean(name));
   const watch = signal ? null : watchSignals(signals);
   const stop = signal ?? watch.signal;
   try {
@@ -135,7 +134,7 @@ export async function remoteCheck([name, commit = 'HEAD', ...rest], { out = (tex
 }
 
 function unexpectedFields(error, { mask = masker(), check = process.argv[2] ?? null, seconds = 0, ...fields } = {}) {
-  return answerFields({ result: 'refused', reason: mask.clean(String(error?.message ?? error).split('\n').at(-1)).slice(0, 300), check, seconds, ...fields });
+  return answerFields({ result: 'refused', reason: mask.cut(error?.message ?? error), check, seconds, ...fields });
 }
 
 /** The refused JSON line of an error no step answered, its reason masked by `mask`. */

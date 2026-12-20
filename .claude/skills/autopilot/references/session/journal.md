@@ -20,7 +20,7 @@ A decision that has become a standing rule leaves its file only through `promote
 
 When `decide` answers `archived`, note it under This session; the owner is not asked and not told.
 
-Its sections and the format of an agent line are in [docs/workflow/autopilot/run-journal.md](../../../../../docs/workflow/autopilot/run-journal.md). When an agent returns, end its line with `| ended`; `stalled` skips the ended ones.
+Its sections and the format of an agent line are in `docs/workflow/autopilot/run-journal.md`. When an agent returns, end its line with `| ended`; `stalled` skips the ended ones.
 
 ## An edit of the journal
 

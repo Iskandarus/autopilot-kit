@@ -5,10 +5,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { wholeSection } from '../../checks/remote/account/entry.mjs';
-import { namesHider } from '../../checks/remote/account/names.mjs';
-import { masker } from '../../checks/remote/aws.mjs';
-import { familyOf } from '../../checks/remote/definition.mjs';
-import { runJob } from '../../checks/remote/job.mjs';
+import { leftOf, runJob } from '../../checks/remote/job.mjs';
+import { masker } from '../../checks/remote/masker.mjs';
 import { runOn } from '../../config/active.mjs';
 import { CONFIG_FILE, loadConfig } from '../../config/load.mjs';
 import { consultCloud } from '../../heavy/history/consult.mjs';
@@ -17,6 +15,8 @@ import { historyOf } from '../../heavy/history/store.mjs';
 import { seenCheck } from '../../heavy/run/record.mjs';
 import { run } from '../../shell.mjs';
 import { STOPPED_CODE, TIMEOUT_CODE } from '../run.mjs';
+import { keptWords } from '../secrets/words.mjs';
+import { waitsNow } from './choice.mjs';
 import { bringBack, namedOutputs, outputCollector } from './outputs.mjs';
 import { worktreeTree } from './snapshot.mjs';
 
@@ -53,6 +53,9 @@ function projectConfig(main) {
     throw new NotForCloud(`this project has no cloud: ${error.message.replace(/\.$/, '')}`);
   }
 }
+
+/** The name of the project of `config`. */
+export const projectNameOf = ({ repository }) => repository.split('/').at(-1);
 
 function refuseProject(config) {
   if (!config.remote) throw new NotForCloud(`this project has no cloud: ${CONFIG_FILE} has no remote section`);
@@ -112,17 +115,17 @@ function withOutputs([code, text], { lines, missed }, err) {
 }
 
 /** The fields of the run's place in the machine's queue, those not given left out. */
-const placeOf = ({ holder, agent, project, what }, { queue, env, words, minutes }) => Object.fromEntries(Object.entries({
-  queue, holder: holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed', agent, project, what: what ?? words.join(' '), minutes,
+const placeOf = ({ holder, agent, project, what }, { queue, env, minutes }) => Object.fromEntries(Object.entries({
+  queue, holder: holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed', agent, project, what, minutes,
 }).filter(([, value]) => value !== undefined));
 
 /**
- * Runs `words` of `run` in the cloud and answers `{ code, text, tail, noVerdict }`, the last line of stderr being `text` and `tail`: `run` holds the `root`, `common`, `config`, `folder` and `inside` of the run, its `check` as the history names it, `tree()` that takes the tree it runs on, its `commit`, `limitMs` and `minutes`, the `options` its place is named by, and the `outputs` a run that passes brings back, when it has some.
+ * Runs `words` of `run` in the cloud and answers `{ code, text, tail, noVerdict }`, the last line of stderr being `text` and `tail`: `run` holds the `root`, `common`, `config`, `folder` and `inside` of the run, its `check` as the history names it, `tree()` that takes the tree it runs on, its `commit`, `limitMs` and `minutes`, the `options` its place is named by with the words of `what` and `why` as they are kept, and the `outputs` a run that passes brings back, when it has some.
  */
 export async function cloudVerdict(run, { queue, signal = new AbortController().signal, env = process.env, clock = realClock, write = (text) => process.stdout.write(text), err }) {
   const { root, common, config, inside, words, check, commit, limitMs, minutes, options, outputs = [] } = run;
   const noVerdict = (reason) => ({ code: NO_VERDICT_CODE, text: `no verdict of the cloud: ${reason}`, reason, tail: '', noVerdict: true });
-  const { remote, fromFile, reason } = wholeSection(config.remote);
+  const { remote, hideNames, account, reason } = wholeSection(config.remote);
   if (!remote) return noVerdict(reason);
   let tree;
   try {
@@ -130,21 +133,19 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
   } catch (error) {
     return noVerdict(`the worktree could not be taken: ${error.message}`);
   }
-  const hideNames = fromFile ? namesHider(remote) : null;
   const collector = outputs.length > 0 ? outputCollector(outputs) : undefined;
   const job = {
-    root, remote, commit, tree, echo: write, outputs: collector,
+    root, remote, account, project: projectNameOf(config), secretVariables: config.secretVariables, commit, tree, echo: write, outputs: collector,
     check: { ...check, run: words, folder: inside, limitMs, free: true },
     mask: masker(hideNames),
-    family: familyOf(config.repository.split('/').at(-1)),
     log: ownLog(common),
-    place: placeOf(options, { queue, env, words, minutes }),
+    place: placeOf(options, { queue, env, minutes }),
     why: options.why,
     history: historyOf(root, { commit, dir: queue.dir }),
   };
   const started = clock.now();
   const outcome = await runJob(job, { now: clock.now, sleep: clock.sleep, signal });
-  const left = [...job.taskLeft, ...(outcome.result === 'refused' && job.taskMayHaveStarted ? [`--started-by ${job.family}`] : [])];
+  const left = leftOf(job, outcome);
   if (left.length > 0) err(`resources run: a task may still run in the cloud: ${job.mask.clean(left.join(', '))}`);
   const seconds = Math.round((clock.now() - started - job.waitedMs) / 1000);
   const ended = verdictOf(outcome, limitMs, signal);
@@ -154,19 +155,21 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
 }
 
 /** Runs `words` in the cloud as `options` of `run cloud` say, `minutes` being those of `--minutes`, and answers its exit code; throws NotForCloud before anything starts for a run that cannot go. */
-export async function runInCloud({ options, minutes, words }, { queue, signal, env, cwd = process.cwd(), clock, write, err }) {
-  const folder = resolve(cwd, options.cwd ?? '.');
+export async function runInCloud({ options: given, minutes, words }, { queue, signal, env, cwd = process.cwd(), clock, write, err }) {
+  const folder = resolve(cwd, given.cwd ?? '.');
   const { root, main, common } = repositoryOf(folder);
   const config = projectConfig(main);
   refuseProject(config);
   const inside = insideOf(root, folder);
   refuseCommand(words, inside);
-  const { outputs, fault } = namedOutputs(options.out ?? [], inside);
+  const { outputs, fault } = namedOutputs(given.out ?? [], inside);
   if (fault) throw new NotForCloud(fault);
   const [program, ...args] = words;
-  const check = seenCheck(program, args, { cwd: folder, root, given: options.kind });
+  const kept = keptWords(folder, env);
+  const options = kept.options(given, kept.command(words));
+  const check = seenCheck(program, args, { cwd: folder, root, given: options.kind, kept });
   const here = config.checks.localLimitMinutes;
-  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why }, err);
+  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, waits: () => waitsNow(queue, config.remote, projectNameOf(config)) }, err);
   if (asked.code !== undefined) return asked.code;
   const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
   const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, outputs, tree: () => worktreeTree(root, config.secretFiles) };

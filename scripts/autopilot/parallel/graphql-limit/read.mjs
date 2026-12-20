@@ -1,4 +1,4 @@
-// Reads the GitHub GraphQL limit of the signed-in account through gh, which the relay's deny list lets a step do and a session not.
+// Reads the GitHub GraphQL limit of the signed-in account through gh, which the deny list of a hosted session lets a step do and a session not.
 
 import { stillSpent } from '../../gh-burst/probe.mjs';
 import { run } from '../../shell.mjs';

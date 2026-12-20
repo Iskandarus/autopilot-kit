@@ -7,18 +7,27 @@ import { run } from '../../shell.mjs';
 
 export const MERGED_REF = 'refs/remotes/origin/main';
 
-/** The bans `liftedBans` of the configuration committed on origin/main lifts; none when it cannot be read or does not fit. */
-export function mergedBans(root) {
+/** The configuration committed on origin/main as it stands there, unchecked; null when it cannot be read. */
+export function mergedConfiguration(root) {
   try {
     const shown = run('git', ['show', `${MERGED_REF}:${CONFIG_FILE}`], { cwd: root });
-    return shown.ok ? liftedBans(JSON.parse(shown.stdout)?.liftedBans) : [];
+    return shown.ok ? JSON.parse(shown.stdout) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The bans `liftedBans` of the configuration `merged` lifts; none when there is no configuration or the field does not fit. */
+export function bansLiftedBy(merged) {
+  try {
+    return liftedBans(merged?.liftedBans);
   } catch {
     return [];
   }
 }
 
-/** The line of the start notice of a relay session that names the bans lifted, or none. */
-export function bansLiftedNotice({ root, relay }) {
-  const bans = relay ? mergedBans(root) : [];
+/** The line of the start notice of a session of a hosted run that names the bans lifted, or none. */
+export function bansLiftedNotice({ root, host }) {
+  const bans = host ? bansLiftedBy(mergedConfiguration(root)) : [];
   return bans.length > 0 ? [text('startBansLifted', { bans: bans.join(', ') })] : [];
 }
