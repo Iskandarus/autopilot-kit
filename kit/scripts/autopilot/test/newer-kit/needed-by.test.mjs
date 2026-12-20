@@ -7,6 +7,8 @@ import { afterEach, test } from 'node:test';
 import { neededBy, replaceRemoval } from '../../newer-kit/needed-by.mjs';
 import { replacePause, replaceRunner, systemRun } from '../../shell.mjs';
 import { text } from '../../service/texts.mjs';
+import { GIT_VARIABLES } from '../support/fake-github.mjs';
+import { keptEnvironment } from '../support/environment/kept.mjs';
 import { SOURCE, listing, project } from './support.mjs';
 
 const LINE = 'Needed by: projects that use ask --new. Others may wait for the next planned release.';
@@ -38,10 +40,10 @@ async function open({ tag, message, fetch = { ok: true, status: 0, timedOut: fal
   restores.push(() => replaceRunner(inner));
   replaceRunner((command, args, options = {}) => {
     const line = [command, ...args].join(' ');
-    if (/^git (init|fetch -q --depth|tag -l)/.test(line)) environments.push(options.env);
+    if (/^git (init|fetch -q --depth|tag -l)/.test(line)) environments.push(keptEnvironment(options.env, GIT_VARIABLES));
     if (line.startsWith('git init')) return systemRun(command, args, options);
     if (line.startsWith('git fetch -q --depth')) {
-      fetches.push({ line, cwd: options.cwd, env: options.env });
+      fetches.push({ line, cwd: options.cwd, env: keptEnvironment(options.env, GIT_VARIABLES) });
       return { stdout: '', stderr: '', ...fetch };
     }
     if (line === `git tag -l --format=%(contents) ${tag}`) return { ok: true, status: 0, timedOut: false, stdout: message, stderr: '' };
@@ -180,4 +182,15 @@ test('the git calls run without the variables that name a repository', async () 
     assert.equal(environment.GIT_TERMINAL_PROMPT, '0');
   }
   assert.equal(process.env.GIT_DIR, undefined);
+});
+
+test('TC-fakes-keep-no-environment-03 the recorders of the git calls keep no variable they are not asked for', async () => {
+  const { start, environments, fetches } = await open({ tag: 'v12.1.1', message: LINE });
+
+  await withEnvironment({ AUTOPILOT_TOKEN: 'planted-token-91bc' }, start);
+
+  assert.equal(environments.length, 3);
+  assert.equal(fetches.length, 1);
+  assert.ok(!JSON.stringify([environments, fetches]).includes('planted-token-91bc'));
+  assert.equal(fetches[0].env.GIT_TERMINAL_PROMPT, '0');
 });

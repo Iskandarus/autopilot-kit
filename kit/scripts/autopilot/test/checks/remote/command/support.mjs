@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { useConfig } from '../../../../config/active.mjs';
 import { validConfig } from '../../../../config/load.mjs';
 import { wrapRunner } from '../../../../shell.mjs';
+import { keptEnvironment } from '../../../support/environment/kept.mjs';
 import { writeFiles } from '../../../config/support.mjs';
 import { readState } from '../../../resources/support.mjs';
 import { fakeAws, remoteConfig, restoreRunner, runStep, twoCommits } from '../support.mjs';
@@ -37,12 +38,15 @@ export function proofOf({ env }) {
 
 const places = () => readState(process.env.AUTOPILOT_RESOURCES_DIR);
 
-/** Records every call of the script in order; with `answers` each is answered by the function of its action, a clean-up with none by 0, and nothing is started. */
-export function watchScript(answers = null) {
+export const SCRIPT_VARIABLES = ['AUTOPILOT_ACTION', 'AUTOPILOT_RUN_ID', 'AUTOPILOT_PROOF_MARK', 'AUTOPILOT_LIMIT_SECONDS', 'AUTOPILOT_CPU', 'AUTOPILOT_MEMORY', 'AUTOPILOT_IMAGE', 'AUTOPILOT_CHECK_FOLDER', 'AUTOPILOT_COMMIT', 'AUTOPILOT_CONTAINER_VARIABLES'];
+
+/** Records every call of the script in order, with the variables of `SCRIPT_VARIABLES` and those of `read`; with `answers` each is answered by the function of its action, a clean-up with none by 0, and nothing is started. */
+export function watchScript(answers = null, read = []) {
   const calls = [];
   const unwrap = wrapRunner((next, command, args, options) => {
     if (command !== 'node' || args[0] !== SCRIPT) return next(command, args, options);
-    const { env, cwd, timeoutMs, signal } = options;
+    const { cwd, timeoutMs, signal } = options;
+    const env = keptEnvironment(options.env, [...SCRIPT_VARIABLES, ...read]);
     const call = { action: env.AUTOPILOT_ACTION, args, env, cwd, timeoutMs, signal, places: places() };
     calls.push(call);
     if (!answers) return next(command, args, options);
@@ -63,7 +67,7 @@ export function restoreWorld() {
 }
 
 /** Runs the check `probe` of the folder `api`, with the fields of `check`, its configuration changed by `change`, at commit `a` of a project whose section is `remote` and whose script is `script`, or is answered by `answers`: the step's line, the text of its log, the calls of the script and of `aws`, and the places that stay. */
-export async function probed({ run = PRINT_APP, check = {}, remote = COMMAND, script = exampleScript(), answers = null, change = () => {}, signals } = {}) {
+export async function probed({ run = PRINT_APP, check = {}, remote = COMMAND, script = exampleScript(), answers = null, change = () => {}, signals, read = [] } = {}) {
   const raw = remoteConfig(remote);
   raw.checks.areas = [{ folder: 'api', paths: ['api/'], checks: [{ name: 'probe', run, ...check }] }];
   change(raw);
@@ -73,7 +77,7 @@ export async function probed({ run = PRINT_APP, check = {}, remote = COMMAND, sc
   writeFiles(root, { [SCRIPT]: script });
   const aws = fakeAws();
   watched?.unwrap();
-  watched = watchScript(answers);
+  watched = watchScript(answers, read);
   const stayed = places().map(({ key }) => key);
   const { code, json } = await runStep(['probe', a], { root, signals });
   return {

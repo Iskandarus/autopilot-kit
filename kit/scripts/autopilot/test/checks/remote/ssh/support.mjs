@@ -48,7 +48,8 @@ const FOLDER = /\.autopilot-run-([A-Za-z0-9-]+)/;
 
 function callOf(command, args, options, fake, clock) {
   const op = command === 'scp' ? 'copy' : args.includes('rm') ? 'remove' : args.at(-1);
-  return { op, command, args, options, name: args.join(' ').match(FOLDER)?.[1], index: fake.calls.length, at: clock?.now() ?? 0 };
+  const { env, ...kept } = options;
+  return { op, command, args, options: kept, name: args.join(' ').match(FOLDER)?.[1], index: fake.calls.length, at: clock?.now() ?? 0 };
 }
 
 /** Puts a stand-in for `ssh` and `scp` before the runner in place: `script` holds the answers of each word, a function, or a list of them whose last repeats; `folder(name)` is where the copied folder of a container is kept. */

@@ -9,6 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { remoteCheck } from '../../../checks/remote/remote.mjs';
 import { replaceRunner, systemRun } from '../../../shell.mjs';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
+import { keptEnvironment } from '../../support/environment/kept.mjs';
 import { mainFolder } from '../../support/sandbox.mjs';
 import { sandboxConfig, writeFiles } from '../../config/support.mjs';
 
@@ -124,6 +125,8 @@ function answerOf(call, fake, answers, counts) {
   return typeof next === 'function' ? next(call, fake) : next;
 }
 
+export const AWS_VARIABLES = ['AWS_CLI_OUTPUT_ENCODING', 'AWS_CLI_FILE_ENCODING', 'AWS_PAGER'];
+
 /** Puts a fake `aws` in place that records every call and answers each operation from `script` (in order, the last repeating) or the defaults. */
 export function fakeAws({ clock, script = {}, onCall = () => {}, next = systemRun } = {}) {
   const answers = { ...DEFAULTS, ...script };
@@ -132,7 +135,7 @@ export function fakeAws({ clock, script = {}, onCall = () => {}, next = systemRu
   fake.of = (op) => fake.calls.filter((call) => call.op === op);
   replaceRunner((command, args, options = {}) => {
     if (command !== 'aws') return next(command, args, options);
-    const call = { index: fake.calls.length, op: opOf(args), args, env: options.env, parameters: parametersOf(args), at: clock?.now() ?? 0 };
+    const call = { index: fake.calls.length, op: opOf(args), args, env: keptEnvironment(options.env, AWS_VARIABLES), parameters: parametersOf(args), at: clock?.now() ?? 0 };
     fake.calls.push(call);
     onCall(call, fake);
     call.answer = answerOf(call, fake, answers, counts);

@@ -12,7 +12,8 @@ export const tempFolder = () => mkdtempSync(join(tmpdir(), 'method-lessons-'));
 export function fakeRunner(answers) {
   const calls = [];
   const runner = (command, args, options) => {
-    calls.push({ command, args, ...options });
+    const { env, ...kept } = options;
+    calls.push({ command, args, ...kept });
     return { stdout: '', stderr: '', ...answers[calls.length - 1] };
   };
   return { runner, calls };

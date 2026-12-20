@@ -58,7 +58,7 @@ test('a variable of the contract that an outer run left in the environment never
   Object.assign(process.env, outer);
   t.after(() => Object.keys(outer).forEach((name) => delete process.env[name]));
 
-  const { calls: [{ env }] } = await probed();
+  const { calls: [{ env }] } = await probed({ read: Object.keys(outer) });
 
   for (const name of Object.keys(outer)) assert.equal(env[name], undefined);
 });

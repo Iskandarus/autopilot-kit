@@ -66,7 +66,7 @@ const SUPERVISOR = fileURLToPath(new URL('../../../../process-tree/supervise.mjs
 function floodOf({ env }, last, { stream = 'stdout', said = '' } = {}) {
   const program = `process.stdout.write(${JSON.stringify(said)}); process.${stream}.write('autopilot-proof-' + process.env.AUTOPILOT_PROOF_MARK + ':start\\n' + 'x'.repeat(5000) + '\\n' + ${JSON.stringify(last)}); process.exitCode = 1;`;
   const request = { command: 'node', args: ['-e', program], settleMs: 2000, keepBytes: 1000 };
-  const answer = JSON.parse(spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], { env, encoding: 'utf8', windowsHide: true }).stdout);
+  const answer = JSON.parse(spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], { env: { ...process.env, ...env }, encoding: 'utf8', windowsHide: true }).stdout);
   assert.ok(answer[stream].startsWith('[the first ') && answer[stream].includes(` bytes of ${stream} were cut`));
   return { ok: false, ...answer };
 }
