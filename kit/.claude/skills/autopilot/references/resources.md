@@ -59,6 +59,16 @@ node scripts/autopilot/resources/resources.mjs history [--hours 24 | --all] [--r
 - Beside that short place a gate gives a check marked `"shared": true` a shared place: no cap and no second run, its own `timeoutMinutes` bounds it. It is let in with the shared and short places of other sessions and waits for an exclusive place that holds or waits before it, as `run cpu --shared` does. Mark a check so for a local check of a few test files that takes longer than a short place allows, never for a whole suite, a build or an analyze, which keep their exclusive place. It is refused where `short` is and beside `short`; adding or removing it keeps the records of `checks N` and the green commits.
 - A copy of the command that answers `unknown option or missing value: --short` is older than short places: take `--shared` there.
 
+### The secrets of a command
+
+The queue and its history keep the words of a run, so `run` and `join` write `<hidden>` in place of the value of every variable the project names in `secretVariables`: in the `what`, typed or made of the command, in the kind, in the `why`, and in the lessons and the red files of the run. The command itself, here or in the container, gets its words as they were typed.
+
+- **The names** are read at each call from `autopilot.config.json` in the main folder of the repository `--cwd` is in, for the machine's copy and a file with a field this kit refuses too. With no such file, and outside a repository, the words stay as they are.
+- **When the names cannot be read**, since the file is not JSON, `secretVariables` is no list of names or git cannot read the repository, the `what` of a command is its program and `<hidden>`, a typed `--what` or `--why` is `<hidden>`, and the run gets no kind and no lesson.
+- **The values** are those of the environment `run` or `join` is started in, of any length but an empty or blank one. The value of a variable that is not set there cannot be known and stays as it was typed.
+- **The kind** is told before the value is hidden, so a command whose kind never held the value counts with its earlier runs.
+- Lines written by a kit without this rule stay as they are: change a secret that was once typed into a command.
+
 ## The queue rules
 
 - First come, first served per resource: the order of the queue is the order of the places in the state file, and nobody overtakes; only a short place goes in before others, and it keeps nobody but an alone place waiting.
@@ -105,6 +115,7 @@ Every place names its machine: this computer by its host name, or the name its p
   - A path of this computer, one outside the repository or inside `.git`, one named twice, and a name Windows cannot keep (`:`, `*` and the like, a dot or a space at its end, a device such as `nul`) are refused with exit 2 before anything starts.
   - `--out` is refused with `run cpu`, and a `run cpu` that moves to the cloud past `checks.localLimitMinutes` brings no file back. So a generator goes with `run cloud --out`, or with `run cpu --why "<reason>"`, which keeps it here to its own end.
 - **What cannot go** is refused with exit 2 and its reason before anything starts, with no place and no call of the cloud: a project with no `remote` section (`this project has no cloud: ...`) or with `checks.runOn` `local` (`this project sends nothing to the cloud: ...`); `cmd`, `powershell` and `pwsh`, which run only here; a word of the command that is a path of this computer (a drive, `/`, `\` or `~` at its start, also after the `=` of an option) or whose `..` leave the repository from the folder of the run; and `--short`, `--alone`, `--shared`, `--exclusive`, `--pid`, `--run` and `--below-normal`. `--why "<reason>"` is allowed: it sends a kind recorded as here only to the cloud anyway (see The record of kinds below) and is written into the `why` of the run's `finished` line.
+- **The secrets** the project names in `secretVariables` are hidden in its output, its log and its reason on every provider, as in the queue (see The secrets of a command above).
 - **The names of the account** are hidden in its output and its log as in those of a check (see The names of the account in [remote-checks.md](remote-checks.md) and, for AWS, in [clouds/aws.md](clouds/aws.md)).
 
 Known limit: a `--cwd` reached through a junction, a `subst` drive or a short name is not refused up front, since the folder of the run then seems to leave the repository, and the run ends with no verdict; run it again from the real path.
