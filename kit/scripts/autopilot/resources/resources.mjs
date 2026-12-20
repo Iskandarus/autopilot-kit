@@ -8,8 +8,8 @@
 //   kinds [--kind <part>] [--json]   the kinds of runs of this repository in the last 14 days: where the last ones ran, how long they took, and where the next goes
 //   list [--json] [--resource <resource>]
 //   history [--hours <n> | --all] [--resource <resource>] [--holder <part>] [--project <name>] [--kind <part>] [--json]   one row per run, 24 hours unless told
-// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone.
-// On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it.
+// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone | --whole.
+// On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it; --whole, on cpu or with join on cloud:<machine>, waits until nothing else holds that machine and keeps every later place on it waiting.
 
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,15 +29,15 @@ import { kindName } from './kinds.mjs';
 import { openHistory } from './history/history.mjs';
 import { filtered, printed, rowsOf } from './history/print.mjs';
 import { checkTempWord, wantsOwnTemp } from '../own-temp/choice.mjs';
-import { openQueue } from './queue.mjs';
+import { WholeRefused, openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
-import { STOPPED_CODE, oneAttemptMessage } from './run.mjs';
+import { PLACE_VARIABLE, STOPPED_CODE, oneAttemptMessage } from './run.mjs';
 import { keptWords } from './secrets/words.mjs';
 import { resourcesDir } from './store.mjs';
 
 const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind', 'hours', 'why', 'temp'];
 const REPEATED = ['out'];
-const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main', 'all'];
+const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'whole', 'json', 'below-normal', 'main', 'all'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
 
@@ -81,14 +81,14 @@ function listLines(rows) {
 }
 
 function queueOptions(deps, env) {
-  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, machine: deps.machine, oneAttempt: deps.oneAttempt };
+  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, machine: deps.machine, oneAttempt: deps.oneAttempt, inside: env[PLACE_VARIABLE] ?? null };
   return Object.fromEntries(Object.entries(picked).filter(([name, value]) => value !== undefined || (name === 'watch' && 'watch' in deps)));
 }
 
 function refuseRetry(command, options, queue, resource, env) {
   const asked = ['retry', 'then'].filter((name) => options[name] !== undefined);
   if (asked.length === 0) return;
-  if (command !== 'run' || !resource || !queue.oneAttempt(placeOf(options, resource, env))) throw new UsageError(`unknown option or missing value: --${asked[0]}`);
+  if (command !== 'run' || !resource || !queue.oneAttempt(placeOf(options, resource, env, command))) throw new UsageError(`unknown option or missing value: --${asked[0]}`);
   throw new UsageError(oneAttemptMessage(resource, `--${asked[0]} is refused`));
 }
 
@@ -167,7 +167,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
   const folder = resolve(deps.cwd ?? process.cwd(), options.cwd ?? '.');
   if (command === 'join') {
     try {
-      out(JSON.stringify(await queue.join(placeOf(keptWords(folder, env).options(options), resource, env), { signal })));
+      out(JSON.stringify(await queue.join(placeOf(keptWords(folder, env).options(options), resource, env, command), { signal })));
       return 0;
     } catch (error) {
       if (signal?.aborted) return STOPPED_CODE;
@@ -189,7 +189,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     if (options.run !== undefined) {
       if (options.kind !== undefined) throw new UsageError('--kind names a command given after --, not a run of the catalogue');
       const named = namedFrom(options, deps, env, opened);
-      const place = placeOf(kept.options(options, named.name), resource, env);
+      const place = placeOf(kept.options(options, named.name), resource, env, command);
       const { history, lessons } = storesOf(deps, named.cwd, env, opened);
       const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, why, kept, now: queue.now });
       const run = { folder: resolve(deps.cwd ?? process.cwd(), named.cwd), words: [named.command, ...named.args], check: named.check, marks: named.marks, options, minutes };
@@ -201,7 +201,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     const { history, lessons } = storesOf(deps, folder, env, opened);
     const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), why, kept, now: queue.now });
     const run = { folder, words: options.tail, check, options, minutes };
-    return runWithLimit({ place: placeOf(kept.options(options, kept.command(options.tail)), resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, ownTemp: wantsOwnTemp(options, check), lines, onEnd }, extra, run, cloud);
+    return runWithLimit({ place: placeOf(kept.options(options, kept.command(options.tail)), resource, env, command), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, ownTemp: wantsOwnTemp(options, check), lines, onEnd }, extra, run, cloud);
   }
   if (command === 'history') {
     if (options.all && options.hours !== undefined) throw new UsageError('--all and --hours cannot be given together');
@@ -243,7 +243,7 @@ export async function main(argv, deps = {}) {
     return await dispatch(command, parse(rest), queue, { env, out, err, signal: deps.signal, launch: deps.launch, lower: deps.lower, deps });
   } catch (error) {
     err(`resources ${command ?? ''}: ${error.message}`);
-    return error instanceof UsageError || error instanceof NotForCloud ? USAGE : 1;
+    return [UsageError, NotForCloud, WholeRefused].some((kind) => error instanceof kind) ? USAGE : 1;
   }
 }
 

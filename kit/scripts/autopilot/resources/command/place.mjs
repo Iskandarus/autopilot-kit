@@ -1,6 +1,6 @@
 // The place a command line of `resources.mjs` asks for: its kind, its minutes and who takes it, or why it is refused.
 
-import { isCloud } from '../cloud/rules.mjs';
+import { CLOUD, isCloud } from '../cloud/rules.mjs';
 import { SHAREABLE, SHORT_MINUTES } from '../kinds.mjs';
 
 export class UsageError extends Error {}
@@ -12,9 +12,18 @@ export function number(value, name) {
   return parsed;
 }
 
+/** The kind of a whole place, also marked alone on this computer so an older kit lets no short place in beside it; throws when the options cannot ask for one on `resource`. */
+function wholeKind({ shared, short, alone }, resource) {
+  if (shared || short || alone) throw new UsageError('a whole place is not --shared, --short or --alone');
+  if (!SHAREABLE.includes(resource) && !isCloud(resource)) throw new UsageError(`only ${SHAREABLE.join(', ')} and ${CLOUD}<machine> are taken whole, not ${resource}`);
+  return isCloud(resource) ? { exclusive: false, whole: true } : { exclusive: true, alone: true, whole: true };
+}
+
 /** The kind and the minutes of the place the options ask for on `resource`. */
-export function kindOf({ exclusive, shared, short, alone, minutes: expected }, resource) {
-  const minutes = number(expected, 'minutes');
+export function kindOf(options, resource) {
+  const { exclusive, shared, short, alone, whole } = options;
+  const minutes = number(options.minutes, 'minutes');
+  if (whole) return { ...wholeKind(options, resource), minutes };
   const shareable = SHAREABLE.includes(resource);
   const only = `only ${SHAREABLE.join(', ')} has`;
   if (short) {
@@ -29,12 +38,22 @@ export function kindOf({ exclusive, shared, short, alone, minutes: expected }, r
   return { exclusive: !shared, alone, minutes };
 }
 
-export function placeOf(options, resource, env) {
+/** The machine of the cloud `resource` a whole place is joined on, by `command`. */
+function wholeCloud(resource, command) {
+  if (command !== 'join') throw new UsageError(`a whole cloud is taken with join, not with ${command}`);
+  const machine = resource.slice(CLOUD.length);
+  if (!machine.includes('/')) throw new UsageError(`name the cloud as list shows it, for example ${CLOUD}aws/<account>/<region>, not ${resource}`);
+  return { machine };
+}
+
+/** The place `command` asks for with `options` on `resource`. */
+export function placeOf(options, resource, env, command) {
   if (!resource) throw new UsageError('name the resource, for example cpu, emulator-5554, port:8080 or mouse-keyboard');
-  if (isCloud(resource)) throw new UsageError(`a place on ${resource} is taken by the step that runs a check there, not by join or run`);
+  if (isCloud(resource) && !options.whole) throw new UsageError(`a place on ${resource} is taken by the step that runs a check there, not by join or run`);
   const place = {
     resource,
     ...kindOf(options, resource),
+    ...(isCloud(resource) ? wholeCloud(resource, command) : {}),
     holder: options.holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed',
     agent: options.agent,
     project: options.project,
