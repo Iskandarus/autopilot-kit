@@ -9,7 +9,7 @@ All pages were read on 2026-12-20. Prices are list prices in USD, those of Hetzn
 Prices from secondary sites or snippets, not from the cloud's own page:
 
 - AWS Fargate on demand: the unit prices of 0.04048 per vCPU-hour and 0.004445 per GB-hour come from secondary sources; the AWS page gave the per-second figures 0.000011244 and 0.000001235.
-- AWS Fargate Spot: 0.01323 per vCPU-hour and 0.001453 per GB-hour come from vmprices.com; the Spot table of AWS did not load, and its page says only "up to 70%" off.
+- AWS Fargate Spot: 0.01323 per vCPU-hour and 0.001453 per GB-hour come from vmprices.com; the Spot table of AWS did not load, and its page says only "up to 70%" off. The price file of AWS itself, read the same day for [fargate-spot-agent-office-suite.md](fargate-spot-agent-office-suite.md), gives 0.01274894 and 0.00139993, so 0.124 an hour (computed).
 - Fly.io performance-8x at 0.3667 per hour comes from a search snippet of the pricing page; the documentation page read did not list it.
 - Azure prices did not render on the pages, so the Azure retail price API gave them; the unit meaning of the Container Apps dedicated rates is a reading of the author.
 
@@ -56,7 +56,7 @@ The order the comparison recommended was: the script of the user's own, a built-
 
 ## Limits
 
-- The AWS Spot table and the quota defaults did not load, so the Spot price is from a secondary site and no quota is given.
+- The AWS Spot table and the quota defaults did not load. The Spot price in the table is from a secondary site; the price file of AWS read for [fargate-spot-agent-office-suite.md](fargate-spot-agent-office-suite.md) is a little lower, and no quota is given.
 - Reading the exit code was not documented for Cloud Run, Container Instances or Fly.io.
 - The log delay is not published for any cloud.
 - The maximum run of Fargate and Container Instances, the replica timeout of Container Apps, the start time of Container Apps and Container Instances, and the start of a new Fly.io Machine are not published.
