@@ -2,16 +2,17 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { saveLimits } from '../../parallel/limits.mjs';
 import { runFolder } from '../../run/journal.mjs';
 import { batchWord } from '../../run/launch.mjs';
-import { mcpArgs } from '../mcp/servers.mjs';
+import { mcpArgs } from '../../host/mcp.mjs';
+import { SETTINGS } from '../../host/settings.mjs';
 import { modelArgs } from './model.mjs';
 import { RATE_LIMIT_EVENT, limitHit, rateLimitsOf } from './limits.mjs';
 
-export const SETTINGS = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), 'settings.json');
+export { SETTINGS };
+
 const STATUSES = ['batch_done', 'nothing_left', 'stopped'];
 const STDERR_TAIL = 2000;
 const EXIT_GRACE_MS = 2000;

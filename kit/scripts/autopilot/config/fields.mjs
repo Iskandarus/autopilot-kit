@@ -4,6 +4,9 @@ import { isAnywhere, parsePattern } from './patterns.mjs';
 
 export const CONFIG_FILE = 'autopilot.config.json';
 
+/** The form of an environment variable's name. */
+export const VARIABLE = /^[A-Z][A-Z0-9_]*$/;
+
 /** A refusal of a configuration; one of a field holds its name in `field` and what is wrong with it in `problem`. */
 export class ConfigError extends Error {}
 

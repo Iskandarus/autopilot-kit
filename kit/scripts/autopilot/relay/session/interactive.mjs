@@ -7,7 +7,7 @@ import { mainFolderOf } from '../../analyze/read/folders.mjs';
 import { runFolder } from '../../run/journal.mjs';
 import { endOfExit } from '../ends/classify.mjs';
 import { hostedWindows } from '../window/hosted.mjs';
-import { mcpArgs } from '../mcp/servers.mjs';
+import { mcpArgs } from '../../host/mcp.mjs';
 import { claudeArgs } from '../window/launch.mjs';
 import { recordsFolder } from '../window/records.mjs';
 import { limitHitReason } from './limits.mjs';

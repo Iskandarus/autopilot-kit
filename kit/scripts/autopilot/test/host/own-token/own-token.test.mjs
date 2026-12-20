@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { afterEach, describe, test } from 'node:test';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
-import { SETTINGS } from '../../../relay/session/run.mjs';
+import { SETTINGS } from '../../../host/settings.mjs';
 import { sandboxConfig } from '../../config/support.mjs';
-import { closing, relayHarness } from '../support.mjs';
-import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../interactive/fake-window.mjs';
-import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
+import { closing, relayHarness } from '../../relay/support.mjs';
+import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../../relay/interactive/fake-window.mjs';
+import { CASE_TIMEOUT_MS } from '../../relay/wait/wait.mjs';
 import { builtPath, mergedOnOrigin, readJson, withBans } from '../lifted-bans/support.mjs';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';

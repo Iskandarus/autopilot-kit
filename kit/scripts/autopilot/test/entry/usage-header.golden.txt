@@ -33,6 +33,7 @@
 //   node scripts/autopilot/skill.mjs stalled [minutes]
 //   node scripts/autopilot/skill.mjs recover
 //   node scripts/autopilot/skill.mjs cleanup <session id>
+//   node scripts/autopilot/skill.mjs host-session <session id> <number> <start|continue|recover>
 //   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
 //   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
 //   node scripts/autopilot/skill.mjs issue <issue> [--card]

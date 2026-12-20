@@ -35,6 +35,7 @@
 //   node scripts/autopilot/skill.mjs stalled [minutes]
 //   node scripts/autopilot/skill.mjs recover
 //   node scripts/autopilot/skill.mjs cleanup <session id>
+//   node scripts/autopilot/skill.mjs host-session <session id> <number> <start|continue|recover>
 //   node scripts/autopilot/skill.mjs depend <issue> <blocking issue>
 //   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
 //   node scripts/autopilot/skill.mjs issue <issue> [--card]
@@ -93,6 +94,7 @@ import { promotionsStep } from './run/decisions/promotions.mjs';
 import { openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { connect, settingsFromEnvironment } from './service/api.mjs';
+import { hostSessionStep } from './host/step.mjs';
 import { git } from './shell.mjs';
 import { doneHere } from './solo/here.mjs';
 import { agent, status, depend, limit } from './entry/board.mjs';
@@ -154,8 +156,15 @@ export const steps = {
   continue: async (context, args) => continueStep(context, args),
 };
 
+/** The steps a program that hosts the sessions calls, which the Lead never runs. */
+export const hostSteps = {
+  'host-session': async (context, args) => hostSessionStep(context, args),
+};
+
+const everyStep = { ...steps, ...hostSteps };
+
 /** Runs one step at normal priority, except `qa-folder`, whose builds keep the priority of the session; only the checks a step starts run lower. */
-export async function runStep(step, context, args, table = steps) {
+export async function runStep(step, context, args, table = everyStep) {
   if (step !== KEEPS_PRIORITY) raiseToNormal();
   return table[step](context, args);
 }
@@ -168,8 +177,8 @@ async function main() {
     const root = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
     openProject(root);
     context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), relay: process.env[RELAY_ENV] || null };
-    if (!steps[step]) {
-      print({ ok: false, reason: `Unknown step "${step}". Steps: ${Object.keys(steps).join(', ')}.` });
+    if (!everyStep[step]) {
+      print({ ok: false, reason: `Unknown step "${step}". Steps: ${Object.keys(everyStep).join(', ')}.` });
       process.exitCode = 2;
       return;
     }

@@ -6,8 +6,8 @@ import { ConfigError, loadConfig } from '../../../config/load.mjs';
 import { start } from '../../../relay.mjs';
 import { writeConfig } from '../../config/support.mjs';
 import { mainFolder } from '../../support/sandbox.mjs';
-import { IDS } from '../ends/support.mjs';
-import { relayHarness } from '../support.mjs';
+import { IDS } from '../../relay/ends/support.mjs';
+import { relayHarness } from '../../relay/support.mjs';
 import { withBans } from './support.mjs';
 
 const NOT_LIFTABLE = (index) => `autopilot.config.json: liftedBans[${index}] is not a ban the kit can lift; it can lift "gh api".`;
