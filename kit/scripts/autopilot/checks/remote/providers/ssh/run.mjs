@@ -14,10 +14,11 @@ const NEVER_THERE = /^ssh: |^Unable to negotiate |Host key verification failed|P
 
 const isWhole = ({ lines, unread }) => !unread && lines.some((line) => line.trim());
 
-/** The answer for a container that ended by itself; one its own entrypoint ended at the limit is past it. */
+/** The answer for a container that ended by itself: no verdict for one that never started, and past the limit for one its own entrypoint ended there. */
 function endOf(state, { told, run }) {
   const { exitCode, outOfMemory, startedAt, finishedAt, lines, unread } = state;
-  const ranMs = startedAt !== null && finishedAt >= startedAt ? finishedAt - startedAt : undefined;
+  if (startedAt === null) return { refused: `The container ended with ${exitCode} and no moment of its start, so the check never ran.`, lines, unread };
+  const ranMs = finishedAt >= startedAt ? finishedAt - startedAt : undefined;
   told.containerMs = ranMs;
   if (exitCode === LIMIT_CODE && entrypointLine(state)?.startsWith(LIMIT_LINE)) return { timedOut: true, ranMs: ranMs ?? run.limitMs, lines, unread };
   const reasons = outOfMemory ? [`(the container ran out of its memory of ${run.remote.memory} MiB)`] : [];

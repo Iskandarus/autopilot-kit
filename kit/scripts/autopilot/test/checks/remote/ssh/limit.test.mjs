@@ -9,7 +9,7 @@ import { modeWorld } from '../../../steps/run-on/support.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
 import { readState } from '../../../resources/support.mjs';
 import { failed, restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
-import { DROPPED, SERVER, created, dropped, exited, fakeSsh, forgetPlaces, running, useServer } from './support.mjs';
+import { DROPPED, SERVER, TO, created, dropped, exited, fakeSsh, forgetPlaces, running, useServer } from './support.mjs';
 
 const MINUTE = 60 * 1000;
 
@@ -143,6 +143,14 @@ for (const { name, start, atLeast } of [
     assert.ok(left.every((minutes) => minutes >= atLeast), left.join(', '));
   });
 }
+
+test('TC-ssh-server-04 a container that ended with 0 and no moment of its start is no pass', async () => {
+  const { json, log, name } = await ranWith({ look: [exited(0, { from: '0001-01-01T00:00:00Z', to: TO })] });
+
+  assert.deepEqual([json.result, json.exitCode, json.taskLeft], ['refused', null, undefined]);
+  assert.equal(json.reason, 'The container ended with 0 and no moment of its start, so the check never ran.');
+  assert.ok(log.includes('12 passed\n'), `${name}: ${log}`);
+});
 
 test('an end that fails after the container was seen to end is a note in the log and names nothing that runs', async () => {
   const { json, name, log } = await ranWith({ end: dropped });
