@@ -5,6 +5,7 @@ import { afterEach, test } from 'node:test';
 import { outcomeOf } from '../../../../checks/remote/verdict.mjs';
 import { useConfig } from '../../../../config/active.mjs';
 import { validConfig } from '../../../../config/load.mjs';
+import { readState } from '../../../resources/support.mjs';
 import { runCloud, world } from '../../../resources/in-cloud/support.mjs';
 import { probeProject, restoreWorld } from '../entrypoint/support.mjs';
 import { fakeAws, remoteConfig, restoreRunner, runStep, twoCommits, untar } from '../support.mjs';
@@ -71,6 +72,55 @@ test('a run cloud gives a provider the tree of the worktree as it stands and the
   assert.match(fake.given[0].environment.AUTOPILOT_OUTPUT_MARK, /^[0-9a-f]{32}$/);
   assert.equal(ran.stdout, '$ pytest -q\nuncommitted\ncomplete\n');
   assert.equal(ran.code, 1, ran.stderr.join('\n'));
+});
+
+const MINUTE = 60 * 1000;
+
+for (const { name, lives, minutes } of [
+  { name: 'says nothing marks its place for the limit and 10 minutes', lives: [], minutes: 40 },
+  { name: 'says how long its run may live marks its place for that time', lives: [55 * MINUTE], minutes: 55 },
+]) {
+  test(`a provider that ${name}`, async (t) => {
+    const at = Date.UTC(2026, 0, 1);
+    t.mock.timers.enable({ apis: ['Date'], now: at });
+    let until = null;
+    fakeProvider({ start: ({ id, starting, started }) => {
+      starting(...lives);
+      started(id);
+      until = readState(process.env.AUTOPILOT_RESOURCES_DIR).find(({ cloudTask }) => cloudTask === id).until;
+    } });
+    previous = useConfig(validConfig(remoteConfig(FAKE)));
+    const { root, a } = twoCommits();
+
+    await runStep(['pytest -q', a], { root });
+
+    assert.equal(Date.parse(until) - at, minutes * MINUTE);
+  });
+}
+
+test('a provider that marks its run anew after a long start keeps the place from then on, and the run is named once', async (t) => {
+  const at = Date.UTC(2026, 0, 1);
+  t.mock.timers.enable({ apis: ['Date'], now: at });
+  let place = null;
+  fakeProvider({
+    start: ({ id, starting, started }) => {
+      for (const lives of [20, 45]) {
+        starting(lives * MINUTE);
+        started(id);
+        t.mock.timers.tick(15 * MINUTE);
+      }
+      place = readState(process.env.AUTOPILOT_RESOURCES_DIR).find(({ cloudTask }) => cloudTask === id);
+    },
+    run: { refused: 'the connection was lost' },
+    end: () => { throw new Error('no connection'); },
+  });
+  previous = useConfig(validConfig(remoteConfig(FAKE)));
+  const { root, a } = twoCommits();
+
+  const { json } = await runStep(['pytest -q', a], { root });
+
+  assert.equal(Date.parse(place.until) - at, 60 * MINUTE);
+  assert.equal(json.taskLeft, place.cloudTask);
 });
 
 const check = { name: 'pytest -q', run: ['pytest', '-q'] };

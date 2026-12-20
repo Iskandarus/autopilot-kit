@@ -67,14 +67,14 @@ function givenTo(job, open, { now, sleep, signal }) {
     mask,
     write,
     output,
-    starting() {
+    starting(livesMs) {
       open.unnamed = true;
-      const unmarked = job.held?.starting(check.limitMs);
+      const unmarked = job.held?.starting(check.limitMs, livesMs);
       if (unmarked) write(`(the run's place in the machine's queue could not be marked: ${unmarked}; its task starts all the same)\n`);
     },
     started(name) {
       open.unnamed = false;
-      job.started.push(name);
+      if (!job.started.includes(name)) job.started.push(name);
       job.held?.started(name);
     },
   };
