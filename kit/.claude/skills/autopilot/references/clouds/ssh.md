@@ -59,7 +59,7 @@ The place of a run in the queue of the machine is `cloud:ssh/<host>`, in small l
 
 ## The image
 
-The container runs the image of the checks as it is (see The image in [remote-checks.md](../remote-checks.md)); one that runs on AWS runs here with no change. The server has it already or pulls it when a run needs it, with the rights the Docker of that user has; the kit never sends one. With no registry, build it in the Docker of the server from this computer:
+The container runs the image of the checks as it is (see The image in [remote-checks.md](../remote-checks.md)); one that runs on AWS runs here with no change on an x86-64 server. The image has to be for the processor of the server: the one of AWS is `linux/amd64`, and on an ARM server every run of it is refused with `Exec format error`. The server has it already or pulls it when a run needs it, with the rights the Docker of that user has; the kit never sends one. With no registry, build it in the Docker of the server from this computer, which needs the `docker` command here but no Docker Engine:
 
 ```
 docker -H ssh://build-box build -t autopilot/<project>:<tag> scripts/autopilot/checks/remote/image
