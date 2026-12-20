@@ -1,13 +1,18 @@
 import { TEMP } from './support.mjs';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const KIT_FOLDER = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
-const SKILL_FILES = ['.claude/skills/autopilot/SKILL.md', '.claude/skills/autopilot/references/quality.md', '.claude/skills/autopilot/references/batches.md', '.claude/skills/autopilot/references/remote-checks.md', '.claude/skills/autopilot/references/releases.md'];
+const REFERENCES = '.claude/skills/autopilot/references';
+const MOVED_FILES = [
+  ...['next', 'steps'].flatMap((folder) => readdirSync(join(KIT_FOLDER, REFERENCES, folder)).map((name) => `${REFERENCES}/${folder}/${name}`)),
+  ...['start', 'clean', 'journal', 'stopping'].map((name) => `${REFERENCES}/session/${name}.md`),
+];
+const SKILL_FILES = ['.claude/skills/autopilot/SKILL.md', '.claude/skills/autopilot/references/quality.md', '.claude/skills/autopilot/references/batches.md', '.claude/skills/autopilot/references/remote-checks.md', '.claude/skills/autopilot/references/releases.md', ...MOVED_FILES];
 const [SKILL, QUALITY, BATCHES] = SKILL_FILES;
 
 const ASSUMPTIONS = [
@@ -61,3 +66,13 @@ for (const [path, phrase, patterns] of PLANTED) {
     assert.deepEqual(scan(plantedCopy(path, phrase)), patterns.map((pattern) => `${path}: ${new RegExp(pattern, 'i').source}`));
   });
 }
+
+test('TC-skill-references-06 the scan reads the files of next and steps and the four files of session that hold the moved text', () => {
+  assert.deepEqual(MOVED_FILES.map((path) => path.slice(REFERENCES.length + 1)).sort(), [
+    'next/answers.md', 'next/events.md', 'next/merged.md', 'next/rows.md',
+    'session/clean.md', 'session/journal.md', 'session/start.md', 'session/stopping.md',
+    'steps/begin.md', 'steps/board.md', 'steps/gates.md', 'steps/github.md', 'steps/owner.md', 'steps/testers.md',
+  ]);
+  assert.deepEqual(scan(KIT_FOLDER), []);
+  assert.deepEqual(scan(plantedCopy(`${REFERENCES}/steps/gates.md`, 'flutter analyze')), ['.claude/skills/autopilot/references/steps/gates.md: flutter']);
+});
