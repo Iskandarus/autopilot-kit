@@ -8,8 +8,6 @@ import { replacePriority } from '../../../process-tree/priority.mjs';
 import { fakeGitHub } from '../fake-github.mjs';
 import { withService } from '../fake-service.mjs';
 
-export const closing = (status, handedOver) => ({ status, handedOver, agentsRunning: 0 });
-
 export function snapshot(...folders) {
   const files = {};
   const walk = (folder) => {

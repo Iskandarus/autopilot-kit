@@ -30,7 +30,7 @@ test('TC-load-proof-tests-01 the run limit test passes whole when every process 
   assert.match(output, /^ok \d+ - TC-queued-run-limit-03 /m);
 });
 
-test('TC-load-proof-tests-02 the project config test passes whole when every process of its steps starts 4000 ms late', () => {
+test('TC-load-proof-tests-02 the host session step test passes whole when every process of its steps starts 4000 ms late', () => {
   const output = runDelayed(STEPS);
 
   assert.doesNotMatch(readFileSync(STEPS, 'utf8'), /timeout\s*:/);
