@@ -1,12 +1,15 @@
 // The settings a hosted session runs with: the kit's own, or a copy built before each session without the bans the configuration merged on origin/main lifts and with the project's own token variable denied.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync, rmdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIFTABLE } from '../config/rules.mjs';
 import { bansLiftedBy } from '../entry/notice/lifted-bans.mjs';
+import { replaceWhole } from '../service/state/file.mjs';
 
 export const SETTINGS = join(dirname(dirname(fileURLToPath(import.meta.url))), 'settings.json');
+
+const OWNER_WRITES = 0o200;
 
 const NAMING = /^Bash\(\*([^*]+)\*\)$/;
 
@@ -32,22 +35,36 @@ const attempt = (action) => {
   }
 };
 
-function write(built, settings) {
-  mkdirSync(dirname(built), { recursive: true });
-  writeFileSync(built, `${JSON.stringify(settings, null, 2)}\n`, { flag: 'wx' });
+/** Makes `file` one a rename can replace on every system: a folder is refused, a link to a folder is removed without its target, a read-only file becomes writable. */
+function makeReplaceable(file) {
+  const found = lstatSync(file, { throwIfNoEntry: false });
+  if (found?.isDirectory()) throw Object.assign(new Error('a folder is in its place'), { code: 'EISDIR' });
+  if (found?.isSymbolicLink()) attempt(() => rmdirSync(file));
+  if (found?.isFile() && !(found.mode & OWNER_WRITES)) chmodSync(file, found.mode | OWNER_WRITES);
 }
 
-/** The settings file of the next session as `{path}`, with `built` written anew or removed, under the configuration `merged` on origin/main; with a `problem`, `path` is the kit's file when only `bans` stay unlifted and null when a deny would be lost. */
-export function buildSettings({ merged, built, variables }) {
+function write(built, settings) {
+  mkdirSync(dirname(built), { recursive: true });
+  makeReplaceable(built);
+  replaceWhole(built, `${JSON.stringify(settings, null, 2)}\n`);
+}
+
+/** The kit's own file as the answer, with the file built for an earlier session removed. */
+function kitFile(built) {
   attempt(() => rmSync(built, { force: true }));
+  return SETTINGS;
+}
+
+/** The settings file of the next session as `{path}`, `built` written anew or the kit's own, under the configuration `merged` on origin/main; with a `problem`, `path` is the kit's file when only `bans` stay unlifted and null when a deny would be lost. */
+export function buildSettings({ merged, built, variables }) {
   const bans = bansLiftedBy(merged);
   const { value: kit, failed: unread } = attempt(kitSettings);
   if (!kit) return { path: null, problem: `The kit's ${basename(SETTINGS)} cannot be read (${unread})` };
   const lifted = new Set(bans.flatMap((name) => LIFTABLE[name]));
   const deny = kit.permissions.deny.filter((entry) => !lifted.has(entry));
   const own = tokenEntries(deny, variables);
-  if (lifted.size === 0 && own.length === 0) return { path: SETTINGS };
+  if (lifted.size === 0 && own.length === 0) return { path: kitFile(built) };
   const { failed: unwritten } = attempt(() => write(built, { ...kit, permissions: { ...kit.permissions, deny: [...deny, ...own] } }));
   if (!unwritten) return { path: built };
-  return { path: own.length > 0 ? null : SETTINGS, problem: `${basename(built)} cannot be written (${unwritten})`, bans };
+  return { path: own.length > 0 ? null : kitFile(built), problem: `${basename(built)} cannot be written (${unwritten})`, bans };
 }
