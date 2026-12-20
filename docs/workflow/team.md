@@ -1,6 +1,6 @@
 # The team
 
-The team works when the owner asks for it, and when the autopilot runs (the `autopilot` skill in an editor chat, or the relay). Any other chat works alone, as `CLAUDE.md` says. How the autopilot runs the team is in [autopilot.md](autopilot.md); this file holds the rules of the team itself.
+The team works when the owner asks for it, and when the autopilot runs (the `autopilot` skill in an editor chat, or a host of runs). Any other chat works alone, as `CLAUDE.md` says. How the autopilot runs the team is in [autopilot.md](autopilot.md); this file holds the rules of the team itself.
 
 ## The Lead
 
