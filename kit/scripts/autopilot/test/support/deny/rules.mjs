@@ -1,8 +1,8 @@
-// A model of how Claude Code matches the deny rules of a settings file: a "*" is any text, a trailing ":*" ends a literal prefix of whole words, letter case counts and a run of spaces is one. A command is matched as it stands and without the variables set in front of it. It does not split a chain, drop quotes, skip env or command, or take a full path for its name, so Claude Code refuses some commands it lets through.
+// A model of how Claude Code matches the deny rules of a settings file: a "*" is any text, a trailing ":*" ends a literal prefix of whole words, letter case counts and a run of spaces is one. A command is matched as it stands and without the variables set to a plain value in front of it. It does not split a chain, drop quotes, skip env or command, or take a full path for its name, so Claude Code refuses some commands it lets through.
 
 const BASH_ENTRY = /^Bash\((.*)\)$/s;
 const PREFIX_RULE = /^(.+):\*$/s;
-const LEADING_VARIABLES = /^(?:[A-Za-z_]\w*=(?:[^\s"'\\;&|]|\\.|"(?:[^"\\]|\\.)*"|'[^']*')* )+/s;
+const LEADING_VARIABLES = /^(?:[A-Za-z_]\w*=(?:[^\s"'\\;&|$`()]|\\.|"(?:[^"\\$`]|\\.)*"|'[^']*')* )+/s;
 
 const ruleOf = (entry) => BASH_ENTRY.exec(entry)?.[1].trim();
 const prefixOf = (entry) => PREFIX_RULE.exec(ruleOf(entry) ?? '')?.[1];

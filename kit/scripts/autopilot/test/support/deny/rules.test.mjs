@@ -29,3 +29,8 @@ test('TC-denies-behind-a-prefix-03 a rule refuses a command as it stands or with
   assert.equal(refuses('Bash(*SECRET*)', 'SECRET=1 echo a'), true);
   for (const command of ['echo x A=b echo a', 'env A=b echo a']) assert.equal(refuses('Bash(echo a*)', command), false, command);
 });
+
+test('a variable whose value is not plain text stays in front of the command', () => {
+  for (const command of ['A=$(echo echo a)', 'A=`b echo a`', 'A="$(b " echo a")"', 'A=$B echo a']) assert.equal(refuses('Bash(echo a*)', command), false, command);
+  assert.equal(refuses('Bash(echo a*)', "A='$B' echo a"), true);
+});
