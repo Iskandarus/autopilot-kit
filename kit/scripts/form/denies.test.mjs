@@ -153,3 +153,42 @@ test('TC-hold-pull-text-07 the deny list lets through a list of the board, gh ve
 test('TC-hold-pull-text-06 the deny list lets through the gh commands and the steps the workflow names', () => {
   for (const command of [...allowed, ...authorsRun, ...workflowReads]) assert.deepEqual(deniedBy(command), [], command);
 });
+
+const apiAndRepo = {
+  'Bash(gh -*)': ['gh --hostname github.example api user', 'gh -X DELETE api repos/a/b/git/refs/heads/x', 'gh -XDELETE api repos/a/b', 'gh --method=DELETE api repos/a/b', 'gh  -X GET api user', 'gh -R a/b repo deploy-key list', 'gh --yes=true repo delete a/b'],
+  'Bash(gh api *)': ['gh api -X DELETE repos/a/b', 'gh api'],
+  'Bash(gh repo *)': ['gh repo delete a/b --yes'],
+};
+
+test('TC-denies-behind-a-prefix-01 exactly one entry refuses gh api and gh repo with an option before or after the subcommand', () => {
+  for (const [entry, commands] of Object.entries(apiAndRepo)) {
+    for (const command of commands) assert.deepEqual(deniedBy(command), [entry], command);
+  }
+});
+
+const behindVariables = {
+  'Bash(gh api *)': ['GH_REPO=a/b gh api user', 'GH_HOST=h GH_TOKEN=x gh api user', 'GH_PAGER="less -R" gh api user'],
+  'Bash(gh repo *)': ['GH_REPO=a/b gh repo view', 'GH_PAGER="less -R" gh repo delete a/b'],
+  'Bash(gh -*)': ['GH_HOST=h gh -X GET api user'],
+};
+
+test('TC-denies-behind-a-prefix-02 the entry of the plain command refuses gh api and gh repo behind variables', () => {
+  for (const [entry, commands] of Object.entries(behindVariables)) {
+    for (const command of commands) assert.ok(deniedBy(command).includes(entry), command);
+  }
+});
+
+const namedByTheWorkflow = [
+  'gh pr checkout 55',
+  'gh pr edit 55 --add-label x',
+  'gh issue create --title Fix --body-file .scratch/body.md',
+  'gh search prs queue',
+  'gh project item-list 1 --owner a',
+  'gh version',
+  'gh pr comment 361 --body "gh api stays denied"',
+  'git commit -m "Refuse gh api and gh repo behind an option"',
+];
+
+test('TC-denies-behind-a-prefix-05 no entry refuses a command the workflow names', () => {
+  for (const command of [...allowed, ...authorsRun, ...workflowReads, ...namedByTheWorkflow]) assert.deepEqual(deniedBy(command), [], command);
+});

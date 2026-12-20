@@ -5,6 +5,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { afterEach, mock, test } from 'node:test';
 import { useConfig } from '../../config/active.mjs';
 import { SETTINGS } from '../../host/settings.mjs';
+import { refusedBy } from '../support/deny/rules.mjs';
 import { LIFTED_ENTRY, readJson } from './lifted-bans/support.mjs';
 import { ARGS, UNCOVERED, configWith, hostedProject } from './support.mjs';
 
@@ -33,6 +34,17 @@ test('TC-host-session-step-02 a merged "gh api" and an uncovered token variable 
   writeFileSync(project.built, '{}');
   assert.deepEqual(await project.hostSession(...ARGS), first);
   assert.equal(readFileSync(project.built, 'utf8'), content);
+});
+
+test('TC-denies-behind-a-prefix-04 a lifted "gh api" runs with a variable in front, while gh repo and an option right after gh stay refused', async () => {
+  const project = hostedProject({ merged: configWith(LIFTING) });
+
+  const { settings } = await project.hostSession(...ARGS);
+
+  const { deny } = readJson(settings).permissions;
+  for (const command of ['gh api user', 'gh api --hostname h user', 'GH_REPO=a/b gh api user']) assert.deepEqual(refusedBy(deny, command), [], command);
+  for (const command of ['gh repo delete a/b', 'GH_REPO=a/b gh repo view']) assert.deepEqual(refusedBy(deny, command), ['Bash(gh repo *)'], command);
+  assert.deepEqual(refusedBy(deny, 'gh --hostname h api user'), ['Bash(gh -*)']);
 });
 
 for (const [name, configs] of [
