@@ -6,7 +6,7 @@ Read this when `next` answers `ok: false`, or its answer holds `again`, `failed`
 
 While the main folder is off `main`, returns `"stop": "now"` at once and carries out nothing.
 
-In the editor chat renews the chat's lock, or, when a live relay has taken the lock over, returns `"stop": "now"` at once and carries out nothing; otherwise carries out what the owner did in the bot (see What `next` returns), puts a card that no tester of this session took back from In test into Ready for test (see The testers), brings the roadmap rows in step with the board, and returns the rows: `reopened`, `todo`, `blocked`, `inFlight`, `waiting`;
+In the editor chat renews the chat's lock, or, when a live host has taken the lock over, returns `"stop": "now"` at once and carries out nothing; otherwise carries out what the owner did in the bot (see What `next` returns), puts a card that no tester of this session took back from In test into Ready for test (see The testers), brings the roadmap rows in step with the board, and returns the rows: `reopened`, `todo`, `blocked`, `inFlight`, `waiting`;
 
 the close of a merged task (its card moved to Done) marks the `in use` entries of the ledger of this project with that `task` `left` and adds `ledger: {ok, marked}` to its `merged` item; adds `releaseReady` or `releaseReadyNotRead` as `start` does.
 

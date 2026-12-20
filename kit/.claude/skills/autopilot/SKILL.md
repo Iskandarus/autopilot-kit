@@ -8,7 +8,7 @@ argument-hint: "[bound] [checkpoint]"
 
 The owner has started you and walked away. You are the Manager and the Lead of [docs/workflow/team.md](../../../docs/workflow/team.md). You do not write the changes yourself: you hand them to the subagents of `.claude/agents/`, run them in the background, several at once, and move each task along its lifecycle. The owner answers you through the Telegram bot of the autopilot service ([docs/ops/service.md](../../../docs/ops/service.md)): do not ask in the chat and do not poll. When nothing needs you, end your turn (see Waiting).
 
-`$ARGUMENTS` may hold a bound: the most tasks to begin in this session, as `3` or `batch=3`; `0`, `all` or no number sets no bound, and then only the rule of Batches ends the session. `checkpoint` in it makes you ask the owner before going on in the same session. A prompt that has `recover` right after `/autopilot` or says `continue from the journal` is a later session of a run, see Batches; `start` after the bound is the first session of a relay run. Write to the owner in the chat in Russian, one short line when a task moves to its next stage.
+`$ARGUMENTS` may hold a bound: the most tasks to begin in this session, as `3` or `batch=3`; `0`, `all` or no number sets no bound, and then only the rule of Batches ends the session. `checkpoint` in it makes you ask the owner before going on in the same session. A prompt that has `recover` right after `/autopilot` or says `continue from the journal` is a later session of a run, see Batches; `start` after the bound is the first session of a run. Write to the owner in the chat in Russian, one short line when a task moves to its next stage.
 
 ## The tools
 
@@ -26,7 +26,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `clean [--yes]` | Lists what earlier work left in the worktree folder and the leftovers ledger; `--yes` removes it; read the reference first (clean) |
 | `qa-folder <group> <commit>` | Prepares the tester group's QA folder at the commit (testers) |
 | `baseline` | Runs the checks once on `origin/main` and records a green commit (gates) |
-| `next` | Carries out what the owner did in the bot and returns the rows `reopened`, `todo`, `blocked`, `inFlight`, `waiting` (see What `next` returns) and `releaseReady` as `start` does. `"stop": "now"` says it carried out nothing: the main folder is off `main`, or a live relay has the lock (events) |
+| `next` | Carries out what the owner did in the bot and returns the rows `reopened`, `todo`, `blocked`, `inFlight`, `waiting` (see What `next` returns) and `releaseReady` as `start` does. `"stop": "now"` says it carried out nothing: the main folder is off `main`, or a run's host has the lock (events) |
 | `unplaced` | Read-only: the open issues with no roadmap row in `missing`, and those with no card in `noCard` (unplaced) |
 | `place N <position> "<reason>"` | Adds the roadmap row of issue N at that final position; `--card` last puts an issue with no card in Backlog first (unplaced) |
 | `begin N <role>/<slug>` | Opens or reopens the task's worktree, writes its `### N` block in State, sets the card to In progress and prints `path`. One call at a time, never `--here`. `full: true`: the limit of tasks at once is reached; when `next` named a free place, run `next` again, then `begin`. `retry: true`: call again (begin) |
@@ -70,7 +70,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 
 The steps `done-here`, `begin --here` and `ready --solo` belong to a chat working alone in the main folder: never run them.
 
-Before the first `next` of a session, in the editor chat and in a relay session alike, the board is checked for tasks with no roadmap row: run `unplaced` right after `start`, and when `missing` is empty go on to `next` and start no agent. Otherwise start one `Explore` agent in the background on the model and effort of its row in Tokens, with the prompt of [references/session/unplaced.md](references/session/unplaced.md) and the output of `unplaced`; it returns, for each issue, its final position and a one-line reason, or "no row" with the reason. Run `place N <position> "<reason>"` for each issue it placed, in ascending position, then `next`; say in the chat the rows added and their positions.
+Before the first `next` of a session, in the editor chat and in a hosted session alike, the board is checked for tasks with no roadmap row: run `unplaced` right after `start`, and when `missing` is empty go on to `next` and start no agent. Otherwise start one `Explore` agent in the background on the model and effort of its row in Tokens, with the prompt of [references/session/unplaced.md](references/session/unplaced.md) and the output of `unplaced`; it returns, for each issue, its final position and a one-line reason, or "no row" with the reason. Run `place N <position> "<reason>"` for each issue it placed, in ascending position, then `next`; say in the chat the rows added and their positions.
 
 The roadmap itself (its order, a new row, a row moved) is read and changed with the `roadmap` MCP server of `.mcp.json`; a task never edits a file for it. A step that moves a card also sets the status of its row.
 
@@ -197,7 +197,7 @@ node scripts/autopilot/skill.mjs log triage '{"issue":7401,"fixed":2,"rejected":
 
 ## Waiting
 
-When agents run, end your turn after you have said what you started; a finishing agent wakes you; in a relay session the relay keeps `claude -p` waiting for the background agents, so you end your turn while they run exactly as in the editor chat. When only the owner can move things on, run `node scripts/autopilot/skill.mjs wait <minutes>` with `run_in_background: true` and end your turn; the background `wait` is only for waiting on the owner, and the finished `wait` wakes you, then go to step 2 of the loop. Never run `wait` in the foreground.
+When agents run, end your turn after you have said what you started; a finishing agent wakes you; in a hosted session the host keeps `claude -p` waiting for them, so you end your turn while they run as in the editor chat. When only the owner can move things on, run `node scripts/autopilot/skill.mjs wait <minutes>` with `run_in_background: true` and end your turn; the background `wait` is only for waiting on the owner, and the finished `wait` wakes you, then go to step 2 of the loop. Never run `wait` in the foreground.
 
 ## Tokens
 
@@ -264,12 +264,12 @@ A message in this chat that answers an open question, one you asked or one `star
 ## Stopping
 
 - **`"stop": "graceful"`** (`/stop` in the bot, `.autopilot/STOP`): start no new task and no new round of a task that is waiting for an author, and carry the tasks of the shift to their end (see Batches).
-- **`"stop": "now"`** (`/stopnow` in the bot, `.autopilot/STOP_NOW`, or a relay that took the lock over): stop every running agent at once and run nothing more. The cards keep their statuses.
+- **`"stop": "now"`** (`/stopnow` in the bot, `.autopilot/STOP_NOW`, or a host that took the lock over): stop every running agent at once and run nothing more. The cards keep their statuses.
 - Also stop when `continue` says so once a task is with the owner (see Batches), and after three tasks in a row that ended with neither `ready` nor `ask`.
 
 A low plan limit never ends or stops a session. When `start` returns `limitsLow` in the editor chat, ask the owner in the chat before taking any task: read [references/session/start.md](references/session/start.md). The rest is in [references/session/stopping.md](references/session/stopping.md).
 
-Before ending, say in the chat in Russian what was done and how each task of the shift ended. In a relay session (`AUTOPILOT_RELAY` set) do not tell the owner to send `/clear` or `/autopilot`: say that the relay starts the next session itself.
+Before ending, say in the chat in Russian what was done and how each task of the shift ended. In a hosted session (`AUTOPILOT_HOST` set) do not tell the owner to send `/clear` or `/autopilot`: say that the host starts the next session itself.
 
 ## Batches
 
@@ -277,7 +277,7 @@ The shift of a session is the set of tasks it begun or took over, a task given a
 
 Once `continue` says the session ends, or nothing is left to start, read [references/batches.md](references/batches.md) and walk its closing phase: begin no task except one that a task of the shift needs, and end the session only when `settled shift=<the list>` says `settled: true`. Waiting for the owner holds the session. The last line is the bare closing line. `stop now` is the one thing that ends a session before that.
 
-A `recover` session reads the journal, the `recover` output and Recovery of that reference first. A relay session never runs `cleanup`; the editor chat runs it after a batch, as that reference says.
+A `recover` session reads the journal, the `recover` output and Recovery of that reference first. A hosted session never runs `cleanup`; the editor chat runs it after a batch, as that reference says.
 
 ## Never
 

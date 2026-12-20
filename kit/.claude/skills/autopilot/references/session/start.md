@@ -5,7 +5,7 @@ Read this when the answer of `start` carries a key its row in the skill does not
 ## `start`
 
 - Refuses first, taking no lock, while the main folder is on any branch but `main` (a chat working alone there; the reason names the branch and its issue).
-- In the editor chat takes the lock `.autopilot/lock.json` first and refuses while the relay holds it; in a relay session (`AUTOPILOT_RELAY` set) it takes no lock, drops no stop requests and words its notice for the relay.
+- In the editor chat takes the lock `.autopilot/lock.json` first and refuses while a host of a run holds it; in a hosted session (`AUTOPILOT_HOST` set) it takes no lock, drops no stop requests and words its notice for the host.
 - Checks the machine, the plan limits (a low one adds a warning and `limitsLow: [{window, left, resetsAt, threshold}]` and stops nothing; see Stopping) and the service, adds the missing statuses, the Agent field with any missing option and, when the configuration names testers, the field `Test on` to the project board (a cut leaves `valuesLeft`, see The board), drops the stop requests made before this run, sends the owner a notice, looks up the newest kit release of the lock's source (a failed lookup changes nothing) and, when the project is on an older tag, prints `kitUpdate: {current, latest, task}` and adds both tags to the notice (`task` is the number of the open issue "Move the installed autopilot kit to <latest>" or `null`), and opens the run journal (or continues the newest one not marked finished);
 - prints `handoffMissing` (session ids that ended without a handoff, `[]` when none; rotate their notes first, see the batches reference),
 - prints its path as `journal`,

@@ -36,13 +36,13 @@ test('TC-kit-neutral-text-01 the files git tracks under kit/ carry no name of th
 test('TC-kit-neutral-text-01 the examples are neutral and the skill names the board by project.number', () => {
   const config = JSON.parse(readFileSync(join(REPOSITORY, 'kit', 'autopilot.config.json'), 'utf8'));
   const skill = readFileSync(join(REPOSITORY, 'kit', '.claude', 'skills', 'autopilot', 'SKILL.md'), 'utf8');
-  const relay = readFileSync(join(REPOSITORY, 'kit', 'docs', 'workflow', 'autopilot', 'relay.md'), 'utf8');
+  const host = readFileSync(join(REPOSITORY, 'kit', 'docs', 'workflow', 'autopilot', 'host.md'), 'utf8');
 
   assert.equal(config.repository, 'example-owner/example-project');
   assert.deepEqual(config.project, { owner: 'example-owner', number: 1 });
   assert.equal(config.worktrees.folder, '../example-wt');
   assert.match(skill, /GitHub Project \(the `project\.number` of `autopilot\.config\.json`\)/);
-  assert.ok(relay.includes('cd /d C:\\work\\project '));
+  assert.ok(host.includes('example-project session 1 start 3f2a9c1e'));
 });
 
 test('TC-kit-neutral-text-02 every hit is a finding that names its file, line and matched text', () => {
