@@ -7,12 +7,14 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { constants } from 'node:os';
 
 const MOST_BYTES = 1048576;
+const MOST_BYTES_IN_ALL = 5 * MOST_BYTES;
 const CHUNK = 4096;
 const MARK = 'autopilot-entrypoint: ';
 
 const [list, file, ...args] = process.argv.slice(1);
 const mark = process.env.AUTOPILOT_OUTPUT_MARK ?? '';
 delete process.env.AUTOPILOT_OUTPUT_MARK;
+let bytesInAll = 0;
 
 function outputsOf() {
   try {
@@ -34,6 +36,8 @@ function linesOf(path) {
     return [code === 'ENOENT' ? 'fault:missing' : 'fault:unreadable'];
   }
   if (bytes.length > MOST_BYTES) return ['fault:large'];
+  if (bytesInAll + bytes.length > MOST_BYTES_IN_ALL) return ['fault:total'];
+  bytesInAll += bytes.length;
   const text = bytes.toString('base64');
   const lines = [];
   for (let at = 0; at < text.length; at += CHUNK) lines.push(`data:${text.slice(at, at + CHUNK)}`);

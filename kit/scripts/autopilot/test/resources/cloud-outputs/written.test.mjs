@@ -57,3 +57,17 @@ test('an output that replaces a file keeps its mode', { skip: process.platform =
     assert.equal(statSync(join(api, name)).mode & 0o777, mode, name);
   }
 });
+
+test('outputs of 5 MiB in all come back, and one more byte is named', async () => {
+  const { api } = world();
+  const big = ['0.bin', '1.bin', '2.bin', '3.bin', '4.bin'];
+
+  const ended = await runOut(api, [...big, 'more.txt', 'empty.txt'], `for (const name of ${JSON.stringify(big)}) write(name, Buffer.alloc(1048576, name));\nwrite('more.txt', 'x');\nwrite('empty.txt', '');`);
+
+  assert.equal(ended.code, 1, ended.stderr.join('\n'));
+  for (const name of big) assert.equal(statSync(join(api, name)).size, 1048576);
+  assert.equal(textAt(join(api, 'empty.txt')), '');
+  assert.equal(textAt(join(api, 'more.txt')), null);
+  assert.ok(ended.stderr.includes('resources run: output api/more.txt not brought back: the outputs together are larger than the limit of 5 MiB'), ended.stderr.join('\n'));
+  assert.ok(ended.last.startsWith('resources run: passed in the cloud, but 1 of 7 outputs did not come back ('), ended.last);
+});

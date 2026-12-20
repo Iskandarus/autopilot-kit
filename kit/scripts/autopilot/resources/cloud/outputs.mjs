@@ -18,6 +18,7 @@ const FAULTS = {
   missing: 'the run made no such file',
   nofile: 'it is no file',
   large: 'it is larger than the limit of 1 MiB',
+  total: 'the outputs together are larger than the limit of 5 MiB',
   unreadable: 'it could not be read in the container',
 };
 
