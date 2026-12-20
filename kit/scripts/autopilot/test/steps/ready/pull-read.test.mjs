@@ -85,3 +85,12 @@ test('TC-rest-pull-reads-03 the 100 docs files alone run no check of the app are
   assert.deepEqual(world.ran(), ['node scripts/check-repo-form.mjs', NODE_COMMAND]);
   assert.ok(world.github.commands.includes(filesPage(2)));
 });
+
+test('TC-task-diff-settings-01 a file moved out of the app area into docs brings in the checks of the area it left', async () => {
+  await readyWorld({ pulls: { 7205: { branch: BRANCH, head: C1, files: [{ filename: 'docs/a.md', previous_filename: 'app/lib/a.dart' }] } } });
+
+  const result = await world.ready();
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(world.ran(), SIX_COMMANDS);
+});

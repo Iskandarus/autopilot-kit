@@ -53,7 +53,7 @@ export default ({ model }) => {
       if (!found(number)) return httpError(404, 'Not Found');
       const size = pageSize(query);
       const from = (Number(query.get('page') ?? 1) - 1) * size;
-      return json((found(number).files ?? ['docs/x.md']).slice(from, from + size).map((filename) => ({ filename, status: 'modified' })));
+      return json((found(number).files ?? ['docs/x.md']).slice(from, from + size).map((file) => (typeof file === 'string' ? { filename: file, status: 'modified' } : { status: 'renamed', ...file })));
     }],
   ];
 };

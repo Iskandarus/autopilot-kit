@@ -25,7 +25,7 @@ export function pullRead(root, number) {
 export const pullAnswer = (root, number) => run('gh', readArgs(pullPath(number)), { cwd: root });
 
 /** Every path the pull request changes, read page by page. */
-export const pullPaths = (root, number) => restPages(root, pullPath(number, '/files')).map((file) => file.filename);
+export const pullPaths = (root, number) => restPages(root, pullPath(number, '/files')).flatMap((file) => (file.previous_filename ? [file.filename, file.previous_filename] : [file.filename]));
 
 /** The pull requests in any state whose head is `branch` of the repository's owner, or null when GitHub refuses the list. */
 export function branchPulls(root, branch) {
