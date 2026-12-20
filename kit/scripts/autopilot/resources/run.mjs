@@ -10,13 +10,14 @@ import { launch as launchCommand } from './launch.mjs';
 export const HEARTBEAT_MS = 60 * 1000;
 export const STOPPED_CODE = 130;
 export const TIMEOUT_CODE = 124;
-/** The environment variable that gives a command run in a cpu place the key of that place, through every shell between. */
+/** The environment variable that gives a command run in a place the key of that place, through every shell between; a place on another resource than cpu leaves the key its caller had. */
 export const PLACE_VARIABLE = 'AUTOPILOT_RESOURCES_PLACE';
 const TEMP_PREFIX = 'autopilot-run-';
 const OUTPUT_KEPT = 64 * 1024;
 const MINUTE_MS = 60 * 1000;
 
-const withPlace = (env, { resource, key }) => (resource === 'cpu' ? { ...(env ?? process.env), [PLACE_VARIABLE]: key } : env);
+/** The environment of a command run in a place, `env` or that of this process when none is given, with the key of the place. */
+export const withPlace = (env, { resource, key }) => (resource === 'cpu' || !(env ?? process.env)[PLACE_VARIABLE] ? { ...(env ?? process.env), [PLACE_VARIABLE]: key } : env);
 
 const writeError = (text) => process.stderr.write(`${text}\n`);
 
