@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { takeCloudPlace } from '../../resources/cloud/place.mjs';
 import { PlaceGone } from '../../resources/queue.mjs';
 import { span } from '../run.mjs';
-import { containerCommand, containerEnvironment, packed } from './container.mjs';
+import { containerCommand, containerEnvironment, mainFolderOf, packed } from './container.mjs';
 import { providerOf } from './providers.mjs';
 import { outcomeOf } from './verdict.mjs';
 
@@ -59,6 +59,7 @@ function givenTo(job, open, { now, sleep, signal }) {
     limit: span(check.limitMs, check.limitMs),
     folder: temp,
     archive: () => packed(job, temp),
+    main: () => mainFolderOf(job.root),
     complete: job.outputs?.complete,
     now,
     sleep,

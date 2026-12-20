@@ -1,0 +1,88 @@
+import '../../../support/sandbox.mjs';
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+import { HOLDER } from '../../../steps/ready/support.mjs';
+import { PYTEST } from '../../../steps/remote-gates/support.mjs';
+import { modeWorld } from '../../../steps/run-on/support.mjs';
+import { restoreRunner } from '../support.mjs';
+import { COMMAND, ended, probed, proofOf, restoreWorld, watchScript } from './support.mjs';
+
+process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
+
+const NOT_DOWNLOADED = 'autopilot-entrypoint: the archive could not be downloaded (HTTP 403)';
+const OTHER_MARK = 'e'.repeat(32);
+const withOtherMark = (text) => text.replace(/[0-9a-f]{32}/, OTHER_MARK);
+
+const UNPROVEN = [
+  { name: 'ends with 0 and prints nothing', run: () => ended(0), reason: 'the script ended with 0 before the check started' },
+  { name: 'ends with 1 and says why', run: () => ended(1, '', 'quota exceeded\n'), reason: 'the script ended with 1 before the check started: quota exceeded' },
+  { name: 'prints a start and no end and ends with 1', run: (call) => ended(1, proofOf(call).start), reason: "the script ended with 1 before the check's end was seen" },
+  { name: 'prints a start and no end and ends with 0', run: (call) => ended(0, `${proofOf(call).start}12 passed\n`), reason: "the script ended with 0 before the check's end was seen" },
+  {
+    name: 'prints lines with another mark',
+    run: (call) => ended(0, withOtherMark(proofOf(call).start) + withOtherMark(proofOf(call).end(0))),
+    reason: `the script ended with 0 before the check started: autopilot-proof-${OTHER_MARK}:end:0:180000`,
+  },
+  { name: 'ends with the line of the entrypoint', run: () => ended(120, 'starting\n', `${NOT_DOWNLOADED}\n`), reason: NOT_DOWNLOADED },
+  { name: 'could not be started', run: () => ended(null, '', 'spawn nope ENOENT\n'), reason: 'the script could not be started: spawn nope ENOENT' },
+  { name: 'is ended by a signal of another', run: () => ended(null, 'renting\n'), reason: 'the script was ended by a signal before the check started: renting' },
+  { name: 'prints an end cut short', run: (call) => ended(0, proofOf(call).start + proofOf(call).end(0).split(':180000')[0]), reason: "the script ended with 0 before the check's end was seen" },
+  { name: 'prints two ends with different codes', run: (call) => ended(0, proofOf(call).end(1) + proofOf(call).end(0)), reason: 'the script printed two ends of the check, with 1 and with 0' },
+];
+
+let world = null;
+
+afterEach(async () => {
+  await world?.close();
+  world = null;
+  restoreWorld();
+  restoreRunner();
+});
+
+for (const { name, run, reason } of UNPROVEN) {
+  test(`TC-own-cloud-script-02 a script that ${name} gives no verdict`, async () => {
+    const { code, json, calls } = await probed({ answers: { run } });
+
+    assert.deepEqual([code, json.ok, json.result, json.exitCode, json.reason], [1, false, 'refused', null, reason]);
+    assert.deepEqual(calls.map(({ action }) => action), ['run', 'end']);
+  });
+
+  test(`TC-own-cloud-script-02 in hybrid the check runs here when the script ${name}`, async (t) => {
+    world = await modeWorld({ runOn: 'hybrid', change: (raw) => { raw.remote = { ...COMMAND }; } });
+    const { calls, unwrap } = watchScript({ run });
+    t.after(unwrap);
+
+    const result = await world.checks();
+
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(result.remote, { ran: [], fellBack: [{ check: PYTEST, reason }] });
+    assert.ok(world.localRuns().includes(PYTEST));
+    assert.deepEqual([calls.map(({ action }) => action), world.fake.calls], [['run', 'end'], []]);
+  });
+}
+
+test('the marked lines are found behind a word a log puts before them, with CRLF, behind a line with no end and on either stream', async () => {
+  for (const output of [
+    ({ start, end }) => [`check | ${start}check | ok\ncheck | ${end(3)}`, ''],
+    ({ start, end }) => [`${start}ok\n${end(3)}`.replace(/\n/g, '\r\n'), ''],
+    ({ start, end }) => [`${start}ok${end(3)}`, ''],
+    ({ start, end }) => ['renting\n', `${start}ok\n${end(3)}removing\n`],
+  ]) {
+    const { json, log } = await probed({ answers: { run: (call) => ended(0, ...output(proofOf(call))) } });
+
+    assert.deepEqual([json.result, json.exitCode], ['fail', 3], log);
+    assert.match(log, /ok\r?\n/);
+    assert.ok(!log.includes('autopilot-proof-'), log);
+  }
+});
+
+test('a secret of the environment and one that holds it are hidden in the log and in the reason', async (t) => {
+  const secrets = { EXAMPLE_CLOUD_KEY: 'short-secret', EXAMPLE_CLOUD_TOKEN: 'short-secret-and-its-rest\n' };
+  Object.assign(process.env, secrets);
+  t.after(() => Object.keys(secrets).forEach((name) => delete process.env[name]));
+
+  const { json, log } = await probed({ answers: { run: () => ended(1, 'using short-secret\n', 'no access with short-secret-and-its-rest\n') } });
+
+  assert.equal(json.reason, 'the script ended with 1 before the check started: no access with <hidden>');
+  assert.match(log, /using <hidden>\nno access with <hidden>\n/);
+});

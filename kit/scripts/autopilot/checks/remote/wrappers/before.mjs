@@ -10,6 +10,7 @@ const CONTRACT = 125;
 const NOT_STARTED = 127;
 const MARK = 'autopilot-entrypoint: ';
 
+const { AUTOPILOT_PROOF_MARK: proofMark, ...stepEnvironment } = process.env;
 const [plan, file, ...args] = process.argv.slice(1);
 
 const endedWith = ({ status, signal }) => status ?? 128 + constants.signals[signal];
@@ -25,7 +26,7 @@ function readPlan() {
 
 function stepFault({ root, steps }) {
   for (const [step, ...words] of steps) {
-    const ran = spawnSync(step, words, { cwd: resolve(root), stdio: 'inherit' });
+    const ran = spawnSync(step, words, { cwd: resolve(root), env: stepEnvironment, stdio: 'inherit' });
     if (ran.error) return `the step ${JSON.stringify(step)} before the check could not be started (${ran.error.code})`;
     const code = endedWith(ran);
     if (code !== 0) return `the step ${JSON.stringify(step)} before the check ended with ${code}`;

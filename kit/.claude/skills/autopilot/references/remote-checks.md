@@ -1,6 +1,6 @@
 # Remote checks
 
-A heavy check of a commit can run in a one-off container of a cloud instead of the machine's processor: the provider the project's `remote` section names starts a container for the run with the cores the section names, waits for its end, gives its exit code and its log, and removes what it made. The one provider today is AWS Fargate, described in [clouds/aws.md](clouds/aws.md). Runs never share a processor, so none takes a place on this machine's; each takes a place of its own in the queue of the cloud, which every session of the machine sees (see Cloud places in [resources.md](resources.md)). This file says how a project chooses where its heavy checks run and how its gates answer, and is the contract of a provider and the one between the step and the container image a project builds for it. What an account needs, its sizes, its price and its limits are in the file of its provider.
+A heavy check of a commit can run in a one-off container of a cloud instead of the machine's processor: the provider the project's `remote` section names starts a container for the run with the cores the section names, waits for its end, gives its exit code and its log, and removes what it made. The providers are AWS Fargate, described in [clouds/aws.md](clouds/aws.md), and a script of the project's own for any other cloud, described in [clouds/command.md](clouds/command.md). Runs never share a processor, so none takes a place on this machine's; each takes a place of its own in the queue of the cloud, which every session of the machine sees (see Cloud places in [resources.md](resources.md)). This file says how a project chooses where its heavy checks run and how its gates answer, and is the contract of a provider and the one between the step and the container image a project builds for it. What an account needs, its sizes, its price and its limits are in the file of its provider.
 
 ## The three modes
 
@@ -46,7 +46,7 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 ```
 
 - `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, the cloud refused a call, its container had not started by the limit, the container could not run it and said so, the step was stopped, or its waiting place was given up), is no verdict, and carries `reason`, the last line of the error, at most 300 characters.
-- `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is what the last container ran on as its provider names it (`FARGATE_SPOT` or `FARGATE` on AWS), `null` when none started; `seconds` covers the whole step but the wait for its place.
+- `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is what the last container ran on as its provider names it (`FARGATE_SPOT` or `FARGATE` on AWS, `command` for a script), `null` when none started; `seconds` covers the whole step but the wait for its place.
 - `taskLeft` appears only when the provider could not end a container it had started: it names what may still run, the ARN of the task on AWS, to be stopped by hand (see The names of the account in [clouds/aws.md](clouds/aws.md)). When the clean-up itself broke on a run with no exit code, it names every container the run had started.
 - `taskMayHaveStarted: true` and `startedBy` (`autopilot-<project>`, on AWS the `--started-by` value) appear only on a `refused` line, when the answer to a start was lost, or the run broke between a start and the name of its container: a container may run in the cloud, and it ends itself at its limit.
 - `stopped: true` appears only on a `refused` line a signal ended; a signal after the check's verdict, while its log is read or the upload removed, leaves that verdict as it is, except in a wait before the log is read again after a stop with 120, 121, 122, 123 or 125, where no verdict is known yet and the line is refused.
@@ -111,6 +111,7 @@ The common part finds the check and the commit, packs the archive, wraps the com
 | `limitMs`, `limit` | the limit of the check, which `run()` keeps itself, and its words for a reason |
 | `archive()` | packs the `tar.gz` when asked and answers its path on this computer |
 | `folder` | an empty temp folder of the run, removed after `end()` |
+| `main()` | the main folder of the project, where no branch of a task changes a file |
 | `complete(log)` | only with `--out`: whether the lines read so far hold every output whole, for a cloud whose log comes late |
 | `now()`, `sleep(ms, signal)`, `signal` | the clock of the step, and the signal that ends the run and stays aborted during `end()` |
 | `mask` | `hide(text)` hides a secret the provider made, such as a signed URL, in every text of the run; `clean(text)` and `cut(text)` hide and cut a text |
@@ -149,6 +150,7 @@ Beside `open` a provider gives what the configuration and the queue ask of it:
 | `sizes` | `isCpu(cpu)`, `isMemory(memory, cpu)`, whose `cpu` is undefined when the section leaves it to the entry, and the words `cpuProblem` and `memoryProblem` |
 | `place(remote, {project, account})` | `{machine, vcpu, capacity?}`; `machine` names the queue as `cloud:<machine>` and always holds a `/`, by which the record of kinds tells a cloud from a computer |
 | `hidesNames(remote)` | from the complete section, the function that hides the names of the entry in a text; asked for in the short form only |
+| `proof` | optional: `true` for a provider with no word of its own on how the container ended. The common part then runs the command in `wrappers/proof.mjs`, inside the steps of `before` and outside `ownTemp`, and `environment` holds a new `AUTOPILOT_PROOF_MARK`; the provider reads the lines `autopilot-proof-<mark>:start` and `autopilot-proof-<mark>:end:<code>:<ms>` and takes them out of `lines` |
 | `lostStart(startedBy)` | the words for how to find a container whose start was never answered; `startedBy` is the `family` of the run, so every container carries it, in its name or a label |
 
 ## The container contract
@@ -255,7 +257,7 @@ The modes and the mark `local` stand in `checks` (see the three modes above). Th
 
 | Field | What it is |
 | --- | --- |
-| `provider` | the provider that runs the checks; `"aws"`, the only one today, is meant when the field is left out |
+| `provider` | the provider that runs the checks: `"aws"`, meant when the field is left out, or `"command"`, a script of the project's own |
 | `account` | the entry of the machine's file that holds the names of the account (see The short form below) |
 | `image` | the image of the checks |
 | `cpu`, `memory` | the size of one run: 1024 of `cpu` is one vCPU, `memory` is in MiB; which sizes there are is the provider's |
@@ -264,7 +266,7 @@ The modes and the mark `local` stand in `checks` (see the three modes above). Th
 
 Every other field belongs to one provider and is described in its file. The section has two forms, and the field `account` tells them apart: with it the section is the short form, without it the complete one, which names the account itself (for AWS see The complete section in [clouds/aws.md](clouds/aws.md)).
 
-- The configuration check names the field it refuses: `remote.provider must be "aws"` for a provider the kit does not know, `remote.<field> is a field of the provider "<name>", not of "<name>"` for one of another provider, `remote.<field> is not a field` for one nobody has. It needs no file of the machine for that, since the project names the provider.
+- The configuration check names the field it refuses: `remote.provider must be "aws" or "command"` for a provider the kit does not know, `remote.<field> is a field of the provider "<name>", not of "<name>"` for one of another provider, `remote.<field> is not a field` for one nobody has. It needs no file of the machine for that, since the project names the provider.
 - A kit that does not know `provider` refuses the whole configuration and runs no step. So update the kit first and write the field in a later pull request, and take it out before a return to the older kit. An entry of the machine's file that names it is refused by the older kit in the same way, so write it there only once every project that names the entry has the new kit. Neither needs it on AWS.
 - No field holds a key or a password: a secret lives only in the tool the provider calls, which the kit names and never reads.
 
@@ -310,4 +312,4 @@ Make the file yourself, or tell the Lead in the chat to make it; no step and no 
 
 ### The names of the account
 
-With the short form every answer and log of a run, the output of the container included, is written with the names of the account hidden, each as the name of its field. With the complete section, whose names are in git, the texts stay as they are. Which names those are, and where they stay readable, is the provider's: for AWS see The names of the account in [clouds/aws.md](clouds/aws.md). Read a log before you copy it, or a part of it, anywhere public.
+With the short form every answer and log of a run, the output of the container included, is written with the names of the account hidden, each as the name of its field. With the complete section, whose names are in git, the texts stay as they are. Which names those are, and where they stay readable, is the provider's: for AWS see The names of the account in [clouds/aws.md](clouds/aws.md), for a script How the result is decided in [clouds/command.md](clouds/command.md). Read a log before you copy it, or a part of it, anywhere public.
