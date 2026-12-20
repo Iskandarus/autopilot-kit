@@ -12,7 +12,7 @@ const MOST_LETTERS = 1000;
 /** The longest a start of a container may take, with the pull of its image. */
 export const START_MS = LIMITS_MS.start;
 
-/** The longest from the limit of a check to the end of its clean-up: the last look, the stop and the end, with a minute for what lies between them. */
+/** The longest clean-up from the limit of a check on, or from a look past it that failed: one more look, the stop and the end, with a minute for what lies between them. */
 export const CLEAN_UP_MS = LIMITS_MS.look + LIMITS_MS.stop + LIMITS_MS.end + MINUTE_MS;
 
 const OPTIONS = [

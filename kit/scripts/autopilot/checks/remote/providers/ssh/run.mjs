@@ -32,6 +32,12 @@ async function pastLimit(held, ranMs) {
   return { timedOut: true, ranMs, lines: state.lines, unread: state.unread };
 }
 
+/** Marks the place of the run for `livesMs` the container may go on and the longest clean-up after it. */
+function markPlace({ run, name }, livesMs) {
+  run.starting(livesMs + CLEAN_UP_MS);
+  run.started(name);
+}
+
 /** Looks at the container until it ends, passes its limit counted from `startedAt`, is gone or was not seen in FAILED_LOOKS looks; `lost` is why the answer to its start was lost, when it was. */
 async function watched(held, startedAt, lost) {
   let unanswered = lost;
@@ -60,17 +66,12 @@ async function watched(held, startedAt, lost) {
     failed = state ? 0 : failed + 1;
     held.unseen = reason ?? 'the server answered with no state of it';
     const ranMs = now() - startedAt;
+    if (!state && ranMs >= limitMs) markPlace(held, lost ? START_MS : 0);
     if (!state || ranMs < limitMs) continue;
     if (state.startedAt === null) return { refused: `The container had not started by the limit of ${limit}, so the check never ran.` };
     return pastLimit(held, ranMs);
   }
   return { refused: `The container ${name} could not be seen in ${FAILED_LOOKS} looks in a row: ${held.unseen}` };
-}
-
-/** Marks the place of the run for `startMs` that its start may still take, the limit and the longest clean-up after it. */
-function markPlace({ run, name }, startMs) {
-  run.starting(startMs + run.limitMs + CLEAN_UP_MS);
-  run.started(name);
 }
 
 async function attempt(held) {
@@ -84,16 +85,16 @@ async function attempt(held) {
   held.folder = copied.ok ? 'sent' : NEVER_THERE.test(copied.reason) ? null : 'part';
   if (!copied.ok) return { refused: copied.reason };
   if (signal.aborted) return STOPPED;
-  markPlace(held, START_MS);
+  markPlace(held, START_MS + run.limitMs);
   held.mayRun = true;
   const begun = await server.ask('start', signal);
+  markPlace(held, (begun.lost ? START_MS : 0) + run.limitMs);
   if (!begun.ok && !begun.lost) {
     held.mayRun = !begun.none;
     return { refused: begun.reason };
   }
   if (begun.state) told.capacity = CAPACITY;
   if (signal.aborted) return STOPPED;
-  markPlace(held, begun.lost ? START_MS : 0);
   return watched(held, run.now(), begun.reason);
 }
 

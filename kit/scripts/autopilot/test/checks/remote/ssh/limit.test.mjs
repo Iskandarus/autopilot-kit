@@ -2,11 +2,12 @@ import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { afterEach, test } from 'node:test';
+import { afterEach, mock, test } from 'node:test';
 import { useConfig } from '../../../../config/active.mjs';
 import { NODE_TEST, PYTEST } from '../../../steps/remote-gates/support.mjs';
 import { modeWorld } from '../../../steps/run-on/support.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
+import { readState } from '../../../resources/support.mjs';
 import { failed, restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
 import { DROPPED, SERVER, created, dropped, exited, fakeSsh, forgetPlaces, running, useServer } from './support.mjs';
 
@@ -19,11 +20,10 @@ afterEach(() => {
   useConfig(previous);
 });
 
-async function ranWith(script, { signal, at = 'look' } = {}) {
+async function ranWith(script, { signal, at = 'look', clock = fakeClock() } = {}) {
   previous = useServer();
   forgetPlaces();
   const { root, a } = twoCommits();
-  const clock = fakeClock();
   const signals = new EventEmitter();
   const fake = fakeSsh({ clock, script, onCall: ({ op }) => {
     if (signal && op === at) signals.emit(signal);
@@ -107,6 +107,42 @@ test('TC-ssh-server-04 a docker run whose answer broke off names its container w
   assert.deepEqual([left.json.result, left.json.reason, left.json.taskLeft], ['refused', UNKNOWN, left.name]);
   assert.deepEqual([ended.json.reason, ended.json.taskLeft], [UNKNOWN, undefined]);
 });
+
+test('TC-ssh-server-04 the place of a docker run whose answer broke off is kept for its limit and its clean-up, with no pull', async () => {
+  const from = Date.now();
+  await ranWith({ start: () => failed(1, UNKNOWN), end: dropped });
+
+  const [{ until }] = readState(process.env.AUTOPILOT_RESOURCES_DIR);
+  assert.ok(Date.parse(until) >= from + 43 * MINUTE && Date.parse(until) <= Date.now() + 43 * MINUTE, until);
+});
+
+for (const { name, start, atLeast } of [
+  { name: 'a container that runs', start: undefined, atLeast: 12 },
+  { name: 'a start whose answer was lost', start: dropped, atLeast: 32 },
+]) {
+  test(`TC-ssh-server-03 the place of ${name} is marked anew after each failed look past the limit, for another look, the stop and the end`, async () => {
+    const dir = process.env.AUTOPILOT_RESOURCES_DIR;
+    const clock = fakeClock();
+    const from = Date.now();
+    const at = () => from + clock.now();
+    const left = [];
+    mock.timers.enable({ apis: ['Date'], now: from });
+    try {
+      await ranWith({ ...(start ? { start } : {}), look: (call) => {
+        mock.timers.setTime(at());
+        if (clock.now() < 30 * MINUTE - 10 * 1000) return running(call);
+        left.push((Date.parse(readState(dir)[0].until) - at()) / MINUTE);
+        clock.wait(5 * MINUTE);
+        mock.timers.setTime(at());
+        return dropped();
+      } }, { clock });
+    } finally {
+      mock.timers.reset();
+    }
+    assert.equal(left.length, 6);
+    assert.ok(left.every((minutes) => minutes >= atLeast), left.join(', '));
+  });
+}
 
 test('an end that fails after the container was seen to end is a note in the log and names nothing that runs', async () => {
   const { json, name, log } = await ranWith({ end: dropped });
