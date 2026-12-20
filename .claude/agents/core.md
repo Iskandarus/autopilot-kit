@@ -36,7 +36,7 @@ Your first step, before the work: read `common.md` in the decisions folder the b
 - The test files that read what the change touches, and their neighbours, in a short place of the machine's queue when they end within 3 minutes: `node <main folder>/scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --minutes <n> --what "<what>" -- node --test <files>`.
 - Once for the task, on the clean worktree after the last commit and only when the brief asks for it: `node scripts/autopilot/skill.mjs checks N` in the background, never inside `resources.mjs run`.
 - `node scripts/check-repo-form.mjs` from the repository root, and again after the commit: it reads only the files git knows.
-- Commit from inside the worktree: `cd <worktree> && git commit ...`, never `git -C <worktree> commit`, which the relay's deny list can refuse for a message that holds " push " or "config".
+- Commit from inside the worktree: `cd <worktree> && git commit ...`, never `git -C <worktree> commit`, which the deny list of a hosted session can refuse for a message that holds " push " or "config".
 
 A new regression test is checked against the old code: undo the fix, watch it fail, put the fix back.
 
