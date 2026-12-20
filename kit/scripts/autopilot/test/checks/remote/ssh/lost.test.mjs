@@ -11,6 +11,7 @@ import { CONTAINER, DROPPED, FROM, SERVER_PLACE, TO, created, dropped, exited, f
 
 const dir = process.env.AUTOPILOT_RESOURCES_DIR;
 const MINUTE = 60 * 1000;
+const CLEAN_UP = 13 * MINUTE;
 
 let previous = null;
 
@@ -56,7 +57,7 @@ test('TC-ssh-server-03 six looks that fail in a row are refused with the contain
   assert.deepEqual(ops, ['copy', 'start', ...times(6, 'look'), 'end']);
   assert.deepEqual(left.map((place) => [place.resource, place.left, place.cloudTask]), [[SERVER_PLACE, name, name]]);
   const until = Date.parse(left[0].until);
-  assert.ok(until >= from + 40 * MINUTE && until <= Date.now() + 40 * MINUTE, left[0].until);
+  assert.ok(until >= from + 30 * MINUTE + CLEAN_UP && until <= Date.now() + 30 * MINUTE + CLEAN_UP, left[0].until);
 });
 
 for (const { name, seen } of [{ name: 'runs', seen: running }, { name: 'is made', seen: created }]) {
@@ -77,10 +78,11 @@ test('TC-ssh-server-03 a lost answer of the start is refused and ended when a lo
   assert.deepEqual(ops, ['copy', 'start', 'look', 'end']);
 });
 
-test('a start whose answer was lost is named when its folder could not be removed, since it may still come', async () => {
-  const { json, name, left } = await ranWith({ start: dropped, look: [gone], end: dropped });
+test('a start whose answer was lost is named when its folder could not be removed, since it may still come after a pull', async () => {
+  const { json, name, left, from } = await ranWith({ start: dropped, look: [gone], end: dropped });
 
   assert.deepEqual([json.result, json.taskLeft, left.map((place) => place.left)], ['refused', name, [name]]);
+  assert.ok(Date.parse(left[0].until) >= from + 50 * MINUTE + CLEAN_UP, left[0].until);
 });
 
 const SPACED = 'running 0 false 2026-12-20 12:00:00.123456789 +0000 UTC 0001-01-01 00:00:00 +0000 UTC';

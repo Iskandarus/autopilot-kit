@@ -7,6 +7,13 @@ import { withHostName } from './names.mjs';
 const MINUTE_MS = 60 * 1000;
 const LIMITS_MS = { copy: 20 * MINUTE_MS, start: 20 * MINUTE_MS, look: 5 * MINUTE_MS, stop: 5 * MINUTE_MS, end: 2 * MINUTE_MS, remove: 2 * MINUTE_MS };
 const NO_ANSWER = 255;
+
+/** The longest a start of a container may take, with the pull of its image. */
+export const START_MS = LIMITS_MS.start;
+
+/** The longest from the limit of a check to the end of its clean-up: the last look, the stop and the end, with a minute for what lies between them. */
+export const CLEAN_UP_MS = LIMITS_MS.look + LIMITS_MS.stop + LIMITS_MS.end + MINUTE_MS;
+
 const OPTIONS = [
   'BatchMode=yes', 'StrictHostKeyChecking=yes', 'ConnectTimeout=10', 'ServerAliveInterval=10', 'ServerAliveCountMax=3', 'ForwardAgent=no', 'ClearAllForwardings=yes',
 ].flatMap((option) => ['-o', option]);

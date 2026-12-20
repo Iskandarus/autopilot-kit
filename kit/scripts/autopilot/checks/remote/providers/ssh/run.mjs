@@ -1,7 +1,7 @@
 // The run of one check on a server over SSH: its folder sent, its container started and looked at until it ends or passes its limit, and the end of both.
 
 import { entrypointLine } from '../../verdict.mjs';
-import { serverCaller } from './calls.mjs';
+import { CLEAN_UP_MS, START_MS, serverCaller } from './calls.mjs';
 import { folderOf, makeFolder, nameOf, wordsFault } from './folder.mjs';
 
 const CAPACITY = 'ssh';
@@ -67,6 +67,12 @@ async function watched(held, startedAt, lost) {
   return { refused: `The container ${name} could not be seen in ${FAILED_LOOKS} looks in a row: ${held.unseen}` };
 }
 
+/** Marks the place of the run for `startMs` that its start may still take, the limit and the longest clean-up after it. */
+function markPlace({ run, name }, startMs) {
+  run.starting(startMs + run.limitMs + CLEAN_UP_MS);
+  run.started(name);
+}
+
 async function attempt(held) {
   const { run, server, name, told } = held;
   const { signal } = run;
@@ -78,8 +84,7 @@ async function attempt(held) {
   held.folder = copied.ok ? 'sent' : NEVER_THERE.test(copied.reason) ? null : 'part';
   if (!copied.ok) return { refused: copied.reason };
   if (signal.aborted) return STOPPED;
-  run.starting();
-  run.started(name);
+  markPlace(held, START_MS);
   held.mayRun = true;
   const begun = await server.ask('start', signal);
   if (!begun.ok && !begun.lost) {
@@ -88,6 +93,7 @@ async function attempt(held) {
   }
   if (begun.state) told.capacity = CAPACITY;
   if (signal.aborted) return STOPPED;
+  markPlace(held, begun.lost ? START_MS : 0);
   return watched(held, run.now(), begun.reason);
 }
 

@@ -5,10 +5,11 @@ import { afterEach, test } from 'node:test';
 import { runRemote } from '../../../../checks/remote/remote.mjs';
 import { useConfig } from '../../../../config/active.mjs';
 import { CLOUD } from '../../../resources/cloud/support.mjs';
+import { openQueue } from '../../../../resources/queue.mjs';
 import { readState, untilTrue } from '../../../resources/support.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
 import { REMOTE, fakeAws, restoreRunner, twoCommits } from '../support.mjs';
-import { SERVER, SERVER_PLACE, exited, fakeSsh, running, useServer } from './support.mjs';
+import { SERVER, SERVER_PLACE, dropped, exited, fakeSsh, running, useServer } from './support.mjs';
 
 const dir = process.env.AUTOPILOT_RESOURCES_DIR;
 const LOOK_S = 10;
@@ -103,4 +104,65 @@ test('TC-ssh-server-06 a run on AWS beside a full server waits for none of its r
   finish(0);
   finish(1);
   assert.deepEqual((await Promise.all([held, waiting])).map(({ result }) => result), ['pass', 'pass']);
+});
+
+const MINUTE = 60 * 1000;
+const FROM_DAY = Date.UTC(2026, 11, 20);
+
+/** A run with a limit of 5 min whose calls take the minutes of `takes`, with a second one that waits from its start on: the words of the calls in order, and for each of the first run how long its place was marked to live as it began and whether that place alone held as it ended. */
+async function slowRun(t, takes, script = {}) {
+  t.mock.timers.enable({ apis: ['Date'], now: FROM_DAY });
+  const queue = openQueue();
+  const check = { ...CHECK, limitMs: 5 * MINUTE };
+  const sleep = async (ms) => t.mock.timers.tick(ms);
+  const begin = () => runRemote({ check, commit: a }, { root, startedIn: root, now: Date.now, sleep, signals: new EventEmitter() });
+  const seen = [];
+  let second = null;
+  let own = null;
+  const pass = (minutes) => {
+    for (let passed = 0; passed < minutes; passed += 1) {
+      t.mock.timers.tick(MINUTE);
+      for (const { key } of places('waiting')) queue.heartbeat(key);
+    }
+  };
+  const slow = (op, answer) => async (call, fake) => {
+    if (call.name !== fake.calls[0].name) return op === 'look' ? exited()(call) : answer(call);
+    if (op === 'start') {
+      second = begin();
+      await untilTrue(() => places('waiting').length === 1, 'the second run waiting');
+    }
+    own ??= places('holding')[0].key;
+    const lives = (Date.parse(readState(dir).find(({ key }) => key === own)?.until) - Date.now()) / MINUTE;
+    const pastLimit = op === 'look' && fake.of('look').length === 30;
+    pass(op === 'look' && !pastLimit ? 0 : takes[op]);
+    seen.push({ op, lives, alone: places('holding').map(({ key }) => key).join() === own });
+    return answer(call);
+  };
+  const answers = { start: () => ({ ok: true, status: 0, timedOut: false, stdout: '', stderr: '' }), look: running, stop: exited(137), end: () => ({ ok: true, status: 0, timedOut: false, stdout: '', stderr: '' }), ...script };
+  const fake = fakeSsh({ script: Object.fromEntries(Object.entries(answers).map(([op, answer]) => [op, slow(op, answer)])) });
+  previous = useServer();
+  const { root, a } = twoCommits();
+  const first = await begin();
+  return { first, second: await second, ops: fake.ops(), seen };
+}
+
+test('TC-ssh-server-06 the second run waits through a pull of 16 min, the limit of 5 min and the longest clean-up of the first', async (t) => {
+  const { first, second, ops, seen } = await slowRun(t, { start: 16, look: 5, stop: 5, end: 2 });
+
+  assert.deepEqual([first.result, second.result], ['timedOut', 'pass']);
+  assert.deepEqual(seen.filter(({ alone }) => !alone), []);
+  assert.deepEqual(ops, ['copy', 'start', ...Array(30).fill('look'), 'stop', 'end', 'copy', 'start', 'look', 'end']);
+});
+
+test('TC-ssh-server-06 the place of a run is marked for the pull before the start, and anew without it once the start has answered', async (t) => {
+  const { seen: [start, look] } = await slowRun(t, { start: 16, look: 0, stop: 0, end: 0 });
+
+  assert.deepEqual([start.op, start.lives, look.op], ['start', 20 + 5 + 13, 'look']);
+  assert.ok(look.lives > 5 + 12 && look.lives <= 5 + 13, `${look.lives} min`);
+});
+
+test('TC-ssh-server-06 a start whose answer was lost is marked anew with the pull, which may go on', async (t) => {
+  const { seen: [, look] } = await slowRun(t, { start: 19, look: 0, stop: 0, end: 0 }, { start: dropped });
+
+  assert.ok(look.lives > 20 + 5 + 12 && look.lives <= 20 + 5 + 13, `${look.lives} min`);
 });
