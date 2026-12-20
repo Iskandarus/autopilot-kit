@@ -136,6 +136,17 @@ for (const { name, start, end, taskLeft, mayHaveStarted, left } of [
   });
 }
 
+for (const { name, answer } of [{ name: 'nothing', answer: undefined }, { name: 'null', answer: null }, { name: 'a text', answer: 'box-7' }, { name: 'an object', answer: { left: ['box-7'] } }]) {
+  test(`an end that answers ${name} is one that failed`, async () => {
+    const refused = await ranWith({ run: { refused: 'the connection was lost' }, end: () => answer });
+    const passed = await ranWith({ end: () => answer });
+
+    assert.deepEqual([refused.json.taskLeft, refused.left.map(({ left }) => left)], ['box-7', ['box-7']]);
+    assert.deepEqual([passed.json.result, passed.json.taskLeft, passed.left], ['pass', undefined, []]);
+    for (const { log } of [refused, passed]) assert.match(log, /\(the run could not be ended: the provider answered with no list of what may still run\)/);
+  });
+}
+
 test('the end comes while the temp folder is there and the place still holds', async () => {
   let seen = null;
   const end = ({ folder }) => {

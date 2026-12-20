@@ -150,7 +150,9 @@ const endLine = ({ name, limitMs }, outcome) => ({
 async function endCalls(job, open, outcome) {
   if (!open.begun) return;
   try {
-    job.taskLeft = [...(await open.calls.end(outcome.result) ?? [])];
+    const left = await open.calls.end(outcome.result);
+    if (!Array.isArray(left)) throw new Error('the provider answered with no list of what may still run');
+    job.taskLeft = [...left];
   } catch (error) {
     if (outcome.exitCode === null) job.taskLeft = [...job.started];
     try {
