@@ -1,0 +1,24 @@
+// The bans the configuration merged on origin/main lifts, and the line of the start notice that names them.
+
+import { CONFIG_FILE } from '../../config/fields.mjs';
+import { liftedBans } from '../../config/rules.mjs';
+import { text } from '../../service/texts.mjs';
+import { run } from '../../shell.mjs';
+
+export const MERGED_REF = 'refs/remotes/origin/main';
+
+/** The bans `liftedBans` of the configuration committed on origin/main lifts; none when it cannot be read or does not fit. */
+export function mergedBans(root) {
+  try {
+    const shown = run('git', ['show', `${MERGED_REF}:${CONFIG_FILE}`], { cwd: root });
+    return shown.ok ? liftedBans(JSON.parse(shown.stdout)?.liftedBans) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The line of the start notice of a relay session that names the bans lifted, or none. */
+export function bansLiftedNotice({ root, relay }) {
+  const bans = relay ? mergedBans(root) : [];
+  return bans.length > 0 ? [text('startBansLifted', { bans: bans.join(', ') })] : [];
+}

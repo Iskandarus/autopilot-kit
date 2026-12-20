@@ -7,7 +7,7 @@ import { cleanAfterSession, sessionBefore } from '../parallel/clean/session.mjs'
 import { parentsDone } from '../parallel/links/parents-done.mjs';
 import { atOnceShown } from '../parallel/places/at-once.mjs';
 import { readLimits } from '../parallel/limits.mjs';
-import { bansLiftedNotice } from '../relay/settings.mjs';
+import { bansLiftedNotice } from './notice/lifted-bans.mjs';
 import { markCutSessions } from '../leftovers/marks.mjs';
 import { handoffMissing } from '../relay/handoff.mjs';
 import { unaskedQuestions } from '../run/handoff/unasked.mjs';

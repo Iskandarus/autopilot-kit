@@ -3,26 +3,13 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config/active.mjs';
-import { CONFIG_FILE } from '../config/fields.mjs';
-import { LIFTABLE, liftedBans } from '../config/rules.mjs';
-import { text } from '../service/texts.mjs';
-import { run } from '../shell.mjs';
+import { LIFTABLE } from '../config/rules.mjs';
+import { mergedBans } from '../entry/notice/lifted-bans.mjs';
 import { SETTINGS } from './session/run.mjs';
 
-export const MERGED_REF = 'refs/remotes/origin/main';
 export const BUILT_SETTINGS = 'relay-settings.json';
 
 const NAMING = /^Bash\(\*([^*]+)\*\)$/;
-
-/** The bans `liftedBans` of the configuration committed on origin/main lifts; none when it cannot be read or does not fit. */
-export function mergedBans(root) {
-  try {
-    const shown = run('git', ['show', `${MERGED_REF}:${CONFIG_FILE}`], { cwd: root });
-    return shown.ok ? liftedBans(JSON.parse(shown.stdout)?.liftedBans) : [];
-  } catch {
-    return [];
-  }
-}
 
 /** The deny entry for a command that names `variable`, none when an entry of `deny` naming part of it already matches such a command. */
 function tokenEntry(deny, variable) {
@@ -50,10 +37,4 @@ export function sessionSettings({ root, stateDir }) {
   } catch {
     return SETTINGS;
   }
-}
-
-/** The line of the start notice of a relay session that names the bans lifted, or none. */
-export function bansLiftedNotice({ root, relay }) {
-  const bans = relay ? mergedBans(root) : [];
-  return bans.length > 0 ? [text('startBansLifted', { bans: bans.join(', ') })] : [];
 }
