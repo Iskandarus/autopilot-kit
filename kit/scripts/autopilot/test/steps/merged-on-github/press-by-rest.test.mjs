@@ -86,3 +86,21 @@ for (const { name, issueOpen, refuse, lift } of REFUSED) {
     assert.deepEqual([result.merged, result.failed, world.card()[0]], [[FROM_THE_BOT], [], 'Done']);
   });
 }
+
+test('TC-fake-limit-out-03 the fake itself refuses the closing issues of a press under a spent limit, and the wrapper only counts the read', async (t) => {
+  const closingReads = await arranged(t, { issueOpen: true });
+  world.github.limitOut = true;
+  const event = press(PRESSED);
+
+  const refused = await world.next();
+
+  assert.deepEqual(refused.failed.map(({ id }) => id), [event.id]);
+  assert.deepEqual(refused.merged, []);
+  assert.ok(closingReads() >= 1);
+
+  world.github.limitOut = false;
+  const result = await world.next();
+
+  assert.deepEqual(result.failed, []);
+  assert.equal(result.merged.length, 1);
+});
