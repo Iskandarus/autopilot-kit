@@ -5,10 +5,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { wholeSection } from '../../checks/remote/account/entry.mjs';
-import { namesHider } from '../../checks/remote/account/names.mjs';
-import { masker } from '../../checks/remote/aws.mjs';
-import { familyOf } from '../../checks/remote/definition.mjs';
-import { runJob } from '../../checks/remote/job.mjs';
+import { leftOf, runJob } from '../../checks/remote/job.mjs';
+import { masker } from '../../checks/remote/masker.mjs';
 import { runOn } from '../../config/active.mjs';
 import { CONFIG_FILE, loadConfig } from '../../config/load.mjs';
 import { consultCloud } from '../../heavy/history/consult.mjs';
@@ -122,7 +120,7 @@ const placeOf = ({ holder, agent, project, what }, { queue, env, words, minutes 
 export async function cloudVerdict(run, { queue, signal = new AbortController().signal, env = process.env, clock = realClock, write = (text) => process.stdout.write(text), err }) {
   const { root, common, config, inside, words, check, commit, limitMs, minutes, options, outputs = [] } = run;
   const noVerdict = (reason) => ({ code: NO_VERDICT_CODE, text: `no verdict of the cloud: ${reason}`, reason, tail: '', noVerdict: true });
-  const { remote, fromFile, reason } = wholeSection(config.remote);
+  const { remote, hideNames, account, reason } = wholeSection(config.remote);
   if (!remote) return noVerdict(reason);
   let tree;
   try {
@@ -130,13 +128,11 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
   } catch (error) {
     return noVerdict(`the worktree could not be taken: ${error.message}`);
   }
-  const hideNames = fromFile ? namesHider(remote) : null;
   const collector = outputs.length > 0 ? outputCollector(outputs) : undefined;
   const job = {
-    root, remote, commit, tree, echo: write, outputs: collector,
+    root, remote, account, project: config.repository.split('/').at(-1), commit, tree, echo: write, outputs: collector,
     check: { ...check, run: words, folder: inside, limitMs, free: true },
     mask: masker(hideNames),
-    family: familyOf(config.repository.split('/').at(-1)),
     log: ownLog(common),
     place: placeOf(options, { queue, env, words, minutes }),
     why: options.why,
@@ -144,7 +140,7 @@ export async function cloudVerdict(run, { queue, signal = new AbortController().
   };
   const started = clock.now();
   const outcome = await runJob(job, { now: clock.now, sleep: clock.sleep, signal });
-  const left = [...job.taskLeft, ...(outcome.result === 'refused' && job.taskMayHaveStarted ? [`--started-by ${job.family}`] : [])];
+  const left = leftOf(job, outcome);
   if (left.length > 0) err(`resources run: a task may still run in the cloud: ${job.mask.clean(left.join(', '))}`);
   const seconds = Math.round((clock.now() - started - job.waitedMs) / 1000);
   const ended = verdictOf(outcome, limitMs, signal);

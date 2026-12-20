@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs one configured check of a commit in a one-off AWS Fargate Spot container and prints one JSON line, as a local run answers: the result, the exit code, the log, the capacity and the seconds.
+// Runs one configured check of a commit in a one-off container of the provider the project's remote section names and prints one JSON line, as a local run answers: the result, the exit code, the log, the capacity and the seconds.
 //   node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 //   <commit> is a name in the folder the command is started in, HEAD by default; the configuration, the log and the archive are those of the main folder.
 //   Exits 0 on pass, 1 on fail, timedOut or refused, and 2 when autopilot.config.json does not load. The container it runs to is described in .claude/skills/autopilot/references/remote-checks.md.
@@ -17,10 +17,8 @@ import { placeFields } from '../../heavy/run/places.mjs';
 import { git, run } from '../../shell.mjs';
 import { changedFiles, namedFiles } from '../changes.mjs';
 import { wholeSection } from './account/entry.mjs';
-import { namesHider } from './account/names.mjs';
-import { masker } from './aws.mjs';
-import { familyOf } from './definition.mjs';
 import { runJob } from './job.mjs';
+import { masker } from './masker.mjs';
 
 const USAGE = 'remote.mjs <check> [<commit>]';
 const MINUTE_MS = 60 * 1000;
@@ -65,9 +63,9 @@ function jobOf(root, folder, { check: given, name = given.name, commit: commitNa
   if (!check) return { reason, name };
   const commit = commitOf(folder, commitName);
   if (!commit) return { reason: `There is no commit ${commitName} in this repository.`, name };
-  const { remote, fromFile, reason: fault } = wholeSection(section);
+  const { remote, hideNames, account, reason: fault } = wholeSection(section);
   if (!remote) return { reason: fault, name };
-  return { job: { root, remote, mask: masker(fromFile ? namesHider(remote) : null), check, commit, family: familyOf(projectName()) } };
+  return { job: { root, remote, account, project: projectName(), mask: masker(hideNames), check, commit } };
 }
 
 const line = (fields) => `${JSON.stringify(fields)}\n`;
@@ -112,7 +110,7 @@ export async function runRemote(request, { root, startedIn = null, log = null, n
   job.history = history ?? historyOf(root, { commit: job.commit, dir: job.place.queue?.dir });
   const uncommitted = startedIn === null ? undefined : notTestedIn(startedIn, job.commit);
   const notTested = uncommitted && job.mask.clean(uncommitted);
-  const taskLeft = () => job.taskLeft?.map((arn) => job.mask.clean(arn));
+  const taskLeft = () => job.taskLeft?.map((name) => job.mask.clean(name));
   const watch = signal ? null : watchSignals(signals);
   const stop = signal ?? watch.signal;
   try {
@@ -135,7 +133,7 @@ export async function remoteCheck([name, commit = 'HEAD', ...rest], { out = (tex
 }
 
 function unexpectedFields(error, { mask = masker(), check = process.argv[2] ?? null, seconds = 0, ...fields } = {}) {
-  return answerFields({ result: 'refused', reason: mask.clean(String(error?.message ?? error).split('\n').at(-1)).slice(0, 300), check, seconds, ...fields });
+  return answerFields({ result: 'refused', reason: mask.cut(error?.message ?? error), check, seconds, ...fields });
 }
 
 /** The refused JSON line of an error no step answered, its reason masked by `mask`. */

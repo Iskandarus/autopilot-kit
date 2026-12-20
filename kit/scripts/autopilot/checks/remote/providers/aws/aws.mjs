@@ -2,37 +2,11 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runAsync } from '../../shell.mjs';
+import { runAsync } from '../../../../shell.mjs';
 
 const CALL_MS = 2 * 60 * 1000;
-const SIGNED_PARAMETER = /(X-Amz-(?:Credential|Signature|Security-Token)=)[^&\s"']+/gi;
-const HIDDEN = '<hidden>';
 const NO_ANSWER = 255;
-const REASON_LENGTH = 300;
-const CUT_PLACEHOLDER = /<[a-z]*$/i;
 const CLI_SETTINGS = { AWS_PAGER: '', AWS_CLI_FILE_ENCODING: 'UTF-8', AWS_CLI_OUTPUT_ENCODING: 'UTF-8' };
-
-const cutLine = (text) => String(text).split('\n').at(-1).slice(0, REASON_LENGTH);
-
-/** Hides every string passed to `hide`, every signed parameter of a URL and what `hideNames` hides in the texts it cleans; `cut(text)` is the last line of a text as a reason takes it, with the names hidden before the cut, so no part of one is left. */
-export function masker(hideNames = null) {
-  const hidden = [];
-  const clean = (text) => {
-    const plain = hidden.reduce((value, secret) => value.split(secret).join(HIDDEN), String(text)).replace(SIGNED_PARAMETER, `$1${HIDDEN}`);
-    return hideNames ? hideNames(plain) : plain;
-  };
-  const cleanCut = (text) => {
-    const line = clean(String(text).split('\n').at(-1));
-    return line.length > REASON_LENGTH ? line.slice(0, REASON_LENGTH).replace(CUT_PLACEHOLDER, '') : line;
-  };
-  return {
-    hide(secret) {
-      if (secret) hidden.push(secret);
-    },
-    clean,
-    cut: hideNames ? cleanCut : cutLine,
-  };
-}
 
 /** True when the service's answer is unknown: no exit status, a timeout, or the CLI's exit 255. */
 const lostAnswer = (result) => result.status === null || result.timedOut || result.status === NO_ANSWER;

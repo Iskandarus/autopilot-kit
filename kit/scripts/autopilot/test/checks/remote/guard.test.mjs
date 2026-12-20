@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, test } from 'node:test';
-import { masker } from '../../../checks/remote/aws.mjs';
+import { masker } from '../../../checks/remote/masker.mjs';
 import { unexpected } from '../../../checks/remote/remote.mjs';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';
@@ -150,4 +150,15 @@ test('the reason of an unexpected error is masked by the job\'s masker', () => {
   mask.hide(url);
   const line = JSON.parse(unexpected(new Error(`it broke\nfetching ${url} failed`), { mask, check: 'pytest -q' }));
   assert.deepEqual([line.result, line.check, line.reason], ['refused', 'pytest -q', 'fetching <hidden> failed']);
+});
+
+test('the reason of an unexpected error is hidden before its last line is taken', () => {
+  const mask = masker();
+  mask.hide('first part\nsecond part');
+
+  assert.equal(JSON.parse(unexpected(new Error('the key first part\nsecond part was refused'), { mask })).reason, 'the key <hidden> was refused');
+});
+
+test('the reason of an unexpected error that ends with a line end keeps its last line', () => {
+  assert.equal(JSON.parse(unexpected(new Error('it broke\nno route\n'))).reason, 'no route');
 });

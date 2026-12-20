@@ -4,6 +4,11 @@ export const CLOUD = 'cloud:';
 
 export const isCloud = (resource) => String(resource).startsWith(CLOUD);
 
+const CPU_UNITS = 1024;
+
+/** The vCPU one run of a `remote` section takes as `{ vcpu }`, with the `capacity` its cloud takes at once when the section sets one. */
+export const placeSize = ({ cpu, vcpuAtOnce }) => ({ vcpu: cpu / CPU_UNITS, ...(vcpuAtOnce ? { capacity: vcpuAtOnce } : {}) });
+
 const vcpuOf = ({ vcpu }) => (Number.isFinite(vcpu) && vcpu > 0 ? vcpu : 0);
 const capacityOf = ({ capacity }) => (Number.isFinite(capacity) ? capacity : Infinity);
 

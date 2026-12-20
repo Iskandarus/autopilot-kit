@@ -1,6 +1,6 @@
-# Remote checks on AWS Fargate
+# Remote checks
 
-A heavy check of a commit can run in a one-off container on AWS Fargate Spot instead of the machine's processor: the kit creates a task for the run with the cores the project names, waits for it to stop, reads its exit code and its log, and removes what it made. Runs never share a processor, so none takes a place on this machine's; each takes a place of its own in the queue of the cloud, which every session of the machine sees (see Cloud places in [resources.md](resources.md)). This file says how a project chooses where its heavy checks run, and is the contract between that step and the container image a project builds for it, and the list of what the AWS account must allow.
+A heavy check of a commit can run in a one-off container of a cloud instead of the machine's processor: the provider the project's `remote` section names starts a container for the run with the cores the section names, waits for its end, gives its exit code and its log, and removes what it made. The one provider today is AWS Fargate, described in [clouds/aws.md](clouds/aws.md). Runs never share a processor, so none takes a place on this machine's; each takes a place of its own in the queue of the cloud, which every session of the machine sees (see Cloud places in [resources.md](resources.md)). This file says how a project chooses where its heavy checks run and how its gates answer, and is the contract of a provider and the one between the step and the container image a project builds for it. What an account needs, its sizes, its price and its limits are in the file of its provider.
 
 ## The three modes
 
@@ -45,18 +45,18 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 {"ok":true,"result":"pass","check":"pytest -q","commit":"<40 hex>","exitCode":0,"log":"<git-common-dir>/autopilot/logs/remote-pytest-q-<sha7>-<run>.log","capacity":"FARGATE_SPOT","seconds":214}
 ```
 
-- `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, AWS refused a call, its task was still `PENDING` at the limit, the container could not run it and said so, the step was stopped, or its waiting place was given up), is no verdict, and carries `reason`, the last line of the error, at most 300 characters.
-- `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is the provider the last task ran on, `null` when none started; `seconds` covers the whole step but the wait for its place.
-- `taskLeft` appears only when a `stop-task` failed: it names the task ARN that may still run, to be stopped by hand (how, when the names of the account are hidden in it, is under The names of the account below).
-- `taskMayHaveStarted: true` and `startedBy` (the `--started-by` value) appear only on a `refused` line, when a `run-task` answer was lost twice, or lost once and then answered with a service error or no capacity, on either provider: a task may run in the cloud, and it ends itself at its limit.
+- `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, the cloud refused a call, its container had not started by the limit, the container could not run it and said so, the step was stopped, or its waiting place was given up), is no verdict, and carries `reason`, the last line of the error, at most 300 characters.
+- `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is what the last container ran on as its provider names it (`FARGATE_SPOT` or `FARGATE` on AWS), `null` when none started; `seconds` covers the whole step but the wait for its place.
+- `taskLeft` appears only when the provider could not end a container it had started: it names what may still run, the ARN of the task on AWS, to be stopped by hand (see The names of the account in [clouds/aws.md](clouds/aws.md)). When the clean-up itself broke on a run with no exit code, it names every container the run had started.
+- `taskMayHaveStarted: true` and `startedBy` (`autopilot-<project>`, on AWS the `--started-by` value) appear only on a `refused` line, when the answer to a start was lost, or the run broke between a start and the name of its container: a container may run in the cloud, and it ends itself at its limit.
 - `stopped: true` appears only on a `refused` line a signal ended; a signal after the check's verdict, while its log is read or the upload removed, leaves that verdict as it is, except in a wait before the log is read again after a stop with 120, 121, 122, 123 or 125, where no verdict is known yet and the line is refused.
-- `waiting: true` appears only on a `refused` line of a run that ended while it waited for its place in the cloud, so no task was started: by a signal, with `stopped: true` beside it, or because its place was given up (`resources.mjs leave` or `release`), with a reason that names the place.
+- `waiting: true` appears only on a `refused` line of a run that ended while it waited for its place in the cloud, so no container was started: by a signal, with `stopped: true` beside it, or because its place was given up (`resources.mjs leave` or `release`), with a reason that names the place.
 - `notTested` appears only when the folder the command was started in has uncommitted changes on the commit that was tested: it names the files, and the check ran without them. Commit and run again to test them.
 - The log is named for the check (its words joined by one dash), the short commit and a short unique part of the run, so two runs of one check and commit at once write two logs.
 - The exit code is 0 on `pass`, 1 on every other result and 2 when `autopilot.config.json` does not load.
 - The log has the shape of a local run: `$ <command>`, the container's output, then `=> <name> passed`, `failed with N`, `timed out after ...` or `refused: <reason>`.
 - An agent's own command, which is no check of the configuration, goes to the cloud with `resources.mjs run cloud` (see A run in the cloud in [resources.md](resources.md)): the same run as this step, of the worktree as it stands, uncommitted and new files included, in place of a commit.
-- A remote run writes its `started` and `finished` lines in the machine's history (see [resources.md](resources.md)), the finished one with `capacity`, the provider of its last task, and `containerMs`, that task's time from `startedAt` to `executionStoppedAt` (else `stoppedAt`); a refusal stands there as `noVerdict`. Those lines count in no limit of this computer, and the run writes nothing into the lessons or the run journal.
+- A remote run writes its `started` and `finished` lines in the machine's history (see [resources.md](resources.md)), the finished one with `capacity` and `containerMs`, the time its last container ran, when the provider gives it; a refusal stands there as `noVerdict`. Those lines count in no limit of this computer, and the run writes nothing into the lessons or the run journal.
 
 ## The gates
 
@@ -76,7 +76,7 @@ When `ready` cannot send `HEAD` because of that, it writes `(nothing goes to the
 - Each remote run takes a place in the queue of the cloud, in the gate's name, and waits there when the cloud is full by `remote.vcpuAtOnce`; the wait counts neither in the check's limit nor in its duration. The place is given back when its run ends, with `checks.cloudAtOnce` 1 before the next check, here or in the cloud, asks for one, but for the place of a task that may still run.
 - Any `refused` is no verdict. The gate reads `result` and `waiting`, never the reason.
 - A run whose place in the cloud was given up while it waited was given up itself. The gate ends as it does when a waiting `cpu` place is given up, in `hybrid` too: `ok: false` with the same reason, `The queue gave <step> no place for <check>: the place <key> is no longer in the queue. Call <step> again.`, no task started, nothing run on this machine in its stead, and no entry in `fellBack` or `noVerdict`.
-- In `cloud` a check with no verdict ends the heavy part there: no local run, no place on the processor, no later heavy check. The answer is `ok: false` with the reason `The cloud gave no verdict on <check>: <reason>. checks.runOn is "cloud", so nothing ran on this machine.` and `remote.noVerdict: {check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}`; when a task may still run, the reason names its `--started-by` value or its ARN. `checks N` writes no record and names the checks that had failed by then, `ready` hands nothing over and `baseline` records no commit, green or red. Call the gate again once the cloud answers, or set another mode.
+- In `cloud` a check with no verdict ends the heavy part there: no local run, no place on the processor, no later heavy check. The answer is `ok: false` with the reason `The cloud gave no verdict on <check>: <reason>. checks.runOn is "cloud", so nothing ran on this machine.` and `remote.noVerdict: {check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}`; when a container may still run, the reason names it as `taskLeft` and `startedBy` do, on AWS its ARN or its `--started-by` value. `checks N` writes no record and names the checks that had failed by then, `ready` hands nothing over and `baseline` records no commit, green or red. Call the gate again once the cloud answers, or set another mode.
 - In `hybrid` the gate runs a check with no verdict locally, in a cpu place (one place for the rest of `baseline`, one for each check of `ready` and of `checks N`, none when `baseline` or `checks N` was started by `resources.mjs run cpu`, directly or through any shell between: it then runs in that place; a place taken with `join` is no such place and is released before the call), and every heavy check after it runs locally with no further cloud attempt.
 - SIGINT, SIGTERM, SIGBREAK or SIGHUP during the heavy part of a gate that uses the cloud ends the gate whatever the running check answers, a remote one, a local one, marked local or after a fallback, or the wait for a place, here or in the cloud: the local run is ended with its process tree, no further check starts, nothing is handed over, no commit is recorded green or red, `checks N` writes no record, and the answer is `ok: false` with a reason that says what ran when the signal came; a signal that comes just as the last check ends does the same. Call the step again.
 - The answer of the gate carries `remote: {ran: [<check>], fellBack: [{check, reason, taskMayHaveStarted?, startedBy?, taskLeft?}], left?: [{check, taskLeft?, taskMayHaveStarted?, startedBy?}], noVerdict?: {check, reason, taskLeft?, taskMayHaveStarted?, startedBy?}}`, and its log one line for each fallback or missing verdict. Each list is in the order of the configuration. `left` is there only when a check that did not fall back (it passed its limit or a signal ended it) left a task that may still run: stop the task `taskLeft` names by hand, or leave it to end at its own limit. In the mode `local` the answer has no `remote` key.
@@ -88,30 +88,83 @@ Known limit: in `ready` and `baseline` a cloud check that passes in the same mom
 
 ## What a run does
 
-1. Takes its place in the queue of the cloud. The limit of the check starts later, with the task, a place given up while it waits ends the run, and a queue that cannot be read is noted in the log and stops nothing. The last step gives the place back, or leaves it marked while a task may still run.
-2. Reuses the latest revision of the task definition family `autopilot-<project>` (the project is the last segment of `repository`) only while it holds exactly the fields the kit registers, besides those AWS adds or fills with a default; a revision with anything more, such as a task role, an entry point, an environment, secrets or volumes added by hand, is never reused, and a new one is registered: `FARGATE`, `awsvpc`, the configured `cpu` and `memory`, the execution role, and one essential container `check` of the image whose log goes through `awslogs` to `/autopilot/checks` with the stream prefix `autopilot-<project>`, so a task's stream is `autopilot-<project>/check/<task id>`.
-3. Uploads a `tar.gz` of the commit (`git archive`, so only committed files), or for `run cloud` of the tree of the worktree, to `s3://<bucket>/checks/autopilot-<project>/<commit or tree>-<uuid>.tar.gz`; the key is removed at the end even when the copy failed, since an object can land before the copy reports a failure.
-4. Presigns a GET URL of the upload for the run's limit and runs the task on `FARGATE_SPOT` in the configured subnets with the security group and a public IP, `--started-by autopilot-<project>` and a client token of its own. A `run-task` whose answer is lost or not JSON is asked once more with the same token, so it never starts a second task; when the answer is still lost, the run answers `refused` with a reason that says a task may have started under `--started-by autopilot-<project>`.
-5. Polls `describe-tasks` every 10 seconds on its own clock until the task stops; three failed polls in a row give up and stop the task. Past the check's `timeoutMinutes` (30 by default), counted from `run-task` so an image pull counts, it stops the task once and answers `timedOut`, even when the polls after that stop fail; a task still `PENDING` at the limit never ran the check, so it is stopped too and answers `refused` (one still `PROVISIONING` then answers `timedOut`).
-6. Reads the task's log stream page by page into the log; a stream that is missing or has no event leaves the line `(the log of the task is empty)` there and changes no verdict, except after a stop with 120, 121, 122, 123 or 125, where the log is read again and decides whose the code is (see the container contract).
-7. A Spot task stopped by an interruption, a Spot task stopped for want of capacity, or a `run-task` that finds no Spot capacity, runs once more on `FARGATE` with a fresh URL and a limit of its own; never a third time. A quota failure stays `refused`.
-8. Whatever the end, including SIGINT, SIGTERM, SIGBREAK and SIGHUP: stops every task it started that is not seen stopped (on `refused`, every task it started), removes the upload and its temp files. Each stop and the removal go on their own, so one that fails or throws never skips the rest, and a stop that fails puts its task in `taskLeft`, unless the task was seen stopped and the stop answered an error. A signal takes effect only once the `aws` call in flight ends, which can take up to 2 minutes (20 for the upload), and a console that is closed leaves the process about ten seconds; when the process is gone before the clean-up is done, the task ends at its own limit and the upload at the bucket's expiry. A kill no handler sees (SIGKILL, or a forced end of the process tree, which is how one process ends another on some systems) cleans up nothing: the task then ends at the container's own limit and the upload at the bucket's expiry. JSON parameters go to the AWS CLI only as `file://` temp files, and the presigned URL is never printed to the JSON, the log or stderr.
+1. Asks the provider whether the run can ever start, on AWS whether its command is not too long. A fault ends the run there, with no place and nothing started.
+2. Takes its place in the queue of the cloud. The limit of the check starts later, with the container, a place given up while it waits ends the run, and a queue that cannot be read is noted in the log and stops nothing.
+3. The provider runs the container on a `tar.gz` of the commit (`git archive`, so only committed files), or for `run cloud` of the tree of the worktree, and ends it once the check's `timeoutMinutes` (30 by default) have passed. The steps of AWS are under What a run does in [clouds/aws.md](clouds/aws.md).
+4. The output of the container goes into the log, the marked lines of the outputs taken out and the secrets hidden, and the exit code is read as the container contract below says.
+5. Whatever the end, including SIGINT, SIGTERM, SIGBREAK and SIGHUP, the provider ends what it started and names what it could not, then the temp folder goes, then the place is given back, or stays marked while a container may still run. A signal takes effect once the provider answers. A kill no handler sees (SIGKILL, or a forced end of the process tree, which is how one process ends another on some systems) cleans up nothing: the container then ends at its own limit.
+
+## The contract of a provider
+
+A provider is the part of the kit that runs one container in one kind of cloud. `checks/remote/providers.mjs` is the registry of them by the name `remote.provider` gives, and a provider lives in a folder of its own under `checks/remote/providers/`. Everything that is the same for every cloud stays in the common part, so a new provider changes no gate and no test of another one.
+
+The common part finds the check and the commit, packs the archive, wraps the command, takes, marks and gives back the place, writes the log, the history, the line of JSON and the seconds, hides the secrets and the names of the account, takes the outputs out of the log, watches the signals and tells whose an exit code is. The answers of the gates are the same on every provider.
+
+`open(run)` gets what one run is made of and answers the three calls below; nothing starts before `run()`:
+
+| Field of `run` | What it is |
+| --- | --- |
+| `id` | `autopilot-<project>-<12 hex>`, a name of this run for all the provider makes |
+| `family`, `hash` | `autopilot-<project>`, what the runs of a project share, and the commit or the tree the archive holds |
+| `remote` | the complete section, the provider's own fields included |
+| `command`, `environment` | the argv of the container, already wrapped, and its variables but `AUTOPILOT_ARCHIVE_URL`, which the provider adds |
+| `limitMs`, `limit` | the limit of the check, which `run()` keeps itself, and its words for a reason |
+| `archive()` | packs the `tar.gz` when asked and answers its path on this computer |
+| `folder` | an empty temp folder of the run, removed after `end()` |
+| `complete(log)` | only with `--out`: whether the lines read so far hold every output whole, for a cloud whose log comes late |
+| `now()`, `sleep(ms, signal)`, `signal` | the clock of the step, and the signal that ends the run and stays aborted during `end()` |
+| `mask` | `hide(text)` hides a secret the provider made, such as a signed URL, in every text of the run; `clean(text)` and `cut(text)` hide and cut a text |
+| `write(text)`, `output({lines, unread})` | a note into the log, and the output of a container whose run goes again |
+| `starting()`, `started(name)` | called right before each start of a container, and as soon as its name is known, which for a name the provider gives it is right after `starting()`: they mark the place in the queue, so that it outlives this process while the container may run |
+
+| Call | When | Answer |
+| --- | --- | --- |
+| `fault()` | before the place; it starts nothing | the reason the run can never start, or null |
+| `run()` | with the place held | `{exitCode, lines, readable, reasons}`, `{timedOut: true, ranMs, lines}` or `{refused: <reason>}` |
+| `end(result)` | once after `run()` was called, whatever its end, a throw and a signal included, with the result the run is answered with | a list of the names that may still run, an empty one when none |
+
+What `run()` starts and answers:
+
+- The container runs the configured `image` with the `cpu` and `memory` of the section, its own entrypoint, `command` as the arguments and `environment`. `AUTOPILOT_ARCHIVE_URL` is fetched with a GET over HTTP from inside the container and is good for the whole limit; a URL that is a secret goes through `mask.hide` before anything else sees it.
+- `exitCode` is the code of the container as the cloud tells it, never that of a tool that started or watched it: a lost connection, a tool that failed and one that a signal ended are `refused`. So is a container that can no longer be seen.
+- `lines` are the output of the container, one text for each line, both streams in the order they were written, since the entrypoint writes to stderr and its line is looked for at the very end. They may stand beside every answer; `unread` is why they could not be read to their end. `readable` says that the log was read whole and held something, without which a code of the entrypoint is no verdict. `reasons` are lines on how the container ended, written into the log unless it passed.
+- Any answer may carry `capacity`, a text that says what the container ran on, `containerMs`, how long it ran, and `mayHaveStarted: true` when the answer to a start was lost. Every text is shown with the secrets and the names hidden, and a reason and `capacity` as their last line, at most 300 characters.
+- Past `limitMs`, counted on `now()` from the start it asked for, `run()` stops the container itself and answers `timedOut`, or `refused` when the container never got to run.
+- Once `signal` aborts, `run()` starts nothing more and returns as soon as it can, with `refused` unless it had already seen the container end by itself: the code of a container or a tool that the signal ended is no verdict. The common part waits for every call of the provider with no limit of its own, so each call the provider makes to its cloud has one.
+- Only a whole exit code with no `refused` and no `timedOut` beside it is a `pass` or a `fail`; `timedOut` goes before a code, and `refused` before both. A `run()` that throws is `refused` with the error. When it throws after a `starting()` that no `started(name)` followed, the common part says that a container may run, unless `end()` names a container that `started(name)` did not; a provider that knows that nothing started answers `refused` instead of throwing.
+
+What `end()` does:
+
+- It stops every container of the run that was not seen to end, and removes all the run made, such as an upload, each on its own, so that one failure skips nothing else. It is called after a `run()` that started nothing too.
+- After a signal `signal` is aborted already, so a call or a `sleep` that is given it ends at once: `end()` works without it.
+- It names a container whose stop was not accepted, unless that was seen to end. What could not be removed and runs nothing is a note in the log, not a name; `write` throws when the log takes no text, so a note never stands in the way of a stop.
+- An `end()` that throws, or answers anything but a list, has failed: the verdict stays as it is, and the error is in the log. When the run had no exit code, everything `started(name)` named counts as still running.
+
+Beside `open` a provider gives what the configuration and the queue ask of it:
+
+| Field | What it is |
+| --- | --- |
+| `accountKeys`, `accountFields(value, at)` | the names of its own fields, which stand in an entry of the machine's file in the short form, and their reader |
+| `imageField(remote, {short})`, `fullImage(account, image)` | the reader of `image` as `{image}`, or `{}` when the provider needs none, and the image of the short form with the account's part |
+| `sizes` | `isCpu(cpu)`, `isMemory(memory, cpu)`, whose `cpu` is undefined when the section leaves it to the entry, and the words `cpuProblem` and `memoryProblem` |
+| `place(remote, {project, account})` | `{machine, vcpu, capacity?}`; `machine` names the queue as `cloud:<machine>` and always holds a `/`, by which the record of kinds tells a cloud from a computer |
+| `hidesNames(remote)` | from the complete section, the function that hides the names of the entry in a text; asked for in the short form only |
+| `lostStart(startedBy)` | the words for how to find a container whose start was never answered; `startedBy` is the `family` of the run, so every container carries it, in its name or a label |
 
 ## The container contract
 
 What the step gives the container:
 
-- The task definition names one container, `check`; the step overrides its command with the check's `run` array, so the image's entrypoint gets that array as its arguments. For a check with `"ownTemp": true` the array is wrapped (see A check with ownTemp below), and with `remote.before` that command is wrapped once more (see Steps before the checks below). For a `run cloud` with `--out` the whole of it is wrapped last (see The outputs of a run below).
-- The image is the configured `image`, a full ECR URI with a tag or a digest, or with `remote.account` that repository in the registry of the account.
-- `AUTOPILOT_ARCHIVE_URL` is a presigned GET of the `tar.gz` of the commit. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit. `AUTOPILOT_COMMIT` is the full 40-hex sha of the commit the run tests, for `run cloud` the commit HEAD of the worktree, which the tree adds its uncommitted changes to; a `run cloud` before the first commit has none. It comes through the overrides of the task, so no image is rebuilt for it, and the entrypoint passes it to the command and its steps as it is.
-- Ephemeral storage is the Fargate default.
+- The image's entrypoint gets the check's `run` array as its arguments. For a check with `"ownTemp": true` the array is wrapped (see A check with ownTemp below), and with `remote.before` that command is wrapped once more (see Steps before the checks below). For a `run cloud` with `--out` the whole of it is wrapped last (see The outputs of a run below).
+- The image is the configured `image`, with `remote.account` as the provider completes it, on AWS that repository in the registry of the account.
+- `AUTOPILOT_ARCHIVE_URL` is a URL the `tar.gz` of the commit is fetched from, on AWS a presigned GET. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit. `AUTOPILOT_COMMIT` is the full 40-hex sha of the commit the run tests, for `run cloud` the commit HEAD of the worktree, which the tree adds its uncommitted changes to; a `run cloud` before the first commit has none. It comes with the run, so no image is rebuilt for it, and the entrypoint passes it to the command and its steps as it is.
 
 What the entrypoint does:
 
 1. Downloads the archive and unpacks it into an empty folder. The download is tried up to 3 times in all, with waits of 2 and then 4 seconds on the entrypoint's own clock, and only for a failure that can pass: a network error, a body broken off, HTTP 5xx, 408 and 429. Any other HTTP status, an invalid URL, the unpacking and the folder are not tried again. The waits and the tries stay inside `AUTOPILOT_LIMIT_SECONDS`, which counts from the start, so the limit ends a wait and the exit is 124. After the last try the line is `autopilot-entrypoint: the archive could not be downloaded (<error or HTTP n> after 3 tries)` and the code 120; the count is added only when more than one try was made.
 2. Runs the command in the check's folder as an argv array with no shell between: nothing expands a `*`, a `$NAME` or a quote, and a check that needs a shell names it in its `run` array. The command gets no `AUTOPILOT_ARCHIVE_URL` in its environment and nothing on its standard input.
 3. Passes both output streams of the command on unchanged and exits with its exit code.
-4. Ends the command with its process tree, and itself, once `AUTOPILOT_LIMIT_SECONDS` have passed since the entrypoint started, the download included. The step counts its own limit from `run-task`, so it ends first; the container's limit is the guard for a step that is gone.
+4. Ends the command with its process tree, and itself, once `AUTOPILOT_LIMIT_SECONDS` have passed since the entrypoint started, the download included. The provider counts its own limit from the start it asks for, so it ends first; the container's limit is the guard for a step that is gone.
 
 It prints nothing of its own while all goes well, and never the URL. When it fails itself, it writes one line `autopilot-entrypoint: <reason>` to stderr and exits with one of these codes, also when stderr does not take the line:
 
@@ -129,7 +182,7 @@ A command that the signal n ended gives 128+n with no line (137 is SIGKILL, whic
 
 - 120, 121, 122, 123 and 125 are `refused` (`exitCode` `null`, `reason` the entrypoint's own line with its prefix, masked, at most 300 characters) when the last non-empty message of the log starts with `autopilot-entrypoint: ` (a CR at its end is trimmed). The gate then goes on as for every other `refused`; in `cloud` the sentence it answers gives the line without the prefix. All of them happen before the command starts, 123 after the output of the steps, so the line is always the last message: a line in the middle of the log, or one followed by more output, is the command's.
 - 124 and 127 are `fail` with their code, also with the line in the log, and so is every code of the command's own, 128+n and 137 included. The one exception is `run cloud`: there 127 with the line as the last message is no verdict, since the image lacks the program.
-- When the container stopped with 120, 121, 122, 123 or 125 and the log does not show the line, the log is read again up to twice more, after waits of 5 and 10 seconds. A log that was read and still ends with something else is the command's: `fail` with its code, and the log of the run notes `(the code <n> is taken as the command's: the log holds no autopilot-entrypoint: line)`. A log that is still empty or could not be read (the log of the run marks them with `(the log of the task is empty)` or `(the log of the task could not be read: ...)`) says nothing of whose the code is, so the answer is `refused` with the reason `the container ended with <n> and its log could not be read`; a wrong `refused` costs one more run, a wrong `fail` would make a gate red on code that never ran.
+- When the container stopped with 120, 121, 122, 123 or 125 and the log does not show the line, a provider whose log comes late reads it again, on AWS up to twice more, after waits of 5 and 10 seconds. A log that was read and still ends with something else is the command's: `fail` with its code, and the log of the run notes `(the code <n> is taken as the command's: the log holds no autopilot-entrypoint: line)`. A log that is still empty or could not be read (the log of the run marks them with `(the log of the task is empty)` or `(the log of the task could not be read: ...)`) says nothing of whose the code is, so the answer is `refused` with the reason `the container ended with <n> and its log could not be read`; a wrong `refused` costs one more run, a wrong `fail` would make a gate red on code that never ran.
 
 A known limit: a command that prints exactly such a line last and exits with 120, 121, 122, 123 or 125 is taken as the entrypoint's, which costs one more run and never a wrong verdict.
 
@@ -141,17 +194,17 @@ The archive holds the committed files of one commit, or for `run cloud` the file
 
 `run cloud --out` (see A run in the cloud in [resources.md](resources.md)) brings files back through the log of the task, so it needs no other image and nothing more in the account. The step wraps the command, outside the wrappers of `remote.before` and `ownTemp`, as `node --input-type=module -e <wrappers/outputs.mjs> -- <the paths as JSON> <command>`:
 
-- The overrides carry `AUTOPILOT_OUTPUT_MARK`, 32 random hex characters of this run. The wrapper takes it out of the environment of the command, runs the command and ends with its exit code.
+- The environment of the container holds `AUTOPILOT_OUTPUT_MARK`, 32 random hex characters of this run. The wrapper takes it out of the environment of the command, runs the command and ends with its exit code.
 - After an exit of 0, and only then, it prints a line end and the line `autopilot-output-<mark>:start`, so a last line of the command with no line end never runs into a marked one, and then each output as lines of 4096 base64 characters, `autopilot-output-<mark>:<n>:data:<base64>`, and ends it with `autopilot-output-<mark>:<n>:end:<size>:<sha256>`, or prints `autopilot-output-<mark>:<n>:fault:<kind>` for one that is missing, no file, too large, past the total or unreadable. `<n>` is the place of the output in the list: the log never names a path, so nothing the command prints can choose where a file goes.
-- The step takes the marked lines out of the log before it hides the names of the account, so they reach neither stdout nor the log of the run. It writes a file only when its size and sha256 are those of its end line. An output that came back cut makes the log be read again, after waits of 5 and 10 seconds.
+- The step takes the marked lines out of the log before it hides the names of the account, so they reach neither stdout nor the log of the run. It writes a file only when its size and sha256 are those of its end line. An output that came back cut makes a provider whose log comes late read it again.
 - The folder an output goes into is resolved through every link when the file is written, not when the run starts, and has to be inside the worktree and outside its git folder. The file is written beside its place under a temporary name and renamed over it; on Linux and macOS it keeps the mode of the file it replaces.
 - A file that holds a name of the cloud account is not written. The names are those hidden in the output of a run, so with a project's own complete `remote` section there are none to look for.
 
-The wrapper and the paths count in the 8192 characters AWS takes for the overrides; a run past them starts no task and gets no verdict.
+The wrapper and the paths make the command longer, and a cloud may take only so much: on AWS see What a run does in [clouds/aws.md](clouds/aws.md).
 
 ### A check with ownTemp
 
-A check with `"ownTemp": true` gets an empty temp folder of its own in the cloud as it does on this machine, and fails on what it leaves there. The step does this with the command and not with the image, so every image of the contract does it with no rebuild: the container is started with `node --input-type=module -e <the text of own-temp.mjs> -- <the run array>`, under 2000 characters more of the 8192 AWS takes for the overrides of a task. The log still begins with `$ <command>`, the command as configured. A check without `ownTemp` is sent as configured and nobody looks at what it leaves.
+A check with `"ownTemp": true` gets an empty temp folder of its own in the cloud as it does on this machine, and fails on what it leaves there. The step does this with the command and not with the image, so every image of the contract does it with no rebuild: the container is started with `node --input-type=module -e <the text of own-temp.mjs> -- <the run array>`, under 2000 characters more. The log still begins with `$ <command>`, the command as configured. A check without `ownTemp` is sent as configured and nobody looks at what it leaves.
 
 The script makes the folder in the temp folder of the container, names it in `TEMP`, `TMP` and `TMPDIR`, runs the command with no shell between and its streams passed on, and looks into the folder after it:
 
@@ -176,7 +229,7 @@ So the image needs `node` on its PATH. One without it ends every check with `own
 - The step does it with the command and not with the image, as for `ownTemp`, so every image of the contract does it with no rebuild: the container is started with `node --input-type=module -e <the text of wrappers/before.mjs> -- <the root and the steps as JSON> <command>`, the command being the one of the check, or its `ownTemp` wrapper. The log still begins with `$ <command>`, the command as configured. With no `before`, or an empty one, the command is sent as before.
 - The steps run in order in the root of the unpacked tree, whatever the check's folder, with the environment of the command, `AUTOPILOT_COMMIT` included, and their output goes into the log of the run. Then the command runs in the check's folder. All of it stays inside `AUTOPILOT_LIMIT_SECONDS`, which ends a step as it ends the command.
 - A step that ends with a code other than 0 stops there: the command never runs, the last line of the log is `autopilot-entrypoint: the step "<program>" before the check ended with <n>`, or `... could not be started (<code>)` for one the image cannot start, and the container ends with 123. The answer is `refused`, no verdict, since the check never ran: in `hybrid` the check then runs on this machine, in `cloud` the gate says `The cloud gave no verdict on <check>: the step "<program>" before the check ended with <n>.` and runs nothing here, and `run cloud` answers no verdict.
-- AWS takes at most 8192 characters for the overrides of a task, the command, its steps and the environment with the URL of the archive together. A run past that is refused by the step before `run-task`, and one that is past it with no URL at all before any call of AWS.
+- A command that its steps make longer than the cloud takes is refused before anything starts (the number of AWS is under What a run does in [clouds/aws.md](clouds/aws.md)).
 - `before` is a field of the project in both forms of the section and is refused in an entry of the machine's file (`cloud-accounts.json: <entry>.before is not a field.`). The configuration check refuses one that is not a list, and a step that is not a list of words that is not empty.
 - A `before` that is not empty is part of the checks hash, since it changes what runs, so adding or changing a step does not reuse an older record of `checks N` or a green commit; with no `before`, or an empty one, the hash is the one of a kit that did not know the field.
 
@@ -190,42 +243,32 @@ A project runs its checks in an image of its own, with the tools they need. The 
 
 An image for other tools starts from their base, adds Node 22 with `node` on the PATH, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
 
-Build with the installed folder as the context and the project's Dockerfile named by `-f`, so that its `COPY` reads the files an update wrote and the project keeps no copy: `docker build -f <folder>/Dockerfile`, with the other flags of the command below and `scripts/autopilot/checks/remote/image` as the context. Every image built from that folder, from the kit's own Dockerfile or this way, is built again under a new tag at every update that prints `the check image's files changed`; a project that keeps copies beside its Dockerfile refreshes them from the installed ones first.
+Build with the installed folder as the context and the project's Dockerfile named by `-f`, so that its `COPY` reads the files an update wrote and the project keeps no copy: `docker build -f <folder>/Dockerfile`, with the other flags of the provider's build command (for AWS under The image in [clouds/aws.md](clouds/aws.md)) and `scripts/autopilot/checks/remote/image` as the context. Every image built from that folder, from the kit's own Dockerfile or this way, is built again under a new tag at every update that prints `the check image's files changed`; a project that keeps copies beside its Dockerfile refreshes them from the installed ones first.
 
-Build it and push it with a profile that may push to the repository; the profile of the step needs no such right:
-
-```
-docker build --platform linux/amd64 --provenance=false -t <account>.dkr.ecr.<region>.amazonaws.com/autopilot/<project>:<tag> scripts/autopilot/checks/remote/image
-aws ecr get-login-password --region <region> --profile <profile> | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
-docker push <account>.dkr.ecr.<region>.amazonaws.com/autopilot/<project>:<tag>
-docker logout <account>.dkr.ecr.<region>.amazonaws.com
-```
+Build it and push it to the registry the provider reads, with a profile that may push to the repository; the commands for AWS are under The image in [clouds/aws.md](clouds/aws.md).
 
 A changed image gets a new tag and the `image` field names it, so each run says which image it ran in. To try it without the cloud, serve a `tar.gz` of `git archive` on the machine and run the container with the three variables and the command as its arguments.
 
 ## The configuration
 
-The modes and the mark `local` stand in `checks` (see the three modes above). The optional `remote` section of `autopilot.config.json` has two forms, and the field `account` tells them apart: with it the section is the short form, without it the complete one. The complete section names the account itself and is refused by the configuration check when a field other than `vcpuAtOnce` is missing, or one is not of its form or not a field:
+The modes and the mark `local` stand in `checks` (see the three modes above). The optional `remote` section of `autopilot.config.json` names the cloud. These fields mean the same on every provider:
 
-```json
-"remote": {
-  "profile": "autopilot",
-  "region": "us-east-1",
-  "cluster": "autopilot-checks",
-  "bucket": "autopilot-checks-123456789012",
-  "subnets": ["subnet-0a1b2c3d4e5f60718"],
-  "securityGroup": "sg-0123456789abcdef0",
-  "executionRole": "arn:aws:iam::123456789012:role/autopilot-check-execution",
-  "image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/autopilot/example:1",
-  "cpu": 4096,
-  "memory": 8192,
-  "vcpuAtOnce": 24
-}
-```
+| Field | What it is |
+| --- | --- |
+| `provider` | the provider that runs the checks; `"aws"`, the only one today, is meant when the field is left out |
+| `account` | the entry of the machine's file that holds the names of the account (see The short form below) |
+| `image` | the image of the checks |
+| `cpu`, `memory` | the size of one run: 1024 of `cpu` is one vCPU, `memory` is in MiB; which sizes there are is the provider's |
+| `vcpuAtOnce` | optional: how many vCPU the cloud takes at once for the runs of this machine |
+| `before` | optional: the steps before every command (see Steps before the checks above) |
 
-`cpu` is in ECS units (256, 512, 1024, 2048, 4096, 8192 or 16384) and `memory` in MiB, one of the sizes Fargate offers with that cpu. `executionRole` and `image` hold the account id, which is no secret and names the cloud in the queue of the machine. No field holds a key: the access key lives only in the AWS CLI profile, which the kit names and never reads.
+Every other field belongs to one provider and is described in its file. The section has two forms, and the field `account` tells them apart: with it the section is the short form, without it the complete one, which names the account itself (for AWS see The complete section in [clouds/aws.md](clouds/aws.md)).
 
-`vcpuAtOnce` is optional: how many vCPU the cloud takes at once for the runs of this machine, at least those of one run (`cpu` / 1024). A run past that waits in order for its place instead of being refused by the cloud; without the field no run waits. Set the number that worked, not the quota: 24, for example, on an account with a quota of 32. Projects on one account each set their own, and the strictest among the runs that stand together holds. Runs another computer starts on the account are not counted.
+- The configuration check names the field it refuses: `remote.provider must be "aws"` for a provider the kit does not know, `remote.<field> is a field of the provider "<name>", not of "<name>"` for one of another provider, `remote.<field> is not a field` for one nobody has. It needs no file of the machine for that, since the project names the provider.
+- A kit that does not know `provider` refuses the whole configuration and runs no step. So update the kit first and write the field in a later pull request, and take it out before a return to the older kit. An entry of the machine's file that names it is refused by the older kit in the same way, so write it there only once every project that names the entry has the new kit. Neither needs it on AWS.
+- No field holds a key or a password: a secret lives only in the tool the provider calls, which the kit names and never reads.
+
+`vcpuAtOnce` is at least the vCPU of one run (`cpu` / 1024). A run past it waits in order for its place instead of being refused by the cloud; without the field no run waits. Projects on one account each set their own, and the strictest among the runs that stand together holds. Runs another computer starts on the account are not counted.
 
 ### The short form
 
@@ -235,7 +278,7 @@ A public repository takes the short form; the complete section is for a private 
 "remote": { "account": "main", "image": "autopilot/example:1" }
 ```
 
-The names of the account stand in `cloud-accounts.json`, one file of the machine beside `resources-in-use.json` (in `~/.claude/`, or in the folder `AUTOPILOT_RESOURCES_DIR` names), and every project of the machine names its entry in `remote.account`. The file is JSON saved as UTF-8, with or without a byte order mark:
+The names of the account stand in `cloud-accounts.json`, one file of the machine beside `resources-in-use.json` (in `~/.claude/`, or in the folder `AUTOPILOT_RESOURCES_DIR` names), and every project of the machine names its entry in `remote.account`. An entry is of one provider: it holds the fields of that provider, and it names `provider` as the section does, or neither does for AWS. The two must agree: an entry of another provider makes the check `refused` with `cloud-accounts.json: <entry>.provider is not the remote.provider of autopilot.config.json.`, before any call and with no place taken. The file is JSON saved as UTF-8, with or without a byte order mark; here with an entry of AWS:
 
 ```json
 {
@@ -258,44 +301,13 @@ The two layers are read field by field: the file of the machine first, and the p
 
 Make the file yourself, or tell the Lead in the chat to make it; no step and no install writes it. Call the entry a plain word such as `main`, never the number of the account: the name is in git. To check the file, run one short check by its name: a fault of the file is answered at once, with the field and no value.
 
-- The fields of an entry have the forms of the complete section, and every one but `vcpuAtOnce`, `cpu` and `memory` is needed; a size is needed in the entry only when the project does not write it. Beside `remote.account` a project may write `cpu` and `memory` of them, and `before`, which is the project's own, and the configuration check refuses every other one; `vcpuAtOnce` is a limit of the account, so it stands in the entry only. A project that needs other values names another entry or writes the complete section.
-- `image` is a repository and a tag or a digest with no registry, and one with a registry is refused. The repository and `account` are in git, so a run of exactly 12 digits, the form of an account number, is refused in both; a tag may hold one, as a date and a time do. The kit builds the registry from the account of `executionRole` and the region. A repository in another account or region takes the complete section.
-- Only a run of a check in the cloud reads the file, each run anew, before it takes a place and before any call of AWS. The configuration check and every other step work without it.
+- The fields of an entry have the forms of the complete section, and every one but `provider`, `vcpuAtOnce`, `cpu` and `memory` is needed; a size is needed in the entry only when the project does not write it. Beside `remote.account` a project may write `cpu` and `memory` of them, and `before`, which is the project's own, and the configuration check refuses every other one; `vcpuAtOnce` is a limit of the account, so it stands in the entry only. A project that needs other values names another entry or writes the complete section.
+- `image` is a repository and a tag or a digest with no registry, and one with a registry is refused. The repository and `account` are in git, so a run of exactly 12 digits, the form of an account number, is refused in both; a tag may hold one, as a date and a time do. The provider puts the registry of the account before it.
+- Only a run of a check in the cloud reads the file, each run anew, before it takes a place and before any call of the cloud. The configuration check and every other step work without it.
 - A file that is missing or broken, or an entry at fault, makes the check `refused`, which is no verdict: `hybrid` runs it on this machine and `cloud` ends the gate, each with a reason that begins with `cloud-accounts.json:`, or with `autopilot.config.json:` in the one case of a `memory` of the project that does not fit the `cpu` of the entry. The configuration check sees only what the project wrote, so a pair made of both layers that does not fit shows only at a run: `hybrid` then runs the check here and says why.
 - A change or a loss of the file keeps the green records and commits: it says where a check runs, not what it checks.
 - A kit that does not know the short form refuses the whole configuration and runs no step, so install the kit that knows it first and change the section in a later pull request, and put the complete section back before a return to the older kit. The sizes in the entry are the same trap: an older kit refuses an entry with a field it does not know and a configuration without the sizes, so until every project of the machine that names an entry has the new kit, keep the sizes in a second entry that only the updated projects name, and let a project drop its own sizes only after its update.
 
 ### The names of the account
 
-With the short form every answer and log of a run, the output of the container included, is written with the names of the account hidden. With the complete section, whose names are in git, the texts stay as they are. The table stands in the order the names are hidden, the cluster and the profile in one pass, where the word that stands first takes the whole name after it:
-
-| In the text | Shown as |
-| --- | --- |
-| the ARN of the execution role | `<executionRole>` |
-| in an `iam` or `sts` ARN of any account, its number and the name after `user/`, `role/`, `assumed-role/`, `policy/`, `mfa/` or another kind | `<account>`, `<hidden>` |
-| the cluster after `cluster`, `clusters`, `clusterName`, `task/`, `service/` or `container-instance/` | `<cluster>` |
-| the profile after the word `profile` | `<profile>` |
-| the bucket | `<bucket>` |
-| a subnet, the security group | `<subnet>`, `<securityGroup>` |
-| the number of the account | `<account>` |
-
-- Hidden everywhere, whole or cut: the number of the account, the bucket, the subnets and the security group, and the execution role and every other IAM name wherever its ARN stands.
-- Hidden only where a text names them as such, in the places of the table: the cluster and the profile, which are ordinary words, so hiding them everywhere would change most lines of a log. Anywhere else they stay readable, and so does an IAM name with no ARN before it.
-- Shown: the region, `vcpuAtOnce` and the name of the entry. The last line of a log, `=> <check> ...`, holds the name of the check as the configuration has it, which is in git, and only its reason is hidden, so `ready` finds a check whose name holds the profile.
-
-So read a log before you copy it, or a part of it, anywhere public.
-
-To stop a task `taskLeft` names: `aws ecs stop-task --cluster <cluster> --task <task id> --profile <profile> --region <region>` with the values of the entry. Its whole ARN stands in `cloudTask` or `left` of its place in `resources.mjs list --json` until the task's limit has passed. The output of `list` names the account, so it is not copied into a pull request, an issue or a comment.
-
-## What the owner sets up
-
-The kit creates no AWS resource besides task definitions, uploads and tasks. The owner creates the cluster with the capacity providers `FARGATE_SPOT` (default) and `FARGATE`, the log group `/autopilot/checks`, the bucket with a lifecycle rule that expires objects after a day and aborts incomplete multipart uploads after a day (`AbortIncompleteMultipartUpload`, since a failed large copy leaves parts the expiry does not remove), the ECR repository `autopilot/<project>`, the execution role (ECR pull and `awslogs` writes, as `AmazonECSTaskExecutionRolePolicy` gives), and the AWS CLI profile of an IAM user whose policy allows exactly these actions:
-
-- `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload` on the bucket's objects;
-- `ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`, `ecs:RunTask`, `ecs:DescribeTasks`, `ecs:StopTask`;
-- `iam:PassRole` on the execution role;
-- `logs:GetLogEvents` on the log group.
-
-This setup was checked with the AWS CLI 2.43.7.
-
-The step uses no tags and no `ecs:ListTasks`; a task left behind is found by its `startedBy` value `autopilot-<project>`.
+With the short form every answer and log of a run, the output of the container included, is written with the names of the account hidden, each as the name of its field. With the complete section, whose names are in git, the texts stay as they are. Which names those are, and where they stay readable, is the provider's: for AWS see The names of the account in [clouds/aws.md](clouds/aws.md). Read a log before you copy it, or a part of it, anywhere public.
