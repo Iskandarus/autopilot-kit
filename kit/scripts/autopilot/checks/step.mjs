@@ -10,9 +10,10 @@ import { runHeavy } from '../owner/heavy.mjs';
 import { begunTask } from '../push/task.mjs';
 import { logEvent, logOwnerEvent } from '../run/events.mjs';
 import { mainFolderTask, tryRead } from '../service/state.mjs';
-import { git } from '../shell.mjs';
+import { git, must } from '../shell.mjs';
 import { currentBranch } from '../solo/guard.mjs';
 import { changedFiles, namedFiles, tellGate } from './changes.mjs';
+import { changedPathsArgs, diffEnvironment, pathsOf } from '../task-diff/args.mjs';
 import { checksConfigHash, logHeader, sha256, writeRecord } from './record.mjs';
 
 const USAGE = 'checks <issue>';
@@ -37,7 +38,7 @@ function taskRefusal(issue, task) {
 
 const headOf = (worktree) => ({ commit: git(['rev-parse', 'HEAD'], worktree), tree: git(['rev-parse', 'HEAD^{tree}'], worktree) });
 
-const changedPaths = (worktree) => git(['diff', '--name-only', 'refs/remotes/origin/main...HEAD'], worktree).split('\n').map((line) => line.trim()).filter(Boolean);
+const changedPaths = (worktree) => pathsOf(must('git', changedPathsArgs('refs/remotes/origin/main...HEAD'), { cwd: worktree, env: diffEnvironment() }));
 
 /** Why the worktree no longer matches `head`: the changed files named, an empty text when only HEAD moved, or null when it does match. */
 function movedFrom(worktree, head) {

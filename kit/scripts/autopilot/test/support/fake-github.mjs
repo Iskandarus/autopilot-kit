@@ -7,7 +7,7 @@
 // The GraphQL read of what closed an issue last answers its closer: a pull request number, 'commit' or null, by default the newest merged pull request that closes it (GitHub names the one whose merge last closed it, or none when closed by REST).
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
-// head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and diff --name-only refs/remotes/origin/main...HEAD; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
+// head, trees and changed answer git rev-parse HEAD, <commit>^{tree} and the task diff name list; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
 // mergeBase is the commit of main the head contains, originMain when null; the same changed answers the diff between two commits.
 // status --porcelain -z answers dirty, or what dirtyIn holds for the folder, as records ending in NUL, and the diff of the edited ones names their paths.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
@@ -173,7 +173,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'rev-parse HEAD' && model.head) return ok(model.head);
     const tree = /^rev-parse (\S+)\^\{tree\}$/.exec(line);
     if (tree) return treeOf(tree[1] === 'HEAD' ? model.head : tree[1], line);
-    if (line === 'diff --name-only refs/remotes/origin/main...HEAD') return ok(model.changed.join('\n'));
+    if (line === 'diff --name-only -z --no-color --no-ext-diff --no-textconv --no-renames --no-relative --ignore-submodules=none -O/dev/null refs/remotes/origin/main...HEAD') return ok(model.changed.map((path) => `${path}\0`).join(''));
     if (line === 'pull --ff-only') journal.push('git pull');
     if (args[0] === 'switch') {
       const created = args.indexOf('-c');
