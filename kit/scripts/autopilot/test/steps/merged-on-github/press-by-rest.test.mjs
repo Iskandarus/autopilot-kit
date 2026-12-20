@@ -1,8 +1,7 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { LIMIT_OUT } from '../../support/board/fake-board.mjs';
-import { ISSUE, ON_GITHUB, PR, PRESSED, PRESSED_LATE, mergedPull, mergedWorld, refusedCommand, wrapRunner } from './support.mjs';
+import { ISSUE, ON_GITHUB, PR, PRESSED, PRESSED_LATE, mergedPull, mergedWorld, wrapRunner } from './support.mjs';
 
 const { onGitHub, ...FROM_THE_BOT } = ON_GITHUB;
 const MERGED_BEFORE = { ...FROM_THE_BOT, sha: null, mergedBefore: true };
@@ -13,7 +12,7 @@ let world;
 
 afterEach(() => world.service.close());
 
-/** The world with every closing read counted and, while `limitOut` is set, refused as the spent GraphQL limit refuses it. */
+/** The world with every closing read counted. */
 async function arranged(t, { issueOpen = false, pulls } = {}) {
   world = await mergedWorld(pulls ? { pulls } : {});
   if (issueOpen) world.github.issues[ISSUE].state = 'OPEN';
@@ -21,7 +20,7 @@ async function arranged(t, { issueOpen = false, pulls } = {}) {
   wrapRunner(t, (answer, { options }) => {
     if (!(options?.input ?? '').includes('closingIssuesReferences')) return answer();
     closingReads += 1;
-    return world.github.limitOut ? refusedCommand(LIMIT_OUT) : answer();
+    return answer();
   });
   return () => closingReads;
 }
