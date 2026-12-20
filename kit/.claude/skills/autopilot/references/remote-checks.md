@@ -48,7 +48,7 @@ node scripts/autopilot/checks/remote/remote.mjs <check> [<commit>]
 - `result` is `pass`, `fail`, `timedOut` or `refused`; `refused` means the check never ran to an end (it could not start, the cloud refused a call, its container had not started by the limit, the container could not run it and said so, the step was stopped, or its waiting place was given up), is no verdict, and carries `reason`, the last line of the error, at most 300 characters.
 - `exitCode` is the container's exit code, `null` on `timedOut` and `refused`; `capacity` is what the last container ran on as its provider names it (`FARGATE_SPOT` or `FARGATE` on AWS), `null` when none started; `seconds` covers the whole step but the wait for its place.
 - `taskLeft` appears only when the provider could not end a container it had started: it names what may still run, the ARN of the task on AWS, to be stopped by hand (see The names of the account in [clouds/aws.md](clouds/aws.md)). When the clean-up itself broke on a run with no exit code, it names every container the run had started.
-- `taskMayHaveStarted: true` and `startedBy` (`autopilot-<project>`, on AWS the `--started-by` value) appear only on a `refused` line, when the answer to a start was lost: a container may run in the cloud, and it ends itself at its limit.
+- `taskMayHaveStarted: true` and `startedBy` (`autopilot-<project>`, on AWS the `--started-by` value) appear only on a `refused` line, when the answer to a start was lost, or the run broke between a start and the name of its container: a container may run in the cloud, and it ends itself at its limit.
 - `stopped: true` appears only on a `refused` line a signal ended; a signal after the check's verdict, while its log is read or the upload removed, leaves that verdict as it is, except in a wait before the log is read again after a stop with 120, 121, 122, 123 or 125, where no verdict is known yet and the line is refused.
 - `waiting: true` appears only on a `refused` line of a run that ended while it waited for its place in the cloud, so no container was started: by a signal, with `stopped: true` beside it, or because its place was given up (`resources.mjs leave` or `release`), with a reason that names the place.
 - `notTested` appears only when the folder the command was started in has uncommitted changes on the commit that was tested: it names the files, and the check ran without them. Commit and run again to test them.
@@ -108,25 +108,37 @@ The common part finds the check and the commit, packs the archive, wraps the com
 | `family`, `hash` | `autopilot-<project>`, what the runs of a project share, and the commit or the tree the archive holds |
 | `remote` | the complete section, the provider's own fields included |
 | `command`, `environment` | the argv of the container, already wrapped, and its variables but `AUTOPILOT_ARCHIVE_URL`, which the provider adds |
-| `limitMs`, `limit` | the limit of the check, and its words for a reason |
+| `limitMs`, `limit` | the limit of the check, which `run()` keeps itself, and its words for a reason |
 | `archive()` | packs the `tar.gz` when asked and answers its path on this computer |
 | `folder` | an empty temp folder of the run, removed after `end()` |
 | `complete(log)` | only with `--out`: whether the lines read so far hold every output whole, for a cloud whose log comes late |
-| `now()`, `sleep(ms, signal)`, `signal` | the clock of the step and the signal that ends the run |
+| `now()`, `sleep(ms, signal)`, `signal` | the clock of the step, and the signal that ends the run and stays aborted during `end()` |
 | `mask` | `hide(text)` hides a secret the provider made, such as a signed URL, in every text of the run; `clean(text)` and `cut(text)` hide and cut a text |
 | `write(text)`, `output({lines, unread})` | a note into the log, and the output of a container whose run goes again |
-| `starting()`, `started(name)` | called right before a container starts and as soon as its name is known: they mark the place in the queue, so that it outlives this process while the container may run |
+| `starting()`, `started(name)` | called right before each start of a container, and as soon as its name is known, which for a name the provider gives it is right after `starting()`: they mark the place in the queue, so that it outlives this process while the container may run |
 
 | Call | When | Answer |
 | --- | --- | --- |
 | `fault()` | before the place; it starts nothing | the reason the run can never start, or null |
 | `run()` | with the place held | `{exitCode, lines, readable, reasons}`, `{timedOut: true, ranMs, lines}` or `{refused: <reason>}` |
-| `end(result)` | once after `run()` was called, whatever its end, a throw and a signal included, with the result the run is answered with | the names that may still run, an empty list when none |
+| `end(result)` | once after `run()` was called, whatever its end, a throw and a signal included, with the result the run is answered with | a list of the names that may still run, an empty one when none |
 
-- `lines` are the output of the container and may stand beside every answer; `unread` is why they could not be read to their end. `readable` says that the log was read whole and held something, without which a code of the entrypoint is no verdict. `reasons` are lines on how the container ended, written into the log unless it passed.
-- Any answer may carry `capacity`, what the container ran on, `containerMs`, how long it ran, and `mayHaveStarted: true` when the answer to a start was lost.
-- Only a whole exit code with no `refused` and no `timedOut` beside it is a verdict. A `run()` that throws is `refused` with the error.
-- An `end()` that throws leaves the verdict as it is, and its error is in the log. When the run had no exit code, everything `started(name)` named counts as still running.
+What `run()` starts and answers:
+
+- The container runs the configured `image` with the `cpu` and `memory` of the section, its own entrypoint, `command` as the arguments and `environment`. `AUTOPILOT_ARCHIVE_URL` is fetched with a GET over HTTP from inside the container and is good for the whole limit; a URL that is a secret goes through `mask.hide` before anything else sees it.
+- `exitCode` is the code of the container as the cloud tells it, never that of a tool that started or watched it: a lost connection, a tool that failed and one that a signal ended are `refused`. So is a container that can no longer be seen.
+- `lines` are the output of the container, one text for each line, both streams in the order they were written, since the entrypoint writes to stderr and its line is looked for at the very end. They may stand beside every answer; `unread` is why they could not be read to their end. `readable` says that the log was read whole and held something, without which a code of the entrypoint is no verdict. `reasons` are lines on how the container ended, written into the log unless it passed.
+- Any answer may carry `capacity`, a text that says what the container ran on, `containerMs`, how long it ran, and `mayHaveStarted: true` when the answer to a start was lost. Every text is shown with the secrets and the names hidden, and a reason and `capacity` as their last line, at most 300 characters.
+- Past `limitMs`, counted on `now()` from the start it asked for, `run()` stops the container itself and answers `timedOut`, or `refused` when the container never got to run.
+- Once `signal` aborts, `run()` starts nothing more and returns as soon as it can, with `refused` unless it had already seen the container end by itself: the code of a container or a tool that the signal ended is no verdict. The common part waits for every call of the provider with no limit of its own, so each call the provider makes to its cloud has one.
+- Only a whole exit code with no `refused` and no `timedOut` beside it is a verdict. A `run()` that throws is `refused` with the error. When it throws after a `starting()` that no `started(name)` followed, the common part says that a container may run, unless `end()` names a container that `started(name)` did not; a provider that knows that nothing started answers `refused` instead of throwing.
+
+What `end()` does:
+
+- It stops every container of the run that was not seen to end, and removes all the run made, such as an upload, each on its own, so that one failure skips nothing else. It is called after a `run()` that started nothing too.
+- After a signal `signal` is aborted already, so a call or a `sleep` that is given it ends at once: `end()` works without it.
+- It names a container whose stop was not accepted, unless that was seen to end. What could not be removed and runs nothing is a note in the log, not a name; `write` throws when the log takes no text, so a note never stands in the way of a stop.
+- An `end()` that throws, or answers anything but a list, has failed: the verdict stays as it is, and the error is in the log. When the run had no exit code, everything `started(name)` named counts as still running.
 
 Beside `open` a provider gives what the configuration and the queue ask of it:
 
@@ -134,10 +146,10 @@ Beside `open` a provider gives what the configuration and the queue ask of it:
 | --- | --- |
 | `accountKeys`, `accountFields(value, at)` | the names of its own fields, which stand in an entry of the machine's file in the short form, and their reader |
 | `imageField(remote, {short})`, `fullImage(account, image)` | the reader of `image` as `{image}`, or `{}` when the provider needs none, and the image of the short form with the account's part |
-| `sizes` | `isCpu`, `isMemory` and the words `cpuProblem` and `memoryProblem` |
+| `sizes` | `isCpu(cpu)`, `isMemory(memory, cpu)`, whose `cpu` is undefined when the section leaves it to the entry, and the words `cpuProblem` and `memoryProblem` |
 | `place(remote, {project, account})` | `{machine, vcpu, capacity?}`; `machine` names the queue as `cloud:<machine>` and always holds a `/`, by which the record of kinds tells a cloud from a computer |
-| `hidesNames(remote)` | what hides the names of an entry in a text |
-| `lostStart(startedBy)` | how to find a container whose start was never answered |
+| `hidesNames(remote)` | from the complete section, the function that hides the names of the entry in a text; asked for in the short form only |
+| `lostStart(startedBy)` | the words for how to find a container whose start was never answered; `startedBy` is the `family` of the run, so every container carries it, in its name or a label |
 
 ## The container contract
 
@@ -231,7 +243,7 @@ A project runs its checks in an image of its own, with the tools they need. The 
 
 An image for other tools starts from their base, adds Node 22 with `node` on the PATH, `tar` with gzip and `tini`, copies the `.mjs` files of that folder side by side and keeps the same `ENTRYPOINT`. Its Dockerfile is a file of the project, outside the kit's folder.
 
-Build with the installed folder as the context and the project's Dockerfile named by `-f`, so that its `COPY` reads the files an update wrote and the project keeps no copy: `docker build -f <folder>/Dockerfile`, with the other flags of the command below and `scripts/autopilot/checks/remote/image` as the context. Every image built from that folder, from the kit's own Dockerfile or this way, is built again under a new tag at every update that prints `the check image's files changed`; a project that keeps copies beside its Dockerfile refreshes them from the installed ones first.
+Build with the installed folder as the context and the project's Dockerfile named by `-f`, so that its `COPY` reads the files an update wrote and the project keeps no copy: `docker build -f <folder>/Dockerfile`, with the other flags of the provider's build command (for AWS under The image in [clouds/aws.md](clouds/aws.md)) and `scripts/autopilot/checks/remote/image` as the context. Every image built from that folder, from the kit's own Dockerfile or this way, is built again under a new tag at every update that prints `the check image's files changed`; a project that keeps copies beside its Dockerfile refreshes them from the installed ones first.
 
 Build it and push it to the registry the provider reads, with a profile that may push to the repository; the commands for AWS are under The image in [clouds/aws.md](clouds/aws.md).
 
