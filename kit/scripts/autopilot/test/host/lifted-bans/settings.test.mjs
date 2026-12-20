@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { SETTINGS, sessionArgs } from '../../../relay/session/run.mjs';
 import { claudeArgs } from '../../../relay/window/launch.mjs';
-import { closing, relayHarness } from '../support.mjs';
-import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../interactive/fake-window.mjs';
-import { CASE_TIMEOUT_MS } from '../wait/wait.mjs';
+import { closing, relayHarness } from '../../relay/support.mjs';
+import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../../relay/interactive/fake-window.mjs';
+import { CASE_TIMEOUT_MS } from '../../relay/wait/wait.mjs';
 import { LIFTED_ENTRY, builtPath, liftedSettings, mergedOnOrigin, readJson, withBans } from './support.mjs';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';

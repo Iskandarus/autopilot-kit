@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { SETTINGS, sessionArgs } from '../../../relay/session/run.mjs';
 import { text } from '../../../service/texts.mjs';
 import { project } from '../../newer-kit/support.mjs';
-import { closing, relayHarness } from '../support.mjs';
+import { closing, relayHarness } from '../../relay/support.mjs';
 import { builtPath, committedConfigs, realShow, withBans } from './support.mjs';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';

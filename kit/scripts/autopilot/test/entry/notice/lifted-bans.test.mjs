@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { text } from '../../../service/texts.mjs';
 import { project } from '../../newer-kit/support.mjs';
-import { mergedOnOrigin, withBans } from '../../relay/lifted-bans/support.mjs';
+import { mergedOnOrigin, withBans } from '../../host/lifted-bans/support.mjs';
 
 const opened = [];
 const restores = [];

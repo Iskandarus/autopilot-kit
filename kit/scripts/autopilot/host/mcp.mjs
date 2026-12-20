@@ -1,4 +1,4 @@
-// The MCP servers a relay session loads: the project's own .mcp.json alone, when it names the roadmap server.
+// The MCP servers a hosted session loads: the project's own .mcp.json alone, when it names the roadmap server.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,8 +20,14 @@ function problemOf(file) {
   }
 }
 
-export function mcpArgs(root) {
+/** The path of the project's MCP file, or null with the problem that keeps a session from using it. */
+export function mcpConfig(root) {
   const file = join(root, MCP_FILE);
   const problem = problemOf(file);
-  return { args: problem ? [] : ['--strict-mcp-config', '--mcp-config', file], problem };
+  return { file: problem ? null : file, problem };
+}
+
+export function mcpArgs(root) {
+  const { file, problem } = mcpConfig(root);
+  return { args: file ? ['--strict-mcp-config', '--mcp-config', file] : [], problem };
 }

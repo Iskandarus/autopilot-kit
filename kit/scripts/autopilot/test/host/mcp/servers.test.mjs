@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { mcpArgs } from '../../../relay/mcp/servers.mjs';
+import { mcpArgs } from '../../../host/mcp.mjs';
 import { SETTINGS, runSession, sessionArgs } from '../../../relay/session/run.mjs';
 import { claudeArgs } from '../../../relay/window/launch.mjs';
-import { FAKE_CLAUDE, closing, relayHarness } from '../support.mjs';
-import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../interactive/fake-window.mjs';
+import { FAKE_CLAUDE, closing, relayHarness } from '../../relay/support.mjs';
+import { MINUTE, closingText, drive, lead, turnEnd, typed } from '../../relay/interactive/fake-window.mjs';
 
 const FIRST = 'aaaaaaaa-1111-4111-8111-111111111111';
 const SECOND = 'bbbbbbbb-2222-4222-8222-222222222222';

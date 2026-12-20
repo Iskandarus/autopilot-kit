@@ -4,9 +4,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_FILE } from '../../../config/fields.mjs';
-import { SETTINGS } from '../../../relay/session/run.mjs';
+import { SETTINGS } from '../../../host/settings.mjs';
 import { MERGED_REF } from '../../../entry/notice/lifted-bans.mjs';
-import { BUILT_SETTINGS } from '../../../relay/settings.mjs';
+import { BUILT_SETTINGS } from '../../../relay/session/play.mjs';
 import { replaceRunner, systemRun } from '../../../shell.mjs';
 import { sandboxConfig, writeConfig } from '../../config/support.mjs';
 
