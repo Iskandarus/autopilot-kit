@@ -50,6 +50,26 @@ test('TC-cloud-run-outputs-01 a file of 1 MiB comes back whole behind a last lin
   assert.equal(ended.stdout.includes('autopilot-output-'), false);
 });
 
+const DRIVER_LINE = 16384;
+const cutByDriver = (lines) => lines.flatMap((line) => line.match(new RegExp(`.{1,${DRIVER_LINE}}`, 'g')) ?? ['']);
+
+for (const { name, end, shown } of [
+  { name: 'with no line end that the log driver cuts', end: 'x'.repeat(DRIVER_LINE - 20), shown: `${'x'.repeat(DRIVER_LINE - 20)}\n` },
+  { name: 'with a line end', end: 'whole\n', shown: 'whole\n' },
+  { name: 'that is empty', end: 'whole\n\n', shown: 'whole\n\n' },
+]) {
+  test(`an output comes back behind a last line of the command ${name}, and the log holds that line alone`, async () => {
+    const { api } = world();
+
+    const ended = await runOut(api, ['out.txt'], `write('out.txt', 'real');\nprocess.stdout.write(${JSON.stringify(end)});`, { logOf: cutByDriver });
+
+    assert.equal(ended.code, 0, ended.stderr.join('\n'));
+    assert.equal(textAt(join(api, 'out.txt')), 'real');
+    assert.ok(ended.stdout.endsWith(`\n${shown}`), ended.stdout.slice(-200));
+    assert.equal(ended.stdout.includes('autopilot-output-'), false);
+  });
+}
+
 test('TC-cloud-run-outputs-06 ten long outputs fit the overrides of the task, and the command keeps its name in the log and the history', async () => {
   const { api } = world();
   const outs = Array.from({ length: 10 }, (_, index) => `${index}`.padEnd(200, 'x'));

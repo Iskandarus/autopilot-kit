@@ -11,6 +11,7 @@ const NOT_IN_A_NAME = /[:<>"|?*\x00-\x1f]/;
 const NAME_CUT_BY_WINDOWS = /[. ]$/;
 const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?$/i;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const START = 'start';
 const ENTRY = /^(\d+):(data|end|fault):(.*)$/;
 const CUT = 'it came back cut';
 const FAULTS = {
@@ -57,7 +58,7 @@ export function namedOutputs(given, inside) {
   return { outputs };
 }
 
-/** `lines` of the log parted by `prefix`: the command's own in `kept`, the rest of each marked line in `taken`. */
+/** `lines` of the log parted by `prefix`: the command's own in `kept`, without the empty line the wrapper prints before its start line, the rest of each marked line in `taken`. */
 function parted(lines, prefix) {
   const kept = [];
   const taken = [];
@@ -65,8 +66,10 @@ function parted(lines, prefix) {
     const at = line.indexOf(prefix);
     if (at === -1) kept.push(line);
     else {
+      const rest = line.slice(at + prefix.length).replace(/\r$/, '');
       if (at > 0) kept.push(line.slice(0, at));
-      taken.push(line.slice(at + prefix.length).replace(/\r$/, ''));
+      else if (rest === START && kept.at(-1) === '') kept.pop();
+      taken.push(rest);
     }
   }
   return { kept, taken };

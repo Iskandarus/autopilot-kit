@@ -1,4 +1,4 @@
-// Runs in the container, sent there as text with the command of `run cloud --out`: the command with no AUTOPILOT_OUTPUT_MARK in its environment, then, after its exit of 0, each output as marked lines of base64 and a line of its size and sha256.
+// Runs in the container, sent there as text with the command of `run cloud --out`: the command with no AUTOPILOT_OUTPUT_MARK in its environment, then, after its exit of 0, a line end, a marked start line and each output as marked lines of base64 and a line of its size and sha256.
 //   node --input-type=module -e <this text> -- <["<output>",...]> <command> [<argument>...]
 
 import { spawnSync } from 'node:child_process';
@@ -40,13 +40,20 @@ function linesOf(path) {
   return [...lines, `end:${bytes.length}:${createHash('sha256').update(bytes).digest('hex')}`];
 }
 
+function printOutputs(outputs) {
+  const print = (line) => process.stdout.write(`autopilot-output-${mark}:${line}\n`);
+  process.stdout.write('\n');
+  print('start');
+  outputs.forEach((path, index) => linesOf(path).forEach((line) => print(`${index}:${line}`)));
+}
+
 function runThenPrint() {
   const outputs = outputsOf();
   if (!outputs || !file || !/^[0-9a-f]{32}$/.test(mark)) return [125, `${MARK}the outputs of the run were not given with a command and a mark`];
   const ran = spawnSync(file, args, { stdio: 'inherit' });
   if (ran.error) return [127, `${MARK}the command ${JSON.stringify(file)} could not be started (${ran.error.code})`];
   const code = ran.status ?? 128 + constants.signals[ran.signal];
-  if (code === 0) outputs.forEach((path, index) => process.stdout.write(linesOf(path).map((line) => `autopilot-output-${mark}:${index}:${line}\n`).join('')));
+  if (code === 0) printOutputs(outputs);
   return [code];
 }
 
