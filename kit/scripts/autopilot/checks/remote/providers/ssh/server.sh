@@ -2,7 +2,7 @@
 # The part of a run that stays on the server, in plain POSIX sh: sent beside the archive of the run and `given.sh`, in one folder of the home named for its container.
 #   sh .autopilot-run-<container>/server.sh start|look|stop|end
 #   `start` removes the runs left behind and starts the container, `look` prints its log once it ended and its state in the last line, `stop` ends it and looks, `end` removes it with the folder.
-#   Exits 0 when it did that, 1 with the reason on stderr when it could not, and 2 when it was called any other way.
+#   Exits 0 when it did that, 1 with the reason on stderr when it could not, and 2 when it was called any other way. A `start` or an `end` that failed says `none` in its last state when no container is there.
 
 set -u
 LC_ALL=C
@@ -59,12 +59,14 @@ state() {
 }
 
 start() {
+  state none
   umask 077
   chmod 700 "$folder" && chmod 644 "$folder/$ARCHIVE" || return 1
   sweep || return 1
   . "$folder/given.sh" || return 1
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image" >/dev/null || return 1
   due=$(($(date +%s) + limit + SECONDS_KEPT))
+  state starting
   docker run --detach --init --name "$name" --label "$UNTIL=$due" --cpus "$cpus" --memory "$memory" --log-driver json-file --log-opt max-size=1g --log-opt max-file=2 \
     --mount "type=bind,source=$folder/$ARCHIVE,target=/autopilot/$ARCHIVE,readonly" --entrypoint node "$@" >/dev/null || return 1
   state started
@@ -94,8 +96,11 @@ stop() {
 
 finish() {
   rm -rf "$folder"
-  command -v docker >/dev/null 2>&1 || return 0
-  remove "$name"
+  if command -v docker >/dev/null 2>&1; then
+    remove "$name" || return 1
+  fi
+  state none
+  [ ! -e "$folder" ]
 }
 
 is_run "$name" || exit 2

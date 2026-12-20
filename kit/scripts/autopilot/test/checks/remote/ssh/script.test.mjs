@@ -7,9 +7,12 @@ import { delimiter, join } from 'node:path';
 import { afterEach, mock, test } from 'node:test';
 import { runCloud, world } from '../../../resources/in-cloud/support.mjs';
 import { restoreRunner } from '../support.mjs';
-import { CONTAINER, FROM, SERVER, TO, fakeSsh } from './support.mjs';
+import { CONTAINER, FROM, SERVER, TO, fakeSsh, forgetPlaces } from './support.mjs';
 
-afterEach(restoreRunner);
+afterEach(() => {
+  restoreRunner();
+  forgetPlaces();
+});
 
 const SCRIPT = new URL('../../../../checks/remote/providers/ssh/server.sh', import.meta.url);
 
@@ -30,10 +33,16 @@ case "$1 $2" in
     if [ -f "containers/$last" ]; then rm "containers/$last"; else echo "Error: No such container: $last" >&2; exit 1; fi ;;
   'image inspect') [ ! -f missing ] ;;
   'pull '*) cat missing >&2; exit 1 ;;
-  'run --detach') while [ "$1" != --name ]; do shift; done; echo 9999999999 > "containers/$2" ;;
+  'run --detach') if [ -f cut ]; then cat cut >&2; exit 1; fi; while [ "$1" != --name ]; do shift; done; echo 9999999999 > "containers/$2" ;;
   'inspect --type') cat state ;;
+  'stop '*) [ -f "containers/$last" ] && cp stopped state ;;
   logs*) echo 'on stdout'; echo 'on stderr' >&2 ;;
 esac
+`;
+
+const RM = `#!/bin/sh
+if [ "$1" = -rf ]; then echo "rm: cannot remove '$2': Permission denied" >&2; exit 1; fi
+exec /bin/rm "$@"
 `;
 
 /** A server whose Docker holds `containers`, each with the text of its label or an empty one, and a folder of the home for each: `ask(name, word)` runs the real script there, `docker()` is the list of its calls as argument lists. */
@@ -49,6 +58,7 @@ function server(containers = {}) {
   return {
     state,
     containers: () => readdirSync(join(state, 'containers')).sort(),
+    keepFolders: () => writeFileSync(join(bin, 'rm'), RM, { mode: 0o755 }),
     set: (name, text) => writeFileSync(join(state, name), text),
     ask(home, name, word) {
       const { status, stdout, stderr } = spawnSync('sh', [`.autopilot-run-${name}/server.sh`, word], { cwd: home, env, encoding: 'utf8', windowsHide: true });
@@ -175,6 +185,50 @@ test('an end whose container stays says why and removes the folder all the same'
   const { status, stderr } = machine.ask(home, PAST, 'end');
 
   assert.deepEqual([status, stderr, readdirSync(home)], [1, 'Error response from daemon: container is stuck\n', []]);
+});
+
+test('TC-ssh-server-05 an end whose folder stays answers 1 with the line of rm, and the removed container is not named', async () => {
+  const machine = server({ [PAST]: '9999999999' });
+  machine.keepFolders();
+  const home = homeWith(PAST);
+
+  const { status, stderr } = machine.ask(home, PAST, 'end');
+  assert.deepEqual([status, machine.containers(), readdirSync(home)], [1, [], [`.autopilot-run-${PAST}`]]);
+  assert.match(stderr, /Permission denied\n$/);
+
+  machine.set('cut', 'docker: error during connect: unexpected EOF\n');
+  const { ran, name } = await ranScript(machine, ['echo']);
+  assert.ok(ran.stdout.includes(`(the folder .autopilot-run-${name} could not be removed from the server: rm: cannot remove `), ran.stdout);
+  assert.ok(!ran.last.includes('may still run'), ran.last);
+});
+
+const RAN = `running 0 false ${FROM} 0001-01-01T00:00:00Z`;
+
+test('TC-ssh-server-05 a look gives the state of a container that runs, and says when there is none', () => {
+  const machine = server({ [PAST]: '9999999999' });
+  machine.set('state', `${RAN}\n`);
+  const home = homeWith(PAST);
+  homeWith(LIVE, home);
+
+  const [seen, none] = [PAST, LIVE].map((name) => machine.ask(home, name, 'look'));
+
+  assert.deepEqual([seen.status, seen.stdout], [0, `\nautopilot-state ${PAST} ${RAN}\n`], seen.stderr);
+  assert.deepEqual([none.status, none.stdout], [0, `\nautopilot-state ${LIVE} none\n`], none.stderr);
+  assert.deepEqual(machine.docker().filter(([word]) => word === 'logs'), []);
+});
+
+test('TC-ssh-server-05 stop ends the container and answers with its log and its state, and says why when it cannot', () => {
+  const machine = server({ [PAST]: '9999999999' });
+  machine.set('state', `${RAN}\n`);
+  machine.set('stopped', `exited 143 false ${FROM} ${TO}\n`);
+  const home = homeWith(PAST);
+  homeWith(LIVE, home);
+
+  const stopped = machine.ask(home, PAST, 'stop');
+  assert.deepEqual([stopped.status, stopped.stdout], [0, `\nautopilot-log ${PAST}\non stdout\non stderr\n\nautopilot-state ${PAST} exited 143 false ${FROM} ${TO} 0\n`], stopped.stderr);
+  assert.deepEqual(machine.docker()[0], ['stop', PAST]);
+
+  assert.equal(machine.ask(home, LIVE, 'stop').status, 1);
 });
 
 for (const { name, file, text } of [

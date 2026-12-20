@@ -19,7 +19,7 @@ const OPTIONS = [
 ].flatMap((option) => ['-o', option]);
 const SAYS_NOTHING = /^(?:(?:scp: )?(?:Connection closed|lost connection)|(?:See|Run) 'docker .*)$/;
 
-const linesOf = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+const linesOf = (text) => text.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('autopilot-state '));
 
 /** The last line of a failed call that says what went wrong. */
 function reasonOf(word, { status, timedOut, stdout, stderr }, host) {
@@ -63,12 +63,13 @@ export function stateIn(stdout, name) {
   return { status, ended: true, exitCode: Number(exitCode), outOfMemory: outOfMemory === 'true', startedAt: instant(startedAt), finishedAt: instant(finishedAt), ...outputOf(stdout.slice(0, at), name, logCode) };
 }
 
-/** The caller of the server of `run` for its container `name`; each call answers `{ ok: true, state }` or `{ ok: false, reason, lost }`, and ends at once when `signal` aborts. */
+/** The caller of the server of `run` for its container `name`; each call answers `{ ok: true, state }` or `{ ok: false, reason, lost, none }`, `none` being whether the server said that there is no container, and ends at once when `signal` aborts. */
 export function serverCaller({ remote: { host }, folder, mask }, name) {
   const call = async (word, command, args, signal) => {
     const result = await runAsync(command, args, { cwd: folder, timeoutMs: LIMITS_MS[word], endTree: true, signal });
-    if (result.ok) return { ok: true, state: stateIn(`\n${result.stdout ?? ''}`, name) };
-    return { ok: false, reason: mask.cut(reasonOf(word, result, host)), lost: lostAnswer(result) };
+    const state = stateIn(`\n${result.stdout ?? ''}`, name);
+    if (result.ok) return { ok: true, state };
+    return { ok: false, reason: mask.cut(reasonOf(word, result, host)), lost: lostAnswer(result), none: state?.status === 'none' };
   };
   const remote = (word, words, signal) => call(word, 'ssh', ['-T', ...OPTIONS, host, ...words], signal);
   return {

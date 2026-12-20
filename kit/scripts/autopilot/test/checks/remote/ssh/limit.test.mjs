@@ -7,7 +7,7 @@ import { useConfig } from '../../../../config/active.mjs';
 import { NODE_TEST, PYTEST } from '../../../steps/remote-gates/support.mjs';
 import { modeWorld } from '../../../steps/run-on/support.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
-import { restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
+import { failed, restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
 import { DROPPED, SERVER, created, dropped, exited, fakeSsh, forgetPlaces, running, useServer } from './support.mjs';
 
 const MINUTE = 60 * 1000;
@@ -95,6 +95,17 @@ test('TC-ssh-server-04 an end that fails names the container that may still run'
   assert.deepEqual([signalled.json.result, signalled.json.taskLeft], ['refused', signalled.name]);
   assert.deepEqual([pastLimit.json.result, pastLimit.json.taskLeft], ['timedOut', pastLimit.name]);
   assert.ok(pastLimit.log.includes(`(the log of the task could not be read: ${DROPPED})`), pastLimit.log);
+});
+
+const UNKNOWN = 'docker: error during connect: unexpected EOF';
+
+test('TC-ssh-server-04 a docker run whose answer broke off names its container when the end fails too', async () => {
+  const start = () => failed(1, UNKNOWN);
+  const left = await ranWith({ start, end: dropped });
+  const ended = await ranWith({ start });
+
+  assert.deepEqual([left.json.result, left.json.reason, left.json.taskLeft], ['refused', UNKNOWN, left.name]);
+  assert.deepEqual([ended.json.reason, ended.json.taskLeft], [UNKNOWN, undefined]);
 });
 
 test('an end that fails after the container was seen to end is a note in the log and names nothing that runs', async () => {

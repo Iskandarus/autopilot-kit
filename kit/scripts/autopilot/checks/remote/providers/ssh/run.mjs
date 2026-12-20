@@ -88,7 +88,7 @@ async function attempt(held) {
   held.mayRun = true;
   const begun = await server.ask('start', signal);
   if (!begun.ok && !begun.lost) {
-    held.mayRun = false;
+    held.mayRun = !begun.none;
     return { refused: begun.reason };
   }
   if (begun.state) told.capacity = CAPACITY;
@@ -102,11 +102,11 @@ async function endAll({ run, server, name, folder, mayRun }) {
   if (!folder) return [];
   const ended = folder === 'sent' ? await server.ask('end') : await server.removeFolder();
   if (ended.ok) return [];
-  const what = folder === 'sent' ? `the container ${name} with its folder` : `the folder ${folderOf(name)}`;
+  const what = folder === 'sent' && !ended.none ? `the container ${name} with its folder` : `the folder ${folderOf(name)}`;
   try {
     run.write(`(${what} could not be removed from the server: ${ended.reason})\n`);
   } catch {}
-  return mayRun ? [name] : [];
+  return mayRun && !ended.none ? [name] : [];
 }
 
 /** The calls of the contract for `run`; nothing reaches the server before `run()`. */
