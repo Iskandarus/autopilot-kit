@@ -13,6 +13,17 @@ The figure is the first `assistant` line of the stream, `input_tokens + cache_cr
 | Before | 18 | 502 | - | - | - | 55415 |
 | After | 1 | 34 | 2 | 23053 | 13647 | 36702 |
 
+## With no servers of the project
+
+Run on 2026-12-21 with Claude Code 2.1.353: two sessions with the prompt "hi" in a temp project that has no `.mcp.json`, both with the kit's `settings.json`. The first got the answer of the step `host-session`, `--strict-mcp-config --mcp-config <kit>/scripts/autopilot/host/no-servers.json`, a file that holds `{"mcpServers":{}}`; the control got neither MCP flag.
+
+| Run | Servers | Tools | Tools of MCP servers | Exit code |
+|---|---|---|---|---|
+| With the kit's empty list | 0 | 25 | 0 | 0 |
+| Without the two flags | 19 | 508 | 480 | 0 |
+
+So a session whose project file cannot be used starts and ends like any other and loads none of the user's servers, and one started without the flags loads them all. The live check is `AUTOPILOT_LIVE_CLAUDE=1 node --test kit/scripts/autopilot/live/host/no-servers.test.mjs`.
+
 ## How to read it
 
 The "after" figure includes the 5 tools of the roadmap server, which the flags load in the Lead although the kit's settings disable that server for `.mcp.json`.

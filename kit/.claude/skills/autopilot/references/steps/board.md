@@ -1,6 +1,6 @@
 # The card and its fields
 
-Read this when a step answers `agent` or `testOn` with `ok: false`, when a card did not move or the board is not readable, and when `start` or `next` prints `valuesLeft`. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when a step answers `agent` or `testOn` with `ok: false`, when a card did not move or the board is not readable, when `start` or `next` prints `valuesLeft`, and when the session has no `roadmap` tools. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## The columns Backlog and Ready for test
 
@@ -8,6 +8,8 @@ Read this when a step answers `agent` or `testOn` with `ok: false`, when a card 
 - Ready for test: Waits for a tester, with what is left in `Test on` and Agent empty; `status N readytest` puts it there after the Lead review, `test-done` and `next` bring it back with what is left. The deployed service must accept the status first.
 
 Every step that moves a card also sets the status of the task's roadmap row in the service, so the bot's `/roadmap` shows the board's columns. The roadmap itself (its order, a new row, a row moved) is read and changed with the `roadmap` MCP server of `.mcp.json`; a task never edits a file for it.
+
+A hosted session has no `roadmap` server when the project's `.mcp.json` is missing, broken or does not name it; the session then has no MCP server at all. The Lead goes on with the run: `next`, `unplaced`, `place N` for a new row, `begin`, `status N` and every other step ask the service themselves. Only an existing row cannot be moved. The Lead leaves it where it is, notes the row and the place it should have under Open items of the journal and tells the owner in the chat, with the way back: a `roadmap` entry in `.mcp.json` gives the next session the server again. It looks for no other way to the roadmap, neither a server of the user's settings nor a request of its own to the service.
 
 ## `agent N <option|none>`
 
