@@ -1,9 +1,11 @@
 import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { VCPU_LIMIT } from '../../../steps/cloud-choice/support.mjs';
 import { HOLDER } from '../../../steps/ready/support.mjs';
 import { PYTEST } from '../../../steps/remote-gates/support.mjs';
 import { modeWorld } from '../../../steps/run-on/support.mjs';
+import { runLines } from '../../../resources/history/lines.mjs';
 import { runCloud, world as cloudWorld } from '../../../resources/in-cloud/support.mjs';
 import { fakeAws, restoreRunner } from '../support.mjs';
 import { COMMAND, ended, probed, proofOf, restoreWorld, watchScript } from './support.mjs';
@@ -61,6 +63,21 @@ for (const { name, run, reason } of UNPROVEN) {
     assert.deepEqual([calls.map(({ action }) => action), world.fake.calls], [['run', 'end'], []]);
   });
 }
+
+test('a script that says its cloud had no room leaves no noRoom, and the next gate in hybrid calls it again', async (t) => {
+  world = await modeWorld({ runOn: 'hybrid', change: (raw) => { raw.remote = { ...COMMAND }; } });
+  const { calls, unwrap } = watchScript({ run: () => ended(1, '', `${VCPU_LIMIT}\n`) });
+  t.after(unwrap);
+
+  for (const gate of [1, 2]) {
+    const { ok, reason } = await world.checks();
+
+    assert.equal(ok, true, reason);
+    assert.equal(calls.filter(({ action }) => action === 'run').length, gate);
+  }
+  const inCloud = runLines(world.queued.dir).filter(({ event, machine }) => event === 'finished' && machine === 'command/example-sandbox');
+  assert.deepEqual(inCloud.map((line) => [line.result, 'noRoom' in line]), [['noVerdict', false], ['noVerdict', false]]);
+});
 
 const NO_TEMP = 'autopilot-entrypoint: the temp folder of the check could not be made (ENOSPC)';
 const REMOVING = 'removing the machine\n';
