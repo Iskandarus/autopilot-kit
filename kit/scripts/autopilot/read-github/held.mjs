@@ -1,11 +1,11 @@
-// The hold of the step `read` on the issue addresses: every item of the answer with a body, nested ones too, whose author the judge does not trust gets `body: ""` and `bodyHeld: true`, released or not.
+// The hold of the step `read` on the addresses of issues and pull requests: every item of the answer with a body, nested ones too, whose author the judge does not trust gets `body: ""` and `bodyHeld: true`, released or not.
 
 import { authorOf } from '../issues/authors.mjs';
 
-const ISSUE_ADDRESS = /^repos\/[^/]+\/[^/]+\/issues(?:\/|$)/;
+const BODY_ADDRESS = /^repos\/[^/]+\/[^/]+\/(?:issues(?:\/|$)|pulls(?:\/\d+(?:\/(?:comments|reviews))?)?$)/;
 
-/** True for an address whose answer holds the text of issues or their comments. */
-export const holdsBodies = (endpoint) => ISSUE_ADDRESS.test(endpoint);
+/** True for an address whose answer holds the text of issues, pull requests, reviews or comments. */
+export const holdsBodies = (endpoint) => BODY_ADDRESS.test(endpoint);
 
 /** `{value, held}`: the parsed answer with the body of every item of an author the judge does not trust held, and how many were held. */
 export function heldBodies(judge, answer) {

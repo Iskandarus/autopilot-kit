@@ -1,9 +1,10 @@
-// The step `read <endpoint> [--param name=value ...]`: one GET of an open address of the project's own repository, printed as compact JSON and cut at a limit, the bodies of untrusted authors held first on an issue address.
+// The step `read <endpoint> [--param name=value ...]`: one GET of an open address of the project's own repository, printed as compact JSON and cut at a limit, the bodies and commit messages of untrusted authors held first.
 
 import { readArgs } from '../gh-rest/rest.mjs';
 import { gh } from '../shell.mjs';
 import { reasonOf } from '../issues/args.mjs';
 import { authorJudge } from '../issues/authors.mjs';
+import { heldMessages, holdsMessages } from './commits.mjs';
 import { endpointRefusal } from './endpoints.mjs';
 import { heldBodies, holdsBodies } from './held.mjs';
 
@@ -65,17 +66,21 @@ function compact(raw) {
   }
 }
 
-function heldAnswer(root, raw) {
+function heldAnswer(root, endpoint, raw) {
   let parsed;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { ok: false, reason: 'read refuses the answer: it is not JSON, so the bodies of authors outside the repository\'s people could not be held.' };
+    return { ok: false, reason: 'read refuses the answer: it is not JSON, so the texts of authors outside the repository\'s people could not be held.' };
   }
   const judge = authorJudge(root);
-  const { value, held } = heldBodies(judge, parsed);
-  const warning = judge.warning();
-  return { ok: true, ...cut(JSON.stringify(value)), bodiesHeld: held, ...(warning ? { warning } : {}) };
+  const bodies = holdsBodies(endpoint) ? heldBodies(judge, parsed) : null;
+  const messages = holdsMessages(endpoint) ? heldMessages(root, endpoint, bodies ? bodies.value : parsed) : null;
+  const warning = [judge.warning(), messages?.warning].filter(Boolean).join(' ');
+  return {
+    ok: true, ...cut(JSON.stringify((messages ?? bodies).value)),
+    ...(bodies ? { bodiesHeld: bodies.held } : {}), ...(messages ? { messagesHeld: messages.held } : {}), ...(warning ? { warning } : {}),
+  };
 }
 
 export function readStep(context, args) {
@@ -83,7 +88,7 @@ export function readStep(context, args) {
   if (reason) return { ok: false, reason };
   try {
     const raw = gh(readArgs(endpoint, fields), context.root);
-    return holdsBodies(endpoint) ? heldAnswer(context.root, raw) : { ok: true, ...cut(compact(raw)) };
+    return holdsBodies(endpoint) || holdsMessages(endpoint) ? heldAnswer(context.root, endpoint, raw) : { ok: true, ...cut(compact(raw)) };
   } catch (error) {
     return { ok: false, reason: reasonOf(error) };
   }

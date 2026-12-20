@@ -24,7 +24,7 @@ test('TC-read-github-01 read of an issue answers its JSON in body from one GET',
 const LISTS = {
   tags: [{ name: 'v12' }, { name: 'v11' }],
   milestones: [{ title: 'Release 3' }],
-  'pulls/55/comments': [{ id: 1, body: 'nit' }],
+  'pulls/55/comments': [{ id: 1, user: { login: 'the-owner' }, author_association: 'OWNER', body: 'nit' }],
 };
 
 for (const [path, list] of Object.entries(LISTS)) {
@@ -71,7 +71,7 @@ test('TC-read-github-02 a failed call answers ok false with gh\'s error line', a
 
 test('TC-read-github-05 an answer past the limit is cut on a character boundary with its size and a hint', async () => {
   const github = fakeGitHub();
-  github.lists = { 'pulls/55/comments': Array.from({ length: 3000 }, (_, id) => ({ id, body: '\u044f'.repeat(20) })) };
+  github.lists = { 'pulls/55/comments': Array.from({ length: 3000 }, (_, id) => ({ id, user: { login: 'the-owner' }, author_association: 'OWNER', body: '\u044f'.repeat(20) })) };
   const full = Buffer.byteLength(JSON.stringify(github.lists['pulls/55/comments']));
 
   const result = await steps.read(mainFolder(), [`${REPO}/pulls/55/comments`]);
