@@ -2,11 +2,12 @@
 
 import { runAsync } from '../../../../shell.mjs';
 import { folderOf } from './folder.mjs';
-import { withHostName } from './names.mjs';
+import { withHostName, withShortHome } from './names.mjs';
 
 const MINUTE_MS = 60 * 1000;
 const LIMITS_MS = { copy: 20 * MINUTE_MS, start: 20 * MINUTE_MS, look: 5 * MINUTE_MS, stop: 5 * MINUTE_MS, end: 2 * MINUTE_MS, remove: 2 * MINUTE_MS };
 const NO_ANSWER = 255;
+const MOST_LETTERS = 1000;
 
 /** The longest a start of a container may take, with the pull of its image. */
 export const START_MS = LIMITS_MS.start;
@@ -26,7 +27,7 @@ function reasonOf(word, { status, timedOut, stdout, stderr }, host) {
   if (timedOut) return `The server did not answer "${word}" within ${LIMITS_MS[word] / MINUTE_MS} min.`;
   const lines = linesOf(stderr || stdout || '');
   const said = lines.filter((line) => !SAYS_NOTHING.test(line)).at(-1) ?? lines.at(-1);
-  return said ? withHostName(said, host) : `The call "${word}" of the server ended with ${status}.`;
+  return said ? withShortHome(withHostName(said.slice(0, MOST_LETTERS), host)) : `The call "${word}" of the server ended with ${status}.`;
 }
 
 /** True when nobody knows what the server did: no exit status, a timeout, or the 255 of ssh itself. */

@@ -1,4 +1,4 @@
-// What the host of a section gives a run: its machine in the queue, the way it is hidden in a text when it came from the machine's file, and its name in place of the address ssh found behind it.
+// What the host of a section gives a run: its machine in the queue, the way it is hidden in a text when it came from the machine's file, its name in place of the address ssh found behind it, and a path with no name of a user.
 
 const HIDDEN = '<host>';
 const escaped = (name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
@@ -28,3 +28,8 @@ const ADDRESSES = [
 
 /** A line of ssh with the name of `host` in place of the address its configuration has behind it. */
 export const withHostName = (line, host) => ADDRESSES.reduce((value, address) => value.replace(address, (_, before) => `${before}${bareHost(host)}`), line);
+
+const HOME = /(?:[A-Za-z]:)?[\\/](?:[^:"\n]*[\\/])?(?=\.(?:autopilot-run-|ssh\b|docker\b))/g;
+
+/** A line of ssh, scp or Docker with `~/` in place of the home folder, here or on the server, whose name is that of a user. */
+export const withShortHome = (line) => line.replace(HOME, '~/');
