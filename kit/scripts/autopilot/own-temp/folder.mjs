@@ -6,13 +6,24 @@ import { join } from 'node:path';
 
 const TEMP_NAMES = ['TEMP', 'TMP', 'TMPDIR'];
 
-/** `base` with `TEMP`, `TMP` and `TMPDIR` set to `temp`, whatever their letter case in `base`. */
-export function envWithTemp(base, temp) {
-  const kept = Object.entries(base).filter(([name]) => !TEMP_NAMES.includes(name.toUpperCase()));
+/** `base` with `TEMP`, `TMP` and `TMPDIR` set to `temp`, whatever their letter case in `base` on Windows, where a name has none. */
+export function envWithTemp(base, temp, platform = process.platform) {
+  const plain = (name) => (platform === 'win32' ? name.toUpperCase() : name);
+  const kept = Object.entries(base).filter(([name]) => !TEMP_NAMES.includes(plain(name)));
   return { ...Object.fromEntries(kept), ...Object.fromEntries(TEMP_NAMES.map((name) => [name, temp])) };
 }
 
-/** A new folder named `prefix` under the temp folder of the caller: its `path`, the `env` of the command and `close()`, which removes it and answers what was left in it, with a last entry naming the folder itself, and `held` true, when it could not be removed. */
+/** The names in the folder `path`, none when the command removed it itself. */
+function namesIn(path) {
+  try {
+    return readdirSync(path);
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+/** A new folder `prefix...` under the caller's temp folder: its `path`, the `env` of the command, and `close()`, which removes it and names what was left; `held` says it could not be removed. */
 export function ownTempFolder(prefix, { base = process.env, remove = rmSync } = {}) {
   const path = mkdtempSync(join(tmpdir(), prefix));
   const folder = {
@@ -20,7 +31,7 @@ export function ownTempFolder(prefix, { base = process.env, remove = rmSync } = 
     env: envWithTemp(base, path),
     held: false,
     close() {
-      const leftovers = readdirSync(path);
+      const leftovers = namesIn(path);
       try {
         remove(path, { recursive: true, force: true, maxRetries: 3 });
       } catch (error) {

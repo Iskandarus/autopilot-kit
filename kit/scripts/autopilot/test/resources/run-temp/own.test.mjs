@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
-import { ownTempFolder } from '../../../own-temp/folder.mjs';
+import { envWithTemp, ownTempFolder } from '../../../own-temp/folder.mjs';
 import { runQueued } from '../../../resources/run.mjs';
 
 const reportScript = (out, exit, leave) => `const fs = require('node:fs'); const { join } = require('node:path');
@@ -47,6 +47,22 @@ test('TC-run-own-temp-01 a command that left nothing prints no such line', async
   assert.equal(run.code, 0);
   assert.equal(run.err, '');
   assert.deepEqual(runFolders(), []);
+});
+
+test('TC-run-own-temp-01 a command that removed its own temp folder leaves nothing to name', async () => {
+  const parts = setup({ clock: fakeClock({ stepped: true }) });
+  const script = "require('node:fs').rmSync(process.env.TEMP, { recursive: true })";
+  const run = await command(['run', 'cpu', '--short', '--holder', 'T', '--', process.execPath, '-e', script], parts);
+  assert.equal(run.code, 0, run.err);
+  assert.equal(run.err, '');
+  assert.deepEqual(runFolders(), []);
+});
+
+test('the temp names are replaced whatever their letter case on Windows and by their exact name elsewhere', () => {
+  const base = { Temp: 'a', tmp: 'b', PATH: 'p' };
+  const own = { TEMP: 'new', TMP: 'new', TMPDIR: 'new' };
+  assert.deepEqual(envWithTemp(base, 'new', 'win32'), { PATH: 'p', ...own });
+  assert.deepEqual(envWithTemp(base, 'new', 'linux'), { ...base, ...own });
 });
 
 test('TC-run-own-temp-05 a folder that cannot be removed is named once with its reason, the exit code stays and the place is released', async () => {

@@ -24,8 +24,8 @@ The kit places its queue command once per machine, in `resources/` of the resour
 ## The command
 
 ```
-node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--cwd <folder>] [--kind <name>] -- <command> [args...]
-node scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --project <name> --what "<which test files>" [--cwd <folder>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs run cpu --holder <session> --agent "<role task>" --project <name> --what "<what runs>" --minutes 20 [--shared | --alone] [--below-normal] [--temp own|machine] [--cwd <folder>] [--kind <name>] -- <command> [args...]
+node scripts/autopilot/resources/resources.mjs run cpu --short --holder <session> --agent "<role task>" --project <name> --what "<which test files>" [--temp machine] [--cwd <folder>] -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs run cloud --holder <session> --agent "<role task>" --project <name> [--what "<words>"] [--kind "<name>"] [--minutes <n>] [--cwd <folder>] [--why "<reason>"] [--out <path>]... -- <command> [args...]
 node scripts/autopilot/resources/resources.mjs join <resource> [--shared | --short | --alone] --holder <session> --agent "<role task>" --project <name> --what "<what>" --minutes <expected> [--pid <pid>]
 node scripts/autopilot/resources/resources.mjs heartbeat --key <key> [--minutes <n>]
