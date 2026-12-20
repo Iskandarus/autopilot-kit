@@ -62,10 +62,11 @@ export function restoreWorld() {
   previous = null;
 }
 
-/** Runs the check `probe` of the folder `api`, with the fields of `check`, at commit `a` of a project whose section is `remote` and whose script is `script`, or is answered by `answers`: the step's line, the text of its log, the calls of the script and of `aws`, and the places that stay. */
-export async function probed({ run = PRINT_APP, check = {}, remote = COMMAND, script = exampleScript(), answers = null, signals } = {}) {
+/** Runs the check `probe` of the folder `api`, with the fields of `check`, its configuration changed by `change`, at commit `a` of a project whose section is `remote` and whose script is `script`, or is answered by `answers`: the step's line, the text of its log, the calls of the script and of `aws`, and the places that stay. */
+export async function probed({ run = PRINT_APP, check = {}, remote = COMMAND, script = exampleScript(), answers = null, change = () => {}, signals } = {}) {
   const raw = remoteConfig(remote);
   raw.checks.areas = [{ folder: 'api', paths: ['api/'], checks: [{ name: 'probe', run, ...check }] }];
+  change(raw);
   const replaced = useConfig(validConfig(raw));
   previous ??= replaced;
   const { root, a } = twoCommits();

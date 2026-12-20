@@ -1,5 +1,6 @@
 // The run of one check through the project's script: called once to run it, ended by the kit past its cap, and called once more to clean up, whatever the end.
 
+import { config } from '../../../../config/active.mjs';
 import { endedLine } from '../../../../process-tree/names.mjs';
 import { runAsync } from '../../../../shell.mjs';
 import { span } from '../../../run.mjs';
@@ -10,8 +11,8 @@ const MINUTE_MS = 60 * 1000;
 const ROOM_MS = 10 * MINUTE_MS;
 const END_MS = 5 * MINUTE_MS;
 const MARGIN_MS = 5 * MINUTE_MS;
-const SECRET_NAME = /(?:token|secret|password|passwd|passphrase|credentials?|key)$/i;
 const STOPPED = { refused: 'The run was stopped.' };
+const SECRET_NAME = /(?:token|secret|password|passwd|passphrase|credentials?|key)$/i;
 const SHORTEST_SECRET = 8;
 const GIVEN = [
   'AUTOPILOT_ACTION', 'AUTOPILOT_RUN_ID', 'AUTOPILOT_ARCHIVE', 'AUTOPILOT_ARCHIVE_URL', 'AUTOPILOT_IMAGE', 'AUTOPILOT_CPU', 'AUTOPILOT_MEMORY', 'AUTOPILOT_CONTAINER_VARIABLES',
@@ -33,9 +34,10 @@ function scriptEnvironment({ id, remote, environment }, archive) {
   };
 }
 
-/** Hides in every text of the run its mark and the values of the environment a script may hold a secret in. */
+/** Hides in every text of the run its mark, the variables the project names as secret and the values of the environment a script may hold a secret in. */
 function hideSecrets({ mask, environment }) {
   mask.hide(environment.AUTOPILOT_PROOF_MARK);
+  for (const name of config().secretVariables) mask.hide(process.env[name]);
   for (const [name, value] of Object.entries(process.env)) if (SECRET_NAME.test(name) && value.trim().length >= SHORTEST_SECRET) mask.hide(value);
 }
 
@@ -52,9 +54,10 @@ export function openRun(run) {
   const { remote, limitMs, mask, signal } = run;
   const [program, ...words] = remote.run;
   const capMs = limitMs + ROOM_MS;
-  let environment = null;
-  hideSecrets(run);
   const given = [...words, ...run.command];
+  let environment = null;
+  let leavesNothing = false;
+  hideSecrets(run);
   const called = (action, options) => runAsync(program, given, { cwd: run.main(), env: { ...environment, AUTOPILOT_ACTION: action }, endTree: true, once: true, ...options });
 
   async function ranScript() {
@@ -65,7 +68,6 @@ export function openRun(run) {
       return { ok: false, status: null, timedOut: false, stdout: '', stderr: `${error.message}\n` };
     }
   }
-  let leavesNothing = false;
 
   async function cleanUp() {
     try {

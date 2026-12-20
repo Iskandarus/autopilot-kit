@@ -126,8 +126,12 @@ async function answerOf(open) {
 
 async function runs(job, open, clock) {
   const provider = providerOf(job.remote);
-  job.size = provider.place(job.remote, { project: job.project, account: job.account });
-  open.calls = provider.open(givenTo(job, open, clock));
+  try {
+    job.size = provider.place(job.remote, { project: job.project, account: job.account });
+    open.calls = provider.open(givenTo(job, open, clock));
+  } finally {
+    open.write(`$ ${job.check.run.join(' ')}\n`);
+  }
   const fault = await open.calls.fault();
   if (fault) return open.refused(fault);
   await waitForPlace(job, open, clock);
@@ -175,7 +179,6 @@ export async function runJob(job, clock) {
   const { refused, mask } = open;
   let outcome = refused('The run ended before its outcome.');
   try {
-    open.write(`$ ${job.check.run.join(' ')}\n`);
     outcome = await runs(job, open, clock);
   } catch (error) {
     if (!(error instanceof Stopped)) outcome = refused(error.message);

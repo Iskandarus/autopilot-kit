@@ -114,7 +114,7 @@ The common part finds the check and the commit, packs the archive, wraps the com
 | `main()` | the main folder of the project, where no branch of a task changes a file |
 | `complete(log)` | only with `--out`: whether the lines read so far hold every output whole, for a cloud whose log comes late |
 | `now()`, `sleep(ms, signal)`, `signal` | the clock of the step, and the signal that ends the run and stays aborted during `end()` |
-| `mask` | `hide(text)` hides a secret the provider made, such as a signed URL, in every text of the run; `clean(text)` and `cut(text)` hide and cut a text |
+| `mask` | `hide(text)` hides a secret the provider made, such as a signed URL, in every text of the run; `clean(text)` and `cut(text)` hide and cut a text. What `open` hides is hidden in the first line of the log too, which is the command as it was given |
 | `write(text)`, `output({lines, unread})` | a note into the log, and the output of a container whose run goes again |
 | `starting(livesMs)`, `started(name)` | called right before each start of a container, and as soon as its name is known, which for a name the provider gives it is right after `starting()`: they mark the place in the queue, so that it outlives this process while the container may run. `livesMs` is how long from now the run may live with its clean-up, for a provider whose run may outlive the limit of the check by 10 minutes or more; with none the place is marked for the limit and 10 minutes. Both may be called once more with the same name, such as after a long pull of the image: the time then counts from the later `starting` |
 

@@ -130,3 +130,21 @@ test('a secret of the environment and one that holds it are hidden in the log an
   assert.equal(json.reason, 'the script ended with 1 before the check started: no access with <hidden>');
   assert.match(log, /using <hidden>\nno access with <hidden>\n/);
 });
+
+test('a secret among the words of the check is hidden in the first line of the log', async (t) => {
+  process.env.EXAMPLE_CLOUD_KEY = 'short-secret';
+  t.after(() => delete process.env.EXAMPLE_CLOUD_KEY);
+
+  const { log } = await probed({ run: ['pytest', '--key=short-secret'], answers: { run: () => ended(1) } });
+
+  assert.ok(log.startsWith('$ pytest --key=<hidden>\n'), log);
+});
+
+test('a variable the project names in secretVariables is hidden whatever its name and length', async (t) => {
+  process.env.EXAMPLE_DATABASE = 'pg://x7';
+  t.after(() => delete process.env.EXAMPLE_DATABASE);
+
+  const { json } = await probed({ change: (raw) => { raw.secretVariables = ['EXAMPLE_DATABASE']; }, answers: { run: () => ended(1, '', 'no answer of pg://x7\n') } });
+
+  assert.equal(json.reason, 'the script ended with 1 before the check started: no answer of <hidden>');
+});
