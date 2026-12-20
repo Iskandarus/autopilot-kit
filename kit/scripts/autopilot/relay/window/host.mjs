@@ -1,7 +1,7 @@
 // A session's window: opened minimized in a console of its own, and ended with its whole process tree, every process checked by id and creation time.
 
 import { spawnWindow, startLine } from './launch.mjs';
-import { bySession, createdOf, endProcesses, snapshot } from './processes.mjs';
+import { bySession, createdOf, endProcesses, snapshot } from '../../process-tree/table/processes.mjs';
 
 export const EXIT_WAIT_MS = 15000;
 

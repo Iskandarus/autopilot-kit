@@ -6,7 +6,7 @@ import { rmSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { REAL_CLOCK } from '../session/run.mjs';
 import { windowHost } from './host.mjs';
-import { sameProcess, snapshot } from './processes.mjs';
+import { sameProcess, snapshot } from '../../process-tree/table/processes.mjs';
 import { recordSession } from './records.mjs';
 
 export const CHECK_MS = 5000;

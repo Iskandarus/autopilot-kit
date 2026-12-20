@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { projectName } from '../config/active.mjs';
 import { SETTINGS } from '../relay/session/run.mjs';
 import { agentPrompt } from './session.mjs';
-import { endProcesses, hostOf, pseudoConsoles } from '../relay/window/processes.mjs';
+import { endProcesses, hostOf, pseudoConsoles } from '../process-tree/table/processes.mjs';
 import { agentTranscripts, closingEntry, longestGap, readEntries, repliedWith, shapesByKind } from './window/transcript.mjs';
 import { ROOT, SPIKE, base, claudeCommandLine, endSession, observe, promptFile, record, startSession, stateOf, waitFor } from './window/watch.mjs';
 
