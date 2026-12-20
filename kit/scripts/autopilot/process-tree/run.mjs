@@ -18,12 +18,18 @@ function launchSupervisor(request, options) {
   return spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], options);
 }
 
-function launchSupervisorAsync(request, options) {
+/** Runs the supervisor as a child process, which an abort of `over` asks through its standard input to end the command. */
+function launchSupervisorAsync(request, { over = null, ...options }) {
   return new Promise((resolve) => {
-    execFile(process.execPath, [SUPERVISOR, JSON.stringify(request)], options, (error, stdout, stderr) => {
+    const askToStop = () => child.stdin?.end('stop');
+    const child = execFile(process.execPath, [SUPERVISOR, JSON.stringify({ ...request, stopsOnInput: over !== null })], options, (error, stdout, stderr) => {
+      over?.removeEventListener('abort', askToStop);
       const status = error ? (Number.isInteger(error.code) ? error.code : null) : 0;
       resolve({ status, stdout: stdout ?? '', stderr: stderr ?? '', ...(error && status === null ? { error } : {}) });
     });
+    child.stdin?.on('error', () => {});
+    if (over?.aborted) askToStop();
+    else over?.addEventListener('abort', askToStop, { once: true });
   });
 }
 
@@ -94,11 +100,11 @@ export function runEndingTree(command, args, options = {}, { launch = launchSupe
   }
 }
 
-/** The answer of `runEndingTree` as a promise, its supervisor running as a child process meanwhile; an abort of `options.signal` ends the command's tree. */
+/** The answer of `runEndingTree` as a promise, its supervisor running as a child process meanwhile; an abort of `options.signal` ends the command's tree at once and loses its output, and one of `options.over` is a time limit reached: answered as one, unless the command has exited by then. */
 export async function runEndingTreeAsync(command, args, options = {}, { launch = launchSupervisorAsync, ...waits } = {}) {
   const pid = pidPlace();
   try {
-    return answerOf(await launch(requestOf(command, args, options, pid.file), { ...launchOptionsOf(options), ...(options.signal ? { signal: options.signal } : {}) }), pid.file, waits);
+    return answerOf(await launch(requestOf(command, args, options, pid.file), { ...launchOptionsOf(options), ...(options.signal ? { signal: options.signal } : {}), ...(options.over ? { over: options.over } : {}) }), pid.file, waits);
   } finally {
     pid.remove();
   }

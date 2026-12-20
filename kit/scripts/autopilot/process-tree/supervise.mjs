@@ -1,5 +1,6 @@
 // Runs one command as the root of its own process tree, ends the whole tree when its time runs out, and prints the outcome as JSON.
 // Started by run.mjs with the command as JSON in its first argument; the command runs in this process's folder and environment.
+// With `stopsOnInput`, anything written to its standard input ends the tree as its time limit does; a closed one ends nothing.
 
 import { spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
@@ -29,7 +30,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
-const { command, args, timeoutMs, settleMs, keepBytes, pidFile, priority } = JSON.parse(process.argv[2]);
+const { command, args, timeoutMs, settleMs, keepBytes, pidFile, priority, stopsOnInput } = JSON.parse(process.argv[2]);
 
 /** The last `keepBytes` of a stream, and how many bytes before them were cut. */
 function tail() {
@@ -94,12 +95,19 @@ function stopReading(status, note, heldOpen) {
   finish(status, note, heldOpen);
 }
 
-function stop() {
-  if (exited) return;
+/** Ends the tree of a check still running and answers it as timed out, after its own limit or, when `asked` to stop, after the time it really ran. */
+function stop({ asked = false } = {}) {
+  if (exited || finished || timedOut) return;
   timedOut = true;
-  durationMs = Math.max(Date.now() - started, timeoutMs);
+  const ranMs = Date.now() - started;
+  durationMs = asked ? ranMs : Math.max(ranMs, timeoutMs);
   named = endNamingTree(child.pid);
   setTimeout(() => stopReading(null), settleMs);
+}
+
+function stopWhenAsked() {
+  process.stdin.on('error', () => {});
+  process.stdin.once('data', () => stop({ asked: true }));
 }
 
 function heldOpen(status) {
@@ -120,6 +128,7 @@ function startCheck(plan) {
   started = Date.now();
   if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
   if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
+  if (stopsOnInput) stopWhenAsked();
   for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
   child.on('error', (error) => finish(null, error.message));
   child.on('exit', (code) => {
