@@ -75,7 +75,7 @@ The kit costs nothing here; the server does. On 2026-12-20 a rented server of 8 
 - A container the server itself ends, as at a reboot, reads as `fail` with the code Docker has for it (143, 137 or 255), as a command that was killed does. One that ran out of its memory reads as `fail` with 137, and the log says that it did.
 - A short check makes 4 connections and every further look, one in 10 seconds, makes one more. A firewall or a `fail2ban` that counts connections has to let this address through.
 - The archive and the pull of an image have 20 minutes each. Pull a large image once by hand.
-- Docker keeps the last 1 to 2 GB of the log of a container, whatever size `daemon.json` sets. A `mode` of `non-blocking` set there still holds and can drop lines.
+- Docker keeps the last 1 to 2 GB of the log of a container and drops no line of it, whatever size and `mode` the `daemon.json` of the server sets. The log has 5 minutes to come over at the end of a run, and its last 64 MiB are kept.
 - The container has the defaults of Docker: its network, no privileged mode, no socket of Docker and no mount but the archive, which it can only read.
 
 ## What a run does

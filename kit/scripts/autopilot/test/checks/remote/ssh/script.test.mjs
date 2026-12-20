@@ -106,17 +106,17 @@ test('TC-ssh-server-05 docker run gets every word of the command unchanged, its 
   assert.match(valueOf('--mount'), new RegExp(`^type=bind,source=/.*/\\.autopilot-run-${name}/commit\\.tar\\.gz,target=/autopilot/commit\\.tar\\.gz,readonly$`));
   const dueIn = Number(valueOf('--label').replace('autopilot.until=', '')) - Date.now() / 1000;
   assert.ok(dueIn > 39 * 60 && dueIn <= 40 * 60, `${dueIn} s`);
-  assert.deepEqual(options.filter((word) => word.startsWith('--')).sort(), ['--cpus', '--detach', '--entrypoint', '--env', '--env', '--env', '--init', '--label', '--log-driver', '--log-opt', '--log-opt', '--memory', '--mount', '--name']);
+  assert.deepEqual(options.filter((word) => word.startsWith('--')).sort(), ['--cpus', '--detach', '--entrypoint', '--env', '--env', '--env', '--init', '--label', '--log-driver', '--log-opt', '--log-opt', '--log-opt', '--memory', '--mount', '--name']);
 });
 
-test('TC-ssh-server-05 docker run gets a size of the log of its own, so that none the server sets cuts it', async () => {
+test('TC-ssh-server-05 docker run gets a size and a mode of the log of its own, so that none the server sets cuts it or drops lines', async () => {
   const machine = server();
   machine.set('state', ENDED);
 
   await ranScript(machine, ['echo']);
 
   const [run] = machine.docker().filter(([word]) => word === 'run');
-  assert.deepEqual(run.filter((word, index) => run[index - 1] === '--log-opt'), ['max-size=1g', 'max-file=2']);
+  assert.deepEqual(run.filter((word, index) => run[index - 1] === '--log-opt'), ['mode=blocking', 'max-size=1g', 'max-file=2']);
 });
 
 const PAST = 'autopilot-other-0123456789ab';

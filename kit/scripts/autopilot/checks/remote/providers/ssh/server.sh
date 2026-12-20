@@ -67,7 +67,7 @@ start() {
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image" >/dev/null || return 1
   due=$(($(date +%s) + limit + SECONDS_KEPT))
   state starting
-  docker run --detach --init --name "$name" --label "$UNTIL=$due" --cpus "$cpus" --memory "$memory" --log-driver json-file --log-opt max-size=1g --log-opt max-file=2 \
+  docker run --detach --init --name "$name" --label "$UNTIL=$due" --cpus "$cpus" --memory "$memory" --log-driver json-file --log-opt mode=blocking --log-opt max-size=1g --log-opt max-file=2 \
     --mount "type=bind,source=$folder/$ARCHIVE,target=/autopilot/$ARCHIVE,readonly" --entrypoint node "$@" >/dev/null || return 1
   state started
 }
