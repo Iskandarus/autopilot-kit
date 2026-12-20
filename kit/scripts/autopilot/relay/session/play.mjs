@@ -1,18 +1,19 @@
 // One session of the relay: its prompt, its header, the session headless or in a window, its footer, its log line, the report and the cleanup.
 
 import { appendFileSync } from 'node:fs';
-import { reportAndClear } from '../clear/cleanup.mjs';
+import { reportAndClear } from '../../run/clear/cleanup.mjs';
 import { nextStep } from '../feed/printer.mjs';
-import { handedOverBy } from '../handed.mjs';
-import { noteMissingHandoff } from '../handoff.mjs';
+import { handedOverBy } from '../../run/handoff/handed.mjs';
+import { noteMissingHandoff } from '../../run/handoff/missing.mjs';
 import { newestEventId } from '../owner.mjs';
-import { recoverPrompt, recoverStep } from '../recover.mjs';
+import { recoverPrompt, recoverStep } from '../../run/in-flight/recover.mjs';
 import { startJournal } from '../../run/journal.mjs';
+import { RELAY_ENV } from '../../run/launch.mjs';
 import { sessionSettings } from '../settings.mjs';
 import { track } from '../stop/signals.mjs';
 import { modelNote } from './model.mjs';
 import { runInteractiveSession, windowName } from './interactive.mjs';
-import { RELAY_ENV, continuePrompt, runSession, startPrompt, stopTree } from './run.mjs';
+import { continuePrompt, runSession, startPrompt, stopTree } from './run.mjs';
 
 const HALTED = { halted: true };
 

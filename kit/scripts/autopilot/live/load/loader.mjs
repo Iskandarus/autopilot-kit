@@ -13,7 +13,7 @@ export const RELAY_TEST_FILES = [
   'test/journal/history.test.mjs',
   'test/relay/idle-cut/last-result.test.mjs',
   'test/relay/limits/question.test.mjs',
-  'test/relay/recover.test.mjs',
+  'test/run/in-flight/recover.test.mjs',
   'test/relay/interactive/prompt.test.mjs',
   'test/relay/stuck/drive.test.mjs',
   'test/relay/wait/bound.test.mjs',

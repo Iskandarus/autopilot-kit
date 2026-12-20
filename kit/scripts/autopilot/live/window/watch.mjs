@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openWindow } from '../../relay/window/launch.mjs';
-import { bornAfter, brief, bySession, createdOf, endProcesses, snapshot, treeOf, windowsOf } from '../../relay/window/processes.mjs';
+import { bornAfter, brief, bySession, createdOf, endProcesses, snapshot, treeOf, windowsOf } from '../../process-tree/table/processes.mjs';
 import { lastEntries, readEntries, transcriptPath } from './transcript.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');

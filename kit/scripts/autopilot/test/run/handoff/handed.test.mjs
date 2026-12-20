@@ -4,10 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { handedByEvents, handedOverBy } from '../../../relay/handed.mjs';
+import { handedByEvents, handedOverBy } from '../../../run/handoff/handed.mjs';
 import { eventsPathOf } from '../../../run/journal.mjs';
 import { stopped } from '../../support/notices.mjs';
-import { closing, relayHarness } from '../support.mjs';
+import { closing, relayHarness } from '../../relay/support.mjs';
 
 const NOTHING = 'three sessions in a row handed nothing to the owner';
 const CUT_BY_CLAUDE = { closing: null, terminalReason: 'completed' };

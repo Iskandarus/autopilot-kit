@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { emptyTemplate } from '../../../run/sections.mjs';
 import { afterEach, beforeEach, describe, test } from 'node:test';
-import { missingHandoffNote } from '../../../relay/handoff.mjs';
+import { missingHandoffNote } from '../../../run/handoff/missing.mjs';
 import { steps } from '../../../skill.mjs';
 
 let run;

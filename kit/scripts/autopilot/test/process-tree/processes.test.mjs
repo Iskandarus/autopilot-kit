@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bornAfter, bySession, createdOf, endProcesses, hostOf, snapshot, treeOf } from '../../../relay/window/processes.mjs';
+import { bornAfter, bySession, createdOf, endProcesses, hostOf, snapshot, treeOf } from '../../process-tree/table/processes.mjs';
 
 const at = (minute) => `2026-10-26T10:${String(minute).padStart(2, '0')}:00.0000000Z`;
 const ROOT = { pid: 10, created: at(1) };

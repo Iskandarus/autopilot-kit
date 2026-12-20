@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { missingHandoffNote } from '../../relay/handoff.mjs';
+import { missingHandoffNote } from '../../run/handoff/missing.mjs';
 import { logEvent } from '../../run/events.mjs';
 import { eventsPathOf, startJournal } from '../../run/journal.mjs';
 import { steps } from '../../skill.mjs';

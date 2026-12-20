@@ -1,11 +1,11 @@
-import '../support/sandbox.mjs';
+import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { closingLine } from '../../relay/session/run.mjs';
-import { steps } from '../../skill.mjs';
-import { closing, relayHarness, sessionLayout } from './support.mjs';
+import { closingLine } from '../../../relay/session/run.mjs';
+import { steps } from '../../../skill.mjs';
+import { closing, relayHarness, sessionLayout } from '../../relay/support.mjs';
 
 const JOURNAL = [
   'Status: running',

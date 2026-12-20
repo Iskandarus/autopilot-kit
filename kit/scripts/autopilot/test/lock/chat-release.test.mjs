@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { cleanupStep } from '../../relay/clear/cleanup.mjs';
+import { cleanupStep } from '../../run/clear/cleanup.mjs';
 import { replacePriority } from '../../process-tree/priority.mjs';
 import { runRelay } from '../../relay.mjs';
 import { startJournal } from '../../run/journal.mjs';

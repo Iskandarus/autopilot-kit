@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ANALYZER, REPORT_FAILED } from './relay/clear/cleanup.mjs';
+import { ANALYZER, REPORT_FAILED } from './run/clear/cleanup.mjs';
 import { masker } from './relay/feed/mask.mjs';
 import { createFeed, silentFeed } from './relay/feed/printer.mjs';
 import { stopNotice, waitOutLimits } from './relay/stop/limit-wait.mjs';

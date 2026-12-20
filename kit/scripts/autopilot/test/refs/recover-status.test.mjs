@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { recoverPrompt } from '../../relay/recover.mjs';
+import { recoverPrompt } from '../../run/in-flight/recover.mjs';
 import { steps } from '../../skill.mjs';
 import { gitIn } from '../testing/support.mjs';
 import { ISSUE, taskOnMovedMain } from './support.mjs';

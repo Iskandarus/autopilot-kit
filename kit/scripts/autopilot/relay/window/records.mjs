@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { runFolder } from '../../run/journal.mjs';
-import { bySession, endProcesses, sameProcess, snapshot, treeOf } from './processes.mjs';
+import { bySession, endProcesses, sameProcess, snapshot, treeOf } from '../../process-tree/table/processes.mjs';
 
 export const recordsFolder = (root) => join(runFolder(root), 'windows');
 

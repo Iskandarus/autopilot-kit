@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { recordPath } from '../../relay/window/records.mjs';
-import { brief, bySession, endProcesses, sameProcess, snapshot, treeOf, windowsOf } from '../../relay/window/processes.mjs';
+import { brief, bySession, endProcesses, sameProcess, snapshot, treeOf, windowsOf } from '../../process-tree/table/processes.mjs';
 
 const SKIP = !process.env.AUTOPILOT_LIVE_CLAUDE ? 'set AUTOPILOT_LIVE_CLAUDE=1 to run a real claude session' : process.platform !== 'win32' && 'needs Windows';
 const STAND_IN = join(import.meta.dirname, 'stand-in.mjs');

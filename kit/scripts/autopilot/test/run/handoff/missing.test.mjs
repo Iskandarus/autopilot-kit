@@ -4,9 +4,9 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { missingHandoffNote, noteMissingHandoff } from '../../../relay/handoff.mjs';
+import { missingHandoffNote, noteMissingHandoff } from '../../../run/handoff/missing.mjs';
 import { eventsPathOf } from '../../../run/journal.mjs';
-import { closing, relayHarness } from '../support.mjs';
+import { closing, relayHarness } from '../../relay/support.mjs';
 
 const NOTE = '- relay: session S1 ended with the closing line but without log handoff; the next session rotates its notes first';
 const CLOSING = closing('batch_done', 2);

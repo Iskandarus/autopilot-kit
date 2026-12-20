@@ -17,7 +17,7 @@ import { closingLine } from '../../relay/session/run.mjs';
 import { transcriptsOf } from '../../relay/session/transcript.mjs';
 import { hostedWindows } from '../../relay/window/hosted.mjs';
 import { windowEnv } from '../../relay/window/launch.mjs';
-import { bornAfter, brief, hostOf, pseudoConsoles, sameProcess, snapshot, treeOf, windowsOf } from '../../relay/window/processes.mjs';
+import { bornAfter, brief, hostOf, pseudoConsoles, sameProcess, snapshot, treeOf, windowsOf } from '../../process-tree/table/processes.mjs';
 import { git } from '../../shell.mjs';
 import { readEntries, textOf } from './transcript.mjs';
 

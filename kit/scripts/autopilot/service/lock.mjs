@@ -2,7 +2,7 @@
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { snapshot } from '../relay/window/processes.mjs';
+import { snapshot } from '../process-tree/table/processes.mjs';
 
 export const LOCK_FILE = 'lock.json';
 export const RELAY = 'relay';

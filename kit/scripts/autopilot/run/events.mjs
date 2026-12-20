@@ -1,7 +1,7 @@
 // Appends the events of a run to the log beside the journal; the Lead's judgments and the steps that know a fact. run_finished also clears the run's logs.
 
 import { appendFileSync } from 'node:fs';
-import { clearLogs } from '../relay/clear/logs.mjs';
+import { clearLogs } from './clear/logs.mjs';
 import { releaseChatLock } from '../service/lock.mjs';
 import { currentJournal, eventsPathOf, markFinished } from './journal.mjs';
 import { limitsData } from './limits.mjs';

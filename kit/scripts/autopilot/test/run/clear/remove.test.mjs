@@ -1,12 +1,12 @@
-import { HOME, TEMP } from '../support/sandbox.mjs';
+import { HOME, TEMP } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, symlinkSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeEach, test } from 'node:test';
-import { projectName } from '../../analyze/read/folders.mjs';
-import { clearSession } from '../../relay/clear/remove.mjs';
-import { fakeGitHub } from '../support/fake-github.mjs';
-import { snapshot, write } from './support.mjs';
+import { projectName } from '../../../analyze/read/folders.mjs';
+import { clearSession } from '../../../run/clear/remove.mjs';
+import { fakeGitHub } from '../../support/fake-github.mjs';
+import { snapshot, write } from '../../relay/support.mjs';
 
 let main;
 let projects;

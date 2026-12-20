@@ -2,7 +2,7 @@ process.env.TZ = 'UTC';
 import assert from 'node:assert/strict';
 import { appendFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { missingHandoffNote } from '../../relay/handoff.mjs';
+import { missingHandoffNote } from '../../run/handoff/missing.mjs';
 import { startedRun } from './support.mjs';
 
 let run;

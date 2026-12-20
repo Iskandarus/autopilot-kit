@@ -1,11 +1,11 @@
-import { HOME, mainFolder } from '../support/sandbox.mjs';
+import { HOME, mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeEach, test } from 'node:test';
-import { projectName } from '../../analyze/read/folders.mjs';
-import { steps } from '../../skill.mjs';
-import { fakeGitHub } from '../support/fake-github.mjs';
+import { projectName } from '../../../analyze/read/folders.mjs';
+import { steps } from '../../../skill.mjs';
+import { fakeGitHub } from '../../support/fake-github.mjs';
 
 const NOW = Date.parse('2026-10-18T12:00:00.000Z');
 const AGES = { A: 0, B: 29, C: 30, D: 31, F: 40 };

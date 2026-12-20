@@ -1,7 +1,7 @@
 // The wait of a relay that stopped on a plan limit: until the window resets, then a fresh look at the limits.
 
 import { text } from '../../service/texts.mjs';
-import { figureLines, localTime, thresholdLines } from '../limits/format.mjs';
+import { figureLines, localTime, thresholdLines } from '../../plan-limits/format.mjs';
 import { clearMarker, leaveMarker, readMarker, RESUME_COMMAND } from './marker.mjs';
 import { LIMITS_UNKNOWN, limitFigures, lowReason, ownerStop } from '../owner.mjs';
 

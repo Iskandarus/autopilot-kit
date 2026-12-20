@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RELAY_ENV, WAIT_CEILING_ENV, lastClosingLine, sessionArgs, sessionEnv, stopTree } from '../relay/session/run.mjs';
+import { WAIT_CEILING_ENV, lastClosingLine, sessionArgs, sessionEnv, stopTree } from '../relay/session/run.mjs';
+import { RELAY_ENV } from '../run/launch.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const MINUTE = 60 * 1000;

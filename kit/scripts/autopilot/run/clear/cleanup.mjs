@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLAIN_ID, mainFolderOf } from '../../analyze/read/folders.mjs';
-import { currentJournal } from '../../run/journal.mjs';
+import { currentJournal } from '../journal.mjs';
 import { releaseChatLock } from '../../service/lock.mjs';
 import { clearLogs } from './logs.mjs';
 import { clearSession } from './remove.mjs';
