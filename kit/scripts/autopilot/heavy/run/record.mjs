@@ -7,7 +7,7 @@ import { failedFilesOf, isTestFile, openRed } from '../lessons/red.mjs';
 import { AS_GIVEN } from '../../resources/secrets/words.mjs';
 
 /** The check a run of `program` with `args` is recorded under when no catalogue entry names it: its lessons by the whole command line, its history by its kind, told in `cwd` of the repository at `root` or named by `given`, both as `kept` keeps its words. */
-export const seenCheck = (program, args = [], { cwd = process.cwd(), root = cwd, given, kept = AS_GIVEN } = {}) => ({ name: `${KIND_PREFIX}${kept.command([program, ...args])}`, command: program, args, kind: kept.kind(kindOf({ program, args, cwd, root, given })) });
+export const seenCheck = (program, args = [], { cwd = process.cwd(), root = cwd, given, kept = AS_GIVEN } = {}) => ({ name: `${KIND_PREFIX}${kept.command([program, ...args])}`, command: program, args, kind: kept.kind((keep) => kindOf({ program, args: args.map(keep), cwd, root, given })) });
 
 /** The result a run line gives the end of a run: a stop, the 3 minutes of a short place or the limit of a run here, a timeout, a pass or a failure. */
 function resultOf({ code, error = null, timedOut = false, stopped = false, short = false, overLimit = false }) {

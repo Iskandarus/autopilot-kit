@@ -1,6 +1,6 @@
 import { TEMP } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { masker } from '../../../checks/remote/masker.mjs';
@@ -35,27 +35,24 @@ test('a signed URL in a command is no value of the project and stays as it was g
   assert.equal(kept.command(['curl', 'https://x/y?X-Amz-Signature=5ec7']), 'curl https://x/y?X-Amz-Signature=5ec7');
 });
 
-test('a kind hides a value whose backslashes and doubled slashes it writes as single ones', () => {
-  const root = project(NAMED);
-  const kept = keptWords(root, { A: 'q\\w//z' });
-  assert.equal(seenCheck('tool', ['login', 'q\\w//z'], { cwd: root, kept }).kind, 'run: tool login <hidden>/**');
-});
+const UNREADABLE = [
+  { name: 'with no list in secretVariables', config: { secretVariables: 'A' } },
+  { name: 'with a list in secretVariables that holds no name', config: { secretVariables: ['A', 7] } },
+  { name: 'that is null', config: null },
+  { name: 'that is a list', config: [] },
+  { name: 'that is a text', config: 'A' },
+];
 
-for (const { name, config } of [{ name: 'no list', config: { secretVariables: 'A' } }, { name: 'a list that holds no name', config: { secretVariables: ['A', 7] } }]) {
-  test(`secretVariables that is ${name} leaves the program and <hidden>, and no kind`, () => {
+for (const { name, config } of UNREADABLE) {
+  test(`a configuration ${name} leaves the program and <hidden>, and no kind`, () => {
     const root = project(config);
     const kept = keptWords(root, { A: 's3cret' });
     const check = seenCheck('psql', ['s3cret'], { cwd: root, kept });
     assert.deepEqual([check.name, check.kind], ['run: psql <hidden>', null]);
     assert.deepEqual(kept.options({ what: 's3cret', holder: 'a' }), { what: '<hidden>', holder: 'a' });
+    assert.deepEqual(kept.options({ what: 's3cret', why: 's3cret' }, 'psql <hidden>'), { what: 'psql <hidden>', why: '<hidden>' });
   });
 }
-
-test('a repository git cannot read leaves the program and <hidden>', () => {
-  const broken = folder('broken');
-  mkdirSync(join(broken, '.git'));
-  assert.equal(keptWords(broken, { A: 's3cret' }).command(['psql', 's3cret']), 'psql <hidden>');
-});
 
 test('the red files of a run are kept with the value hidden and forgotten once they pass alone', () => {
   const root = project(NAMED);

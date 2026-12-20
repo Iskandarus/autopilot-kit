@@ -166,7 +166,7 @@ export async function runInCloud({ options: given, minutes, words }, { queue, si
   if (fault) throw new NotForCloud(fault);
   const [program, ...args] = words;
   const kept = keptWords(folder, env);
-  const options = { what: kept.command(words), ...kept.options(given) };
+  const options = kept.options(given, kept.command(words));
   const check = seenCheck(program, args, { cwd: folder, root, given: options.kind, kept });
   const here = config.checks.localLimitMinutes;
   const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, waits: () => waitsNow(queue, config.remote, projectNameOf(config)) }, err);

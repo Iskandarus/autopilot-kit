@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { fakeAws, json, restoreRunner } from '../../checks/remote/support.mjs';
 import { MINUTE, children, finishedIn, fresh, limitWorld, placeLines, runHere } from '../local-limit/support.mjs';
+import { loadConfig } from '../../../config/load.mjs';
+import { writeConfig } from '../../config/support.mjs';
 import { NAMED, PYTEST, PYTEST_KEPT, SECRET, awsGotRaw, leaksIn, plant, watchPlace, whatByEvent, whatInHistory } from './support.mjs';
 
 beforeEach(plant);
@@ -37,6 +39,27 @@ for (const { name, options = [], kept = PYTEST_KEPT, world = {}, resource = 'cpu
     assert.deepEqual(await whatInHistory({ dir, clock }), [kept]);
     assert.deepEqual(leaksIn(dir), []);
     assert.deepEqual(kids.started.map(({ words }) => words), [PYTEST]);
+  });
+}
+
+const CLOSED = [
+  { name: 'its command', argv: ['--', ...PYTEST], kept: 'pytest <hidden>' },
+  { name: 'its command whatever --what says', argv: ['--what', `db ${SECRET}`, '--', ...PYTEST], kept: 'pytest <hidden>' },
+  { name: 'the name of its check whatever --what says', argv: ['--run', 'node --test', '--main', '--what', `db ${SECRET}`], kept: 'node --test' },
+];
+
+for (const { name, argv, kept } of CLOSED) {
+  test(`a run here in a project whose names cannot be read is named by ${name}`, async () => {
+    const { root } = limitWorld({ project: NAMED, change: (raw) => { raw.checks.always = [{ name: 'node --test', run: ['node', '--test'] }]; } });
+    const { clock, dir } = fresh();
+    const config = loadConfig(root);
+    writeConfig(root, '{ "secretVariables": ["EXAMPLE_DATABASE"');
+
+    const { code, err } = await runHere(['--cwd', root, ...argv], { cwd: root, clock, dir, kids: children(clock, [{ pid: 777, exitAt: MINUTE, code: 0 }]), deps: { config, mainRoot: root } });
+
+    assert.equal(code, 0, err.join('\n'));
+    assert.deepEqual(whatByEvent(dir), [['joined', kept], ['admitted', kept], ['ended', kept]]);
+    assert.deepEqual(leaksIn(dir), []);
   });
 }
 

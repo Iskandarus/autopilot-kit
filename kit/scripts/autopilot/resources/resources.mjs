@@ -221,15 +221,14 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     if (options.why !== undefined && !options.why.trim()) throw new UsageError('--why takes the reason the run stays here');
     const cloud = { env, clock: deps.cloudClock, write: deps.write };
     const kept = keptWords(folder, env);
-    const said = kept.options(options);
-    const { why } = said;
+    const { why } = kept.options(options);
     const minutes = number(options.minutes, 'minutes');
     const extra = { queue, signal, ...(launch ? { launch } : {}), ...(lower ? { lower } : {}), ...(deps.endTree ? { endTree: deps.endTree } : {}), err };
     const opened = { dir: queue.dir, now: queue.now };
     if (options.run !== undefined) {
       if (options.kind !== undefined) throw new UsageError('--kind names a command given after --, not a run of the catalogue');
       const named = namedFrom(options, deps, env, opened);
-      const place = { ...placeOf(said, resource, env), what: said.what ?? named.name };
+      const place = placeOf(kept.options(options, named.name), resource, env);
       const { history, lessons } = storesOf(deps, named.cwd, env, opened);
       const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, why, kept, now: queue.now });
       const run = { folder: resolve(deps.cwd ?? process.cwd(), named.cwd), words: [named.command, ...named.args], check: named.check, marks: named.marks, options, minutes };
@@ -241,7 +240,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     const { history, lessons } = storesOf(deps, folder, env, opened);
     const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), why, kept, now: queue.now });
     const run = { folder, words: options.tail, check, options, minutes };
-    return runWithLimit({ place: { what: kept.command(options.tail), ...placeOf(said, resource, env) }, command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, lines, onEnd }, extra, run, cloud);
+    return runWithLimit({ place: placeOf(kept.options(options, kept.command(options.tail)), resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, lines, onEnd }, extra, run, cloud);
   }
   if (command === 'history') {
     if (options.all && options.hours !== undefined) throw new UsageError('--all and --hours cannot be given together');
