@@ -3,7 +3,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { CONFIG_FILE } from '../../../config/fields.mjs';
-import { SETTINGS } from '../../../host/settings.mjs';
 import { MERGED_REF } from '../../../entry/notice/lifted-bans.mjs';
 import { replaceRunner, systemRun } from '../../../shell.mjs';
 import { sandboxConfig, writeConfig } from '../../config/support.mjs';
@@ -14,12 +13,6 @@ export const MERGED_SHOW = `${MERGED_REF}:${CONFIG_FILE}`;
 export const withBans = (bans) => ({ ...sandboxConfig(), ...(bans === undefined ? {} : { liftedBans: bans }) });
 
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
-
-/** The settings a session gets with "gh api" lifted: the kit's file with that one deny entry taken out. */
-export function liftedSettings() {
-  const kit = readJson(SETTINGS);
-  return { ...kit, permissions: { ...kit.permissions, deny: kit.permissions.deny.filter((entry) => entry !== LIFTED_ENTRY) } };
-}
 
 /** Sends every `git show` to `answer(spec, options)` and the rest to the runner in place; answers the function that puts that runner back. */
 function answerShow(answer) {

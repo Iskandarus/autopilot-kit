@@ -10,11 +10,6 @@ import { withService } from '../fake-service.mjs';
 
 export const closing = (status, handedOver) => ({ status, handedOver, agentsRunning: 0 });
 
-export function fakeClock(start = '2026-10-18T12:00:00.000Z') {
-  let at = new Date(start).getTime();
-  return { now: () => at, sleep: async (ms) => { at += ms; } };
-}
-
 export function snapshot(...folders) {
   const files = {};
   const walk = (folder) => {
