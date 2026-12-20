@@ -2,7 +2,7 @@ import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
-import { sessionWorld } from '../../support/session-world.mjs';
+import { sessionWorld } from '../../support/session/world.mjs';
 
 const JOURNAL = [
   'Status: running',

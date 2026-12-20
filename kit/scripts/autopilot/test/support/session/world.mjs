@@ -1,12 +1,12 @@
 // The world the session-side steps run in: a fake service, a stand-in for git, an open run journal and the session folders of the sandbox.
 
-import { HOME, TEMP, mainFolder } from './sandbox.mjs';
+import { HOME, TEMP, mainFolder } from '../sandbox.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { projectName } from '../../analyze/read/folders.mjs';
-import { replacePriority } from '../../process-tree/priority.mjs';
-import { fakeGitHub } from './fake-github.mjs';
-import { withService } from './fake-service.mjs';
+import { projectName } from '../../../analyze/read/folders.mjs';
+import { replacePriority } from '../../../process-tree/priority.mjs';
+import { fakeGitHub } from '../fake-github.mjs';
+import { withService } from '../fake-service.mjs';
 
 export const closing = (status, handedOver) => ({ status, handedOver, agentsRunning: 0 });
 

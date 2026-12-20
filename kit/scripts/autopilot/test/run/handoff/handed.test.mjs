@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { handedByEvents, handedOverBy } from '../../../run/handoff/handed.mjs';
 import { eventsPathOf } from '../../../run/journal.mjs';
-import { closing } from '../../support/session-world.mjs';
+import { closing } from '../../support/session/world.mjs';
 
 let folder;
 

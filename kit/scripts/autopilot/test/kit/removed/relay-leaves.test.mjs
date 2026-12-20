@@ -1,13 +1,13 @@
-import { TEMP } from '../support/temp.mjs';
+import { TEMP } from '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { kitRepository } from '../release/source/kit-repository.mjs';
-import { git, install, lockOf as lockOfRelease, releaseSource, sampleProject as releaseProject } from '../release/support.mjs';
-import { commitAll, kit, lockOf, porcelain, sampleProject, snapshot } from './support.mjs';
+import { kitRepository } from '../../release/source/kit-repository.mjs';
+import { git, install, lockOf as lockOfRelease, releaseSource, sampleProject as releaseProject } from '../../release/support.mjs';
+import { commitAll, kit, lockOf, porcelain, sampleProject, snapshot } from '../support.mjs';
 
 const RELAY_FILES = ['scripts/autopilot/relay.mjs', 'scripts/autopilot/relay/settings.mjs', 'scripts/autopilot/relay-drivers/fake-claude.mjs'];
 const SETTINGS = 'scripts/autopilot/relay/settings.mjs';

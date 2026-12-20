@@ -6,7 +6,7 @@ import { beforeEach, test } from 'node:test';
 import { projectName } from '../../../analyze/read/folders.mjs';
 import { clearSession } from '../../../run/clear/remove.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
-import { snapshot, write } from '../../support/session-world.mjs';
+import { snapshot, write } from '../../support/session/world.mjs';
 
 let main;
 let projects;

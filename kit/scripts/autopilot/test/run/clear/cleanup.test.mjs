@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { main as analyzer } from '../../../analyze/analyze.mjs';
 import { steps } from '../../../skill.mjs';
-import { listed, sessionLayout, sessionWorld, snapshot, write } from '../../support/session-world.mjs';
+import { listed, sessionLayout, sessionWorld, snapshot, write } from '../../support/session/world.mjs';
 
 let harness;
 let s1;

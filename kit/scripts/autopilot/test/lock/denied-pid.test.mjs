@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { text } from '../../service/texts.mjs';
 import { steps } from '../../skill.mjs';
-import { sessionWorld } from '../support/session-world.mjs';
+import { sessionWorld } from '../support/session/world.mjs';
 import { processRow, processTable } from './process-table.mjs';
 
 const T = '2026-12-14T10:00:00.000Z';

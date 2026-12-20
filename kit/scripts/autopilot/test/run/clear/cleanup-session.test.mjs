@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
-import { sessionLayout, sessionWorld, write } from '../../support/session-world.mjs';
+import { sessionLayout, sessionWorld, write } from '../../support/session/world.mjs';
 
 let harness;
 

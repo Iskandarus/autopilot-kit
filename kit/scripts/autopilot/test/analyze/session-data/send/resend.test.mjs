@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../../skill.mjs';
 import { fakeService } from '../../../support/fake-service.mjs';
-import { sessionLayout, sessionWorld, write } from '../../../support/session-world.mjs';
+import { sessionLayout, sessionWorld, write } from '../../../support/session/world.mjs';
 import { copyRun } from '../../support.mjs';
 import { SCHEMA_GET, SESSION_POST, reportRequests, sendRun } from '../support.mjs';
 

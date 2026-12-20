@@ -7,7 +7,7 @@ import { afterEach, test } from 'node:test';
 import { lockHeld } from '../../service/lock.mjs';
 import { text } from '../../service/texts.mjs';
 import { steps } from '../../skill.mjs';
-import { sessionWorld } from '../support/session-world.mjs';
+import { sessionWorld } from '../support/session/world.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
 import { processRow, processTable } from './process-table.mjs';
 
