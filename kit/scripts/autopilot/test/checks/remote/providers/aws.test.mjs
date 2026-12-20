@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { useConfig } from '../../../../config/active.mjs';
 import { validConfig } from '../../../../config/load.mjs';
+import { isNoRoom } from '../../../../checks/remote/providers/aws/task.mjs';
 import { AWS, CLOUD } from '../../../resources/cloud/support.mjs';
 import { readState } from '../../../resources/support.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
@@ -60,3 +61,15 @@ test('TC-check-providers-01 a section read without provider holds its ten fields
   assert.equal(Object.keys(remote).length, 10);
   assert.deepEqual(validConfig(remoteConfig({ provider: 'aws', ...REMOTE })).remote, { provider: 'aws', ...REMOTE });
 });
+
+for (const [reason, noRoom] of [
+  ["You've reached the limit on the number of vCPUs you can run concurrently", true],
+  ["An error occurred (LimitExceededException) when calling the RunTask operation: You've reached the limit on the number of Fargate tasks you can run concurrently", true],
+  ['Capacity is unavailable at this time. Please try again later or in a different availability zone', true],
+  ['The config profile (autopilot) could not be found', false],
+  ['CannotPullContainerError: the image could not be pulled', false],
+]) {
+  test(`AWS ${noRoom ? 'calls' : 'does not call'} "${reason.slice(0, 60)}" a want of room`, () => {
+    assert.equal(isNoRoom(reason), noRoom);
+  });
+}

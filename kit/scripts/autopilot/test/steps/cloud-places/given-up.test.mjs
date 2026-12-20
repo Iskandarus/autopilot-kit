@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { answered, started } from '../../checks/remote/support.mjs';
-import { CLOUD, cloudPlace } from '../../resources/cloud/support.mjs';
+import { AWS, CLOUD, cloudPlace } from '../../resources/cloud/support.mjs';
 import { readState, request, untilTrue } from '../../resources/support.mjs';
 import { HOLDER } from '../ready/support.mjs';
 import { NODE_TEST, PYTEST } from '../remote-gates/support.mjs';
@@ -26,21 +26,22 @@ const waitingFor = async (what) => {
   return own().key;
 };
 const another = { cpu: request('another'), [CLOUD]: cloudPlace('another', { vcpu: 4, capacity: 4 }) };
+const bothBusy = (check) => ({ check, machine: AWS, reason: `both are busy: a place is expected in 10 min in ${AWS} and in 30 min on this computer` });
 const refusalOf = (gate, check, key) => {
   const step = gate.split(' ')[0];
   return `The queue gave ${step} no place for ${check}: the place ${key} is no longer in the queue. Call ${step} again.`;
 };
 
 for (const { gate, call, place } of GATES) {
-  for (const { runOn, resource, remote } of [
+  for (const { runOn, resource, remote, busy = [] } of [
     { runOn: 'local', resource: 'cpu', remote: undefined },
     { runOn: 'cloud', resource: CLOUD, remote: { ran: [], fellBack: [] } },
-    { runOn: 'hybrid', resource: CLOUD, remote: { ran: [], fellBack: [] } },
+    { runOn: 'hybrid', resource: CLOUD, remote: { ran: [], fellBack: [], chosen: [bothBusy(PYTEST)] }, busy: ['cpu'] },
   ]) {
     test(`${gate} in the mode ${runOn} refuses and starts nothing once its waiting place is given up`, async () => {
       world = await cloudWorld({ runOn, cheap: [NODE_TEST], vcpuAtOnce: 4 });
       const { queue } = world.queued;
-      const other = queue.enqueue(another[resource]);
+      const others = [resource, ...busy].map((name) => queue.enqueue(another[name]));
       const running = call(world);
       const key = await waitingFor(place(PYTEST));
 
@@ -51,7 +52,7 @@ for (const { gate, call, place } of GATES) {
       assert.deepEqual(result.remote, remote);
       assert.deepEqual(world.fake.calls, []);
       assert.deepEqual(world.localRuns().filter((line) => line === PYTEST), []);
-      assert.deepEqual(readState(world.queued.dir).map((held) => held.key), [other.key]);
+      assert.deepEqual(readState(world.queued.dir).map((held) => held.key), others.map((other) => other.key));
       assert.equal(existsSync(world.recordFile()), false);
     });
   }
@@ -61,6 +62,7 @@ test('checks N in the mode hybrid keeps the verdict before the place that was gi
   let other = null;
   world = await cloudWorld({ runOn: 'hybrid', vcpuAtOnce: 4 }, { script: { 'ecs run-task': () => {
     other = world.queued.queue.enqueue(another[CLOUD]);
+    world.queued.queue.enqueue(another.cpu);
     return started();
   } } });
   const { queue } = world.queued;
@@ -72,7 +74,9 @@ test('checks N in the mode hybrid keeps the verdict before the place that was gi
   const result = await running;
 
   assert.deepEqual([result.ok, result.reason], [false, refusalOf('checks', NODE_TEST, key)]);
-  assert.deepEqual(result.remote, { ran: [PYTEST], fellBack: [] });
+  const { chosen, ...remote } = result.remote;
+  assert.deepEqual(remote, { ran: [PYTEST], fellBack: [] });
+  assert.deepEqual(chosen.map(({ check, machine }) => [check, machine]), [[PYTEST, AWS], [NODE_TEST, AWS]]);
   assert.equal(world.atRun.length, 1);
   assert.deepEqual(world.localRuns(), []);
   assert.deepEqual(placesOn(CLOUD).map((held) => held.key), [other.key]);

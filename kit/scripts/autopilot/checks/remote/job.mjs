@@ -106,11 +106,11 @@ function startLines(job, clock) {
   job.run = job.history?.start(check, { holder, agent, project, commit: job.commit, machine: job.size.machine, ...place }, clock.now) ?? null;
 }
 
-/** Writes the finished line of the run of `job` that ended as `outcome`: a refusal is no verdict, with the capacity and the time of its last container when one ran. */
+/** Writes the finished line of the run of `job` that ended as `outcome`: a refusal is no verdict, with the capacity and the time of its last container when one ran, and the reason as `noRoom` when the provider says the cloud had no room for it. */
 function finishLines(job, outcome, clock) {
   const result = outcome.stopped ? 'stopped' : (RESULTS[outcome.result] ?? 'noVerdict');
   const ran = { ...(job.capacity ? { capacity: job.capacity } : {}), ...(Number.isFinite(job.containerMs) ? { containerMs: job.containerMs } : {}) };
-  job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, why: job.why, ...ran });
+  job.run?.finish({ result, exitCode: outcome.exitCode ?? null, ms: clock.now() - job.runFrom, limitMs: job.check.limitMs, why: job.why, ...ran, ...(result === 'noVerdict' && job.noRoom ? { noRoom: outcome.reason } : {}) });
 }
 
 /** What the container of a run ran on as every text of the run takes it, or null when the provider gives no text. */
@@ -139,7 +139,7 @@ async function runs(job, open, clock) {
   startLines(job, clock);
   open.begun = true;
   const answer = await answerOf(open);
-  Object.assign(job, { capacity: capacityOf(answer, open.mask), containerMs: answer.containerMs, taskMayHaveStarted: answer.mayHaveStarted === true });
+  Object.assign(job, { capacity: capacityOf(answer, open.mask), containerMs: answer.containerMs, taskMayHaveStarted: answer.mayHaveStarted === true, noRoom: answer.noRoom === true });
   if (answer.lines) open.output(answer);
   return outcomeOf(answer, job.check, open);
 }
@@ -175,7 +175,7 @@ const placeOutcome = ({ result }, signal) => (result === 'pass' ? 'done' : resul
 
 /** Runs `job`, of `job.tree` when it names one and else of `job.commit`, for `job.project`, whose configuration names its `job.secretVariables`, with the entry `job.account` of the machine's file when its section came from one, its run lines going to `job.history`, its log also to `job.echo` when given and the lines of `job.outputs` to that collector only, and answers its outcome `{ result, exitCode, reason?, stopped? }`, the job holding what it left and whether a container may have started unseen; ends and cleans whatever the end. */
 export async function runJob(job, clock) {
-  Object.assign(job, { family: familyOf(job.project), size: null, started: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, containerMs: undefined, held: null, run: null, waitedMs: 0, endedWaiting: false });
+  Object.assign(job, { family: familyOf(job.project), size: null, started: [], taskLeft: [], taskMayHaveStarted: false, capacity: null, containerMs: undefined, noRoom: false, held: null, run: null, waitedMs: 0, endedWaiting: false });
   const open = opened(job);
   const { refused, mask } = open;
   let outcome = refused('The run ended before its outcome.');

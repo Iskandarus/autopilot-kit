@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { alive } from '../../process-tree/end.mjs';
 import { runEndingTreeAsync } from '../../process-tree/run.mjs';
+import { realSleep } from '../temp/grandchild.mjs';
 
 const EXITS_LATER = "setTimeout(() => { process.stdout.write('done'); process.exit(3); }, 300);";
 
@@ -66,4 +67,78 @@ test('an abort of the signal ends the tree of the running command before the asy
   } finally {
     clearInterval(polling);
   }
+});
+
+const HOUR_MS = 60 * 60 * 1000;
+const WAITS_UNDER = "import { renameSync, writeFileSync } from 'node:fs'; writeFileSync('part', JSON.stringify([process.pid, process.ppid])); renameSync('part', 'pids'); setInterval(() => {}, 1000);";
+
+/** Runs a command that waits for ever with the limit `over`, calling `onceUp({ over, stopping, supervisor })` when it is up; answers the result and the pid of the command. */
+async function limited(onceUp, { timeoutMs = HOUR_MS } = {}) {
+  const folder = mkdtempSync(join(TEMP, 'async-over-'));
+  writeFileSync(join(folder, 'waits.mjs'), WAITS_UNDER);
+  const [over, stopping] = [new AbortController(), new AbortController()];
+  const running = runEndingTreeAsync('node', ['waits.mjs'], { cwd: folder, timeoutMs, signal: stopping.signal, over: over.signal });
+  const pids = () => JSON.parse(readFileSync(join(folder, 'pids'), 'utf8'));
+  const polling = setInterval(() => {
+    if (!existsSync(join(folder, 'pids'))) return;
+    clearInterval(polling);
+    onceUp({ over, stopping, supervisor: pids()[1] });
+  }, 20);
+  try {
+    return { result: await running, pid: pids()[0] };
+  } finally {
+    clearInterval(polling);
+  }
+}
+
+test('a limit reached outside ends the running command as its own limit does, after the time it really ran', async () => {
+  const { result, pid } = await limited(({ over }) => over.abort());
+
+  assert.deepEqual([result.ok, result.status, result.timedOut], [false, null, true]);
+  assert.ok(result.durationMs < HOUR_MS);
+  assert.match(result.stderr, new RegExp(`was ended on its time limit: .*\\b${pid}\\b`));
+  assert.equal(alive(pid), false);
+});
+
+test('a limit reached before the command was started ends it once it is, together with its own limit too', async () => {
+  const folder = mkdtempSync(join(TEMP, 'async-early-'));
+  writeFileSync(join(folder, 'waits.mjs'), WAITS);
+  for (const timeoutMs of [HOUR_MS, 1]) {
+    const result = await runEndingTreeAsync('node', ['waits.mjs'], { cwd: folder, timeoutMs, over: AbortSignal.abort() });
+
+    assert.deepEqual([result.ok, result.status, result.timedOut], [false, null, true]);
+    assert.equal(result.stderr.split('was ended on its time limit').length, 2);
+  }
+});
+
+test('a stop that comes after the limit was reached still ends everything at once', async () => {
+  const { result, pid } = await limited(({ over, stopping }) => {
+    over.abort();
+    stopping.abort('SIGINT');
+  });
+
+  assert.equal(result.ok, false);
+  assert.match(result.stderr, /aborted/);
+  assert.equal(alive(pid), false);
+});
+
+test('a limit reached once the supervisor is gone breaks nothing, and the command is ended', async () => {
+  const { result, pid } = await limited(({ over, supervisor }) => {
+    process.kill(supervisor, 'SIGKILL');
+    realSleep(300);
+    over.abort();
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(alive(pid), false);
+});
+
+test('a limit reached as the command has answered changes nothing', async () => {
+  const folder = mkdtempSync(join(TEMP, 'async-late-'));
+  writeFileSync(join(folder, 'later.mjs'), EXITS_LATER);
+  const over = new AbortController();
+  const result = await runEndingTreeAsync('node', ['later.mjs'], { cwd: folder, timeoutMs: HOUR_MS, over: over.signal });
+  over.abort();
+
+  assert.deepEqual([result.status, result.timedOut, result.stdout], [3, false, 'done']);
 });

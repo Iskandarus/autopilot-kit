@@ -4,7 +4,7 @@
 //   node scripts/autopilot/skill.mjs next
 //   node scripts/autopilot/skill.mjs unplaced
 //   node scripts/autopilot/skill.mjs place <issue> <position> "<reason>"
-//   node scripts/autopilot/skill.mjs baseline
+//   node scripts/autopilot/skill.mjs baseline [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs begin <issue> <branch> [--here]
 //   node scripts/autopilot/skill.mjs qa-folder <desktop|mobile> <commit>
 //   node scripts/autopilot/skill.mjs clean [--yes]
@@ -17,9 +17,9 @@
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
-//   node scripts/autopilot/skill.mjs checks <issue>
+//   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head>
-//   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>]
+//   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]

@@ -1,6 +1,7 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { AWS } from '../../resources/cloud/support.mjs';
 import { HOLDER, historyLines } from '../ready/support.mjs';
 import { NODE_TEST, PYTEST } from '../remote-gates/support.mjs';
 import { E2E, PULL_FAILED, RUFF, SLOW, butForm, drive, ownLogs, sideWorld } from './support.mjs';
@@ -40,7 +41,9 @@ test('TC-cloud-checks-side-by-side-06 checks N in hybrid with cloudAtOnce 2 runs
   assert.equal(result.ok, true, result.reason);
   assert.deepEqual(world.hereLines, [NODE_TEST, PYTEST, SLOW]);
   assert.deepEqual(world.tasks.map(({ name }) => name).sort(), [E2E, PYTEST].sort());
-  assert.deepEqual(result.remote, { ran: [E2E], fellBack: [{ check: PYTEST, reason: PULL_FAILED }] });
+  const { chosen, ...remote } = result.remote;
+  assert.deepEqual(remote, { ran: [E2E], fellBack: [{ check: PYTEST, reason: PULL_FAILED }] });
+  assert.deepEqual(chosen, [[PYTEST, 0], [E2E, 8]].map(([check, used]) => ({ check, machine: AWS, reason: `${AWS} has a free place (${used} of 24 vCPU) and this computer is busy` })));
   const record = world.record();
   assert.deepEqual(butForm(record.checks).map(({ name, exitCode, remote }) => [name, exitCode, remote]), ORDER.map((name) => [name, 0, name === E2E ? true : undefined]));
   assert.equal(mostHeldHere(), 1);

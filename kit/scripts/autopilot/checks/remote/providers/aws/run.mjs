@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { awsCaller } from './aws.mjs';
 import { CONTAINER, taskDefinition } from './definition.mjs';
-import { awaitStop, checkContainer, containerMsOf, interrupted, readTaskLog, startTask, stopTask } from './task.mjs';
+import { awaitStop, checkContainer, containerMsOf, interrupted, isNoRoom, readTaskLog, startTask, stopTask } from './task.mjs';
 
 const SPOT = 'FARGATE_SPOT';
 const ON_DEMAND = 'FARGATE';
@@ -152,7 +152,7 @@ export function openRun(run) {
       } catch (error) {
         answer = { refused: error.message };
       }
-      return { ...answer, ...held.told };
+      return { ...answer, ...held.told, ...(answer.refused !== undefined && isNoRoom(answer.refused) ? { noRoom: true } : {}) };
     },
     end: (result) => endAll(held, result),
   };

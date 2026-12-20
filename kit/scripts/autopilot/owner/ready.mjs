@@ -16,11 +16,11 @@ import { checkedEntry, clearPosted, keep, markChecked, markPosted, postedEntry, 
 import { currentBranch } from '../solo/guard.mjs';
 import { logPost } from './ask.mjs';
 import { retryBeforePost } from './before-post.mjs';
-import { splitFlags } from './flags.mjs';
+import { splitFlags, splitWord } from './flags.mjs';
 import { runHeavy } from './heavy.mjs';
 
 function flagsRefusal({ words, flags }) {
-  if (flags.ruQuestion !== null || flags.ruOptions.length > 0 || flags.decisionsRead) return 'ready takes only --ru-title and --solo; --ru-question, --ru-option and --decisions-read belong to ask.';
+  if (flags.ruQuestion !== null || flags.ruOptions.length > 0 || flags.decisionsRead) return 'ready takes only --ru-title, --solo, --here and --cloud; --ru-question, --ru-option and --decisions-read belong to ask.';
   if (flags.solo && (words.length > 0 || flags.ruTitle !== null)) return 'ready --solo takes no summary and no --ru-title: it sends nothing to the bot. Give the owner the link in the chat.';
   return null;
 }
@@ -63,7 +63,7 @@ function passPullGates(root, number, pull) {
   return refusal ? { refusal } : { pull, path };
 }
 
-function passCheapGates({ root, queue }, number, pr) {
+function passCheapGates({ root, queue }, number, pr, word) {
   const gated = passPullGates(root, number, pullRequest(pr, root));
   if (gated.refusal) return gated;
   const { pull, path } = gated;
@@ -72,11 +72,11 @@ function passCheapGates({ root, queue }, number, pr) {
   const plan = readyPlan(path, pull, number, new Set(reused.map(({ name }) => name)), { dir: queue?.dir, fields: runFields('ready') });
   const cheap = runChecks(plan.cheap, plan.log, { history: plan.history, lessons: plan.lessons });
   if (cheap.failures.length > 0) return failedOn(cheap, plan.log);
-  return { pull, path, begun, reused, plan: { ...plan, root: path, remote: plan.heavy.length > 0 ? readyChoice(path, pull) : null } };
+  return { pull, path, begun, reused, plan: { ...plan, root: path, remote: plan.heavy.length > 0 ? readyChoice(path, pull, word) : null } };
 }
 
-async function passGates(context, number, pr) {
-  const gated = passCheapGates(context, number, pr);
+async function passGates(context, number, pr, word) {
+  const gated = passCheapGates(context, number, pr, word);
   if (gated.refusal) return gated;
   const heavy = await runHeavy(context, { step: 'ready', what: `ready ${number} ${pr}` }, gated.plan);
   if (heavy.refusal) return heavy;
@@ -96,11 +96,11 @@ function passMarkedGates(context, number, pr, posted, head) {
 
 const checkedOnHead = (gated, head) => !gated.refusal && gated.pull.head === head && cleanHeadTree(gated.path, gated.pull) !== null;
 
-async function passCardGates(context, number, pr, posted, head, solo) {
+async function passCardGates(context, number, pr, posted, head, { solo, word }) {
   const look = () => passMarkedGates(context, number, pr, posted, head);
   const marked = solo ? (tryRead(look).value ?? null) : look();
   if (marked) return marked;
-  const gated = await passGates(context, number, pr);
+  const gated = await passGates(context, number, pr, word);
   if (!checkedOnHead(gated, head)) return gated;
   const mark = { configHash: checksConfigHash(), ...withReused(gated.reused) };
   return { ...gated, ...keep(() => markChecked(context.stateDir, posted, mark, context.stateLock)) };
@@ -160,7 +160,9 @@ async function botHandOver(context, number, pr, posted, split, gated) {
   return refusal ?? { ok: true, ...withReused(reused), ...withRemote(remote), ...withOverLimit(gated), ...withNotKept(gated), ...kept };
 }
 
-async function ready(context, [number, pr, ...rest]) {
+async function ready(context, args) {
+  const { word, rest: [number, pr, ...rest] = [], error } = splitWord(args);
+  if (error) return { ok: false, reason: error };
   const split = splitFlags(rest);
   if (split.error) return { ok: false, reason: split.error };
   const flagged = flagsRefusal(split);
@@ -173,7 +175,7 @@ async function ready(context, [number, pr, ...rest]) {
     const kept = postedEntry(context.stateDir, posted, context.stateLock);
     if (kept) return botHandOver(context, number, pr, posted, split, { reused: reusedOf(kept) });
   }
-  const gated = await passCardGates(context, number, pr, posted, head, split.flags.solo);
+  const gated = await passCardGates(context, number, pr, posted, head, { solo: split.flags.solo, word });
   if (gated.refusal) return refused(gated);
   const card = cardKey(number, pr, gated.pull.head);
   return split.flags.solo ? soloHandOver(context, number, card, gated) : botHandOver(context, number, pr, card, split, gated);

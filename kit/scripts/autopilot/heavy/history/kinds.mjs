@@ -38,7 +38,20 @@ function hereOf(lines, limitMs) {
 
 function cloudOf(lines) {
   const counted = lastOf(lines.filter((line) => VERDICTS.includes(line.result) && Number.isFinite(line.ms)));
-  return counted.length === 0 ? null : { runs: counted.length, medianMinutes: roundedMinutes(median(counted.map((line) => line.ms))) };
+  if (counted.length === 0) return null;
+  const middle = median(counted.map((line) => line.ms));
+  return { medianMs: middle, runs: counted.length, medianMinutes: roundedMinutes(middle) };
+}
+
+const withoutMs = ({ medianMs, ...shown }) => shown;
+
+/** The median times of the finished `lines` of one check in the last 14 days, here and on the cloud `machine` alone, in ms; null where no run counts. */
+export function timesOf(lines, { machine, limitMs = null, now = Date.now() }) {
+  const recent = lines.filter((line) => now - timeOf(line) <= WINDOW_MS);
+  return {
+    hereMs: hereOf(recent.filter((line) => !inCloud(line)), limitMs)?.medianMs ?? null,
+    cloudMs: cloudOf(recent.filter((line) => line.machine === machine))?.medianMs ?? null,
+  };
 }
 
 function hereOnlyOf(here, cloud, now) {
@@ -53,9 +66,9 @@ function entryOf(kind, lines, { limitMs, now }) {
   const cloud = lines.filter(inCloud);
   const counted = hereOf(here, limitMs);
   const hereOnly = hereOnlyOf(here, cloud, now);
-  const { medianMs, ...shown } = counted ?? {};
-  const propose = !hereOnly && counted && limitMs !== null && medianMs >= limitMs ? 'cloud' : 'here';
-  return { kind, here: counted ? shown : null, cloud: cloudOf(cloud), hereOnly, propose };
+  const there = cloudOf(cloud);
+  const propose = !hereOnly && counted && limitMs !== null && counted.medianMs >= limitMs ? 'cloud' : 'here';
+  return { kind, here: counted && withoutMs(counted), cloud: there && withoutMs(there), hereOnly, propose };
 }
 
 /** Every kind of the finished `lines` of one repository in the last 14 days, by kind, as `{ kind, here, cloud, hereOnly, propose }`; `limitMs` is today's limit here, null when there is none. */
@@ -91,16 +104,24 @@ export function recordLine(entry, { now }) {
   return `${hereWords(entry)}${entry.cloud ? `; ${cloudWords(entry)}` : ''}`;
 }
 
-/** The refusal of a run here that the record sends to the cloud, with both ways on. */
-export const toCloudText = (entry) => `${hereWords(entry)}; ${cloudWords(entry)}. Run it in the cloud with run cloud, or keep it here with --why "<reason>"`;
+/** The `waits` of one more run in each queue now, `{ here, cloud }` in minutes, `cloud` null when its section cannot be read and absent for a project with no cloud; `waits` is null when the queues could not be read. */
+function waitWords(waits) {
+  if (!waits) return 'the queues of now could not be read';
+  const { here, cloud } = waits;
+  const there = cloud === null ? ', in the cloud it is not known' : ` and in ${cloud} min in the cloud`;
+  return `now a place is expected in ${here} min here${cloud === undefined ? '' : there}`;
+}
 
-/** The refusal of a run in the cloud of a kind recorded as here only, with both ways on. */
-export const toHereText = (entry, now) => `"${entry.kind}" is recorded as here only: ${entry.hereOnly.why} (${ageOf(entry.hereOnly.at, now)} ago). Run it here with run cpu, or send it to the cloud with --why "<reason>"`;
+/** The refusal of a run here that the record sends to the cloud, with the `waits` in both queues and both ways on. */
+export const toCloudText = (entry, waits) => `${hereWords(entry)}; ${cloudWords(entry)}; ${waitWords(waits)}. Run it in the cloud with run cloud, or keep it here with --why "<reason>"`;
 
-/** The line `resources kinds` prints for `entry`. */
-export function kindLine(entry, now) {
+/** The refusal of a run in the cloud of a kind recorded as here only, with the `waits` in both queues and both ways on. */
+export const toHereText = (entry, now, waits) => `"${entry.kind}" is recorded as here only: ${entry.hereOnly.why} (${ageOf(entry.hereOnly.at, now)} ago); ${waitWords(waits)}. Run it here with run cpu, or send it to the cloud with --why "<reason>"`;
+
+/** The line `resources kinds` prints for `entry`, with the `waits` in both queues. */
+export function kindLine(entry, now, waits) {
   const here = entry.here ? `here ${entry.here.runs} ${entry.here.runs === 1 ? 'run' : 'runs'}, median ${entry.here.medianMinutes} min${entry.here.overLimit > 0 ? `, ${entry.here.overLimit} stopped at the limit` : ''}` : 'here no counted run';
   const cloud = entry.cloud ? `cloud ${entry.cloud.runs} ${entry.cloud.runs === 1 ? 'run' : 'runs'}, median ${entry.cloud.medianMinutes} min` : 'cloud no run';
   const only = entry.hereOnly ? `; here only: ${entry.hereOnly.why} (${ageOf(entry.hereOnly.at, now)} ago)` : '';
-  return `${entry.kind}: ${here}; ${cloud}${only}; proposal: ${entry.propose}`;
+  return `${entry.kind}: ${here}; ${cloud}${only}; ${waitWords(waits)}; proposal: ${entry.propose}`;
 }
