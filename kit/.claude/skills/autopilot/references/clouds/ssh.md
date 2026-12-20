@@ -24,10 +24,10 @@ Host build-box
   IdentityFile ~/.ssh/build_box
 ```
 
-- the key with no passphrase, or with one an agent holds, and the server known: connect once by hand, compare the fingerprint and accept it. To check all of it, this command has to print the version of the server's Docker and ask nothing:
+- the key with no passphrase, or with one an agent holds, and the server known: connect once by hand, compare the fingerprint and accept it. To check all of it, this command has to print the parts `Client` and `Server` and ask nothing:
 
 ```
-ssh -o BatchMode=yes -o StrictHostKeyChecking=yes build-box docker version --format "{{.Server.Version}}"
+ssh -o BatchMode=yes -o StrictHostKeyChecking=yes build-box docker version
 ```
 
 ## The section
@@ -75,7 +75,7 @@ The kit costs nothing here; the server does. On 2026-12-20 a rented server of 8 
 - A container the server itself ends, as at a reboot, reads as `fail` with the code Docker has for it (143, 137 or 255), as a command that was killed does. One that ran out of its memory reads as `fail` with 137, and the log says that it did.
 - A short check makes 4 connections and every further look, one in 10 seconds, makes one more. A firewall or a `fail2ban` that counts connections has to let this address through.
 - The archive and the pull of an image have 20 minutes each. Pull a large image once by hand.
-- Docker keeps the last 1 to 2 GB of the log of a container and drops no line of it, whatever size and `mode` the `daemon.json` of the server sets. The log has 5 minutes to come over at the end of a run, and its last 64 MiB are kept.
+- Docker keeps the last 1 to 2 GB of the log of a container and drops no line of it, whatever size and `mode` the `daemon.json` of the server sets. With a `max-buffer-size` among its `log-opts` Docker refuses every run, so take it out there. The log has 5 minutes to come over at the end of a run, and its last 64 MiB are kept, with a first line that says how much was cut.
 - The container has the defaults of Docker: its network, no privileged mode, no socket of Docker and no mount but the archive, which it can only read.
 
 ## What a run does
@@ -92,9 +92,9 @@ The part of the server in What a run does in [remote-checks.md](../remote-checks
 
 `capacity` in the answer is `ssh`, and `containerMs` in the history the time from the start of the container to its end by the clock of the server.
 
-**When the connection drops**, the container goes on: nothing on the server hangs on a connection. Six looks that fail in a row, a minute or more, end the run as `refused` with the container named. When the answer to the start is lost, the looks say whether the container is there: one that runs goes on, and for one that is not there the folder is removed, without which none can start any more. When the folder cannot be removed either, the container is named, since a pull that goes on can still start it.
+**When the connection drops**, the container goes on: nothing on the server hangs on a connection. Six looks that fail in a row, about a minute or more, end the run as `refused` with the container named. When the answer to the start is lost, the looks say whether the container is there: one that runs goes on, and for one that is not there the folder is removed, without which none can start any more. When the folder cannot be removed either, the container is named, since a pull that goes on can still start it.
 
-**What is refused**, with the last line of `ssh`, `scp` or Docker as the reason: a host key that is unknown or changed, a login that needs a password or a passphrase, no Docker or no right to use it, an image that cannot be pulled, and a container that cannot be started. A container Docker says ended with no moment of its start never ran, so it is refused too, whatever its code. In a line of `ssh` the address behind the name is shown as the name, and the home folder before the folder of a run, `.ssh` or `.docker` as `~`.
+**What is refused**, with the last line of `ssh`, `scp` or Docker as the reason: a host key that is unknown or changed, a login that needs a password or a passphrase, no Docker or no right to use it, an image that cannot be pulled, and a container that cannot be started. A container Docker says ended with no moment of its start never ran, so it is refused too, whatever its code, and so is one whose image holds no `node`. In a line of `ssh` the address behind the name is shown as the name, and the home folder before the folder of a run, `.ssh` or `.docker` as `~`.
 
 **What is left behind.** `taskLeft` is the name of a container that could not be ended and may still run; it ends itself at its limit. The next start by any run on that server removes every container of the kit whose `autopilot.until` has passed, with its folder in that home, and nothing else: no image, no volume of another container, no container without that label. To end one by hand: `ssh build-box sh .autopilot-run-<container>/server.sh end`, or `ssh build-box docker rm --force <container>` when its folder is gone already; `ssh build-box docker ps --all --filter label=autopilot.until` lists them. A folder a copy left half sent is named in the log of the run when it could not be removed, and no start removes it: `ssh build-box rm -r .autopilot-run-<container>`. A step killed outright before its container started leaves its folder too, and no log names it: `ssh build-box ls -a` lists the folders.
 
