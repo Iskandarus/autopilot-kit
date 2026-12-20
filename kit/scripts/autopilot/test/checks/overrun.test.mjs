@@ -8,6 +8,8 @@ import { alive } from '../../process-tree/end.mjs';
 import { MINUTE, check, fixedNow, tempFolder } from '../heavy/history/support.mjs';
 import { endGrandchild, grandchildPid } from '../temp/grandchild.mjs';
 
+const AFTER_EXIT_MS = 300;
+
 const folder = tempFolder();
 after(() => rmSync(folder, { recursive: true, force: true }));
 
@@ -30,15 +32,25 @@ const PRINTS = "import { renameSync, writeFileSync } from 'node:fs'; process.std
 
 const GRANDCHILD = "require('node:fs').writeFileSync('grandchild.pid', String(process.pid)); setInterval(() => {}, 1000); setTimeout(() => process.exit(), 600000);";
 
-const EXITS_HELD = `import { spawn } from 'node:child_process'; import { existsSync } from 'node:fs'; spawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32', windowsHide: true }).unref(); setInterval(() => { if (existsSync('grandchild.pid')) process.exit(0); }, 20);`;
+const EXITS_HELD = `import { spawn } from 'node:child_process'; import { existsSync, writeFileSync } from 'node:fs'; writeFileSync('pid', String(process.pid)); spawn(process.execPath, ['-e', ${JSON.stringify(GRANDCHILD)}], { stdio: 'inherit', detached: process.platform === 'win32', windowsHide: true }).unref(); setInterval(() => { if (existsSync('grandchild.pid')) process.exit(0); }, 20);`;
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const isUp = (cwd) => existsSync(join(cwd, 'pid'));
 
-/** Whether the supervisor of the one run in the temp folder has seen its check exit. */
-const sawExit = () => readdirSync(TEMP)
+const hasExited = (cwd) => isUp(cwd) && !alive(Number(readFileSync(join(cwd, 'pid'), 'utf8')));
+
+const exitIsWritten = () => readdirSync(TEMP)
   .filter((name) => name.startsWith('autopilot-check-pid-'))
   .map((name) => join(TEMP, name, 'check.json'))
   .some((file) => existsSync(file) && JSON.parse(readFileSync(file, 'utf8')).ended === true);
+
+/** Whether the supervisor of the one run in the temp folder has seen its check in `cwd` exit; its file is read only a pause after the exit, as Windows refuses to replace a file that is open. */
+async function sawExit(cwd) {
+  if (!hasExited(cwd)) return false;
+  await pause(AFTER_EXIT_MS);
+  return exitIsWritten();
+}
 
 /** Runs the real command `script`, by default one that waits for the file `go`, under a limit it reaches once `reached(cwd)`, `staysAs()` answering there; answers the run, its folder, its log and the minutes its place was claimed for. */
 async function reachesLimit(name, staysAs, { script = SAYS_READY, reached = isUp } = {}) {
@@ -47,7 +59,7 @@ async function reachesLimit(name, staysAs, { script = SAYS_READY, reached = isUp
   writeFileSync(join(cwd, 'waits.mjs'), script);
   const log = join(cwd, 'own.log');
   const sleep = async (ms, signal) => {
-    while (!reached(cwd) && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 20));
+    while (!(await reached(cwd)) && !signal.aborted) await pause(20);
   };
   const claims = [];
   const here = { ms: 5 * MINUTE, minutes: 30, sleep, staysAs: () => staysAs(cwd) };
