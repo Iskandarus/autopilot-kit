@@ -1,10 +1,9 @@
 // Runs one check into its log: to the limit its history and lessons allow, in a temp folder of its own when it asks for one, its run written in the history with the place it ran in and recorded in the lessons; in step with the caller or as a promise.
 
-import { appendFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { appendFileSync } from 'node:fs';
 import { config } from '../config/active.mjs';
 import { limitOf } from '../heavy/lessons/apply.mjs';
+import { ownTempFolder } from '../own-temp/folder.mjs';
 import { endedLine } from '../process-tree/names.mjs';
 import { tellCheckRefusal } from '../process-tree/priority.mjs';
 import { run, runAsync } from '../shell.mjs';
@@ -14,28 +13,11 @@ const HERE_LIMIT = 'the limit of a run on this computer';
 
 export const commandLine = ({ command, args }) => [command, ...args].join(' ');
 
-/** A temp folder for one run: the environment that sends the check's temp files there, and `close()` that removes it and names what was left in it. */
-function ownTempFolder() {
-  const temp = mkdtempSync(join(tmpdir(), 'autopilot-check-'));
-  return {
-    env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp },
-    close() {
-      const leftovers = readdirSync(temp);
-      try {
-        rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
-      } catch (error) {
-        leftovers.push(`${temp} itself, still held (${error.code})`);
-      }
-      return leftovers;
-    },
-  };
-}
-
 /** The fields of a run line for the `place` a run is made in: its resource and key, none without one. */
 const placeOf = (place) => (place?.key ? { resource: place.resource, place: place.key } : {});
 
 function begin(check, stores, now, { capMs = null, place = null, why } = {}) {
-  const temp = check.ownTemp ? ownTempFolder() : null;
+  const temp = check.ownTemp ? ownTempFolder('autopilot-check-') : null;
   const limitMs = limitOf(check, stores);
   const capped = capMs !== null && capMs < limitMs;
   const timeoutMs = capped ? capMs : limitMs;
