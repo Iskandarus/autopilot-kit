@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { analyze } from '../../analyze/analyze.mjs';
-import { tasksInFlight } from '../../relay/journal.mjs';
+import { tasksInFlight } from '../../run/in-flight/tasks.mjs';
 import { copyRun, PRICES } from '../analyze/support.mjs';
 import { closing, relayHarness } from '../relay/support.mjs';
 import { historyPathOf } from '../../run/rotate.mjs';

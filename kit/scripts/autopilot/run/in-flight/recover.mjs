@@ -1,10 +1,10 @@
 // After a cut session: what each worktree in flight shows, and the prompt that gives each task to a fresh agent.
 
 import { readFileSync } from 'node:fs';
-import { currentJournal } from '../run/journal.mjs';
-import { run } from '../shell.mjs';
-import { tasksInFlight } from './journal.mjs';
-import { batchWord } from '../run/launch.mjs';
+import { currentJournal } from '../journal.mjs';
+import { run } from '../../shell.mjs';
+import { tasksInFlight } from './tasks.mjs';
+import { batchWord } from '../launch.mjs';
 
 function shown(result, empty) {
   if (!result.ok) return `not readable: ${(result.stderr || result.stdout).trim().split(/\r?\n/).at(-1) ?? ''}`.trim();

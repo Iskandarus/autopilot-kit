@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { recoverPrompt, recoverStep } from '../../../relay/recover.mjs';
+import { recoverPrompt, recoverStep } from '../../../run/in-flight/recover.mjs';
 import { promptArg, promptFileOf } from '../../../relay/session/prompt.mjs';
 import { startLine } from '../../../relay/window/launch.mjs';
 import { writeMark } from '../limit-resume/support.mjs';
