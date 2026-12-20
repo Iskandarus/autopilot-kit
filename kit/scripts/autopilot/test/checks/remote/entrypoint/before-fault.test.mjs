@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { CODES } from '../../../../checks/remote/image/failure.mjs';
-import { isEntrypointCode } from '../../../../checks/remote/task.mjs';
+import { isEntrypointCode } from '../../../../checks/remote/verdict.mjs';
 import { entrypoint, serveCommit } from '../image/support.mjs';
 import { REMOTE, fakeAws, logPage, restoreRunner, runStep, stoppedTask } from '../support.mjs';
 import { probeProject, probeThroughGates, restoreWorld, sentOverride } from './support.mjs';

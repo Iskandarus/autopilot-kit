@@ -4,8 +4,9 @@ import { appendFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { config, runOn } from '../../config/active.mjs';
 import { becauseOf, changedFiles, tellGate } from '../../checks/changes.mjs';
+import { providerOf } from '../../checks/remote/providers.mjs';
 import { runRemote, watchSignals } from '../../checks/remote/remote.mjs';
-import { withoutEntrypointMark } from '../../checks/remote/task.mjs';
+import { withoutEntrypointMark } from '../../checks/remote/verdict.mjs';
 import { commandLine } from '../../checks/run.mjs';
 import { cleanHeadTree } from '../../checks/reuse.mjs';
 import { git } from '../../shell.mjs';
@@ -49,7 +50,7 @@ const remoteRun = (check, { result, exitCode, seconds }) => ({
 });
 
 function mayStillRun({ taskLeft, taskMayHaveStarted, startedBy }) {
-  const named = [taskLeft, taskMayHaveStarted ? `--started-by ${startedBy}` : null].filter(Boolean);
+  const named = [taskLeft, taskMayHaveStarted ? providerOf(config().remote).lostStart(startedBy) : null].filter(Boolean);
   return named.length > 0 ? ` A task may still run in the cloud: ${named.join(', ')}.` : '';
 }
 

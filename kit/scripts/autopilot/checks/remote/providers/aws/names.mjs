@@ -1,4 +1,4 @@
-// Hides the names of an account that came from the machine's file: each becomes the name of its field, so whoever has the file finds the value.
+// What the names of an account give a run: its machine in the queue, the registry of its images, and how those names are hidden in a text when they came from the machine's file, each as the name of its field, so whoever has the file finds the value.
 
 const exactly = (name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 const all = (pattern) => new RegExp(pattern, 'gi');
@@ -31,4 +31,13 @@ export function namesHider({ executionRole, bucket, subnets, securityGroup, clus
     [account, '<account>'],
   ].map(([pattern, name]) => [all(pattern), name]);
   return (text) => rules.reduce((value, [pattern, name]) => value.replace(pattern, name), text);
+}
+
+/** The name of the machine the `remote` section sends its runs to: the cloud, the account and the region. */
+export const machineOf = ({ executionRole, region }) => `aws/${executionRole.match(/:(\d{12}):/)[1]}/${region}`;
+
+/** The registry of the account in its region, as ECR names it. */
+export function registryOf({ executionRole, region }) {
+  const [, partition, , , account] = executionRole.split(':');
+  return `${account}.dkr.ecr.${region}.amazonaws.com${partition === 'aws-cn' ? '.cn' : ''}`;
 }

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, test } from 'node:test';
-import { masker } from '../../../checks/remote/aws.mjs';
+import { masker } from '../../../checks/remote/masker.mjs';
 import { unexpected } from '../../../checks/remote/remote.mjs';
 import { useConfig } from '../../../config/active.mjs';
 import { validConfig } from '../../../config/load.mjs';

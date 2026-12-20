@@ -1,6 +1,7 @@
 // One Fargate task of a remote check: started on a capacity provider, polled on the step's own clock to its stop or its limit, stopped, and its log read.
 
 import { randomUUID } from 'node:crypto';
+import { entrypointLine, isEntrypointCode } from '../../verdict.mjs';
 import { CONTAINER, LOG_GROUP } from './definition.mjs';
 
 const POLL_MS = 10 * 1000;
@@ -8,8 +9,6 @@ const FAILED_POLLS = 3;
 const STOP_WAIT_MS = 5 * 60 * 1000;
 const LOG_PAGES = 1000;
 const NO_CAPACITY = /capacity is unavailable|insufficient\b.*\bcapacity|no (spot )?capacity/i;
-const ENTRYPOINT_CODES = [120, 121, 122, 123, 125];
-const ENTRYPOINT_MARK = 'autopilot-entrypoint: ';
 const REREAD_WAITS_MS = [5 * 1000, 10 * 1000];
 const NO_STREAM = /ResourceNotFoundException|log stream does not exist/i;
 
@@ -83,14 +82,14 @@ export async function awaitStop(aws, cluster, arn, { limitMs, startedAt, now, sl
   }
 }
 
-/** The messages of the task's log stream in order: `{ lines }`, or `{ lines, reason }` when a page could not be read. */
+/** The messages of the task's log stream in order: `{ lines }`, or `{ lines, unread }` with the reason when a page could not be read. */
 export async function readLog(aws, family, arn) {
   const stream = `${family}/${CONTAINER}/${taskIdOf(arn)}`;
   const lines = [];
   let token = null;
   for (let page = 0; page < LOG_PAGES; page += 1) {
     const answer = await aws(['logs', 'get-log-events', '--log-group-name', LOG_GROUP, '--log-stream-name', stream, '--start-from-head', ...(token ? ['--next-token', token] : [])], { json: true });
-    if (!answer.ok) return NO_STREAM.test(answer.stderr ?? answer.reason) ? { lines } : { lines, reason: answer.reason };
+    if (!answer.ok) return NO_STREAM.test(answer.stderr ?? answer.reason) ? { lines } : { lines, unread: answer.reason };
     lines.push(...(answer.json.events ?? []).map(({ message }) => message));
     const next = answer.json.nextForwardToken ?? null;
     if (next === null || next === token) break;
@@ -99,17 +98,11 @@ export async function readLog(aws, family, arn) {
   return { lines };
 }
 
-const isWhole = (log) => !log.reason && log.lines.some((line) => line.trim());
+const isWhole = (log) => !log.unread && log.lines.some((line) => line.trim());
 
-function entrypointLine(log) {
-  if (log.reason) return null;
-  const last = log.lines.map((line) => line.replace(/\r+$/, '')).filter((line) => line.trim()).at(-1);
-  return last?.startsWith(ENTRYPOINT_MARK) ? last : null;
-}
-
-/** Reads the log of the task and, for a stop with a code the entrypoint ends with, or one `complete(log)` is asked of, up to twice more after waits of 5 and 10 seconds while its last message is not the entrypoint's line or `complete` is false: `{ log, line, whole, aborted }`, `log` the read with the entrypoint's line, else a complete one, else the one with most messages, `whole` true when a read was whole and held a message, `aborted` true when a wait was ended by `signal`. */
+/** Reads the log of the task and, for a stop with a code the entrypoint ends with, or one `complete(log)` is asked of, up to twice more after waits of 5 and 10 seconds while its last message is not the entrypoint's line or `complete` is false: `{ log, whole, aborted }`, `log` the read with the entrypoint's line, else a complete one, else the one with most messages, `whole` true when a read was whole and held a message, `aborted` true when a wait was ended by `signal`. */
 export async function readTaskLog(aws, family, arn, { exitCode, sleep, signal, complete }) {
-  const settled = ENTRYPOINT_CODES.includes(exitCode) ? entrypointLine : complete;
+  const settled = isEntrypointCode(exitCode) ? entrypointLine : complete;
   let log = await readLog(aws, family, arn);
   let kept = log;
   let whole = isWhole(log);
@@ -118,20 +111,14 @@ export async function readTaskLog(aws, family, arn, { exitCode, sleep, signal, c
     try {
       await sleep(wait, signal);
     } catch {
-      return { log: kept, line: null, whole, aborted: true };
+      return { log: kept, whole, aborted: true };
     }
     log = await readLog(aws, family, arn);
     whole ||= isWhole(log);
     if (log.lines.length > kept.lines.length) kept = log;
   }
-  const line = entrypointLine(log);
-  return { log: line || complete?.(log) ? log : kept, line, whole, aborted: false };
+  return { log: entrypointLine(log) || complete?.(log) ? log : kept, whole, aborted: false };
 }
-
-export const isEntrypointCode = (exitCode) => ENTRYPOINT_CODES.includes(exitCode);
-
-/** `line` without the mark of the entrypoint's own lines. */
-export const withoutEntrypointMark = (line) => (line.startsWith(ENTRYPOINT_MARK) ? line.slice(ENTRYPOINT_MARK.length) : line);
 
 const timeOf = (value) => (typeof value === 'number' ? value * 1000 : Date.parse(value ?? ''));
 
