@@ -131,7 +131,7 @@ What `run()` starts and answers:
 - Any answer may carry `capacity`, a text that says what the container ran on, `containerMs`, how long it ran, and `mayHaveStarted: true` when the answer to a start was lost. Every text is shown with the secrets and the names hidden, and a reason and `capacity` as their last line, at most 300 characters.
 - Past `limitMs`, counted on `now()` from the start it asked for, `run()` stops the container itself and answers `timedOut`, or `refused` when the container never got to run.
 - Once `signal` aborts, `run()` starts nothing more and returns as soon as it can, with `refused` unless it had already seen the container end by itself: the code of a container or a tool that the signal ended is no verdict. The common part waits for every call of the provider with no limit of its own, so each call the provider makes to its cloud has one.
-- Only a whole exit code with no `refused` and no `timedOut` beside it is a verdict. A `run()` that throws is `refused` with the error. When it throws after a `starting()` that no `started(name)` followed, the common part says that a container may run, unless `end()` names a container that `started(name)` did not; a provider that knows that nothing started answers `refused` instead of throwing.
+- Only a whole exit code with no `refused` and no `timedOut` beside it is a `pass` or a `fail`; `timedOut` goes before a code, and `refused` before both. A `run()` that throws is `refused` with the error. When it throws after a `starting()` that no `started(name)` followed, the common part says that a container may run, unless `end()` names a container that `started(name)` did not; a provider that knows that nothing started answers `refused` instead of throwing.
 
 What `end()` does:
 
@@ -156,7 +156,7 @@ Beside `open` a provider gives what the configuration and the queue ask of it:
 What the step gives the container:
 
 - The image's entrypoint gets the check's `run` array as its arguments. For a check with `"ownTemp": true` the array is wrapped (see A check with ownTemp below), and with `remote.before` that command is wrapped once more (see Steps before the checks below). For a `run cloud` with `--out` the whole of it is wrapped last (see The outputs of a run below).
-- The image is the configured `image`, or with `remote.account` that repository in the registry of the account.
+- The image is the configured `image`, with `remote.account` as the provider completes it, on AWS that repository in the registry of the account.
 - `AUTOPILOT_ARCHIVE_URL` is a URL the `tar.gz` of the commit is fetched from, on AWS a presigned GET. `AUTOPILOT_CHECK_FOLDER` is the folder of the check's area, empty for the root; an absent one reads as an empty one. `AUTOPILOT_LIMIT_SECONDS` is the check's limit. `AUTOPILOT_COMMIT` is the full 40-hex sha of the commit the run tests, for `run cloud` the commit HEAD of the worktree, which the tree adds its uncommitted changes to; a `run cloud` before the first commit has none. It comes with the run, so no image is rebuilt for it, and the entrypoint passes it to the command and its steps as it is.
 
 What the entrypoint does:
