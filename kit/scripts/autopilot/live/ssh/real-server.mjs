@@ -52,7 +52,7 @@ async function broughtBack(root) {
 }
 
 function leftOn() {
-  const ask = (...words) => systemRun('ssh', ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', host, ...words]);
+  const ask = (...words) => systemRun('ssh', ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10', host, ...words], { timeoutMs: MINUTE_MS });
   const [containers, home] = [ask('docker', 'ps', '--all', '--format', '{{.Names}}'), ask('ls', '-a')];
   if (!containers.ok || !home.ok) return ['the server could not be asked'];
   return `${containers.stdout}\n${home.stdout}`.split('\n').map((line) => line.trim()).filter((line) => line.replace('.autopilot-run-', '').startsWith(FAMILY));
