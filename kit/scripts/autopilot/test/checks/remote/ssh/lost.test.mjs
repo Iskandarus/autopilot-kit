@@ -2,11 +2,12 @@ import '../../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
+import { stateIn } from '../../../../checks/remote/providers/ssh/calls.mjs';
 import { useConfig } from '../../../../config/active.mjs';
 import { readState } from '../../../resources/support.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
-import { restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
-import { CONTAINER, DROPPED, SERVER_PLACE, created, dropped, exited, fakeSsh, forgetPlaces, gone, running, useServer } from './support.mjs';
+import { answered, restoreRunner, runStep, tempLeft, twoCommits } from '../support.mjs';
+import { CONTAINER, DROPPED, FROM, SERVER_PLACE, TO, created, dropped, exited, fakeSsh, forgetPlaces, gone, running, useServer } from './support.mjs';
 
 const dir = process.env.AUTOPILOT_RESOURCES_DIR;
 const MINUTE = 60 * 1000;
@@ -81,6 +82,36 @@ test('a start whose answer was lost is named when its folder could not be remove
 
   assert.deepEqual([json.result, json.taskLeft, left.map((place) => place.left)], ['refused', name, [name]]);
 });
+
+const SPACED = 'running 0 false 2026-12-20 12:00:00.123456789 +0000 UTC 0001-01-01 00:00:00 +0000 UTC';
+
+test('TC-ssh-server-03 a state with moments of another form is a failed look and never the end of the container', async () => {
+  const { json, ops } = await ranWith({ look: [({ name }) => answered(`\nautopilot-state ${name} ${SPACED}\n`)] });
+
+  assert.deepEqual([json.result, json.exitCode], ['refused', null]);
+  assert.match(json.reason, /could not be seen in 6 looks in a row: the server answered with no state of it$/);
+  assert.equal(ops.filter((op) => op === 'look').length, 6);
+});
+
+for (const [words, seen] of [
+  [SPACED, null],
+  [`running 0 false ${FROM} ${TO} 0`, null],
+  [`exited 0 false ${FROM} ${TO}`, null],
+  [`exited <nil> false ${FROM} ${TO} 0`, null],
+  [`exited  false ${FROM} ${TO} 0`, null],
+  [`exited 0 false ${FROM} ${TO} none`, null],
+  [`exited 0 false ${FROM} ${TO} 0 0`, null],
+  ['', null],
+  [`dead 1 true ${FROM} ${TO} 0`, { status: 'dead', ended: true, exitCode: 1 }],
+  [`exited 0 false ${FROM} ${TO} 0`, { status: 'exited', ended: true, exitCode: 0 }],
+  [`paused 0 false ${FROM} ${TO}`, { status: 'paused', ended: false, exitCode: undefined }],
+]) {
+  test(`TC-ssh-server-03 the state ${JSON.stringify(words)} ${seen ? `is read as ${seen.status}` : 'says nothing of the container'}`, () => {
+    const state = stateIn(`\nautopilot-state x ${words}\n`, 'x');
+
+    assert.deepEqual(state && { status: state.status, ended: state.ended, exitCode: state.exitCode }, seen);
+  });
+}
 
 for (const before of ['Welcome to build-box\n', 'Welcome to build-box', 'autopilot-state autopilot-x exited 1 false\n']) {
   test(`TC-ssh-server-03 the login text ${JSON.stringify(before)} before the state changes nothing`, async () => {

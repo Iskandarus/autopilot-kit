@@ -37,13 +37,22 @@ function outputOf(stdout, name, code) {
   return { lines: body === '' ? [] : body.split('\n'), ...(code === '0' ? {} : { unread: `docker logs ended with ${code}` }) };
 }
 
-/** What an answer of `server.sh` says of the container `name`, or null when it says nothing: `{ status, ended }`, for one that ended with its `exitCode`, `outOfMemory`, the moments it `startedAt` and `finishedAt` or null, and its `lines`. */
+const WORD = /^(?:none|started)$/;
+const LIVE = /^(created|running|paused|restarting|removing) \d+ (?:true|false) (\S+) \S+$/;
+const ENDED = /^(exited|dead) (\d+) (true|false) (\S+) (\S+) (\d+)$/;
+
+/** What an answer of `server.sh` says of the container `name`, or null when it says nothing or in another form: `{ status, ended }`, for one that ended with its `exitCode`, `outOfMemory`, the moments it `startedAt` and `finishedAt` or null, and its `lines`. */
 export function stateIn(stdout, name) {
   const mark = `\nautopilot-state ${name} `;
   const at = stdout.lastIndexOf(mark);
   if (at < 0) return null;
-  const [status, exitCode, outOfMemory, startedAt, finishedAt, logCode] = stdout.slice(at + mark.length).split('\n')[0].trim().split(' ');
-  if (logCode === undefined) return { status, ended: false, startedAt: instant(startedAt) };
+  const said = stdout.slice(at + mark.length).split('\n')[0].trim();
+  if (WORD.test(said)) return { status: said, ended: false, startedAt: null };
+  const live = said.match(LIVE);
+  if (live) return { status: live[1], ended: false, startedAt: instant(live[2]) };
+  const end = said.match(ENDED);
+  if (!end) return null;
+  const [, status, exitCode, outOfMemory, startedAt, finishedAt, logCode] = end;
   return { status, ended: true, exitCode: Number(exitCode), outOfMemory: outOfMemory === 'true', startedAt: instant(startedAt), finishedAt: instant(finishedAt), ...outputOf(stdout.slice(0, at), name, logCode) };
 }
 
