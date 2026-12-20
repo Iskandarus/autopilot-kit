@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bornAfter, bySession, createdOf, endProcesses, hostOf, snapshot, treeOf } from '../../process-tree/table/processes.mjs';
+import { bornAfter, endProcesses, hostOf, snapshot, treeOf } from '../../process-tree/table/processes.mjs';
 
 const at = (minute) => `2026-10-26T10:${String(minute).padStart(2, '0')}:00.0000000Z`;
 const ROOT = { pid: 10, created: at(1) };
@@ -58,25 +58,6 @@ test('survivors ended one by one are each checked by their creation time, and a 
   assert.deepEqual(result.skipped.map(({ pid, reason }) => [pid, reason]), [
     [14, `pid 14 now belongs to node.exe created ${at(4)}`], [40, 'gone'], [12, 'its creation time was never recorded'],
   ]);
-});
-
-test('the creation time of a spawned id is read only when the process was born after the spawn', () => {
-  assert.equal(createdOf(LIST, 11, Date.parse(at(2))), at(2));
-  assert.equal(createdOf(LIST, 20, Date.parse(at(2))), null);
-  assert.equal(createdOf(LIST, 99, Date.parse(at(2))), null);
-});
-
-test('a left-over session is a claude process started with --session-id and its id, and no other claude', () => {
-  assert.deepEqual(bySession(LIST, '1111-aaaa').map((p) => p.pid), [11]);
-  assert.deepEqual(bySession(LIST, '3333-cccc'), []);
-  const others = [
-    { pid: 40, ppid: 4, name: 'claude.exe', commandLine: 'claude --session-id "1111-aaaa" --remote-control x', created: at(5) },
-    { pid: 41, ppid: 4, name: 'claude.exe', commandLine: 'claude --resume 1111-aaaa', created: at(5) },
-    { pid: 42, ppid: 4, name: 'claude.exe', commandLine: 'claude --session-id 1111-aaaa-b', created: at(5) },
-    { pid: 43, ppid: 4, name: 'claude.exe', commandLine: 'claude "read 1111-aaaa" --session-id 2222-bbbb', created: at(5) },
-    { pid: 44, ppid: 4, name: 'node.exe', commandLine: 'node x --session-id 1111-aaaa', created: at(5) },
-  ];
-  assert.deepEqual(bySession([...LIST, ...others], '1111-aaaa').map((p) => p.pid), [11, 40]);
 });
 
 test('a process born for the window is one of that name absent from the baseline and created after the launch', () => {

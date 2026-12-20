@@ -1,7 +1,7 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHAT, CHAT_LOCK_MINUTES, RELAY, lockHeld, readLock, releaseLock, renewChatLock, takeLock } from '../../service/lock.mjs';
+import { CHAT, CHAT_LOCK_MINUTES, RELAY, lockHeld, readLock, renewChatLock, takeLock } from '../../service/lock.mjs';
 import { requestStop } from '../../service/state.mjs';
 import { steps, withStop } from '../../skill.mjs';
 import { processRow, processTable } from '../lock/process-table.mjs';
@@ -23,8 +23,6 @@ test('a chat lock holds for its lifetime after it was taken or renewed, and a re
   assert.equal(lockHeld(readLock(stateDir), later + (CHAT_LOCK_MINUTES - 1) * MINUTE), true);
   assert.equal(lockHeld(readLock(stateDir), later + CHAT_LOCK_MINUTES * MINUTE), false);
   assert.equal(takeLock(stateDir, RELAY, { now: later + CHAT_LOCK_MINUTES * MINUTE }).ok, true);
-  releaseLock(stateDir, RELAY);
-  assert.equal(readLock(stateDir), null);
 });
 
 test('once a relay took over a chat lock gone stale, next and wait in the chat stop at once and act on no event of the owner', async () => {

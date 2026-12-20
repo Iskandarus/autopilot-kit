@@ -30,7 +30,6 @@ public static class PseudoConsoles {
 }
 '@
 [PseudoConsoles]::All() | ForEach-Object { [pscustomobject]@{ handle = $_[0]; pid = $_[1]; owner = $_[2]; ownerPid = $_[3] } } | ConvertTo-Json -Compress`;
-const CLOCK_SLACK_MS = 1000;
 const CONTROL = /[\u0000-\u001f]/g;
 
 function powershell(command, { timeoutMs, exec = execFileSync } = {}) {
@@ -50,11 +49,6 @@ export const pseudoConsoles = () => powershell(PSEUDO_CONSOLES);
 
 export const sameProcess = (a, b) => a.pid === b.pid && Boolean(a.created) && a.created === b.created;
 
-export function createdOf(list, pid, since) {
-  const found = list.find((p) => p.pid === pid);
-  return found && Date.parse(found.created) >= since - CLOCK_SLACK_MS ? found.created : null;
-}
-
 export function treeOf(list, root) {
   const top = list.find((p) => sameProcess(p, root));
   if (!top) return [];
@@ -73,12 +67,6 @@ export function treeOf(list, root) {
   }
   return tree;
 }
-
-const unquoted = (word) => word?.replace(/^"(.*)"$/, '$1');
-
-const startedWith = (commandLine, id) => commandLine.split(/\s+/).some((word, index, words) => word === '--session-id' && unquoted(words[index + 1]) === id);
-
-export const bySession = (list, id) => list.filter((p) => /^claude(\.exe)?$/i.test(p.name) && startedWith(p.commandLine, id));
 
 export function bornAfter(list, baseline, since, name) {
   const before = new Set(baseline.map((p) => p.pid));

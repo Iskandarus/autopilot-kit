@@ -89,11 +89,6 @@ export function renewChatLock(stateDir, now = Date.now(), { take } = {}) {
   return { ok: true };
 }
 
-export function releaseLock(stateDir, holder, pid = process.pid) {
-  const lock = readLock(stateDir);
-  if (lock?.holder === holder && lock.pid === pid) rmSync(lockPath(stateDir), { force: true });
-}
-
 export function releaseChatLock(stateDir) {
   if (readLock(stateDir)?.holder !== CHAT) return false;
   rmSync(lockPath(stateDir), { force: true });

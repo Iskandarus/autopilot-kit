@@ -30,11 +30,3 @@ export function windowLines(windows, now) {
 export function resetTexts(resets, now) {
   return Object.fromEntries(Object.entries(resets).map(([window, at]) => [window, resetText(at * 1000, now)]));
 }
-
-export function thresholdLines(figures) {
-  return figures.map(({ label, threshold }) => text('limitThresholdLine', { window: label, threshold })).join('\n');
-}
-
-export function figureLines(figures, now) {
-  return windowLines(figures.map(({ label, percent, resetsAt }) => ({ window: label, left: percent, resetsAt: resetsAt / 1000 })), now);
-}
