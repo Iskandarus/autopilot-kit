@@ -7,7 +7,7 @@ import { logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
 import { pullMain } from './parallel/finish/tidy.mjs';
 import { mergesSince } from './red-main/since.mjs';
-import { logEvent } from './run/events.mjs';
+import { logEvent, logOwnerEvent } from './run/events.mjs';
 import { keep, openState, tryRead, updateState } from './service/state.mjs';
 import { text } from './service/texts.mjs';
 import { git, run } from './shell.mjs';
@@ -68,7 +68,7 @@ export async function baseline(context) {
       }, stateLock);
     });
     if (newlyRed) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
-    logEvent(root, 'baseline', { result: 'fail', sha });
+    logOwnerEvent(() => logEvent(root, 'baseline', { result: 'fail', sha }), 'baseline event', 'The result is recorded all the same; the figures of the run miss it.');
     return { ok: false, result: 'fail', sha, failures, timedOut, log, since: mergesSince(context, sha), ...withRemote, ...kept };
   }
   const baselineConfigHash = checksConfigHash();
@@ -76,6 +76,6 @@ export async function baseline(context) {
     Object.assign(data, { baselineGreen: sha, baselineConfigHash });
     delete data.baselineRed;
   }, stateLock));
-  logEvent(root, 'baseline', { result: 'pass', sha });
+  logOwnerEvent(() => logEvent(root, 'baseline', { result: 'pass', sha }), 'baseline event', 'The result is recorded all the same; the figures of the run miss it.');
   return { ok: true, result: 'pass', sha, log, ...withRemote, ...kept };
 }
