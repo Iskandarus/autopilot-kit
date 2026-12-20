@@ -1,7 +1,7 @@
 // How the session before this one ended, read from the run's events, and what start does about the worktree folder and the leftovers ledger after it.
 
-import { handoffMissing } from '../../relay/handoff.mjs';
-import { readableEvents } from '../../relay/handed.mjs';
+import { handoffMissing } from '../../run/handoff/missing.mjs';
+import { readableEvents } from '../../run/handoff/handed.mjs';
 import { cleanStep } from './step.mjs';
 
 const isStart = (event) => event.event === 'session_start';

@@ -3,8 +3,8 @@
 import { appendFileSync } from 'node:fs';
 import { reportAndClear } from '../clear/cleanup.mjs';
 import { nextStep } from '../feed/printer.mjs';
-import { handedOverBy } from '../handed.mjs';
-import { noteMissingHandoff } from '../handoff.mjs';
+import { handedOverBy } from '../../run/handoff/handed.mjs';
+import { noteMissingHandoff } from '../../run/handoff/missing.mjs';
 import { newestEventId } from '../owner.mjs';
 import { recoverPrompt, recoverStep } from '../recover.mjs';
 import { startJournal } from '../../run/journal.mjs';

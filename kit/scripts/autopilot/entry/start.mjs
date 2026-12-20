@@ -9,7 +9,7 @@ import { atOnceShown } from '../parallel/places/at-once.mjs';
 import { readLimits } from '../parallel/limits.mjs';
 import { bansLiftedNotice } from './notice/lifted-bans.mjs';
 import { markCutSessions } from '../leftovers/marks.mjs';
-import { handoffMissing } from '../relay/handoff.mjs';
+import { handoffMissing } from '../run/handoff/missing.mjs';
 import { unaskedQuestions } from '../run/handoff/unasked.mjs';
 import { logEvent, logLimits } from '../run/events.mjs';
 import { prepareDecisions } from '../run/decisions/files.mjs';

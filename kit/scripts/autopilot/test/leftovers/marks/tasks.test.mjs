@@ -2,7 +2,7 @@ import { ISSUE, SESSION, arrange, entryOf, ledgerEntries, merge, seed, startRun 
 import assert from 'node:assert/strict';
 import { appendFileSync } from 'node:fs';
 import { afterEach, beforeEach, test } from 'node:test';
-import { missingHandoffNote } from '../../../relay/handoff.mjs';
+import { missingHandoffNote } from '../../../run/handoff/missing.mjs';
 import { steps } from '../../../skill.mjs';
 
 let run;
