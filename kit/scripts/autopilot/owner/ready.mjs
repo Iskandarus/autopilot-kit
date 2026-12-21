@@ -185,7 +185,7 @@ async function ready(context, args) {
   if (split.error) return { ok: false, reason: split.error };
   const flagged = flagsRefusal(split);
   if (flagged) return { ok: false, reason: flagged };
-  const undropped = dropApproval(context, number, pr);
+  const undropped = dropApproval(context, number, pr, split.flags);
   if (undropped) return undropped;
   const settled = await settledPull(context.root, pr, context.clock ?? realClock);
   const badHead = headFormRefusal(pr, settled.head);

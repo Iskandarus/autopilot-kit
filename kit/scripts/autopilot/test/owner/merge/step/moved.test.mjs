@@ -1,6 +1,9 @@
 import { ISSUE, PR, commitAll, gitIn, mergeWorld } from './support.mjs';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { wrapRunner } from '../../../../shell.mjs';
+import { failure, replaceFs, stateClock } from '../../../service/state/support.mjs';
 
 let world = null;
 
@@ -98,5 +101,39 @@ test('TC-merge-agreed-plan-06 merge at a head whose change cannot be read here a
 
   assert.deepEqual({ ok: answer.ok, code: answer.code, retry: answer.retry }, { ok: false, code: 'unread', retry: undefined });
   assert.match(answer.reason, /cannot be read here/);
+  assert.deepEqual(world.puts(), []);
+});
+
+/** Makes every read of the state file answer EBUSY from now until the first command the step runs, on a clock that moves only in its waits. */
+function stateBusyUntilCommand(t) {
+  const file = join(world.context.stateDir, 'service.json');
+  let busy = true;
+  world.context.stateLock = stateClock();
+  replaceFs(t, 'readFileSync', (original) => (path, ...rest) => {
+    if (busy && path === file) throw failure('EBUSY');
+    return original(path, ...rest);
+  });
+  const unwrap = wrapRunner((next, command, args, options) => {
+    busy = false;
+    return next(command, args, options);
+  });
+  return () => {
+    busy = false;
+    unwrap();
+  };
+}
+
+test('TC-merge-agreed-plan-06 a ready that cannot read the approval answers retry and runs no gate, so the merge waits for a ready that drops it', async (t) => {
+  await approved();
+  world.github.pulls[PR].body = '## Done\n\n- [ ] AC1 covered\n';
+  const readable = stateBusyUntilCommand(t);
+
+  const unread = await world.ready();
+  readable();
+
+  assert.deepEqual({ ok: unread.ok, retry: unread.retry }, { ok: false, retry: true });
+  assert.match(unread.reason, new RegExp(`^The approval of a merge by the session of pull request #${PR} could not be read: .*service\\.json could not be used: EBUSY`));
+  assert.equal((await world.ready()).ok, false);
+  assert.deepEqual(await world.merge(), noGate(world.head));
   assert.deepEqual(world.puts(), []);
 });

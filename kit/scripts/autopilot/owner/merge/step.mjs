@@ -24,10 +24,11 @@ const approvalOf = ({ stateDir, stateLock }, number, pr) => checkedEntry(stateDi
 
 const keepApproval = ({ stateDir, stateLock }, number, pr, approval) => markChecked(stateDir, approvalKey(number, pr), approval, stateLock);
 
-/** Forgets the approval of `pr` at the start of every ready, which keeps it again only when it passes: a refusal with `retry` when it cannot, else null. */
-export function dropApproval({ stateDir, stateLock }, number, pr) {
-  const approval = tryRead(() => checkedEntry(stateDir, approvalKey(number, pr), stateLock)).value ?? null;
-  if (!approval) return null;
+/** Forgets the approval of `pr` at the start of every ready, which keeps it again only when it passes: a refusal with `retry` when it cannot drop it, or cannot read it outside `solo`; else null. */
+export function dropApproval({ stateDir, stateLock }, number, pr, { solo }) {
+  const read = tryRead(() => checkedEntry(stateDir, approvalKey(number, pr), stateLock));
+  if (read.unread && !solo) return retry(`The approval of a merge by the session of pull request #${pr} could not be read: ${read.unread}. Call ready again.`);
+  if (!read.value) return null;
   const dropped = keep(() => clearPosted(stateDir, approvalKey(number, pr), stateLock));
   return dropped.stateNotKept ? retry(`The approval of a merge by the session of pull request #${pr} could not be dropped: ${dropped.stateNotKept}. Call ready again.`) : null;
 }
