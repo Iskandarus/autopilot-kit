@@ -13,7 +13,7 @@ afterEach(async () => {
 
 const agree = () => world.plan(String(PARENT), '--agreed-in-chat');
 
-test('TC-feature-plan-in-chat-05 agreeing again with nothing changed posts no second comment', async () => {
+test('TC-feature-plan-in-chat-05 agreeing again with nothing changed posts no second comment and tells the bot again', async () => {
   world = await planWorld();
   await agree();
 
@@ -21,7 +21,33 @@ test('TC-feature-plan-in-chat-05 agreeing again with nothing changed posts no se
 
   assert.deepEqual(answer, { ok: true, version: 1, again: true });
   assert.deepEqual(world.posted(), [recordOfVersion1()]);
+  assert.equal(world.notices().length, 2);
+  assert.equal(world.notices()[1], world.notices()[0]);
+});
+
+test('TC-feature-plan-in-chat-05 the rerun with nothing changed sends the notice the service refused the first time', async () => {
+  world = await planWorld();
+  world.service.state.unanswered.add('POST /api/notices');
+  assert.equal((await agree()).told, false);
+  world.service.state.unanswered.clear();
+
+  const answer = await agree();
+
+  assert.deepEqual(answer, { ok: true, version: 1, again: true });
+  assert.deepEqual(world.posted(), [recordOfVersion1()]);
   assert.equal(world.notices().length, 1);
+});
+
+test('a rerun whose notice the service refuses again answers told false with the reason, and posts no second comment', async () => {
+  world = await planWorld();
+  world.service.state.unanswered.add('POST /api/notices');
+  await agree();
+
+  const answer = await agree();
+
+  assert.deepEqual(answer, { ok: true, version: 1, again: true, told: false, toldReason: 'The service did not take the notice.' });
+  assert.deepEqual(world.posted(), [recordOfVersion1()]);
+  assert.deepEqual(world.service.state.requests, ['POST /api/notices', 'POST /api/notices']);
 });
 
 test('TC-feature-plan-in-chat-05 after 502 is unlinked, version 2 holds only 501 and 502 is not in the plan', async () => {

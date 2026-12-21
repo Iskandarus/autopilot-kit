@@ -19,13 +19,18 @@ const cut = (plan) => (plan.length > NOTICE_PLAN_LIMIT ? `${plan.slice(0, NOTICE
 /** The text of the notice that tells the owner in the bot of an agreement: the link first, then the plan cut at the limit. */
 export const agreementNotice = (snapshot, version) => text('planAgreedInChat', { link: snapshot.url, title: snapshot.title, version, tasks: snapshot.tasks.length, plan: cut(snapshot.plan.text) });
 
+async function again(service, snapshot, version) {
+  const { told, toldReason } = await toldOwner(service, agreementNotice(snapshot, version));
+  return { ok: true, version, again: true, ...(told ? {} : { told, toldReason }) };
+}
+
 async function agreedInChat(context, number) {
   if (context.host) return refusal(`A hosted session has no owner in its chat: send the plan with plan ${number} --propose.`);
   const snapshot = snapshotOf(context.root, number);
   if (snapshot.reason) return refusal(snapshot.reason);
   const records = agreementsOf(context.root, number);
   const newest = records.at(-1);
-  if (newest && agreesWith(newest, snapshot)) return { ok: true, version: newest.version, again: true };
+  if (newest && agreesWith(newest, snapshot)) return again(context.service, snapshot, newest.version);
   const version = Math.max(0, ...records.map((record) => record.version)) + 1;
   const at = agreedAt((context.now ?? Date.now)());
   restWrite(context.root, 'POST', issuePath(number, '/comments'), { body: recordText({ version, by: 'chat', at, plan: snapshot.plan.hash, tasks: snapshot.tasks }) });
