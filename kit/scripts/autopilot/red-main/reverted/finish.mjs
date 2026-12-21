@@ -43,10 +43,15 @@ export function logReverted(root, number, pull) {
   return logged;
 }
 
-/** Does what is left after the revert `pull` of issue `number` merged, setting each mark of `done` it finished: `{told, blocked}` of the tasks built on top, `notDone` with the reason of each step that failed. */
+/** Does what is left after the revert `pull` of issue `number` merged, setting each mark of `done` it finished: `{told, blocked}` of the tasks built on top, `notDone` with the reason of each step that failed or could not start. */
 export async function finishRevert(context, number, pull, done) {
-  const reverted = revertedOf(context, pull);
   const notDone = [];
+  let reverted = null;
+  try {
+    reverted = revertedOf(context, pull);
+  } catch (error) {
+    notDone.push(`reverted: ${reasonOf(error)}`);
+  }
   let onTop = {};
   const once = async (mark, act) => {
     if (done[mark]) return;
@@ -59,11 +64,13 @@ export async function finishRevert(context, number, pull, done) {
   };
   await once('reopened', () => reopenTask(context, number));
   await once('round', () => logRound(context.root, number, REVERT_ROUND));
-  await once('commented', () => commentOnce(context.root, number, commentText(pull, reverted), `revert ${pull.number}`));
-  await once('onTop', async () => {
-    onTop = await tellBuiltOnTop(context, number, { pr: reverted.pr, sha: reverted.sha, revert: pull.number });
-  });
-  return { reverted: reverted.pr, ...onTop, ...(notDone.length > 0 ? { notDone } : {}) };
+  if (reverted) {
+    await once('commented', () => commentOnce(context.root, number, commentText(pull, reverted), `revert ${pull.number}`));
+    await once('onTop', async () => {
+      onTop = await tellBuiltOnTop(context, number, { pr: reverted.pr, sha: reverted.sha, revert: pull.number });
+    });
+  }
+  return { ...(reverted ? { reverted: reverted.pr } : {}), ...onTop, ...(notDone.length > 0 ? { notDone } : {}) };
 }
 
 /** The merge of a revert by the session: what it logs, what it tells the owner and what follows it. */

@@ -2,6 +2,7 @@ import { ISSUE, PR, RED_CHECK, REVERT_BRANCH, SUBJECT, gitIn, redWorld } from '.
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { text } from '../../../service/texts.mjs';
+import { wrapRunner } from '../../../shell.mjs';
 import { pullUrl } from '../../support/fake-github.mjs';
 
 const REVERT_PR = 413;
@@ -70,4 +71,33 @@ test('TC-revert-red-auto-merge-01 a repeated merge of the revert sends no second
   assert.equal(world.puts().filter(({ line }) => line.includes(`/pulls/${REVERT_PR}/merge`)).length, 1);
   assert.deepEqual(world.rounds(), [{ issue: ISSUE, kind: 'revert' }]);
   assert.equal(world.commentsOn(ISSUE).filter((comment) => comment.includes(`#${REVERT_PR}`)).length, 1);
+});
+
+/** Fails the read of the message of `head` that names the reverted commit, as a git that cannot read it does; answers the unwrap. */
+const messageUnread = (head) => wrapRunner((next, command, args, options) => (command === 'git' && args.join(' ') === `log -1 --format=%B ${head}` ? { ok: false, status: 128, timedOut: false, stdout: '', stderr: `fatal: bad object ${head}` } : next(command, args, options)));
+
+test('TC-revert-red-auto-merge-01 a merge of the revert whose reverted commit cannot be read keeps its marks, and the next merge finishes it without logging or telling twice', async () => {
+  const { merged } = await redAfterSessionMerge();
+  const head = world.syncRevertHead(REVERT_PR);
+  const unwrap = messageUnread(head);
+  let first;
+  try {
+    first = await world.mergeRevert(REVERT_PR);
+  } finally {
+    unwrap();
+  }
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.merged, true);
+  assert.equal(first.reverted, undefined);
+  assert.match(first.notDone[0], /^reverted: .*bad object/s);
+
+  const again = await world.mergeRevert(REVERT_PR);
+
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.deepEqual({ before: again.before, reverted: again.reverted, notDone: again.notDone }, { before: true, reverted: PR, notDone: undefined });
+  assert.equal(world.puts().filter(({ line }) => line.includes(`/pulls/${REVERT_PR}/merge`)).length, 1);
+  assert.equal(world.events('reverted').length, 1);
+  assert.equal(world.notices().filter((notice) => notice === text('revertedBySession', { url: pullUrl(REVERT_PR), title: REVERT_TITLE, pr: REVERT_PR })).length, 1);
+  assert.deepEqual(world.rounds(), [{ issue: ISSUE, kind: 'revert' }]);
+  assert.deepEqual(world.commentsOn(ISSUE).filter((comment) => comment.includes(`#${REVERT_PR}`)), [`PR #${PR} is reverted by #${REVERT_PR}: main was red at ${merged.slice(0, 12)} on ${RED_CHECK}. The task is open again: start it over on origin/main.`]);
 });
