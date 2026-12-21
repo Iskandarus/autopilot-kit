@@ -1,10 +1,10 @@
 // Lists the open issues of this repository on a Blocked card that no open issue blocks, from the board read and one REST read of blocked_by per card.
 
-import { config } from '../config/active.mjs';
-import { restPages } from '../gh-rest/rest.mjs';
-import { boardItems, STATUS } from '../parallel/project.mjs';
-import { refusalLine } from '../parallel/links/parents-done.mjs';
-import { openBlockers } from '../parallel/rows/conflicts.mjs';
+import { config } from '../../config/active.mjs';
+import { restPages } from '../../gh-rest/rest.mjs';
+import { boardItems, STATUS } from '../project.mjs';
+import { refusalLine } from './parents-done.mjs';
+import { openBlockers } from '../rows/conflicts.mjs';
 
 const LIST = 'repos/{owner}/{repo}/issues';
 

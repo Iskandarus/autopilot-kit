@@ -26,7 +26,7 @@ import { git, run } from '../shell.mjs';
 import { mainFolderRefusal } from '../solo/guard.mjs';
 import { agentCapWarnings } from './agent-caps.mjs';
 import { reportLimits } from './report-limits.mjs';
-import { blockedWithoutBlocker } from './blocked-unexplained.mjs';
+import { blockedWithoutBlocker } from '../parallel/links/blocked-unexplained.mjs';
 
 export async function start(context) {
   const { root, stateDir, service, host } = context;
