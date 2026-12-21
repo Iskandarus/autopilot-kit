@@ -106,10 +106,10 @@ test('under a host start leaves the stop requests to the host and words its noti
 
 function relayLock(stateDir, pid) {
   mkdirSync(stateDir, { recursive: true });
-  writeFileSync(join(stateDir, 'lock.json'), JSON.stringify({ holder: 'relay', pid, at: '2026-10-18T11:00:00.000Z' }));
+  writeFileSync(join(stateDir, 'lock.json'), JSON.stringify({ holder: 'host', pid, at: '2026-10-18T11:00:00.000Z' }));
 }
 
-test('start refuses while a live relay holds the lock, and takes over the lock of a relay that is gone', async () => {
+test('start refuses while a live host holds the lock, and takes over the lock of a host that is gone', async () => {
   service = await fakeService();
   const { root, stateDir } = mainFolder();
   fakeGitHub();

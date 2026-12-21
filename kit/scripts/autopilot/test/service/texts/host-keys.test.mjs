@@ -19,17 +19,6 @@ const HOST_KEYS = {
   limitThresholdLine: ['threshold', 'window'],
 };
 
-const OLD_KEYS = {
-  relayStopped: 'hostStopped',
-  relayHeldByLimits: 'hostHeldByLimits',
-  relayStoppedResume: 'hostStoppedResume',
-  relayStoppedByHand: 'hostStoppedByHand',
-  relayStillWaits: 'hostStillWaits',
-  relayResuming: 'hostResuming',
-  notClearedReport: 'hostNotClearedReport',
-  notClearedCleanup: 'hostNotClearedCleanup',
-};
-
 const placeholdersOf = (template) => [...new Set([...template.matchAll(/\{(\w+)\}/g)].map(([, name]) => name))].sort();
 
 function assertTakes(key, placeholders) {
@@ -43,13 +32,6 @@ function assertTakes(key, placeholders) {
 
 for (const [key, placeholders] of Object.entries(HOST_KEYS)) {
   test(`strings.ru.json holds ${key}, which takes ${placeholders.length === 0 ? 'no placeholder' : placeholders.join(', ')}`, () => assertTakes(key, placeholders));
-}
-
-for (const [old, key] of Object.entries(OLD_KEYS)) {
-  test(`TC-run-host-names-05 the old key ${old} holds the text of ${key} and takes the same placeholders`, () => {
-    assert.equal(STRINGS[old], STRINGS[key]);
-    assertTakes(old, HOST_KEYS[key]);
-  });
 }
 
 test('TC-run-host-names-05 no text holds the Russian word for relay', () => {

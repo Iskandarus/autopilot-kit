@@ -14,7 +14,7 @@ import { processRow, processTable } from './process-table.mjs';
 const T = '2026-12-14T10:00:00.000Z';
 const P = process.ppid;
 const LATER = '2026-12-14T11:00:00.000Z';
-const OF_RELAY = { holder: 'relay', pid: P, at: T };
+const OF_RELAY = { holder: 'host', pid: P, at: T };
 
 let harness;
 
@@ -55,7 +55,7 @@ const doubts = [
   { name: 'the process list does not end in time', rows: failing('spawnSync powershell ETIMEDOUT', 'ETIMEDOUT'), reads: 1 },
   { name: 'the row of the process has no creation time', rows: [processRow(P, null)], reads: 1 },
   { name: 'the process is not in the list', rows: [], reads: 1 },
-  { name: 'the lock has no time', rows: [processRow(P, LATER)], lock: { holder: 'relay', pid: P }, since: 'undefined', reads: 0 },
+  { name: 'the lock has no time', rows: [processRow(P, LATER)], lock: { holder: 'host', pid: P }, since: 'undefined', reads: 0 },
   { name: 'the time of the lock is not a date', rows: [processRow(P, LATER)], lock: { ...OF_RELAY, at: 'yesterday' }, since: 'yesterday', reads: 0 },
 ];
 
@@ -92,8 +92,8 @@ const notInTheWay = [
   { name: 'wait with no lock', step: 'wait', lock: () => null },
   { name: "next with the chat's own fresh lock", step: 'next', lock: ownFreshLock },
   { name: "wait with the chat's own fresh lock", step: 'wait', lock: ownFreshLock },
-  { name: 'start with the lock of a relay whose pid is gone', step: 'start', lock: () => ({ ...OF_RELAY, pid: gonePid() }) },
-  { name: 'next inside a session of the relay that holds the lock', step: 'next', lock: () => OF_RELAY, more: { host: '4242' }, holder: 'relay' },
+  { name: 'start with the lock of a host whose pid is gone', step: 'start', lock: () => ({ ...OF_RELAY, pid: gonePid() }) },
+  { name: 'next inside a session of the host that holds the lock', step: 'next', lock: () => OF_RELAY, more: { host: '4242' }, holder: 'host' },
 ];
 
 for (const { name, step, lock, more, holder = 'chat' } of notInTheWay) {

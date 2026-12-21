@@ -28,7 +28,7 @@ async function arrange(rows) {
   const context = { ...contextOf(service), processes, clock: fakeClock({ stepped: true }) };
   const lockFile = join(context.stateDir, 'lock.json');
   mkdirSync(context.stateDir, { recursive: true });
-  writeFileSync(lockFile, JSON.stringify({ holder: 'relay', pid: P, at: T }));
+  writeFileSync(lockFile, JSON.stringify({ holder: 'host', pid: P, at: T }));
   return { context, github, processes, lockFile, lockBytes: () => readFileSync(lockFile, 'utf8') };
 }
 
@@ -89,7 +89,7 @@ test('TC-relay-lock-reused-pid-03 begin --here refuses over the lock of a live r
   assert.equal(lockBytes(), before);
 });
 
-const NEW_LOCK = { holder: 'relay', pid: process.pid, at: '2026-12-14T12:00:00.000Z' };
+const NEW_LOCK = { holder: 'host', pid: process.pid, at: '2026-12-14T12:00:00.000Z' };
 const NEW_HELD = `the run's host holds the autopilot lock (pid ${process.pid}, since ${NEW_LOCK.at})`;
 
 async function arrangeTakenDuringRead() {
@@ -127,13 +127,13 @@ test('TC-relay-lock-reused-pid-08 begin --here is refused over the lock a new re
   assert.deepEqual(JSON.parse(lockBytes()), NEW_LOCK);
 });
 
-test('a relay is refused over the lock an editor chat took while the process list was read', () => {
+test('a host is refused over the lock an editor chat took while the process list was read', () => {
   const { stateDir } = mainFolder();
   const lockFile = join(stateDir, 'lock.json');
   const now = Date.parse('2026-12-14T12:00:00.000Z');
   const ofChat = { holder: 'chat', pid: 7, at: new Date(now).toISOString() };
   mkdirSync(stateDir, { recursive: true });
-  writeFileSync(lockFile, JSON.stringify({ holder: 'relay', pid: P, at: T }));
+  writeFileSync(lockFile, JSON.stringify({ holder: 'host', pid: P, at: T }));
   const processes = processTable(() => {
     writeFileSync(lockFile, JSON.stringify(ofChat));
     return [processRow(P, AFTER)];

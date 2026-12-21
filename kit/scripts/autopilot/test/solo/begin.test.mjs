@@ -51,7 +51,7 @@ function lockOf({ stateDir }, lock) {
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
 
 function liveRelay(context) {
-  lockOf(context, { holder: 'relay', pid: process.pid, at: minutesAgo(1) });
+  lockOf(context, { holder: 'host', pid: process.pid, at: minutesAgo(1) });
   context.processes = processTable([processRow(process.pid, minutesAgo(2))]);
 }
 
