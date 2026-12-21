@@ -20,5 +20,6 @@
   "hostNotClearedCleanup": "Автопилот остановлен: отчёт сессии {session} отправлен, но очистку отказались делать ({reason}).",
   "recommendedSuffix": "(рекомендую)",
   "releaseNumber": "Следующий выпуск: {title}, срок {date}.",
-  "releaseNumberUndated": "Следующий выпуск: {title}, срок пока не назван."
+  "releaseNumberUndated": "Следующий выпуск: {title}, срок пока не назван.",
+  "planAgreedInChat": "{link}\nПлан согласован в чате: {title}. Версия {version}, задач: {tasks}.\n\n{plan}"
 }
