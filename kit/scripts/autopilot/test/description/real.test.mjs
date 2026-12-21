@@ -30,7 +30,7 @@ const FAULTS = [
   ['an export the module does not hold', (d) => d.capabilities.config.files.push('scripts/autopilot/config/load.mjs: export validConfigs'), 'config: scripts/autopilot/config/load.mjs: export validConfigs'],
   ['an export that is only a part of a name', (d) => d.capabilities.config.files.push('scripts/autopilot/config/load.mjs: export validConfig(raw'), 'config: scripts/autopilot/config/load.mjs: export validConfig(raw'],
   ['a command that is only the start of a literal', (d) => Object.assign(d.capabilities.update.commands[0], { run: 'node kit updat', held: 'scripts/autopilot/kit/kit.mjs: command updat' }), 'update: scripts/autopilot/kit/kit.mjs: command updat'],
-  ['a text the file does not hold', (d) => d.beyond.push({ ...d.beyond[0], held: `${SKILL}: text nothing of this sort`, run: 'nothing of this sort' }), `beyond[1]: ${SKILL}: text nothing of this sort`],
+  ['a text the file does not hold', (d) => d.beyond.splice(1, 0, { ...d.beyond[0], held: `${SKILL}: text nothing of this sort`, run: 'nothing of this sort' }), `beyond[1]: ${SKILL}: text nothing of this sort`],
   ['a file the manifest leaves out', (d) => d.capabilities.update.files.push('scripts/autopilot/test/support/temp.mjs'), 'update: scripts/autopilot/test/support/temp.mjs: the manifest leaves it out of the kit'],
   ['a kit file in the seeds', (d) => d.install.seeds.push('scripts/check-repo-form.mjs'), 'install: scripts/check-repo-form.mjs: not a seed of the manifest'],
   ['a run without the name of its held', (d) => (d.capabilities.start.commands[0].run = 'node scripts/autopilot/skill.mjs'), `start: run node scripts/autopilot/skill.mjs lacks the name of ${SKILL}: step start`],

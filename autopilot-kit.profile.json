@@ -125,6 +125,12 @@
       "sentence": "For the program that hosts the sessions of a project, never for an agent: gives each session its settings, its MCP file and its name.",
       "run": "node scripts/autopilot/skill.mjs host-session <session id> <number> <start|continue|recover>",
       "held": "scripts/autopilot/skill.mjs: text host-session"
+    },
+    {
+      "name": "Feature plan agreed in the chat",
+      "sentence": "Records on the parent issue the plan of a feature the owner agreed in the chat, and says whether a task is inside the newest agreed version.",
+      "run": "node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat",
+      "held": "scripts/autopilot/skill.mjs: step plan"
     }
   ],
   "state": [".autopilot/"],
