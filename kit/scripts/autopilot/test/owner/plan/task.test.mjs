@@ -82,6 +82,6 @@ test('a task whose Done when section is gone, and a parent whose Plan section is
 
 test('plan --task takes one issue number', async () => {
   for (const args of [['--task'], ['--task', 'x'], ['--task', '501', '502'], ['501'], ['501', '--agreed'], []]) {
-    assert.deepEqual(await world.plan(...args), { ok: false, reason: 'Usage: plan <parent> --agreed-in-chat, or plan --task <issue>.' }, args.join(' '));
+    assert.deepEqual(await world.plan(...args), { ok: false, reason: 'Usage: plan <parent> --agreed-in-chat, plan <parent> --propose, or plan --task <issue>.' }, args.join(' '));
   }
 });

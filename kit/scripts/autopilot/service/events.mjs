@@ -1,6 +1,7 @@
 // What the owner did in the bot, read from the service as events: each is carried out, noted in the state file and only then acknowledged, so a failed acknowledgement repeats its report and not its work.
 
 import { DECIDE, takePress } from '../owner/questions/answer.mjs';
+import { takeAgreement, takeDecline } from '../owner/plan/card.mjs';
 import { setThreshold } from '../parallel/limits.mjs';
 import { REOPENED_LABEL, addLabel, closingPullRequest, commentOnce, issueState } from '../parallel/issues.mjs';
 import { readCardOrThrow } from '../parallel/card/open.mjs';
@@ -109,13 +110,23 @@ async function limit(context, event) {
   setThreshold(event.data.percent, event.data.window ?? null);
 }
 
-const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit };
+async function planAgreed(context, event, report) {
+  report.plansAgreed.push(await takeAgreement(context, event));
+}
 
-const LISTS = ['notes', 'merged', 'notMerged', 'answered', 'skipped', 'sentBack'];
+async function planDeclined(context, event, report) {
+  report.plansDeclined.push(takeDecline(context, event));
+}
+
+const HANDLERS = { merge, send_back: sendBack, answer, skip, note, stop, limit, plan_agreed: planAgreed, plan_declined: planDeclined };
+
+const LISTS = ['notes', 'merged', 'notMerged', 'answered', 'skipped', 'sentBack', 'plansAgreed', 'plansDeclined'];
+
+const ONLY_WHEN_ANY = ['sentBack', 'plansAgreed', 'plansDeclined'];
 
 const emptyLists = () => Object.fromEntries(LISTS.map((name) => [name, []]));
 
-const withoutEmptySentBack = ({ sentBack, ...lists }) => (sentBack.length > 0 ? { ...lists, sentBack } : lists);
+const withoutEmptyOptional = (lists) => Object.fromEntries(Object.entries(lists).filter(([name, items]) => !ONLY_WHEN_ANY.includes(name) || items.length > 0));
 
 const keyOf = ({ id }) => String(id);
 
@@ -195,7 +206,7 @@ export async function handleEvents(context) {
     setCarried(data, step.closing);
   };
   return {
-    owner: { ...withoutEmptySentBack(step.report), ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
+    owner: { ...withoutEmptyOptional(step.report), ...(notReached.length > 0 ? { notReached } : {}), ...(unread ? { stateNotKept: unread } : {}) },
     mergesLeft: mergesLeftOf(pending, step.report, notReached),
     settle: (answer) => {
       for (const { pr } of answer.merged.filter(({ onGitHub }) => onGitHub)) step.closing.set(mergeKey(pr), null);

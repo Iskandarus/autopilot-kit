@@ -1,6 +1,6 @@
 # Questions, answers and corrections
 
-Read this when `ask` or `answered` refuses or prints `"retry":true`, when a note of the owner arrives, when the owner answers a question in the chat, and when the owner agrees the plan of a feature in the chat or `plan` answers a key its row does not explain. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when `ask` or `answered` refuses or prints `"retry":true`, when a note of the owner arrives, when the owner answers a question in the chat, when the owner agrees the plan of a feature in the chat, when a plan goes to the bot to agree or `next` answers `plansAgreed` or `plansDeclined`, or `plan` answers a key its row does not explain. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## `ask N "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ... [--ru-title "<title in Russian>"]`
 
@@ -36,7 +36,17 @@ Run `plan <parent> --agreed-in-chat` only on the owner's own words in this chat 
 - `again: true`: the newest record already holds the plan as it reads now, so no comment was posted, and the notice went to the bot again; `told: false` with `toldReason` comes only when it did not.
 - `ok: false` with `reason`: nothing was posted or sent. The reason says why, such as a Plan section or a part of it missing or empty, a sub-issue with no or a malformed Role, Slug or Done when, no sub-issues at all, or a sub-issue of another repository.
 
-`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat`), or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
+`plan <parent> --propose` sends the same plan to the owner to agree in the bot, the way for a hosted session: first the whole plan's text in notices, a plan past the limit of one notice in parts in order that each say which part of how many they are, then the plan card with each task's role, slug and Done when, under the parent's milestone or `none`. It answers `ok: true` with `plan`, `version` (the version of the service an Agree on this card stores, one past the newest agreed one) and `card`, and keeps in the run state the hash of the Plan it showed. `ok: false` with `reason` keeps nothing: a plan the service would refuse (over 20 tasks, a Done when empty or over 3,000 characters; nothing was sent, the reason names the field), a part of the text the bot did not take (no card was sent), the service does not take plans yet (agree the plan in the chat instead), the service refused a field the reason names, or the card was sent but the newest agreed version could not be read (a press on it records nothing). A changed plan is proposed again; the new card replaces the older one in the bot, and a press on an older card records nothing.
+
+Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; `plan <parent> --propose` again sends both.
+
+Known limit: a part of the plan's text is cut at a line break when one falls in its second half, otherwise at the limit, which can split a character written with two code units such as an emoji; the bot may then refuse that part, and no card goes out. A line break added to that line of the Plan puts it right.
+
+`next` carries out the press on that card. Agree posts the same record on the parent, once, with `By: the owner in the bot, version <n> of the service` and the hash of the Plan the card showed, so a Plan edited since leaves its tasks out with `planChanged`; it is listed in `plansAgreed` as `{plan, version, serviceVersion}`. An entry with `recorded: false` and `reason` posted nothing, as the press was not of the card proposed from this run state: propose the plan again. Not yet is listed in `plansDeclined` as `{plan}`: ask the owner what to change.
+
+Known limit: a record of the bot on the parent with the same version of the service counts as that press done, whatever it holds, so after a service whose versions start again (a restore from an old backup) a press can be answered as recorded with the record of another card; `plan --task` then refuses its tasks, and `plan <parent> --propose` again puts it right.
+
+`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
 
 - `noPlan`: no parent of this repository with an agreed record holds the task.
 - `notInPlan`: the newest agreed version does not list it: it was linked after the agreement or unlinked since.
