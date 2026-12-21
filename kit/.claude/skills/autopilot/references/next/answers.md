@@ -6,6 +6,8 @@ Read this when an entry of `answered` or `sentBack` carries a key its bullet in 
 
 `answered`: the owner's answers to questions, each with its `issue`, the `answer`, the `question` it answers with its `options`, `noTask: true` for a question of `ask --new` (do what the answer says, then close its issue), and `decide`; only the first 200 characters of the question come, or none, when the state file does not hold it, and no question or options when the owner pressed an option of an older question of the issue, whose newer one then stays open, unless the chat has answered it.
 
+`mergesResumed: true` says the owner pressed Resume on the question of a pause of merges by the session after a red main: the pause is lifted, so `ready` may answer `merge: "session"` again (see `baseline` in [gates.md](../steps/gates.md)).
+
 `before: "<words>"` says the owner had answered in the chat with those words while the buttons were still in the bot: the answer is on the issue and the card was left where it stands. With `question` both are answers to that question: when they differ, follow the newer word, this one, and decide what it changes in the work begun since; with `crossed: true` as well the bot had this answer before `answered` recorded the one of the chat, so it may be the older word: when the two differ, `ask N` which of them holds.
 
 `before` without `question` says the press may belong to an older question of the issue: the answer of the chat holds, and you read the comments of the issue to see which question the press was for.

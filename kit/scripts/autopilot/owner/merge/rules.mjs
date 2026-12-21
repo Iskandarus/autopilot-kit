@@ -1,8 +1,10 @@
-// The rules a merge by the session holds to, in order, each refusal named by a code with its reason and the line the owner reads on the card.
+// The rules a merge by the session holds to, in order, each refusal named by a code with its reason and the line the owner reads on the card, and the shorter ones of the revert of its own merge.
 
 import { readEvents } from '../../analyze/read/journal.mjs';
 import { matchesPattern, patternRoot } from '../../config/patterns.mjs';
 import { issueBody } from '../../parallel/issues.mjs';
+import { pauseOf } from '../../red-main/pause.mjs';
+import { notARevert } from '../../red-main/reverted/inverse.mjs';
 import { currentJournal, eventsPathOf } from '../../run/journal.mjs';
 import { openQuestion } from '../../service/state/questions.mjs';
 import { text } from '../../service/texts.mjs';
@@ -24,6 +26,11 @@ const refusal = (code, reason, key, values = {}) => ({ code, reason, line: text(
 function offRule({ root }, remote) {
   if (!mergedAutoMerge(root).enabled) return refusal('off', "merges without the owner's press are off in the configuration on origin/main", 'sessionMergeOff');
   return remote !== null && remote === localMain(root) ? null : refusal('off', REMOTE_DIFFERS, 'sessionMergeRemoteDiffers');
+}
+
+function pausedRule(context) {
+  const pause = pauseOf(context);
+  return pause ? refusal('paused', `merges by the session are paused: ${pause.reason}; only the owner's answer in the bot resumes them`, 'sessionMergePaused') : null;
 }
 
 function branchRule(context, { number, names, pull }) {
@@ -119,7 +126,7 @@ const RULES = [branchRule, planRule, ownerPathRule, roleRule, sizeRule, question
 
 /** The first rule the merge of `pull` for issue `number` breaks as `{code, reason, line}`, or null when every rule holds; `remote` is the commit `git ls-remote` names for main. */
 export function ruleRefusal(context, number, pull, remote) {
-  const off = offRule(context, remote);
+  const off = offRule(context, remote) ?? pausedRule(context);
   if (off) return off;
   const task = { number, pull, names: namesOf(number, issueBody(context.root, number)), change: changeOf(context.root, pull.head) };
   for (const rule of RULES) {
@@ -127,4 +134,12 @@ export function ruleRefusal(context, number, pull, remote) {
     if (broken) return broken;
   }
   return null;
+}
+
+/** The first rule the merge of the revert `pull` for issue `number` breaks, as `ruleRefusal` answers: on, not paused, and the exact inverse of a merge the session made of that issue. */
+export function revertRefusal(context, number, pull, remote) {
+  const off = offRule(context, remote) ?? pausedRule(context);
+  if (off) return off;
+  const reason = notARevert(context.root, number, pull);
+  return reason ? refusal('notARevert', reason, 'sessionMergeNotARevert') : null;
 }

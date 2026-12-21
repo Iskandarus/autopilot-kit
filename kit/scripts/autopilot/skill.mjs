@@ -23,6 +23,7 @@
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs merge <issue> <pr>
+//   node scripts/autopilot/skill.mjs automerge [resume]
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]
 //   node scripts/autopilot/skill.mjs answered <issue> "<the owner's words in the chat>"
@@ -62,6 +63,7 @@ import { askStep } from './owner/ask.mjs';
 import { answeredStep } from './owner/questions/answer.mjs';
 import { verdictStep } from './owner/merge/verdict.mjs';
 import { mergeStep } from './owner/merge/step.mjs';
+import { automergeStep } from './red-main/automerge.mjs';
 import { planStep } from './owner/plan/step.mjs';
 import { readyStep } from './owner/ready.mjs';
 import { waitStep } from './owner/wait.mjs';
@@ -136,6 +138,7 @@ export const steps = {
   plan: async (context, args) => planStep(context, args),
   ready: async (context, args) => readyStep(context, args),
   merge: async (context, args) => mergeStep(context, args),
+  automerge: async (context, args) => automergeStep(context, args),
   ask: async (context, args) => askStep(context, args),
   answered: async (context, args) => answeredStep(context, args),
   log: async (context, args) => logStep(context, args),

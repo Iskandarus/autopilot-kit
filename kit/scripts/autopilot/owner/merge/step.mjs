@@ -1,12 +1,15 @@
-// The step `merge <issue> <pr>`: the session squash-merges a pull request of a plan the owner agreed, only at the head ready approved for it and while every rule still holds, and what ready keeps or drops for it.
+// The step `merge <issue> <pr>`: the session squash-merges a pull request of a plan the owner agreed, only at the head ready approved for it and while every rule still holds, or the revert baseline opened of its own merge, and what ready keeps or drops for it.
 
 import { reasonOf } from '../../issues/args.mjs';
+import { isRevertBranch } from '../../red-main/revert.mjs';
+import { REVERT_MERGE } from '../../red-main/reverted/finish.mjs';
 import { logEvent, logOwnerEvent } from '../../run/events.mjs';
 import { toldOwner } from '../../service/api.mjs';
 import { checkedEntry, clearPosted, keep, markChecked, tryRead } from '../../service/state.mjs';
 import { text } from '../../service/texts.mjs';
 import { labelAutoMerged, pullOf, squashMerge } from './github.mjs';
-import { ruleRefusal } from './rules.mjs';
+import { fetchOrigin } from './review.mjs';
+import { revertRefusal, ruleRefusal } from './rules.mjs';
 import { mergedNamesAutoMerge, remoteMain } from './setting.mjs';
 
 const USAGE = 'Usage: merge <issue> <pr>';
@@ -50,28 +53,38 @@ export function readyDecision(context, number, pr, head) {
   return { line: broken.line, sessionMerge: { code: broken.code, reason: broken.reason } };
 }
 
-function logMerged(root, number, pr) {
+function logMerged(root, number, pull) {
   let logged = false;
   logOwnerEvent(() => {
-    logEvent(root, 'merged', { issue: number, pr, auto: true });
+    logEvent(root, 'merged', { issue: number, pr: pull.number, auto: true });
     logged = true;
-  }, `merged event of issue ${number} (PR ${pr})`, 'The pull request is merged all the same; the figures of the run miss it.');
+  }, `merged event of issue ${number} (PR ${pull.number})`, 'The pull request is merged all the same; the figures of the run miss it.');
   return logged;
 }
 
-/** Labels, logs and tells the owner of the merge of `pull` the session asked, each only once, and marks each in the approval. */
+const TASK_MERGE = {
+  log: logMerged,
+  notice: (pull) => text('mergedBySession', { url: pull.url, title: pull.title, pr: pull.number }),
+  after: async () => ({}),
+};
+
+const kindOf = (pull) => (isRevertBranch(pull.branch) ? REVERT_MERGE : TASK_MERGE);
+
+/** Labels, logs and tells the owner of the merge of `pull` the session asked, then does what follows a merge of its kind, each only once, and marks each in the approval. */
 async function finishMerge(context, number, pull, approval, answer) {
+  const kind = kindOf(pull);
   const done = { ...approval };
   if (!done.labelled) done.labelled = labelAutoMerged(context.root, pull.number);
-  if (!done.logged) done.logged = logMerged(context.root, number, pull.number);
+  if (!done.logged) done.logged = kind.log(context.root, number, pull);
   let told = {};
   if (!done.told) {
-    told = await toldOwner(context.service, text('mergedBySession', { url: pull.url, title: pull.title, pr: pull.number }));
+    told = await toldOwner(context.service, kind.notice(pull));
     done.told = told.told;
   }
-  const changed = ['labelled', 'logged', 'told'].some((mark) => done[mark] !== approval[mark]);
+  const after = await kind.after(context, number, pull, done);
+  const changed = Object.keys(done).some((mark) => done[mark] !== approval[mark]);
   const kept = changed ? keep(() => keepApproval(context, number, pull.number, done)) : {};
-  return { ...answer, ...(done.labelled ? {} : { labelNotAdded: true }), ...(told.told === false ? told : {}), ...kept };
+  return { ...answer, ...after, ...(done.labelled ? {} : { labelNotAdded: true }), ...(told.told === false ? told : {}), ...kept };
 }
 
 /** A pull request merged before: the merge the session asked at its head is finished, one the owner merged is left as it is. */
@@ -92,6 +105,23 @@ async function mergeApproved(context, number, pull, approval) {
 
 const unread = (error, extra = {}) => ({ ok: false, code: 'unread', ...extra, reason: reasonOf(error) });
 
+/** Merges the revert `pull` baseline opened, which needs no ready: only while merges are on, not paused, and it is the exact inverse of the session's own merge of issue `number`. */
+async function mergeRevert(context, number, pull) {
+  const failure = fetchOrigin(context.root);
+  if (failure) return retry(`origin could not be fetched, so the revert of pull request #${pull.number} cannot be checked: ${failure}`);
+  const main = remoteMain(context.root);
+  let broken;
+  try {
+    broken = revertRefusal(context, number, pull, main);
+  } catch (error) {
+    return unread(error);
+  }
+  if (broken) return { ok: false, code: broken.code, reason: broken.reason };
+  const checked = { head: pull.head, main };
+  keepApproval(context, number, pull.number, checked);
+  return mergeApproved(context, number, pull, checked);
+}
+
 async function merge(context, number, pr) {
   let pull;
   try {
@@ -102,6 +132,7 @@ async function merge(context, number, pr) {
   const approval = approvalOf(context, number, pr);
   if (pull.merged) return mergedBefore(context, number, pull, approval);
   if (!pull.open) return refusal(`Pull request #${pr} is not open.`);
+  if (isRevertBranch(pull.branch)) return mergeRevert(context, number, pull);
   if (approval && approval.head !== pull.head) return retry(headReason(pr, pull.head, approval.head));
   const main = remoteMain(context.root);
   if (approval && main !== null && main !== approval.main) return retry(`main moved to ${main} while the merge was asked: rebase on origin/main, push and call ready again.`);
