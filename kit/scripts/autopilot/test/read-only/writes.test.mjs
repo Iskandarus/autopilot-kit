@@ -80,6 +80,28 @@ const groups = {
     ["git ls-remote -u 'touch kit/a' origin", 'git ls-remote -u'],
     ['git -c protocol.ext.allow=always fetch origin', 'protocol.ext.allow'],
   ],
+  folders: [
+    ['builtin cd kit; echo x > .scratch/a', '.scratch/a'],
+    ['command cd kit; echo x > .scratch/a', '.scratch/a'],
+    ['\\cd kit; echo x > .scratch/a', '.scratch/a'],
+    ['"cd" kit; echo x > .scratch/a', '.scratch/a'],
+    ['time cd kit; echo x > .scratch/a', '.scratch/a'],
+    ['eval cd kit; echo x > .scratch/a', '.scratch/a'],
+    ['eval "cd kit"; echo x > .scratch/a', '.scratch/a'],
+    ['source kit/x.sh; echo x > .scratch/a', '.scratch/a'],
+    ['cd kit 2>/dev/null; echo x > .scratch/a', '.scratch/a'],
+    ['sudo -D kit touch .scratch/a', 'touch'],
+    ['CDPATH=kit; cd .scratch && echo x > a.md', 'a.md'],
+    ['export CDPATH=kit && cd .scratch && echo x > a.md', 'a.md'],
+    ['cd .scratch && true & rm a.md', 'rm'],
+    ['{ cd .scratch; } & rm a.md', 'rm'],
+  ],
+  fed: [
+    ['cat x | bash -c python', 'python'],
+    ['cat x | { python; }', 'python'],
+    ['cat x | (cd kit; python)', 'python'],
+    ['echo x | pwsh -NoLogo -File -', 'pwsh'],
+  ],
 };
 
 for (const [group, examples] of Object.entries(groups)) {
@@ -98,6 +120,7 @@ const POWERSHELL = [
   ['ri kit/a', 'ri'],
   ["[IO.File]::WriteAllText('kit/a','x')", 'WriteAllText'],
   ['powershell -EncodedCommand AAAA', 'EncodedCommand'],
+  ["& 'cd' kit; Set-Content .scratch/a x", 'Set-Content'],
 ];
 
 test('TC-read-only-guard-02 a PowerShell call that writes outside the open folders is denied naming the command', () => {
@@ -106,4 +129,9 @@ test('TC-read-only-guard-02 a PowerShell call that writes outside the open folde
     assert.notEqual(reason, COMMAND_UNREADABLE, command);
     assert.ok(reason.includes(named), `${command}: ${reason}`);
   }
+});
+
+test('TC-read-only-guard-02 with CDPATH in the environment a cd it may move is not followed', () => {
+  const reason = denialReason(bash(root, 'cd .scratch && echo x > a.md', { env: { CDPATH: 'kit' } }));
+  assert.ok(reason.includes('a.md'), reason);
 });

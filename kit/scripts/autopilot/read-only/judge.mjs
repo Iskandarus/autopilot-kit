@@ -64,6 +64,6 @@ export function decide(stdin, { args = [], env = {}, platform = process.platform
   const cwd = given === null ? root : place.path.resolve(root, given);
   const folders = allowed.map((folder) => realFolder(place, place.path.resolve(root, folder))).filter((folder) => folder !== null);
   const named = allowed.map((folder) => `${folder.replace(/\\/g, '/').replace(/\/+$/, '')}/`);
-  const scope = new Scope({ place, root, folders, cwd, dialect: SHELL_TOOLS[tool], read: readCommand, judge: judgeCommand });
+  const scope = new Scope({ place, root, folders, cwd, dialect: SHELL_TOOLS[tool], cdpath: Boolean(env.CDPATH), read: readCommand, judge: judgeCommand });
   return judge(tool, target, scope, named);
 }

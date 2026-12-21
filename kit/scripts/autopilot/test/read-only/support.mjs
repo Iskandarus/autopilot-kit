@@ -24,9 +24,9 @@ export function project() {
 export const hookInput = (cwd, tool, toolInput) => JSON.stringify({ session_id: 'session', transcript_path: join(cwd, 'transcript.jsonl'), cwd, hook_event_name: 'PreToolUse', tool_name: tool, tool_input: toolInput });
 
 /** The guard's stdout for one tool call in `root`, with `.scratch` open unless `allow` says otherwise. */
-export function ask(root, tool, toolInput, { allow = ['.scratch'], platform = process.platform, cwd = root } = {}) {
+export function ask(root, tool, toolInput, { allow = ['.scratch'], platform = process.platform, cwd = root, env = {} } = {}) {
   const args = allow.flatMap((folder) => ['--allow', folder]);
-  return decide(hookInput(cwd, tool, toolInput), { args, env: { CLAUDE_PROJECT_DIR: root }, platform });
+  return decide(hookInput(cwd, tool, toolInput), { args, env: { CLAUDE_PROJECT_DIR: root, ...env }, platform });
 }
 
 /** The reason of a denial, after checking that `stdout` is one in the shape Claude Code reads. */

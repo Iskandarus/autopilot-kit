@@ -1,4 +1,4 @@
-// What a command is judged against: the project's root, the open folders, the folder it runs in, its dialect and whether its stdin is a program.
+// What a command is judged against: the project's root, the open folders, the folder it runs in, its dialect, whether its stdin is a program and whether CDPATH may move a cd.
 
 import { hostForm, opensTo, shown } from './paths.mjs';
 import { Refused, redirect, refused, writes } from './reasons.mjs';
@@ -11,8 +11,8 @@ export const literal = (text) => ({ kind: 'word', text, raw: text, dynamic: fals
 
 /** `read` judges a command text and `judge` one command's words, each in the scope it is given. */
 export class Scope {
-  constructor({ place, root, folders, cwd, dialect = 'bash', fed = false, read, judge }) {
-    Object.assign(this, { place, root, folders, cwd, dialect, fed, read, judge });
+  constructor({ place, root, folders, cwd, dialect = 'bash', fed = false, cdpath = false, read, judge }) {
+    Object.assign(this, { place, root, folders, cwd, dialect, fed, cdpath, read, judge });
   }
 
   with(changes) {
