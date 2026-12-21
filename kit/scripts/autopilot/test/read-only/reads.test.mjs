@@ -37,7 +37,7 @@ const READS = [
   'vim --version',
 ];
 
-const OPEN_WRITES = ['echo x > .scratch/a', 'cp kit/a .scratch/a', 'cd .scratch && echo x > a', 'cd .scratch 2>/dev/null && echo x > a', 'pwsh -wd .scratch -c "Set-Content a x"', 'flock .scratch/lock true'];
+const OPEN_WRITES = ['echo x > .scratch/a', 'cp kit/a .scratch/a', 'cd .scratch && echo x > a', 'cd .scratch 2>/dev/null && echo x > a', 'pwsh -wd .scratch -c "Set-Content a x"', 'flock .scratch/lock true', 'terraform -chdir=.scratch plan -out=p'];
 
 test('TC-read-only-guard-03 a Bash command that only reads is allowed', () => {
   for (const command of READS) assert.equal(bash(root, command), '', command);

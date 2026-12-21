@@ -132,9 +132,11 @@ function terraform(args, scope, label) {
   if (verb === 'fmt' && !texts(args).some((text) => /^-{1,2}check(=true)?$/.test(text))) scope.refuse(`${label} fmt`, FORMAT);
   if (verb === 'init' || verb === 'get') scope.refuse(`${label} ${verb}`, DEPENDENCIES);
   if (TERRAFORM_STATE.includes(verb) || (verb === 'state' && ['rm', 'mv', 'push', 'replace-provider'].includes(inner))) scope.refuse(`${label} ${verb}`, 'changes the state');
+  const chdir = texts(args).map((text) => /^-{1,2}chdir=(.+)$/.exec(text)?.[1]).find(Boolean);
+  const base = chdir ? scope.folder(literal(chdir)) : scope.cwd;
   for (const text of texts(args)) {
     const out = /^-{1,2}(?:out|state-out|backup)=(.+)$/.exec(text);
-    if (out) scope.write(label, literal(out[1]));
+    if (out) scope.write(label, literal(out[1]), base);
   }
 }
 

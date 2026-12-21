@@ -114,6 +114,7 @@ const groups = {
     ['flutter build apk', 'flutter build'],
     ['terraform apply', 'terraform apply'],
     ['terraform plan -out=kit/p', 'terraform'],
+    ['terraform -chdir=kit plan -out=.scratch/p', 'terraform'],
     ['csplit kit/a 5', 'csplit'],
   ],
 };
