@@ -1,6 +1,7 @@
 // Runs one command in its turn on a shared resource: joins the queue, starts the command when let in, keeps its expected end moving and releases the place whatever the end.
 
 import { StringDecoder } from 'node:string_decoder';
+import { ownTempFolder } from '../own-temp/folder.mjs';
 import { endTree as endProcessTree } from '../process-tree/end.mjs';
 import { lowerPriority } from '../process-tree/priority.mjs';
 import { SHORT_MS, isShort } from './kinds.mjs';
@@ -9,14 +10,28 @@ import { launch as launchCommand } from './launch.mjs';
 export const HEARTBEAT_MS = 60 * 1000;
 export const STOPPED_CODE = 130;
 export const TIMEOUT_CODE = 124;
-/** The environment variable that gives a command run in a cpu place the key of that place, through every shell between. */
+/** The environment variable that gives a command run in a place the key of that place, through every shell between; a place on another resource than cpu leaves the key its caller had. */
 export const PLACE_VARIABLE = 'AUTOPILOT_RESOURCES_PLACE';
+const TEMP_PREFIX = 'autopilot-run-';
 const OUTPUT_KEPT = 64 * 1024;
 const MINUTE_MS = 60 * 1000;
 
-const withPlace = (env, { resource, key }) => (resource === 'cpu' ? { ...(env ?? process.env), [PLACE_VARIABLE]: key } : env);
+/** The environment of a command run in a place, `env` or that of this process when none is given, with the key of the place. */
+export const withPlace = (env, { resource, key }) => (resource === 'cpu' || !(env ?? process.env)[PLACE_VARIABLE] ? { ...(env ?? process.env), [PLACE_VARIABLE]: key } : env);
 
 const writeError = (text) => process.stderr.write(`${text}\n`);
+
+/** Removes the folder of a run once its tree is gone, and names on `err` what it left there when the command ended by itself, or the folder when it could not be removed. */
+function tellLeft(temp, byItself, err) {
+  let leftovers;
+  try {
+    leftovers = temp.close();
+  } catch (error) {
+    leftovers = [`${temp.path} itself, still held (${error.code})`];
+    temp.held = true;
+  }
+  if (leftovers.length > 0 && (byItself || temp.held)) err(`resources run: the command left in its temp folder: ${leftovers.join(', ')}`);
+}
 
 export class OneAttemptError extends Error {}
 
@@ -84,7 +99,7 @@ export async function keepAlive(queue, place, { heartbeatMs = HEARTBEAT_MS, sign
  * `onEnd` takes `{ code, error, timedOut, overLimit, stopped, ms, output }` after the place is released; what it throws is ignored. The options are data, so a caller can add to them.
  * Throws when the command could not be started, after the place is released as failed.
  */
-export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs: givenLimitMs, localLimit = null, lines = null, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError } = {}) {
+export async function runQueued({ place, command, args = [], then = [], belowNormal = false, cwd, env, stdio, limitMs: givenLimitMs, localLimit = null, lines = null, ownTemp = false, onEnd }, { queue, signal, heartbeatMs = HEARTBEAT_MS, launch = launchCommand, lower = lowerPriority, endTree = endProcessTree, err = writeError, tempFolder = ownTempFolder } = {}) {
   if (then.length > 0) throw new OneAttemptError(queue.oneAttempt(place) ? oneAttemptMessage(place.resource, 'run takes one command') : 'run takes one command');
   const limitMs = isShort(place) ? SHORT_MS : givenLimitMs;
   const advice = isShort(place) ? '; it is no short run: run it again without --short' : '';
@@ -105,9 +120,12 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   const moves = hereMs > 0 && !(limitMs > 0 && limitMs <= hereMs);
   const ranUnderMs = moves ? hereMs : limitMs;
   let child;
+  let temp = null;
   try {
-    child = launch(command, args, { cwd, env: withPlace(env, held), stdio: capture ? ['inherit', 'pipe', 'pipe'] : stdio });
+    temp = ownTemp ? tempFolder(TEMP_PREFIX, { base: env ?? process.env }) : null;
+    child = launch(command, args, { cwd, env: withPlace(temp ? temp.env : env, held), stdio: capture ? ['inherit', 'pipe', 'pipe'] : stdio });
   } catch (error) {
+    quietly(() => temp?.close());
     quietly(() => lines?.finished({ code: null, error, timedOut: false, stopped: false, ms: 0, limitMs, short }));
     queue.release(held.key, 'failed');
     throw error;
@@ -151,6 +169,7 @@ export async function runQueued({ place, command, args = [], then = [], belowNor
   await beat;
   const stopped = Boolean(signal?.aborted);
   const ms = queue.now() - startedAt;
+  if (temp) tellLeft(temp, !timedOut && !overLimit && !stopped && !error, err);
   const cut = { timedOut: timedOut && !stopped, overLimit: overLimit && !stopped };
   quietly(() => lines?.finished({ code, error, ...cut, stopped, ms, limitMs: ranUnderMs, short }));
   queue.release(held.key, stopped || overLimit ? 'stopped' : !timedOut && code === 0 && !error ? 'done' : 'failed');

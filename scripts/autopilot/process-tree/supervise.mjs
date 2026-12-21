@@ -101,7 +101,7 @@ function stop({ asked = false } = {}) {
   timedOut = true;
   const ranMs = Date.now() - started;
   durationMs = asked ? ranMs : Math.max(ranMs, timeoutMs);
-  named = endNamingTree(child.pid);
+  named = endNamingTree(child.pid, { launched, started });
   setTimeout(() => stopReading(null), settleMs);
 }
 

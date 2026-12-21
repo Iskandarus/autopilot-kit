@@ -1,6 +1,6 @@
 // The command every session and agent on the machine uses to take its turn on a shared resource; the reference of the autopilot skill, references/resources.md, says how.
 //   join <resource> [place options]   waits for the turn and prints the place as JSON
-//   run <resource> [place options] [--below-normal] [--cwd <folder>] [--kind <name>] [--why <reason>] -- <command> [args...]
+//   run <resource> [place options] [--below-normal] [--temp own|machine] [--cwd <folder>] [--kind <name>] [--why <reason>] -- <command> [args...]
 //   run <resource> [place options] --run <name of a heavy run> --cwd <worktree> [--main] [--why <reason>]   the command, args and priority come from the catalogue of runs
 //   past the project's limit here a cpu run goes to the cloud, see cloud/move.mjs; --why keeps it here to its own end
 //   run cloud [--holder, --agent, --project, --what, --minutes] [--cwd <folder>] [--kind <name>] [--why "<reason>"] [--out <path>]... -- <command> [args...]   the worktree as it stands, in the project's cloud, each --out a file it brings back
@@ -8,8 +8,8 @@
 //   kinds [--kind <part>] [--json]   the kinds of runs of this repository in the last 14 days: where the last ones ran, how long they took, and where the next goes
 //   list [--json] [--resource <resource>]
 //   history [--hours <n> | --all] [--resource <resource>] [--holder <part>] [--project <name>] [--kind <part>] [--json]   one row per run, 24 hours unless told
-// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone.
-// On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it.
+// Place options: --holder <session> --agent <role> --project <name> --what <words> --minutes <expected> --pid <pid> --exclusive | --shared | --short | --alone | --whole.
+// On cpu, --short is a use of at most 3 minutes beside a heavy place, and --alone an exclusive place with no short one beside it; --whole, on cpu or with join on cloud:<machine>, waits until nothing else holds that machine and keeps every later place on it waiting.
 
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,26 +21,25 @@ import { kindLine, kindsOf } from '../heavy/history/kinds.mjs';
 import { runHooks, seenCheck } from '../heavy/run/record.mjs';
 import { storesOf } from '../heavy/run/stores.mjs';
 import { git } from '../shell.mjs';
-import { isCloud } from './cloud/rules.mjs';
 import { runWithLimit } from './cloud/move.mjs';
 import { waitsNow } from './cloud/choice.mjs';
 import { CLOUD_RUN, NotForCloud, projectNameOf, repositoryOf, runInCloud } from './cloud/run.mjs';
-import { SHAREABLE, SHORT_MINUTES, kindName } from './kinds.mjs';
+import { UsageError, kindOf, number, placeOf } from './command/place.mjs';
+import { kindName } from './kinds.mjs';
 import { openHistory } from './history/history.mjs';
 import { filtered, printed, rowsOf } from './history/print.mjs';
-import { openQueue } from './queue.mjs';
+import { checkTempWord, wantsOwnTemp } from '../own-temp/choice.mjs';
+import { WholeRefused, openQueue } from './queue.mjs';
 import { OUTCOMES } from './rules.mjs';
-import { STOPPED_CODE, oneAttemptMessage } from './run.mjs';
+import { PLACE_VARIABLE, STOPPED_CODE, oneAttemptMessage } from './run.mjs';
 import { keptWords } from './secrets/words.mjs';
 import { resourcesDir } from './store.mjs';
 
-const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind', 'hours', 'why'];
+const VALUED = ['retry', 'holder', 'agent', 'project', 'what', 'minutes', 'pid', 'key', 'resource', 'outcome', 'cwd', 'run', 'kind', 'hours', 'why', 'temp'];
 const REPEATED = ['out'];
-const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'json', 'below-normal', 'main', 'all'];
+const FLAGS = ['exclusive', 'shared', 'short', 'alone', 'whole', 'json', 'below-normal', 'main', 'all'];
 const USAGE = 2;
 const RELEASED = OUTCOMES.filter((outcome) => outcome !== 'stale');
-
-class UsageError extends Error {}
 
 function parse(argv) {
   const dash = argv.indexOf('--');
@@ -58,45 +57,6 @@ function parse(argv) {
     else throw new UsageError(`unknown option or missing value: ${word}`);
   }
   return options;
-}
-
-function number(value, name) {
-  if (value === undefined) return undefined;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) throw new UsageError(`--${name} takes a positive number, not ${value}`);
-  return parsed;
-}
-
-/** The kind and the minutes of the place the options ask for on `resource`. */
-function kindOf({ exclusive, shared, short, alone, minutes: expected }, resource) {
-  const minutes = number(expected, 'minutes');
-  const shareable = SHAREABLE.includes(resource);
-  const only = `only ${SHAREABLE.join(', ')} has`;
-  if (short) {
-    if (exclusive || shared || alone) throw new UsageError('a short place is not --exclusive, --shared or --alone');
-    if (!shareable) throw new UsageError(`${only} short places, not ${resource}`);
-    if (minutes > SHORT_MINUTES) throw new UsageError(`a short place is for at most ${SHORT_MINUTES} minutes, not ${minutes}`);
-    return { exclusive: false, short: true, minutes: minutes ?? SHORT_MINUTES };
-  }
-  if (alone && shared) throw new UsageError('a place is --alone or --shared, not both');
-  if (exclusive && shared) throw new UsageError('a place is --exclusive or --shared, not both');
-  if (alone && !shareable) throw new UsageError(`${only} places that stand alone, not ${resource}`);
-  return { exclusive: !shared, alone, minutes };
-}
-
-function placeOf(options, resource, env) {
-  if (!resource) throw new UsageError('name the resource, for example cpu, emulator-5554, port:8080 or mouse-keyboard');
-  if (isCloud(resource)) throw new UsageError(`a place on ${resource} is taken by the step that runs a check there, not by join or run`);
-  const place = {
-    resource,
-    ...kindOf(options, resource),
-    holder: options.holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed',
-    agent: options.agent,
-    project: options.project,
-    what: options.what,
-    pid: number(options.pid, 'pid'),
-  };
-  return Object.fromEntries(Object.entries(place).filter(([, value]) => value !== undefined));
 }
 
 function keysOf(queue, options) {
@@ -121,14 +81,14 @@ function listLines(rows) {
 }
 
 function queueOptions(deps, env) {
-  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, machine: deps.machine, oneAttempt: deps.oneAttempt };
+  const picked = { dir: deps.dir ?? resourcesDir(env), now: deps.now, sleep: deps.sleep, alive: deps.alive, watch: deps.watch, machine: deps.machine, oneAttempt: deps.oneAttempt, inside: env[PLACE_VARIABLE] ?? null };
   return Object.fromEntries(Object.entries(picked).filter(([name, value]) => value !== undefined || (name === 'watch' && 'watch' in deps)));
 }
 
 function refuseRetry(command, options, queue, resource, env) {
   const asked = ['retry', 'then'].filter((name) => options[name] !== undefined);
   if (asked.length === 0) return;
-  if (command !== 'run' || !resource || !queue.oneAttempt(placeOf(options, resource, env))) throw new UsageError(`unknown option or missing value: --${asked[0]}`);
+  if (command !== 'run' || !resource || !queue.oneAttempt(placeOf(options, resource, env, command))) throw new UsageError(`unknown option or missing value: --${asked[0]}`);
   throw new UsageError(oneAttemptMessage(resource, `--${asked[0]} is refused`));
 }
 
@@ -160,7 +120,7 @@ function namedFrom(options, deps, env, opened) {
 /** Runs the command after -- of `run cloud` in the project's cloud and answers its exit code. */
 function cloudRun(options, { queue, signal, env, err, deps }) {
   const { minutes } = kindOf(options, CLOUD_RUN);
-  for (const name of ['run', 'below-normal', 'exclusive', 'shared', 'pid']) if (options[name] !== undefined) throw new UsageError(`--${name} is not given with run cloud`);
+  for (const name of ['run', 'below-normal', 'exclusive', 'shared', 'pid', 'temp']) if (options[name] !== undefined) throw new UsageError(`--${name} is not given with run cloud`);
   if (options.why !== undefined && !options.why.trim()) throw new UsageError('--why takes the reason the run goes to the cloud');
   if (!options.tail?.length) throw new UsageError('run takes the command after --');
   return runInCloud({ options, minutes, words: options.tail }, { queue, signal, env, err, cwd: deps.cwd, clock: deps.cloudClock, write: deps.write });
@@ -200,14 +160,14 @@ function rootOf(folder) {
 async function dispatch(command, options, queue, { env, out, err, signal, launch, lower, deps }) {
   const [resource] = options.positional;
   refuseRetry(command, options, queue, resource, env);
-  for (const [name, allowed] of [['kind', ['history', 'run']], ['hours', ['history']], ['all', ['history']], ['why', ['run']]]) {
+  for (const [name, allowed] of [['kind', ['history', 'run']], ['hours', ['history']], ['all', ['history']], ['why', ['run']], ['temp', ['run']]]) {
     if (options[name] !== undefined && !allowed.includes(command) && !(name === 'kind' && command === 'kinds')) throw new UsageError(`--${name} is given only with ${allowed.join(' and ')}`);
   }
   if (options.out !== undefined && !(command === 'run' && resource === CLOUD_RUN)) throw new UsageError('--out is given only with run cloud');
   const folder = resolve(deps.cwd ?? process.cwd(), options.cwd ?? '.');
   if (command === 'join') {
     try {
-      out(JSON.stringify(await queue.join(placeOf(keptWords(folder, env).options(options), resource, env), { signal })));
+      out(JSON.stringify(await queue.join(placeOf(keptWords(folder, env).options(options), resource, env, command), { signal })));
       return 0;
     } catch (error) {
       if (signal?.aborted) return STOPPED_CODE;
@@ -217,6 +177,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
   if (command === 'run') {
     if (options.short && options.run !== undefined) throw new UsageError('--short and --run cannot be given together');
     if (options.main && options.run === undefined) throw new UsageError('--main is given only with --run');
+    checkTempWord(options, (text) => new UsageError(text));
     if (resource === CLOUD_RUN) return cloudRun(options, { queue, signal, env, err, deps });
     if (options.why !== undefined && !options.why.trim()) throw new UsageError('--why takes the reason the run stays here');
     const cloud = { env, clock: deps.cloudClock, write: deps.write };
@@ -228,11 +189,11 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     if (options.run !== undefined) {
       if (options.kind !== undefined) throw new UsageError('--kind names a command given after --, not a run of the catalogue');
       const named = namedFrom(options, deps, env, opened);
-      const place = placeOf(kept.options(options, named.name), resource, env);
+      const place = placeOf(kept.options(options, named.name), resource, env, command);
       const { history, lessons } = storesOf(deps, named.cwd, env, opened);
       const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, why, kept, now: queue.now });
       const run = { folder: resolve(deps.cwd ?? process.cwd(), named.cwd), words: [named.command, ...named.args], check: named.check, marks: named.marks, options, minutes };
-      return runWithLimit({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, lines, onEnd }, extra, run, cloud);
+      return runWithLimit({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, ownTemp: wantsOwnTemp(options, named.check), lines, onEnd }, extra, run, cloud);
     }
     if (!options.tail?.length) throw new UsageError('run takes the command after --');
     const [program, ...args] = options.tail;
@@ -240,7 +201,7 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
     const { history, lessons } = storesOf(deps, folder, env, opened);
     const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), why, kept, now: queue.now });
     const run = { folder, words: options.tail, check, options, minutes };
-    return runWithLimit({ place: placeOf(kept.options(options, kept.command(options.tail)), resource, env), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, lines, onEnd }, extra, run, cloud);
+    return runWithLimit({ place: placeOf(kept.options(options, kept.command(options.tail)), resource, env, command), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, ownTemp: wantsOwnTemp(options, check), lines, onEnd }, extra, run, cloud);
   }
   if (command === 'history') {
     if (options.all && options.hours !== undefined) throw new UsageError('--all and --hours cannot be given together');
@@ -282,7 +243,7 @@ export async function main(argv, deps = {}) {
     return await dispatch(command, parse(rest), queue, { env, out, err, signal: deps.signal, launch: deps.launch, lower: deps.lower, deps });
   } catch (error) {
     err(`resources ${command ?? ''}: ${error.message}`);
-    return error instanceof UsageError || error instanceof NotForCloud ? USAGE : 1;
+    return [UsageError, NotForCloud, WholeRefused].some((kind) => error instanceof kind) ? USAGE : 1;
   }
 }
 

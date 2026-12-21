@@ -17,8 +17,8 @@ export const LIMIT_MODULE = 'scripts/autopilot/resources/cloud/move.mjs';
 const MINUTE_MS = 60 * 1000;
 const STAYS = 'the run stays here with no limit';
 
-/** Whether a run stays here to its own end whatever the project says: a short or alone place, a reason given with --why, or a check marked local or cheap. */
-const keptHere = ({ options, marks = {} }) => Boolean(options.short || options.alone || options.why !== undefined || marks.local || marks.cheap);
+/** Whether a run stays here to its own end whatever the project says: a short, alone or whole place, a reason given with --why, or a check marked local or cheap. */
+const keptHere = ({ options, marks = {} }) => Boolean(options.short || options.alone || options.whole || options.why !== undefined || marks.local || marks.cheap);
 
 const sameWords = (one, other) => one.length === other.length && one.every((word, at) => word === other[at]);
 

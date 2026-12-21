@@ -2,7 +2,8 @@
 
 import { providerOf } from '../../checks/remote/providers.mjs';
 import { wholeSection } from '../../checks/remote/account/entry.mjs';
-import { admissible, holding, standings } from '../rules.mjs';
+import { isWhole } from '../kinds.mjs';
+import { admissible, expectedWait, holding } from '../rules.mjs';
 import { cloudRequest } from './place.mjs';
 
 const MINUTE_MS = 60 * 1000;
@@ -31,19 +32,20 @@ export const noRoomText = (machine, text) => `${machine} had no room for a run l
 /** Whether a place asked for with `request` would be let in at once among `entries`, and in how many ms it is expected when not. */
 function standingOf(entries, now, request) {
   const probe = { ...request, state: 'waiting' };
-  const queue = [...entries.filter((entry) => entry.resource === request.resource), probe];
-  const free = admissible(queue).includes(probe);
-  return { free, waitMs: free ? 0 : standings(queue, now).at(-1).waitMs };
+  const free = admissible([...entries, probe]).includes(probe);
+  return { free, waitMs: free ? 0 : expectedWait(entries, now, request) };
 }
 
-/** How the queue of the cloud of `size` stands for one more run of it, with the vCPU its holders take and the strictest capacity among them and it. */
+/** How the queue of the cloud of `size` stands for one more run of it, with the vCPU its holders take, the strictest capacity among them and it, and whether a session holds the whole of it or waits for it. */
 function cloudStanding(entries, now, size) {
   const request = cloudRequest(size, {});
-  const held = entries.filter((entry) => entry.resource === request.resource && holding(entry));
+  const there = entries.filter((entry) => entry.resource === request.resource);
+  const held = there.filter(holding);
   return {
     ...standingOf(entries, now, request),
     used: held.reduce((sum, { vcpu = 0 }) => sum + vcpu, 0),
     capacity: Math.min(...[size, ...held].map(({ capacity }) => capacity ?? Infinity)),
+    whole: there.some(isWhole),
   };
 }
 
@@ -67,7 +69,7 @@ export function waitsNow(queue, remote, project) {
 function soonerStart({ machine, cloud, here }) {
   const room = `(${cloud.used} of ${cloud.capacity} vCPU)`;
   if (cloud.free) return { to: 'cloud', reason: `${machine} has a free place ${room} and this computer is ${here.free ? 'free too' : 'busy'}` };
-  if (here.free) return { to: 'here', reason: `${machine} is full ${room} and this computer is free` };
+  if (here.free) return { to: 'here', reason: `${machine} is ${cloud.whole ? 'held or waited for whole by one session' : `full ${room}`} and this computer is free` };
   return { to: here.waitMs < cloud.waitMs ? 'here' : 'cloud', reason: `both are busy: a place is expected in ${minutesOf(cloud.waitMs)} min in ${machine} and in ${minutesOf(here.waitMs)} min on this computer` };
 }
 
@@ -81,7 +83,7 @@ function soonerEnd({ machine, cloud, here, times }) {
 /** Where a run goes as `{ to, reason, told }`, `told` saying whether there was a choice to tell of: by the two standings and the median `times`, after the cloud for a run that takes `limitMs` or more here. */
 function byRecordAndQueues({ machine, size, times, limitMs, cloud, here }) {
   const timed = times.hereMs !== null && times.cloudMs !== null;
-  const told = timed || size.capacity !== undefined;
+  const told = timed || size.capacity !== undefined || cloud.whole;
   if (limitMs && times.hereMs !== null && times.hereMs >= limitMs) return { to: 'cloud', reason: `it took ${minutesOf(limitMs)} min or more on this computer`, told };
   return { ...(timed ? soonerEnd : soonerStart)({ machine, cloud, here, times }), told };
 }

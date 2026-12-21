@@ -1,7 +1,7 @@
 // The rows `resources history` prints: one per run, and one per place that no run names, read from the machine's history.
 
 import { isCloud } from '../cloud/rules.mjs';
-import { kindName } from '../kinds.mjs';
+import { isWhole, kindName } from '../kinds.mjs';
 import { PAST_EVENT } from '../past/record.mjs';
 
 const PLACE_EVENTS = ['joined', 'admitted', 'rejoined', 'ended'];
@@ -41,7 +41,7 @@ function runsOf(lines) {
 function placeFields(place) {
   const entry = place?.joined ?? place?.admitted;
   if (!entry) return {};
-  return { resource: entry.resource, placeKind: isCloud(entry.resource) ? null : kindName(entry) };
+  return { resource: entry.resource, placeKind: isCloud(entry.resource) && !isWhole(entry) ? null : kindName(entry) };
 }
 
 function row({ key, from, to, ms, waitMs, resource, placeKind, source, result, outcome, extras, what }) {
