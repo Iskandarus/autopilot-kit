@@ -1,6 +1,7 @@
 // The fake's REST pull requests from the model's, as GitHub answers them: one by its number, its files page by page, and the list filtered as GitHub does,
 // where a head of <owner>:<branch> picks the branch, a head without the owner is ignored, and the state is open unless asked; the newest created comes first.
 // A model pull request holds gh's words (state OPEN, CLOSED or MERGED, mergeable MERGEABLE, CONFLICTING or UNKNOWN), its head commit, the sha of its merge, files, title, body, closes and created date, its `author` and `association` as an issue does, its `labels`, and `headRepo`, the id of the repository of its head (null for a deleted fork), BASE_REPO by default.
+// A PUT of its merge calls model.beforeMerge(number) first, answers 405 for one that is not open and 409 for a sha other than its head, else merges it with the sha model.mergeCommit(number) gives, MERGE_SHA by default and closes the issues it closes.
 
 import { config } from '../../../../config/active.mjs';
 import { DEFAULT_HEAD, httpError, json, pullUrl } from '../answers.mjs';
@@ -11,6 +12,7 @@ const LARGEST_PAGE = 100;
 const MERGEABLE = { MERGEABLE: true, CONFLICTING: false, UNKNOWN: null };
 const BASE_REPO = 100;
 const CREATED_BASE = Date.parse('2026-01-01T00:00:00Z');
+export const MERGE_SHA = '5a'.repeat(20);
 
 const ownerName = () => config().repository.split('/')[0];
 const stateOf = (pull) => ((pull.state ?? 'OPEN') === 'OPEN' ? 'open' : 'closed');
@@ -44,7 +46,24 @@ const fullPull = (number, pull) => ({
   mergeable: MERGEABLE[pull.mergeable ?? 'MERGEABLE'],
 });
 
-export default ({ model }) => {
+function mergeRoute(model, journal, number, input) {
+  const pull = model.pulls[number];
+  if (!pull) return httpError(404, 'Not Found');
+  model.beforeMerge?.(Number(number));
+  const body = JSON.parse(input);
+  if ((pull.state ?? 'OPEN') !== 'OPEN') return httpError(405, 'Pull Request is not mergeable');
+  if (body.sha && body.sha !== (pull.head ?? DEFAULT_HEAD)) return httpError(409, 'Head branch was modified. Review and try the merge again.');
+  pull.state = 'MERGED';
+  pull.sha = model.mergeCommit?.(Number(number)) ?? MERGE_SHA;
+  for (const closed of pull.closes ?? []) {
+    const issue = model.issues[closed.number ?? closed];
+    if (issue) issue.state = 'CLOSED';
+  }
+  journal.push(`merged ${number}`);
+  return json({ sha: pull.sha, merged: true, message: 'Pull Request successfully merged' });
+}
+
+export default ({ model, journal }) => {
   const found = (number) => model.pulls[number];
   return [
     ['GET', /^pulls$/, (match, { query }) => {
@@ -55,6 +74,7 @@ export default ({ model }) => {
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
       return json(listed.slice(0, pageSize(query)));
     }],
+    ['PUT', /^pulls\/(\d+)\/merge$/, ([, number], { input }) => mergeRoute(model, journal, number, input)],
     ['GET', /^pulls\/(\d+)$/, ([, number]) => (found(number) ? json(fullPull(number, found(number))) : httpError(404, 'Not Found'))],
     ['GET', /^pulls\/(\d+)\/files$/, ([, number], { query }) => {
       if (!found(number)) return httpError(404, 'Not Found');

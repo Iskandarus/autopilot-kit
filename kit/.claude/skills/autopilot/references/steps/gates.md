@@ -66,6 +66,20 @@ When the service refuses the card with a 422 that names its `head`, it answers `
 
 The summary and the title go only to the bot, which speaks Russian; GitHub keeps English.
 
+## `merge N <pr>`
+
+When the configuration on `origin/main` names `autoMerge`, `ready` (not `--solo`) checks the rules of a merge by the session once every gate passed. When all hold it posts no card, moves nothing, keeps the head it checked with the commit `git ls-remote` names for main, and answers `merge: "session"` with that `head`: run `merge N <pr>` next. When one fails it posts the usual card with the rule's line in Russian at the end of the summary and answers `sessionMerge: {code, reason}` (`unread` when a rule could not be read). Every `ready` of the pull request forgets the kept one first, whatever the head, and keeps it again only when it passes; one that cannot forget it, or without `--solo` cannot read it, answers `retry: true`. Without `autoMerge` on `origin/main` nothing of this happens.
+
+The rules, in order, each refusing with its code: `off` (the setting is off on `origin/main`, or the local `origin/main` is not the commit `git ls-remote origin refs/heads/main` names or that cannot be read: fetch and call `ready` again), `notOwnBranch` (a base other than `main`, a fork, or not the `<role>/<slug>` of the issue's Role and Slug lines), `notInPlan`, `planChanged`, `criteriaChanged` and `taskChanged` (as `plan --task N` answers, `noPlan` read as `notInPlan`), `ownerPath`, `outsideRole` (outside the folders of the role on `origin/main`), `tooLarge` (more added and deleted lines than `autoMerge.maxChangedLines`, or a binary file), `openQuestion`, `rounds` (3 or more), `notReviewed` (no pass verdict on the patch of the head) and `caseRemoved` (a case ID the tests of `origin/main` name and the head's do not, both read in the test case folders of the configuration on `origin/main`).
+
+`merge` answers `merged: true, before: true` and sends no merge for a pull request already merged; when it was the session's own merge at the kept head whose answer was lost, it first adds what did not go yet, the label, the event and the notice, each once. A pull request merged while no merge by the session was asked is never labelled. Else it refuses with `retry: true` a head other than the kept one and a main that moved since it was kept: call `ready` again. Then it checks every rule again and refuses with its `code`, then refuses a head no `ready` kept. Only then it squash-merges pinned to that head (GitHub's 409 answers the head reason), labels the pull request `auto-merged`, logs `merged` with `auto: true`, tells the owner in the bot and answers `merged: true` with the `sha`; a pull request or a rule it cannot read answers `code: "unread"`, with `retry: true` for the pull request; `labelNotAdded` or `told: false` name what did not go. The next `next` ends the task as merged on GitHub. `gh pr merge` and `gh api` stay denied: `merge` is the one way.
+
+Known limit: when the answer of the merge is lost and a `ready`, or the `next` that ends the task, runs before `merge` is called again, the label `auto-merged`, the event `merged` with `auto: true` and the notice are never made; the merge stands and the card goes to Done.
+
+Known limit: after a merge whose request failed with no 4xx answer of GitHub, a merge the owner makes on GitHub at the same head before `merge` runs again is labelled and told as the session's.
+
+Known limit: GitHub pins the head of the merge but not main, so a main that moves in the seconds between `git ls-remote` and the merge is merged unchecked.
+
 ## Step 5 of One task, in full
 
 5. **The owner.** Done means: every case passes, every criterion has evidence, the checks are green on a head with the current `origin/main`, every finding is triaged, no deviation or question is open, the branch merges cleanly, and the description carries the cases table and the ticked "Done" list.

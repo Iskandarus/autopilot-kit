@@ -7,6 +7,9 @@ const PATCH_SETTINGS = ['core.quotepath=false', 'core.bigfilethreshold=512m', 'c
 /** The arguments listing the paths a range changed, NUL separated, a moved file listed by both its paths. */
 export const changedPathsArgs = (range) => ['diff', '--name-only', '-z', ...FIXED, range];
 
+/** The arguments listing the lines added and deleted in each path a range changed, NUL separated, a moved file as both its paths. */
+export const changedLinesArgs = (range) => ['diff', '--numstat', '-z', ...FIXED, range];
+
 /** The arguments printing the text of a range's diff, fixed for `git patch-id`. */
 export const patchTextArgs = (range) => [
   ...PATCH_SETTINGS.flatMap((setting) => ['-c', setting]),
