@@ -92,8 +92,8 @@ const notInTheWay = [
   { name: 'wait with no lock', step: 'wait', lock: () => null },
   { name: "next with the chat's own fresh lock", step: 'next', lock: ownFreshLock },
   { name: "wait with the chat's own fresh lock", step: 'wait', lock: ownFreshLock },
-  { name: 'start with the lock of a relay whose pid is gone', step: 'start', lock: () => ({ ...OF_RELAY, pid: gonePid() }) },
-  { name: 'next inside a session of the relay that holds the lock', step: 'next', lock: () => OF_RELAY, more: { host: '4242' }, holder: 'host' },
+  { name: 'start with the lock of a host whose pid is gone', step: 'start', lock: () => ({ ...OF_RELAY, pid: gonePid() }) },
+  { name: 'next inside a session of the host that holds the lock', step: 'next', lock: () => OF_RELAY, more: { host: '4242' }, holder: 'host' },
 ];
 
 for (const { name, step, lock, more, holder = 'chat' } of notInTheWay) {

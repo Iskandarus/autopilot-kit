@@ -127,7 +127,7 @@ test('TC-relay-lock-reused-pid-08 begin --here is refused over the lock a new re
   assert.deepEqual(JSON.parse(lockBytes()), NEW_LOCK);
 });
 
-test('a relay is refused over the lock an editor chat took while the process list was read', () => {
+test('a host is refused over the lock an editor chat took while the process list was read', () => {
   const { stateDir } = mainFolder();
   const lockFile = join(stateDir, 'lock.json');
   const now = Date.parse('2026-12-14T12:00:00.000Z');
