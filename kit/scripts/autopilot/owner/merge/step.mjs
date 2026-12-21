@@ -58,15 +58,27 @@ async function mergeApproved(context, number, pull) {
   return { ok: true, merged: true, sha: merged.sha, ...(labelled ? {} : { labelNotAdded: true }), ...(told.told ? {} : told) };
 }
 
+const unread = (error, extra = {}) => ({ ok: false, code: 'unread', ...extra, reason: reasonOf(error) });
+
 async function merge(context, number, pr) {
-  const pull = pullOf(context.root, pr);
+  let pull;
+  try {
+    pull = pullOf(context.root, pr);
+  } catch (error) {
+    return unread(error, { retry: true });
+  }
   if (pull.merged) return { ok: true, merged: true, sha: pull.sha, before: true };
   if (!pull.open) return refusal(`Pull request #${pr} is not open.`);
   const approval = approvalOf(context, number, pr);
   if (approval && approval.head !== pull.head) return retry(headReason(pr, pull.head, approval.head));
   const main = remoteMain(context.root);
   if (approval && main !== null && main !== approval.main) return retry(`main moved to ${main} while the merge was asked: rebase on origin/main, push and call ready again.`);
-  const broken = ruleRefusal(context, number, pull, main);
+  let broken;
+  try {
+    broken = ruleRefusal(context, number, pull, main);
+  } catch (error) {
+    return unread(error);
+  }
   if (broken) return { ok: false, code: broken.code, reason: broken.reason };
   if (!approval) return refusal(`No passed ready gate for ${pull.head} of pull request #${pr}: run ready ${number} ${pr} first.`);
   return mergeApproved(context, number, pull);

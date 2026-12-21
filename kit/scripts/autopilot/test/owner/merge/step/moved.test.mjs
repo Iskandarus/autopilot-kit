@@ -78,3 +78,25 @@ test('TC-merge-agreed-plan-06 merge after a ready on the same head that a gate n
   assert.deepEqual(await world.merge(), noGate(world.head));
   assert.deepEqual(world.puts(), []);
 });
+
+test('TC-merge-agreed-plan-06 merge whose pull request cannot be read answers unread with retry and sends no PUT', async () => {
+  await approved();
+  world.github.restRefusal = 'gh: Server Error (HTTP 502)';
+
+  const answer = await world.merge();
+
+  assert.deepEqual({ ok: answer.ok, code: answer.code, retry: answer.retry }, { ok: false, code: 'unread', retry: true });
+  assert.match(answer.reason, /HTTP 502/);
+  assert.deepEqual(world.puts(), []);
+});
+
+test('TC-merge-agreed-plan-06 merge at a head whose change cannot be read here answers unread and sends no PUT', async () => {
+  world = await mergeWorld();
+  world.github.pulls[PR].head = 'f'.repeat(40);
+
+  const answer = await world.merge();
+
+  assert.deepEqual({ ok: answer.ok, code: answer.code, retry: answer.retry }, { ok: false, code: 'unread', retry: undefined });
+  assert.match(answer.reason, /cannot be read here/);
+  assert.deepEqual(world.puts(), []);
+});
