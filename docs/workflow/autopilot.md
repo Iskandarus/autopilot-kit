@@ -2,7 +2,7 @@
 
 The autopilot is the team of [team.md](team.md) run by the kit's steps (`node scripts/autopilot/skill.mjs <step>`) with the owner away. The `autopilot` skill describes the loop the Lead follows; this file holds what is this project's own: the stages a change goes through, the models, and why.
 
-The owner answers through the Telegram bot of the autopilot service ([docs/ops/service.md](../ops/service.md)), presses Merge there, and reads the roadmap with `/roadmap`.
+The owner answers through the Telegram bot of the autopilot service ([docs/ops/service.md](../ops/service.md)), presses Merge there (or agrees a feature plan there, under which the session merges through the kit step `merge N <pr>`: [auto-merge.md](../../kit/docs/workflow/autopilot/auto-merge.md)), and reads the roadmap with `/roadmap`.
 
 ## The stages
 

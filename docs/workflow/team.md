@@ -6,7 +6,7 @@ The team works when the owner asks for it, and when the autopilot runs (the `aut
 
 The main chat is the Manager and the Lead. It talks with the owner, takes the next rows of the roadmap, splits them, opens a worktree for each task, hands the work to the subagents in `.claude/agents/`, reviews it, pushes the branch and opens the pull request. It writes no change itself and never starts an agent that is not a role of `.claude/agents/`.
 
-Only the main chat creates worktrees and branches. A subagent does not push, open a pull request or merge. The owner merges, squash only..
+Only the main chat creates worktrees and branches. A subagent does not push, open a pull request or merge. The owner merges, squash only, by the press in the bot; or the session merges through the kit step `merge N <pr>` under a feature plan the owner agreed (rules in [auto-merge.md](../../kit/docs/workflow/autopilot/auto-merge.md)).
 
 ## The roles
 
@@ -39,7 +39,7 @@ Statuses live on the GitHub Project board: Backlog, Todo, In progress, In review
 1. Test design: `test-designer` proposes the cases and the Lead writes them into the issue ([test-cases.md](test-cases.md)). In a small task the author writes them first into its notes, and the Lead checks them and writes them in before the author codes.
 2. The author commits in the branch and the pull request opens.
 3. The Lead review: `reviewer` posts its findings as a comment on the pull request; a round of mechanical findings only goes to `fixer`.
-4. The owner, then merge. This project has no testers: the cases are proven by the tests the checks run.
+4. The owner presses Merge in the bot, or the session merges under an agreed feature plan ([auto-merge.md](../../kit/docs/workflow/autopilot/auto-merge.md)). This project has no testers: the cases are proven by the tests the checks run.
 
 Findings go back to the author on the same branch, and the change goes through the Lead review again. A reopened task is taken before any new one.
 
