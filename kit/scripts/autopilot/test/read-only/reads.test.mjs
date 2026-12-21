@@ -31,6 +31,10 @@ const READS = [
   'wsl ls kit',
   'git ls-remote origin',
   'command -v cd; echo x > .scratch/a',
+  'npm pack --dry-run',
+  'terraform plan',
+  'flutter analyze',
+  'vim --version',
 ];
 
 const OPEN_WRITES = ['echo x > .scratch/a', 'cp kit/a .scratch/a', 'cd .scratch && echo x > a', 'cd .scratch 2>/dev/null && echo x > a', 'pwsh -wd .scratch -c "Set-Content a x"', 'flock .scratch/lock true'];
@@ -40,8 +44,7 @@ test('TC-read-only-guard-03 a Bash command that only reads is allowed', () => {
 });
 
 test('TC-read-only-guard-03 a PowerShell command that only reads is allowed', () => {
-  const command = 'Get-Content a.txt 2>$null | Where-Object { $_ -gt 1 }';
-  assert.equal(powershell(root, command), '', command);
+  for (const command of ['Get-Content a.txt 2>$null | Where-Object { $_ -gt 1 }', 'New-Object System.Text.StringBuilder']) assert.equal(powershell(root, command), '', command);
 });
 
 test('TC-read-only-guard-03 a command that writes only under .scratch/ is allowed', () => {

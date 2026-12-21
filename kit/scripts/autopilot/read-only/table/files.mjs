@@ -1,4 +1,4 @@
-// The programs that write the files they name: file commands, in-place editors, sort -o, find's writing actions and downloaders.
+// The programs that write the files they name: file commands, in-place editors and editors, sort -o, find's writing actions and downloaders.
 
 import { splitArgs } from '../options.mjs';
 import { Unreadable } from '../reasons.mjs';
@@ -51,6 +51,24 @@ function split(args, scope, label) {
   if (parsed.has('filter')) scope.refuse(`${label} --filter`, 'runs a command on every part');
   const prefix = parsed.operands[1];
   scope.write(label, prefix ? (prefix.dynamic ? prefix : literal(`${prefix.text}*`)) : literal('x*'));
+}
+
+function csplit(args, scope, label) {
+  const prefix = splitArgs(args, { short: 'bfn', long: ['suffix-format', 'prefix', 'digits'] }).values('f', 'prefix')[0];
+  scope.write(label, prefix ? (prefix.dynamic ? prefix : literal(`${prefix.text}*`)) : literal('xx*'));
+}
+
+function awk(args, scope, label) {
+  const parsed = splitArgs(args, { short: 'fvFEil', long: ['file', 'assign', 'field-separator', 'exec', 'include', 'load'] });
+  if (!parsed.values('i', 'include').some((word) => /^inplace(\.awk)?$/.test(word.text))) return;
+  const files = parsed.has('f', 'file', 'E', 'exec') ? parsed.operands : parsed.operands.slice(1);
+  writeEach(label, files.filter((word) => !/^[A-Za-z_]\w*=/.test(word.text)), scope);
+}
+
+const EDITOR_READS = ['--version', '--help', '-h'];
+
+function editor(args, scope, label) {
+  if (args.length === 0 || !args.every((word) => EDITOR_READS.includes(word.text))) scope.refuse(label, 'edits files');
 }
 
 function sed(args, scope, label) {
@@ -139,10 +157,14 @@ export const FILES = {
   dd,
   patch,
   split,
-  rsync: writer({ short: 'efTB', long: ['rsh', 'filter', 'exclude', 'include', 'temp-dir', 'partial-dir', 'backup-dir', 'suffix'] }, ({ operands }) => operands.slice(-1)),
+  csplit,
+  rsync: writer({ short: 'efTB', long: ['rsh', 'filter', 'exclude', 'include', 'temp-dir', 'partial-dir', 'backup-dir', 'suffix'] }, ({ operands, has }) => (has('remove-source-files') ? operands : operands.slice(-1))),
   sponge: writer({}),
   rename: writer({}, ({ operands }) => operands.slice(1)),
   sed,
+  awk,
+  gawk: awk,
+  ...Object.fromEntries(['vi', 'vim', 'nvim', 'view', 'gvim', 'ex', 'ed', 'red', 'emacs'].map((name) => [name, editor])),
   sort,
   uniq,
   find,

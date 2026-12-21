@@ -1,6 +1,7 @@
 // The tools of a project that write it: formatters and fixers unless they only check, generators, and the commands that change its dependencies.
 
 import { splitArgs, subcommandOf } from '../options.mjs';
+import { literal } from '../scope.mjs';
 import { PROGRAMS } from './programs.mjs';
 
 const FORMAT = 'rewrites files';
@@ -61,6 +62,10 @@ function npmMore(verb, rest, scope, label) {
   if (verb === 'audit' && first === 'fix') scope.refuse(`${label} audit fix`, DEPENDENCIES);
   if (verb === 'pkg' && ['set', 'delete', 'fix'].includes(first)) scope.refuse(`${label} pkg ${first}`, DEPENDENCIES);
   if (verb === 'version' && first) scope.refuse(`${label} version`, DEPENDENCIES);
+  if (verb === 'pack' && !texts(rest).includes('--dry-run')) {
+    const folder = splitArgs(rest, { long: ['pack-destination'] }).values('pack-destination')[0];
+    scope.write(`${label} pack`, folder ? scope.inside(folder) : literal('*.tgz'));
+  }
   runner(['exec', 'x'])(verb, rest, scope);
 }
 
@@ -120,10 +125,17 @@ function ruffMore(verb, rest, scope, label) {
   if (texts(rest).includes('--fix') || verb === '--fix') scope.refuse(`${label} --fix`, FORMAT);
 }
 
+const TERRAFORM_STATE = ['apply', 'destroy', 'import', 'refresh', 'taint', 'untaint'];
+
 function terraform(args, scope, label) {
-  const [verb] = subcommandOf(args);
-  if (verb?.text === 'fmt' && !texts(args).some((text) => /^-{1,2}check(=true)?$/.test(text))) scope.refuse(`${label} fmt`, FORMAT);
-  if (verb?.text === 'init') scope.refuse(`${label} init`, DEPENDENCIES);
+  const [verb, inner] = subcommandOf(args).map((word) => word.text);
+  if (verb === 'fmt' && !texts(args).some((text) => /^-{1,2}check(=true)?$/.test(text))) scope.refuse(`${label} fmt`, FORMAT);
+  if (verb === 'init' || verb === 'get') scope.refuse(`${label} ${verb}`, DEPENDENCIES);
+  if (TERRAFORM_STATE.includes(verb) || (verb === 'state' && ['rm', 'mv', 'push', 'replace-provider'].includes(inner))) scope.refuse(`${label} ${verb}`, 'changes the state');
+  for (const text of texts(args)) {
+    const out = /^-{1,2}(?:out|state-out|backup)=(.+)$/.exec(text);
+    if (out) scope.write(label, literal(out[1]));
+  }
 }
 
 function tsc(args, scope, label) {
@@ -132,7 +144,7 @@ function tsc(args, scope, label) {
 
 const generator = () => (args, scope, label) => scope.refuse(label, GENERATES);
 
-const PUB_VERBS = { create: GENERATES, 'gen-l10n': GENERATES, compile: GENERATES };
+const PUB_VERBS = { create: GENERATES, 'gen-l10n': GENERATES, compile: GENERATES, build: GENERATES, clean: 'deletes build files' };
 
 export const TOOLS = {
   prettier: writesWith(['write', 'w'], '--write'),
@@ -167,8 +179,8 @@ export const TOOLS = {
   flutter: verbs(PUB_VERBS, {}, dartLike),
   pub: (args, scope, label) => pub('pub', args, scope, label),
   npm: verbs({ ...all(NPM_DEPENDENCIES, DEPENDENCIES), init: GENERATES, create: GENERATES }, { short: 'Cw', long: ['prefix', 'workspace', 'registry', 'cache', 'userconfig', 'globalconfig', 'loglevel', 'tag', 'otp', 'scope'] }, npmMore),
-  pnpm: verbs({ ...all(['install', 'i', 'add', 'remove', 'rm', 'un', 'uninstall', 'update', 'up', 'upgrade', 'link', 'ln', 'unlink', 'import', 'dedupe', 'prune', 'fetch', 'rebuild', 'rb', 'patch-commit'], DEPENDENCIES), ...all(['init', 'create'], GENERATES) }, { short: 'CF', long: ['dir', 'filter', 'reporter', 'loglevel'] }, runner(['dlx', 'exec'])),
-  yarn: verbs({ ...all(['install', 'add', 'remove', 'upgrade', 'up', 'upgrade-interactive', 'link', 'unlink', 'dedupe', 'import', 'set'], DEPENDENCIES), ...all(['init', 'create'], GENERATES) }, { long: ['cwd'] }, yarnMore),
+  pnpm: verbs({ ...all(['install', 'i', 'add', 'remove', 'rm', 'un', 'uninstall', 'update', 'up', 'upgrade', 'link', 'ln', 'unlink', 'import', 'dedupe', 'prune', 'fetch', 'rebuild', 'rb', 'patch-commit'], DEPENDENCIES), ...all(['init', 'create', 'pack'], GENERATES) }, { short: 'CF', long: ['dir', 'filter', 'reporter', 'loglevel'] }, runner(['dlx', 'exec'])),
+  yarn: verbs({ ...all(['install', 'add', 'remove', 'upgrade', 'up', 'upgrade-interactive', 'link', 'unlink', 'dedupe', 'import', 'set'], DEPENDENCIES), ...all(['init', 'create', 'pack'], GENERATES) }, { long: ['cwd'] }, yarnMore),
   bun,
   pip: verbs(all(['install', 'uninstall', 'download', 'wheel'], DEPENDENCIES), { long: ['python', 'log', 'proxy', 'cache-dir'] }),
   pip3: verbs(all(['install', 'uninstall', 'download', 'wheel'], DEPENDENCIES), { long: ['python', 'log', 'proxy', 'cache-dir'] }),

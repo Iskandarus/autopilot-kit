@@ -1,4 +1,4 @@
-// The writers of PowerShell and cmd.exe: cmdlets with their aliases, Invoke-Expression, the [IO.File]:: writers and the cmd builtins that change files.
+// The writers of PowerShell and cmd.exe: cmdlets with their aliases, Invoke-Expression, the [IO.File]:: and New-Object stream writers, module installs and the cmd builtins that change files.
 
 import { Unreadable } from '../reasons.mjs';
 import { RUN_TIME, literal } from '../scope.mjs';
@@ -76,6 +76,30 @@ function dotnet(word, scope) {
   for (const target of written.length > 0 ? written : [RUN_TIME]) scope.write(method, target);
 }
 
+const MODULES = new Set(['module', 'script', 'package', 'psresource'].flatMap((noun) => ['install', 'update', 'uninstall', 'save'].map((verb) => `${verb}-${noun}`)));
+const WRITER_TYPE = /^(System\.)?IO\.(StreamWriter|FileStream|BinaryWriter)$/i;
+
+/** Refuses a New-Object of a stream writer, unless the path it opens is open. */
+function newObject(args, scope, label) {
+  const positional = [];
+  let [type, list] = [null, null];
+  for (let index = 0; index < args.length; index += 1) {
+    const named = args[index].quoted ? null : /^-([A-Za-z]+)(?::(.*))?$/.exec(args[index].text);
+    if (!named) positional.push(args[index]);
+    else if (named[1].toLowerCase() !== 'strict') {
+      const name = named[1].toLowerCase();
+      const value = named[2] !== undefined ? { ...args[index], text: named[2] } : args[++index];
+      if ('typename'.startsWith(name)) type = value;
+      else if ('argumentlist'.startsWith(name) || name === 'args') list = value;
+    }
+  }
+  type ??= positional.shift();
+  list ??= positional.shift();
+  if (!type || !WRITER_TYPE.test(type.text)) return;
+  const target = type.raw.includes('(') ? callArguments(type.raw.slice(type.raw.indexOf('(')))[0] : list ? pieces(list)[0] : null;
+  scope.write(label, target ?? RUN_TIME);
+}
+
 /** Judges one PowerShell command; programs that are not cmdlets go to `native`. */
 export function judgePowerShell(words, scope, native) {
   for (const word of words) dotnet(word, scope);
@@ -94,6 +118,8 @@ export function judgePowerShell(words, scope, native) {
   const cmdlet = /\.(exe|cmd|bat|com)$/i.test(bare) ? null : (ALIASES[name] ?? name);
   if (cmdlet === 'invoke-expression') scope.refuse(head.text, 'runs code given inline');
   if (cmdlet === 'start-process') scope.refuse(head.text, 'starts a program the guard cannot read');
+  if (MODULES.has(cmdlet)) scope.refuse(head.text, 'changes the installed modules');
+  if (cmdlet === 'new-object') return newObject(args, scope, head.text);
   if (cmdlet === null || !Object.hasOwn(CMDLETS, cmdlet)) return native([head, ...args], scope);
   const spec = CMDLETS[cmdlet];
   const targets = cmdletTargets(spec, args);

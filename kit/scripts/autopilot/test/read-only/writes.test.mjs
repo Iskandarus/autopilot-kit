@@ -102,6 +102,20 @@ const groups = {
     ['cat x | (cd kit; python)', 'python'],
     ['echo x | pwsh -NoLogo -File -', 'pwsh'],
   ],
+  writers: [
+    ["gawk -i inplace '{print}' kit/a", 'gawk'],
+    ['awk -i inplace 1 kit/a', 'awk'],
+    ["ex -sc 'wq' kit/a", 'ex'],
+    ['vim -c wq kit/a', 'vim'],
+    ["printf 'w\\n' | ed kit/a", 'ed'],
+    ['rsync --remove-source-files kit/a .scratch/', 'rsync'],
+    ['npm pack', 'npm pack'],
+    ['flutter clean', 'flutter clean'],
+    ['flutter build apk', 'flutter build'],
+    ['terraform apply', 'terraform apply'],
+    ['terraform plan -out=kit/p', 'terraform'],
+    ['csplit kit/a 5', 'csplit'],
+  ],
 };
 
 for (const [group, examples] of Object.entries(groups)) {
@@ -121,6 +135,9 @@ const POWERSHELL = [
   ["[IO.File]::WriteAllText('kit/a','x')", 'WriteAllText'],
   ['powershell -EncodedCommand AAAA', 'EncodedCommand'],
   ["& 'cd' kit; Set-Content .scratch/a x", 'Set-Content'],
+  ["New-Object IO.StreamWriter('kit/a')", 'New-Object'],
+  ['New-Object -TypeName System.IO.StreamWriter -ArgumentList kit/a', 'New-Object'],
+  ['Install-Module Foo', 'Install-Module'],
 ];
 
 test('TC-read-only-guard-02 a PowerShell call that writes outside the open folders is denied naming the command', () => {
