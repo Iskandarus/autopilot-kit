@@ -6,6 +6,7 @@ import { localTime } from '../../parallel/graphql-limit/local-time.mjs';
 export const AGREED_BY = { chat: 'the owner in the chat', bot: 'the owner in the bot' };
 
 const VERSION = /^Plan agreed: version ([1-9]\d{0,8})$/;
+const BY_BOT = /^the owner in the bot, version ([1-9]\d{0,8}) of the service$/;
 const BY = /^By: (.+)$/;
 const AT = /^At: (\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(\d{2}:\d{2} UTC\))$/;
 const PLAN = /^Plan: ([0-9a-f]{64})$/;
@@ -14,14 +15,20 @@ const TASK = /^Task: ([1-9]\d{0,8}) ([a-z][a-z0-9-]*)\/([a-z0-9]+(?:-[a-z0-9]+)*
 /** The time of an agreement as the record words it: the machine's local time with the UTC time in brackets. */
 export const agreedAt = (ms) => `${localTime(new Date(ms))} (${new Date(ms).toISOString().slice(11, 16)} UTC)`;
 
-/** The text of a record of `{version, by, at, plan, tasks: [{number, role, slug, hash}]}`, the tasks by number. */
-export function recordText({ version, by, at, plan, tasks }) {
-  const lines = [`Plan agreed: version ${version}`, `By: ${AGREED_BY[by]}`, `At: ${at}`, `Plan: ${plan}`];
+const byWords = (by, serviceVersion) => (by === 'bot' ? `${AGREED_BY.bot}, version ${serviceVersion} of the service` : AGREED_BY[by]);
+
+/** The text of a record of `{version, by, serviceVersion, at, plan, tasks: [{number, role, slug, hash}]}`, the tasks by number; `serviceVersion` only for `by: 'bot'`. */
+export function recordText({ version, by, serviceVersion, at, plan, tasks }) {
+  const lines = [`Plan agreed: version ${version}`, `By: ${byWords(by, serviceVersion)}`, `At: ${at}`, `Plan: ${plan}`];
   const sorted = [...tasks].sort((a, b) => a.number - b.number);
   return [...lines, ...sorted.map((task) => `Task: ${task.number} ${task.role}/${task.slug} ${task.hash}`)].join('\n');
 }
 
-const byOf = (words) => Object.keys(AGREED_BY).find((key) => AGREED_BY[key] === words) ?? null;
+function byOf(words) {
+  if (words === AGREED_BY.chat) return { by: 'chat' };
+  const bot = BY_BOT.exec(words);
+  return bot ? { by: 'bot', serviceVersion: Number(bot[1]) } : null;
+}
 
 function taskOf(line) {
   const found = TASK.exec(line);
@@ -36,8 +43,10 @@ export function parseRecord(body) {
   if (found.some((match) => !match) || rest.length === 0) return null;
   const tasks = rest.map(taskOf);
   if (tasks.some((task) => !task) || new Set(tasks.map((task) => task.number)).size !== tasks.length) return null;
-  const record = { version: Number(found[0][1]), by: byOf(found[1][1]), at: found[2][1], plan: found[3][1], tasks };
-  return record.by && recordText(record) === body ? record : null;
+  const agreedBy = byOf(found[1][1]);
+  if (!agreedBy) return null;
+  const record = { version: Number(found[0][1]), ...agreedBy, at: found[2][1], plan: found[3][1], tasks };
+  return recordText(record) === body ? record : null;
 }
 
 const edited = (comment) => !(Date.parse(comment.updated_at) <= Date.parse(comment.created_at));
