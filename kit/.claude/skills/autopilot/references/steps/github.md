@@ -28,11 +28,11 @@ A bad number or a GitHub refusal answers `ok: false` with exit 0.
 
 ## `comment N --body-file <file>`
 
-Posts the file as a comment on issue or pull request N and answers `{ok, url}`; the text goes on stdin, so write it to a file first. A missing, empty or whitespace-only file is refused and nothing is sent.
+Posts the file as a comment on issue or pull request N and answers `{ok, url}`; the text goes on stdin, so write it to a file first. A missing, empty or whitespace-only file is refused and nothing is sent. So is a file that reads as a plan agreement record: only the step `plan` writes one.
 
 ## `edit-body N --body-file <file>`
 
-Replaces the body of issue N with the file; a missing, empty or whitespace-only file is refused and nothing is sent. Read the issue first when the old body is to be kept in part.
+Replaces the body of issue N with the file; a missing, empty or whitespace-only file is refused and nothing is sent. Read the issue first when the old body is to be kept in part. A file that reads as a plan agreement record is refused too.
 
 ## `read <endpoint> [--param name=value ...]`
 
