@@ -9,7 +9,7 @@ import { agreedAt, agreementsOf, agreesWith, recordText } from './record.mjs';
 import { snapshotOf } from './snapshot.mjs';
 import { taskInPlan } from './task.mjs';
 
-const USAGE = 'Usage: plan <parent> --agreed-in-chat, or plan --task <issue>.';
+const USAGE = 'Usage: plan <parent> --agreed-in-chat, plan <parent> --propose, or plan --task <issue>.';
 const NUMBER = /^[1-9]\d{0,8}$/;
 export const NOTICE_PLAN_LIMIT = 3500;
 
