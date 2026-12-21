@@ -96,6 +96,10 @@
   "tasks": {
     "atOnce": 5
   },
+  "release": {
+    "askBeforeRelease": false,
+    "way": "An annotated git tag on main, cut by ops through the release task and pushed by the Lead, by docs/ops/releases.md"
+  },
   "checks": {
     "form": {
       "name": "check-repo-form",
