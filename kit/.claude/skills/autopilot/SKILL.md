@@ -51,6 +51,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `plan <parent> --agreed-in-chat`, `plan --task N` | Records the plan of a feature the owner agreed in this chat, run only on the owner's own words in this chat; says whether task N is in the newest agreed version (owner) |
 | `verdict <pr> pass\|fail <head>` | Posts the review verdict for the head the reviewer read. A plain rebase keeps it; any other change needs a new review (gates) |
 | `ready N <pr> "<summary in Russian>" [--ru-title "<title in Russian>"]` | Runs every gate, posts the card with Merge, Send back and Skip and moves the task to Waiting for owner. Never wrapped in `resources run`. `retry: true`: call it again (gates) |
+| `merge N <pr>` | Only after `ready` answered `merge: "session"` (no card): checks every rule again and squash-merges that head, else refuses with `code`; `retry: true`: call `ready` again (gates) |
 | `ask N "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ... [--ru-title "<title in Russian>"]` | The English question on the issue and the Russian one in the bot, one `--ru-option` per option in the same order; the card goes to Waiting for owner. When it refuses with entries in `decisions`, add `--decisions-read` only when none of them answers the question (owner) |
 | `ask --new "<title>" "<question>" "<option>"...` with the same flags | A question that belongs to no task, on an issue of its own; it does not hold the session (owner) |
 | `answered N "<the owner's words>"` | Records the answer the owner gave in this chat to the open question of issue N; a chosen option goes word for word in English. `retry: true`: call it again (owner) |
@@ -278,7 +279,7 @@ A `recover` session reads the journal, the `recover` output and Recovery of that
 
 ## Never
 
-- Merge, push to `main`, delete branches, `git reset --hard`, `git clean`, or force push other than `--force-with-lease` on a task branch. Only the owner's press in the bot merges, and the service does it; `next` then removes the task's worktree.
+- Merge, push to `main`, delete branches, `git reset --hard`, `git clean`, or force push other than `--force-with-lease` on a task branch. Only the owner's press in the bot merges, and the service does it, or `merge N <pr>` as its row says; `next` then removes the task's worktree.
 - Edit or switch branches in the main folder.
 - Start an agent that is not a role of `.claude/agents/` or `Explore`: no `general-purpose`, no call without a type.
 - Wait for an answer in this chat, or poll: no foreground `wait`, no `sleep` loop, no repeated status checks. Waiting is a background `wait` and the end of the turn.
