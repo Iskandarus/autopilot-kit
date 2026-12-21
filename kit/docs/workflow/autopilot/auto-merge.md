@@ -4,7 +4,7 @@ A project may let the session merge the pull requests of a feature plan the owne
 
 ## The setting
 
-The section `autoMerge` of `autopilot.config.json` has `enabled` (default `false`), `maxChangedLines` (default 200) and `ownerPaths` (a list of paths or `folder/` entries, none by default). Only the configuration committed on `origin/main` counts, never the one a branch carries. A project with no `autoMerge` section, or with `enabled: false`, merges as before.
+The section `autoMerge` of `autopilot.config.json` has `enabled` (default `false`), `maxChangedLines` (default 200) and `ownerPaths` (a list of paths or `folder/` entries, none by default). Only the configuration committed on `origin/main` counts, never the one a branch carries. A project with no `autoMerge` section merges as before, and one whose section has `enabled: false` merges as before too, with the owner's card naming the `off` rule.
 
 ## A feature plan
 
