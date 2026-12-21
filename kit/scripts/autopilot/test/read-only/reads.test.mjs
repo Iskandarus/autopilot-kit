@@ -1,0 +1,41 @@
+import { bash, powershell, project } from './support.mjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const root = project();
+
+const READS = [
+  "git log --format='%h > %s'",
+  'git diff origin/main...HEAD',
+  'git branch --show-current',
+  'git stash list',
+  'git config user.name',
+  'git fetch origin',
+  'node --test "kit/**/*.test.mjs" 2>&1 | tail -5',
+  "grep '>' a.txt",
+  'grep -rn "rm -rf" docs',
+  'echo "sed -i"',
+  'ls x 2>/dev/null',
+  "awk '$1 > 2' a.txt",
+  '[[ 2 > 1 ]]',
+  "cat <<'EOF'\na > b; rm x\nEOF",
+  "bash -c 'git status'",
+  'sort < a.txt',
+  'npx prettier --check .',
+  'dart format --output=none .',
+];
+
+const OPEN_WRITES = ['echo x > .scratch/a', 'cp kit/a .scratch/a', 'cd .scratch && echo x > a'];
+
+test('TC-read-only-guard-03 a Bash command that only reads is allowed', () => {
+  for (const command of READS) assert.equal(bash(root, command), '', command);
+});
+
+test('TC-read-only-guard-03 a PowerShell command that only reads is allowed', () => {
+  const command = 'Get-Content a.txt 2>$null | Where-Object { $_ -gt 1 }';
+  assert.equal(powershell(root, command), '', command);
+});
+
+test('TC-read-only-guard-03 a command that writes only under .scratch/ is allowed', () => {
+  for (const command of OPEN_WRITES) assert.equal(bash(root, command), '', command);
+});
