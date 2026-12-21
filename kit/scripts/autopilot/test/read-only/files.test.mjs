@@ -53,3 +53,12 @@ test('TC-read-only-guard-01 on win32 another case of the open folder and the Git
   assert.equal(denialReason(windowsAsk(gitBashForm(`${windowsRoot}\\kit\\a.mjs`))), `Read-only: Write to kit/a.mjs is refused. ${OPEN_TAIL}`);
   assert.equal(denialReason(windowsAsk('.scratch-old\\a')), `Read-only: Write to .scratch-old/a is refused. ${OPEN_TAIL}`);
 });
+
+test('TC-read-only-guard-01 on win32 a drive-relative path such as C:kit\\a counts as outside', () => {
+  const scratch = `${windowsRoot}\\.scratch`;
+  const other = windowsRoot[0].toUpperCase() === 'Q' ? 'R' : 'Q';
+  for (const path of [`${other}:a.md`, `${windowsRoot[0]}:a.md`, 'C:kit\\a']) {
+    const reason = denialReason(ask(windowsRoot, 'Write', { file_path: path, content: 'x' }, { platform: 'win32', cwd: scratch }));
+    assert.equal(reason, `Read-only: Write to ${path} is refused. ${OPEN_TAIL}`);
+  }
+});

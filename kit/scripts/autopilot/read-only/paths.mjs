@@ -17,6 +17,9 @@ export function hostForm(place, text) {
   return drive ? `${drive[1].toUpperCase()}:${text.slice(2) || '/'}` : text;
 }
 
+/** Whether `text` is a Windows path relative to the current folder of a drive, such as `C:kit\a`, which the guard cannot place. */
+export const driveRelative = (place, text) => place.platform === 'win32' && /^[a-zA-Z]:(?![\\/])/.test(text);
+
 const separators = (place) => (place.platform === 'win32' ? /[\\/]+/ : /\/+/);
 
 function stateOf(place, path) {
@@ -56,7 +59,7 @@ function walk(place, absolute) {
 /** The real paths a write to `text` from `cwd` reaches: the lexical reading and the one that climbs out of links, or null for a path that cannot be read. */
 export function landings(place, cwd, text) {
   const target = hostForm(place, text);
-  if (target === '') return null;
+  if (target === '' || driveRelative(place, target)) return null;
   const given = place.path.isAbsolute(target) ? target : cwd === null ? null : `${cwd}${place.path.sep}${target}`;
   if (given === null || !place.path.isAbsolute(given)) return null;
   const lexical = walk(place, place.path.resolve(given));
@@ -111,7 +114,7 @@ export function isFolder(place, path) {
 export function shown(place, root, cwd, text) {
   const target = hostForm(place, text);
   const base = cwd ?? root;
-  if (root === null || base === null) return text;
+  if (root === null || base === null || driveRelative(place, target)) return text;
   const relative = place.path.relative(root, place.path.resolve(base, target));
   return relative === '' || relative.startsWith('..') || place.path.isAbsolute(relative) ? text : relative.split(place.path.sep).join('/');
 }

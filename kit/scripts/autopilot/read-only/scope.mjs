@@ -1,6 +1,6 @@
 // What a command is judged against: the project's root, the open folders, the folder it runs in, its dialect, whether its stdin is a program and whether CDPATH may move a cd.
 
-import { hostForm, opensTo, shown } from './paths.mjs';
+import { driveRelative, hostForm, opensTo, shown } from './paths.mjs';
 import { Refused, redirect, refused, writes } from './reasons.mjs';
 
 /** A target the command takes at run time, so it counts as outside. */
@@ -42,8 +42,8 @@ export class Scope {
 
   /** The folder `word` names from this one, or null when it cannot be known. */
   folder(word, base = this.cwd) {
-    if (word.dynamic) return null;
     const target = hostForm(this.place, word.text);
+    if (word.dynamic || driveRelative(this.place, target)) return null;
     if (this.place.path.isAbsolute(target)) return this.place.path.resolve(target);
     return base === null ? null : this.place.path.resolve(base, target);
   }
