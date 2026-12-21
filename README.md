@@ -35,6 +35,15 @@ From inside the project, after a clean checkout of its own changes:
 node scripts/autopilot/kit/kit.mjs update --ref <tag>
 ```
 
+A project whose installed kit is v15 or older cannot move to v16 or later with the installer it has: that installer refuses the file `.claude/agents/autopilot-read-only.md`, which the tag ships, with the line `the kit ships .claude/agents/autopilot-read-only.md, which the project owns`. The installer of the target tag takes the move. From a clone of the kit's repository, unpack the tag's installer into an empty temp folder, run the update with it, and remove the temp folder after:
+
+```
+git -C <kit clone> archive <tag> kit/scripts | tar -x -C <temp folder>
+node <temp folder>/kit/scripts/autopilot/kit/kit.mjs update --ref <tag> --project <project folder>
+```
+
+From v16.1 on, the installer of a tag takes such a move by itself, so a project already on v16.1 or later needs no way round.
+
 After an update from v10 or older, run `node scripts/autopilot/resources/machine/place.mjs` once from the project: the older `kit.mjs` that carried out the update does not place the machine's copy of the queue command in `~/.claude/resources/`.
 
 The update to the first tag that carries the `.autopilot/` line is carried out by the older `kit.mjs`, which adds no line, so run `node scripts/autopilot/kit/kit.mjs update --ref <tag>` once more at the same tag: it prints `already at <tag>` and then `ignored .autopilot/ in .gitignore`. Commit `.gitignore` after it.
