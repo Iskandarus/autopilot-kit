@@ -2,7 +2,6 @@
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OLD_HOLDER } from '../host/old-names.mjs';
 import { snapshot } from '../process-tree/table/processes.mjs';
 
 export const LOCK_FILE = 'lock.json';
@@ -13,9 +12,7 @@ const PROCESS_LIST_LIMIT_MS = 30000;
 const CREATED_SLACK_MS = 5000;
 const FULL_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;
 
-const HOST_HOLDERS = [HOST, OLD_HOLDER];
-
-const ofHost = (lock) => HOST_HOLDERS.includes(lock?.holder);
+const ofHost = (lock) => lock?.holder === HOST;
 
 const lockPath = (stateDir) => join(stateDir, LOCK_FILE);
 
@@ -73,7 +70,7 @@ function judgedLock(stateDir, inTheWay, now, take) {
 }
 
 export function takeLock(stateDir, holder, { pid = process.pid, now = Date.now(), take } = {}) {
-  const ofAnother = (lock) => lock && (ofHost(lock) ? !HOST_HOLDERS.includes(holder) || lock.pid !== pid : lock.holder !== holder);
+  const ofAnother = (lock) => lock && (ofHost(lock) ? holder !== HOST || lock.pid !== pid : lock.holder !== holder);
   const { lock, held } = judgedLock(stateDir, ofAnother, now, take);
   if (held) return { ok: false, lock };
   write(stateDir, holder, pid, now);

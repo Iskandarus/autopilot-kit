@@ -10,7 +10,7 @@ import { processRow, processTable } from './process-table.mjs';
 
 const T = '2026-12-14T10:00:00.000Z';
 const P = process.ppid;
-const OF_RELAY = { holder: 'relay', pid: P, at: T };
+const OF_RELAY = { holder: 'host', pid: P, at: T };
 
 let harness;
 
