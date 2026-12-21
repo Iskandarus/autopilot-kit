@@ -1,6 +1,6 @@
 # Autopilot kit
 
-The kit is the part of the Claude Code autopilot that a project commits into its own tree: the scripts that run the loop of tasks (the steps, the run reports), a repository form check, git hooks and the skills `/autopilot` and `/analyze-autopilot`. A project installs it at a tag, keeps a lock of every file it wrote, and moves to a newer tag with one command. The kit holds no program that runs the autopilot for days: a project runs unattended through a host of its own, and [what a host does](kit/docs/workflow/autopilot/host.md) is the one document a host's author reads.
+The kit is the part of the Claude Code autopilot that a project commits into its own tree: the scripts that run the loop of tasks (the steps, the run reports), a repository form check, git hooks, the skills `/autopilot` and `/analyze-autopilot`, and the read-only agent `.claude/agents/autopilot-read-only.md` that the second forks into. A project installs it at a tag, keeps a lock of every file it wrote, and moves to a newer tag with one command. The kit holds no program that runs the autopilot for days: a project runs unattended through a host of its own, and [what a host does](kit/docs/workflow/autopilot/host.md) is the one document a host's author reads.
 
 The kit is code and files only. The autopilot loop reads a roadmap and asks its owner questions through an autopilot service, a separate project that this repository does not hold; the kit names the service's address and token variables in the project's `autopilot.config.json`.
 
@@ -43,9 +43,9 @@ An update prints the line about hooks that are not executable, described under I
 
 An update refuses, and changes nothing, when a kit file was edited or removed in the project: a kit file belongs to the kit, and a change to it goes into this repository. The refusal ends with a line naming the two ways out: a kit task, made in this repository the same for every project and reaching the project with a tag; or the project's task, which moves the behaviour into the project's own files and puts the kit file back as the kit ships it. The kit ships this rule to every project as the kit file `.claude/rules/autopilot-kit.md`, which Claude Code loads for the session and every subagent of the project, except a subagent started with `omitClaudeMd`. A project sees the new refusal line only once it runs a tag that carries it.
 
-An install or an update also refuses, before it writes anything, a kit file that git ignores in the project: the project's `.gitignore` must keep every kit file, `.claude/rules/autopilot-kit.md` included, and `git check-ignore -v <path>` names the rule that ignores it.
+An install or an update also refuses, before it writes anything, a kit file that git ignores in the project: the project's `.gitignore` must keep every kit file, `.claude/rules/autopilot-kit.md` and the agent file `.claude/agents/autopilot-read-only.md` included, and `git check-ignore -v <path>` names the rule that ignores it.
 
-An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/`, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists.
+An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/` (except the kit's agent file `.claude/agents/autopilot-read-only.md`), the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists.
 
 ## What a tag ships
 
@@ -73,7 +73,7 @@ Releases are the tags `v1`, `v2` and on, and from `v12` also `v12.1` and `v12.0.
 
 ## Layout
 
-- `kit/` - the tree that maps to a project's root: `scripts/`, `.claude/skills/`, `.claude/rules/`, `.githooks/`, `.github/`, `docs/workflow/`, `.mcp.json` and an `autopilot.config.json` the kit's own tests read
+- `kit/` - the tree that maps to a project's root: `scripts/`, `.claude/skills/`, `.claude/rules/`, `.claude/agents/autopilot-read-only.md`, `.githooks/`, `.github/`, `docs/workflow/`, `.mcp.json` and an `autopilot.config.json` the kit's own tests read
 - `autopilot-kit.json` - the manifest of what a tag ships
 - `autopilot-kit.profile.json` - the description of the kit for the team creator; no install or update puts it into a project
 - `autopilot.config.json` - the configuration of this repository for the form check and the tests run from its root

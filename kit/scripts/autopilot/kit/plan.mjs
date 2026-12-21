@@ -4,7 +4,7 @@ import { matchesPattern } from '../config/patterns.mjs';
 import { Refusal } from './git.mjs';
 import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
 import { ignoreStateFolder } from './seed/state-folder.mjs';
-import { LOCK_FILE, committedClean, ignoredByGit, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
+import { AGENTS_FOLDER, KIT_AGENT, LOCK_FILE, committedClean, ignoredByGit, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
 
 /** A cause of a refusal that is a kit file edited or removed in the project. */
 class KitFileChanged extends String {}
@@ -13,12 +13,14 @@ export const isKitFileChanged = (cause) => cause instanceof KitFileChanged;
 
 const write = (path, entry) => ({ path, bytes: entry.bytes, executable: entry.mode === '100755' });
 
+const ownedBy = (pattern, path) => matchesPattern(pattern, path) && !(path === KIT_AGENT && pattern === AGENTS_FOLDER);
+
 function projectOwned(root, kit) {
   const owned = ownedPatterns(root);
   const team = new Set(teamRecordPaths(root));
   const problems = [];
   for (const path of kit.keys()) {
-    if (team.has(path) || owned.some((pattern) => matchesPattern(pattern, path))) problems.push(`the kit ships ${path}, which the project owns`);
+    if (team.has(path) || owned.some((pattern) => ownedBy(pattern, path))) problems.push(`the kit ships ${path}, which the project owns`);
   }
   return problems;
 }

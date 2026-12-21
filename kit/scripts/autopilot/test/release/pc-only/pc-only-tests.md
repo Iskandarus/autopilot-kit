@@ -54,3 +54,4 @@ The tests that skip on a platform, without a `.git` or without a live variable, 
 | `kit/scripts/autopilot/live/github/card-moves.test.mjs` | `TC-card-catches-up-12` | no live variable | AUTOPILOT_LIVE_CARD is not set, and it moves a card of the real board |
 | `kit/scripts/autopilot/live/github/graphql-headers.test.mjs` | `TC-rate-limit-own-counter-06` | no live variable | AUTOPILOT_LIVE_LIMIT is not set, and it reads the GraphQL endpoint of the real account |
 | `kit/scripts/autopilot/live/host/no-servers.test.mjs` | `TC-hosted-session-servers-04` | no live variable | AUTOPILOT_LIVE_CLAUDE is not set, and it runs two real claude sessions |
+| `kit/scripts/autopilot/live/read-only/analyze-fork.test.mjs` | `TC-read-only-guard-07` | no live variable | AUTOPILOT_LIVE_CLAUDE is not set, and it runs a real claude session in a folder Claude Code trusts |

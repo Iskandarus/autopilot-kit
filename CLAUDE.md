@@ -27,7 +27,7 @@ The kit is what a project installs to run the Claude Code autopilot; [README.md]
 - **A kit file belongs to the kit.** A project never edits one; a change goes here and reaches the project with the next tag.
 - **A tag is a kit release.** Tags are named `v<major>`, `v<major>.<minor>` or `v<major>.<minor>.<patch>` (a part left out is 0), are annotated from `v7` on, and are cut on `main` only after the tests and the form check are green. The one exception is an urgent fix: a patch tag cut on the branch `release/<tag>` of the last release, never on `main`; the steps are in [docs/ops/releases.md](docs/ops/releases.md). The patch grows for fixes alone, the minor for new behaviour a project gets without doing anything, the major when a project has something to do at the update or the kit's format changes. A released tag is never moved.
 - **The layout is part of the interface.** `kit/` and `autopilot-kit.json` are read by the update step of every project at its installed tag; a change to either is a change of the kit's format and gets a release of its own.
-- **The files a project owns stay out of the kit**: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/` and the team creator's record. The kit refuses a tag that ships one.
+- **The files a project owns stay out of the kit**: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/` and the team creator's record. The kit refuses a tag that ships one, except its one agent file `.claude/agents/autopilot-read-only.md`, which the kit ships.
 
 ## Branches
 
