@@ -40,3 +40,18 @@ test('TC-revert-red-auto-merge-04 when the revert merges, the task whose branch 
   assert.equal(world.github.board.get(283), 'Blocked');
   assert.deepEqual(world.commentsOn(283), []);
 });
+
+test('TC-revert-red-auto-merge-04 when the revert merges, a task whose Dependencies only say it blocks 501 is left where it is', async () => {
+  world = await redWorld({ bodies: { 283: body('t-283', `\n## Dependencies\n\n- Blocked by #372, #${ISSUE}.\n`), 284: body('t-284', `\n## Dependencies\n\n- Blocks #${ISSUE}.\n`) } });
+  for (const issue of [283, 284]) world.github.board.set(issue, 'Todo');
+  await world.sessionMerge();
+  assert.equal((await world.baseline()).revert?.pr, REVERT_PR);
+  world.syncRevertHead(REVERT_PR);
+
+  const answer = await world.mergeRevert(REVERT_PR);
+
+  assert.equal(answer.ok, true, JSON.stringify(answer));
+  assert.deepEqual(answer.blocked, [283]);
+  assert.equal(world.github.blockers[284], undefined);
+  assert.equal(world.github.board.get(284), 'Todo');
+});

@@ -1,4 +1,4 @@
-// The open tasks built on a merge that main dropped by a revert: one whose branch holds the merge is told to rebase, one whose Dependencies name the reverted task is blocked by it.
+// The open tasks built on a merge that main dropped by a revert: one whose branch holds the merge is told to rebase, one whose Dependencies name the reverted task on a Blocked by line is blocked by it.
 
 import { namesOf } from '../../owner/plan/sections.mjs';
 import { commentOnce, issueBody, setDependency } from '../../parallel/issues.mjs';
@@ -19,7 +19,10 @@ function dependenciesOf(body) {
   return end ? rest.slice(0, end.index) : rest;
 }
 
-const namesIssue = (text, number) => new RegExp(`#${number}(?!\\d)`).test(text);
+const BLOCKED_BY = /^[ \t]*(?:[-*][ \t]+)?Blocked by\b/i;
+
+/** Whether a `Blocked by` line of the Dependencies `text` names issue `number`. */
+const blockedBy = (text, number) => text.split('\n').some((line) => BLOCKED_BY.test(line) && new RegExp(`#${number}(?!\\d)`).test(line));
 
 /** Whether the branch of the task, here or on origin, holds `sha`. */
 function holds(root, branch, sha) {
@@ -37,7 +40,7 @@ export async function tellBuiltOnTop(context, number, { pr, sha, revert }) {
   const blocked = [];
   for (const issue of open) {
     const body = issueBody(root, issue);
-    if (namesIssue(dependenciesOf(body), number)) {
+    if (blockedBy(dependenciesOf(body), number)) {
       setDependency(root, issue, number);
       await moveTask(context, issue, 'blocked');
       blocked.push(issue);
