@@ -8,6 +8,7 @@
 // With rowsReadRefusal the batched read of the roadmap rows' issues is refused with that text, and rowsReads counts the ones answered.
 // With realGit, git runs on the system, for a test that builds real repositories in its temp folder; with trackedFiles, git worktree add writes them into the new worktree.
 // head (DEFAULT_HEAD, the head of a pull request that names none, when null), trees and changed answer git rev-parse HEAD, <commit>^{tree} and the task diff name list; branches names the branch of a folder; a check of leaving writes a file into its temp folder.
+// branchCommits maps a branch to its commits beyond origin/main (1 when unlisted), null for a branch gone everywhere, 'unreadable' for a refused count.
 // mergeBase is the commit of main the head contains, originMain when null; the same changed answers the diff between two commits.
 // status --porcelain -z answers dirty, or what dirtyIn holds for the folder, as records ending in NUL, and the diff of the edited ones names their paths.
 // git worktree list names the main folder, every folder git worktree add named that exists, and every folder under ../example-wt, where a test plants its worktrees.
@@ -30,6 +31,10 @@ export { DEFAULT_HEAD, issueUrl, pullUrl };
 
 const COMMON_DIR_LINE = 'git rev-parse --path-format=absolute --git-common-dir';
 const refused = (line) => ({ ok: false, status: 1, timedOut: false, stdout: '', stderr: `refused by the test: ${line}` });
+const branchCount = (commits, branch, line) => {
+  const count = commits[branch] ?? 1;
+  return count === 'unreadable' ? { ...refused(line), status: 128 } : ok(`${count}\n`);
+};
 const outOfTime = () => ({ ok: false, status: null, timedOut: true, stdout: '', stderr: '' });
 
 const closingNode = (closed) => ({ number: closed.number ?? closed, repository: { nameWithOwner: closed.repository ?? config().repository } });
@@ -41,7 +46,7 @@ const NO_CASES = '## Files / modules\n\n- `app/lib/`\n\n## Test cases\n\nNone (a
 
 export const GIT_VARIABLES = ['GIT_TERMINAL_PROMPT', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY'];
 
-export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, probe = { exit: 1, stdout: '' }, itemListRefusal = null, itemReadRefusal = null, rowsReadRefusal = null, restFailures = {}, foreignCards = {}, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
+export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, branch = 'main', dirty = false, failing = [], testFiles = {}, containsMain = true, blockers = {}, parents = {}, commentNodes = {}, mutationErrors = null, originMain = '5e1f00d0000000000000000000000000000000aa', worktrees = {}, agents = {}, agentField = true, testOnField = true, statusOptions = Object.values(STATUS), agentOptions = configuredAgents(), testOn = {}, realGit = false, rateLimit = NORMAL, probe = { exit: 1, stdout: '' }, itemListRefusal = null, itemReadRefusal = null, rowsReadRefusal = null, restFailures = {}, foreignCards = {}, trackedFiles = {}, adbDevices = 'emulator-5554\tdevice\n', lsRemote = null, realLsRemote = false, head = null, trees = {}, changed = [], branches = {}, branchCommits = {}, leaving = [], itemOrder = [], drafts = [], cardRepositories = {} } = {}) {
   const model = {
     issues,
     board: new Map(Object.entries(board).map(([number, status]) => [Number(number), status])),
@@ -113,6 +118,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     trees,
     changed,
     branches,
+    branchCommits,
     mergeBase: null,
     leaving: new Set(leaving),
     itemOrder,
@@ -173,6 +179,10 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (line === 'status --porcelain -z --no-renames --untracked-files=normal') return ok(dirtyRecords());
     if (line === '-c diff.autoRefreshIndex=true -c diff.relative=false diff --name-only -z') return ok(editedPaths());
     if (line === 'status --porcelain --untracked-files=normal') return ok(model.dirty === true ? ' M app/lib/main.dart' : model.dirty || '');
+    const verified = /^rev-parse --verify --quiet refs\/(?:heads|remotes\/origin)\/(\S+)$/.exec(line);
+    if (verified && model.branchCommits[verified[1]] === null) return { ...refused(line), stderr: '' };
+    const counted = /^rev-list --count refs\/remotes\/origin\/main\.\.refs\/(?:heads|remotes\/origin)\/(\S+)$/.exec(line);
+    if (counted) return branchCount(model.branchCommits, counted[1], line);
     if (line === 'rev-parse HEAD') return ok(model.head ?? DEFAULT_HEAD);
     const tree = /^rev-parse (\S+)\^\{tree\}$/.exec(line);
     if (tree) return treeOf(tree[1] === 'HEAD' ? model.head : tree[1], line);

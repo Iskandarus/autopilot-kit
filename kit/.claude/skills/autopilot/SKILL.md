@@ -37,7 +37,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `test-on N [Desktop\|Mobile\|Both\|none]` | Sets, clears or prints the card's field `Test on` (testers) |
 | `depend N <blocking issue>` | N is blocked by the other issue; `gh api` is denied (a read is the step `read`) (github) |
 | `subissue <parent> <child> [--remove \| --replace]` | Links the child as a GitHub sub-issue when a task is split (github) |
-| `finish N --evidence-file <file>` | Ends a task whose pull request did not close its issue, or a parent whose parts are done, with the file as the evidence. Tick every criterion first (`edit-body`) (begin) |
+| `finish N --evidence-file <file>` | Ends a task whose pull request did not close its issue, a begun task that made no commit, or a parent whose parts are done, with the file as the evidence. Tick every criterion first (`edit-body`) (begin) |
 | `issue N` | Reads an issue, instead of gh. It holds the text of an author who is not `trusted`: `bodyHeld: true`, `heldComments` (see Never). `--card` adds its card (github) |
 | `comment N --body-file <file>` | Posts the file as a comment on issue or pull request N |
 | `edit-body N --body-file <file>` | Replaces the whole body of issue N with the file; read the issue first when a part is to be kept |
