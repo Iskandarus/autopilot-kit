@@ -1,5 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
+import { rmSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { BRANCH, ISSUE, PULLS, assertUntouched, finishWorld, mergedPull } from './support.mjs';
 import { worktreeFolder } from '../../support/sandbox.mjs';
@@ -9,6 +10,7 @@ let world;
 afterEach(() => world.service.close());
 
 const NO_MERGED = `Issue ${ISSUE} has no merged pull request on ${BRANCH}, so it was not finished. Use status cancelled for a task that is dropped.`;
+const OPEN_PULL = 7206;
 
 async function assertFinished() {
   const answer = await world.finish();
@@ -44,11 +46,11 @@ for (const [name, pulls] of [['no pull request', {}], ['a pull request closed un
 }
 
 test('TC-finish-begun-no-commit-04 an open pull request refuses even with no commit beyond origin/main', async () => {
-  world = await finishWorld({ pulls: { 7206: { branch: BRANCH, state: 'OPEN' } }, branchCommits: { [BRANCH]: 0 } });
+  world = await finishWorld({ pulls: { [OPEN_PULL]: { branch: BRANCH, state: 'OPEN' } }, branchCommits: { [BRANCH]: 0 } });
 
   const answer = await world.finish();
 
-  assert.deepEqual([answer.ok, answer.reason], [false, `Issue ${ISSUE} has the open pull request #7206 of ${BRANCH}, so it was not finished.`]);
+  assert.deepEqual([answer.ok, answer.reason], [false, `Issue ${ISSUE} has the open pull request #${OPEN_PULL} of ${BRANCH}, so it was not finished.`]);
   assertUntouched(world, assert);
 });
 
@@ -69,13 +71,14 @@ for (const [name, start, reason] of [
 test('TC-finish-begun-no-commit-06 a worktree that exists refuses with how it goes, and the call ends the task once it is gone', async () => {
   world = await finishWorld({ pulls: {}, branchCommits: { [BRANCH]: 0 } });
   const folder = worktreeFolder(world.context.root, BRANCH);
+  const escaped = folder.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
   const answer = await world.finish();
 
   assert.equal(answer.ok, false);
-  assert.match(answer.reason, new RegExp(`still has its worktree at ${folder.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}.*git worktree remove ${folder.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')} \\(no force`));
+  assert.match(answer.reason, new RegExp(`still has its worktree at ${escaped}.*git worktree remove ${escaped} \\(no force`));
   assertUntouched(world, assert);
 
-  (await import('node:fs')).rmSync(folder, { recursive: true });
+  rmSync(folder, { recursive: true });
   await assertFinished();
 });
