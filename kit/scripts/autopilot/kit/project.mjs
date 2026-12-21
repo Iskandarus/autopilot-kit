@@ -33,7 +33,10 @@ function configuredFiles(root) {
   }
 }
 
-/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, the lock, and the files the configuration names. */
+/** The one agent file the kit ships: the read-only agent its read-only skills fork into. */
+export const KIT_AGENT = '.claude/agents/autopilot-read-only.md';
+
+/** The patterns of the files a kit never writes: the configuration, the agents but the kit's own, CLAUDE.md, the lock, and the files the configuration names. */
 export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', '.claude/agents/', LOCK_FILE, ...configuredFiles(root)];
 
 /** The image of the remote section of the project's configuration, or null when it has none. */
