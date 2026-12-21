@@ -34,6 +34,7 @@ const FAULTS = [
   ['a file the manifest leaves out', (d) => d.capabilities.update.files.push('scripts/autopilot/test/support/temp.mjs'), 'update: scripts/autopilot/test/support/temp.mjs: the manifest leaves it out of the kit'],
   ['a kit file in the seeds', (d) => d.install.seeds.push('scripts/check-repo-form.mjs'), 'install: scripts/check-repo-form.mjs: not a seed of the manifest'],
   ['a run without the name of its held', (d) => (d.capabilities.start.commands[0].run = 'node scripts/autopilot/skill.mjs'), `start: run node scripts/autopilot/skill.mjs lacks the name of ${SKILL}: step start`],
+  ['a state folder the kit does not use', (d) => d.state.push('.scratch/'), 'state: .scratch/: the kit names no such state folder'],
   ['words that differ from the board', (d) => (d.capabilities.board.words.todo = 'To do'), 'board: words differ from STATUS'],
   ['a setting held by nothing the kit has', (d) => d.settings[0].held.push('scripts/autopilot/config/rules.mjs: export DEFAULT_AT_TWICE'), 'settings[0]: scripts/autopilot/config/rules.mjs: export DEFAULT_AT_TWICE'],
 ];

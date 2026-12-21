@@ -5,6 +5,7 @@ import { formatProblems } from './format.mjs';
 import { itemProblem, runNamesItem } from './items.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+const STATE_SOURCE = 'scripts/autopilot/kit/seed/state-folder.mjs';
 const lines = (text) => text.split(/\r?\n/);
 
 function heldProblems(tree, place, held, run) {
@@ -38,6 +39,13 @@ function settingProblems(tree, setting, at) {
   return [...problems, ...cloudProblems(tree, place, setting.clouds ?? [])];
 }
 
+function stateProblems(tree, state) {
+  return (Array.isArray(state) ? state : []).flatMap((folder) => {
+    const named = typeof folder === 'string' && itemProblem(tree, `${STATE_SOURCE}: text const STATE_FOLDER = '${folder}'`) === null;
+    return named ? [] : [`state: ${folder}: the kit names no such state folder`];
+  });
+}
+
 /** The problems of `description` against `tree`, the format's limits first. */
 export function checkDescription(description, tree) {
   const problems = formatProblems(description);
@@ -51,5 +59,6 @@ export function checkDescription(description, tree) {
   for (const [key, capability] of Object.entries(description.capabilities)) problems.push(...capabilityProblems(tree, key, capability));
   (description.beyond ?? []).forEach((part, at) => problems.push(...heldProblems(tree, `beyond[${at}]`, part.held, part.run)));
   (description.settings ?? []).forEach((setting, at) => problems.push(...settingProblems(tree, setting, at)));
+  problems.push(...stateProblems(tree, description.state));
   return [...new Set(problems)];
 }

@@ -42,7 +42,7 @@ function settingProblems(setting, at, fields) {
   if (parts.length < 1 || parts.length > FIELD_PARTS || parts.some((part) => !/^[A-Za-z]\w*$/.test(part))) problems.push(`${place}.field: not 1 to ${FIELD_PARTS} dotted names`);
   for (const other of fields) if (setting.field === other || setting.field?.startsWith(`${other}.`) || other.startsWith(`${setting.field}.`)) problems.push(`${place}.field: ${setting.field} lies on ${other}`);
   if (!KINDS.includes(setting.kind)) problems.push(`${place}.kind: not number, yesNo or oneOf`);
-  if (!isText(setting.question, QUESTION_LIMIT)) problems.push(`${place}.question: not one line of at most ${QUESTION_LIMIT} characters`);
+  if (!isText(setting.question, QUESTION_LIMIT)) problems.push(`${place}.question: not one line of at most ${QUESTION_LIMIT} characters with no backtick`);
   if (!Array.isArray(setting.held) || setting.held.length === 0) problems.push(`${place}.held: no item`);
   if (setting.clouds !== undefined && setting.field !== 'checks.runOn') problems.push(`${place}.clouds: only for checks.runOn`);
   if (setting.kind !== 'number') for (const key of ['whole', 'above']) if (setting[key] !== undefined) problems.push(`${place}.${key}: only for number`);
@@ -55,7 +55,7 @@ function settingProblems(setting, at, fields) {
     problems.push(...unknownFields(choice, ['value', 'leads'], here));
     const bad = valueProblem(choice.value, `${here}.value`);
     if (bad) problems.push(bad);
-    if (!isText(choice.leads)) problems.push(`${here}.leads: not one line of at most ${TEXT_LIMIT} characters`);
+    if (!isText(choice.leads)) problems.push(`${here}.leads: not one line of at most ${TEXT_LIMIT} characters with no backtick`);
     if (choices.findIndex((other) => same(other?.value, choice.value)) !== index) problems.push(`${here}.value: the same as an earlier choice`);
   });
   const bad = valueProblem(setting.default, `${place}.default`);
