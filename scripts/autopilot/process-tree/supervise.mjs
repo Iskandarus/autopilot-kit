@@ -102,7 +102,13 @@ function stop({ asked = false } = {}) {
   const ranMs = Date.now() - started;
   durationMs = asked ? ranMs : Math.max(ranMs, timeoutMs);
   named = endNamingTree(child.pid, { launched, started });
-  setTimeout(() => stopReading(null), settleMs);
+  setTimeout(endAgainAndAnswer, settleMs);
+}
+
+/** Ends the tree a second time while the check still runs, its pid still held by this supervisor, then answers it as timed out. */
+function endAgainAndAnswer() {
+  endRunningTree();
+  stopReading(null);
 }
 
 function stopWhenAsked() {
@@ -126,7 +132,7 @@ function startCheck(plan) {
   launched = Date.now();
   child = spawn(plan.file, plan.args, { ...plan.options, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   started = Date.now();
-  if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
+  if (pidFile) writeCheckFile(pidFile, { pid: child.pid, launched, started });
   if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
   if (stopsOnInput) stopWhenAsked();
   for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
