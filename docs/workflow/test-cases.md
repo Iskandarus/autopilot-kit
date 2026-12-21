@@ -53,6 +53,7 @@ The test name carries the ID, so a script and a reader find the test of a case:
 ## Changing a case
 
 - An agreed case changes only by the owner's decision, recorded as a comment on the issue. The author, the reviewer and any tester never edit, skip or loosen one.
+- Two changes need no owner's decision. An example that only quotes a command, while what it checks stays the same, is updated by the Lead, who names it in the pull request. An example that the case's own setup cannot reach moves to a new case with the setup that reaches it, and the case keeps its reachable examples. Any other change of an agreed example still needs the owner; the author, the reviewer and any tester report it to the Lead and do not make it themselves.
 - A removed case is struck through (`~~TC-spaces-02~~`) and keeps its ID. IDs are never reused.
 - A new case, for example for a bug found inside the task's criteria, takes the next number and is added to the issue; its test is written first.
 - An author who thinks a case is wrong implements it as far as it can be and reports it under Deviations; the lead takes it to the owner.
