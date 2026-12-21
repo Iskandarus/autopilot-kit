@@ -45,14 +45,14 @@ function answerWith(injected, events) {
 }
 
 for (const polls of [0, 3]) {
-  test(`TC-timeout-tree-gone-01 a timed-out check is answered only after its root pid is gone, alive for ${polls} polls`, () => {
+  test(`TC-timeout-tree-gone-01 a timed-out check is answered only after its root pid is gone, alive for ${polls} polls, and the runner ends nothing`, () => {
     const { events, injected } = fakes(polls);
 
     const answer = answerWith(injected, events);
 
     assert.equal(answer.ok, false);
     assert.equal(answer.timedOut, true);
-    assert.deepEqual(events, [`end ${ROOT_PID}`, ...Array(polls).fill(['poll', `sleep ${POLL_MS}`]).flat(), 'poll', 'answer']);
+    assert.deepEqual(events, [...Array(polls).fill(['poll', `sleep ${POLL_MS}`]).flat(), 'poll', 'answer']);
     assert.doesNotMatch(answer.stderr, /was still running/);
   });
 }

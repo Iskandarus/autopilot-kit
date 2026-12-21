@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { endedLine } from './names.mjs';
 import { endLeft } from './table/left.mjs';
-import { endAndAwaitGone, endAndAwaitHolders, endOrphan, GONE_BOUND_MS } from './end.mjs';
+import { awaitGone, endAndAwaitHolders, endOrphan, GONE_BOUND_MS } from './end.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('./supervise.mjs', import.meta.url));
 const SUPERVISOR_MARGIN_MS = 60 * 1000;
@@ -75,8 +75,8 @@ function answerOf(result, pidFile, waits) {
   }
   if (outcome.timedOut && outcome.gone) return endLeftRunning(outcome, waits);
   if (outcome.timedOut) {
-    const ended = endAndAwaitGone(pidFile, waits);
-    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${survivorLine(ended)}` };
+    const waited = awaitGone(pidFile, waits);
+    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${survivorLine(waited)}` };
   }
   if (outcome.heldOpen) return endHeldOpen(outcome, waits);
   return { ok: outcome.status === 0, ...outcome };

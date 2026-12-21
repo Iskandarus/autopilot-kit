@@ -45,11 +45,10 @@ function runningPid(file) {
   return ended ? null : pid;
 }
 
-/** Ends the tree of the root named in the pid file, ended or not, and waits for its pid to go; null when the file names none, else whether the pid is still running at the bound. */
-export function endAndAwaitGone(file, { kill = endTree, now = Date.now, sleep = realSleep, probe = alive } = {}) {
+/** Waits for the pid named in the pid file, ended or not, to go, and ends nothing; null when the file names none, else whether the pid is still running at the bound. */
+export function awaitGone(file, { now = Date.now, sleep = realSleep, probe = alive } = {}) {
   const { pid } = checkPid(file);
   if (!pid) return null;
-  kill(pid);
   const left = pollUntilGone(() => (probe(pid) ? [pid] : []), { now, sleep });
   return { pid, stillRunning: left.length > 0 };
 }

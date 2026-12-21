@@ -102,7 +102,13 @@ function stop({ asked = false } = {}) {
   const ranMs = Date.now() - started;
   durationMs = asked ? ranMs : Math.max(ranMs, timeoutMs);
   named = endNamingTree(child.pid, { launched, started });
-  setTimeout(() => stopReading(null), settleMs);
+  setTimeout(endAgainAndAnswer, settleMs);
+}
+
+/** Ends the tree a second time while the check still runs, its pid still held by this supervisor, then answers it as timed out. */
+function endAgainAndAnswer() {
+  endRunningTree();
+  stopReading(null);
 }
 
 function stopWhenAsked() {

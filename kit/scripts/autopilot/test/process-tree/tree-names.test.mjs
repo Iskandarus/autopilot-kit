@@ -211,3 +211,32 @@ test('TC-exit-while-listed-05 a real check still running at its limit is gone wi
     real.endAll();
   }
 });
+
+test('TC-end-by-identity-05 a real check whose first end is refused is ended again with its child by its supervisor and never by the runner', async () => {
+  const real = realCheck({ exits: 'never', refusesFirstEnd: true });
+  const endsOfTheRunner = [];
+  let listsOfTheRunner = 0;
+  const take = (options) => {
+    listsOfTheRunner += 1;
+    return snapshot(options);
+  };
+  const kill = (pid) => endsOfTheRunner.push(pid);
+  const end = (targets) => {
+    endsOfTheRunner.push(...targets.map(({ pid }) => pid));
+    return { ended: [] };
+  };
+  try {
+    const limit = new AbortController();
+    real.untilUp().then(() => limit.abort());
+    const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, take, kill, end });
+
+    assert.equal(real.ends(), 2, 'the supervisor ended the tree twice');
+    assert.deepEqual(endsOfTheRunner, []);
+    assert.deepEqual([answer.status, answer.timedOut], [null, true]);
+    const { check, child } = real.pids();
+    for (const pid of [check, child]) waitUntilGone(pid);
+    assert.equal(real.lists() + listsOfTheRunner, onWindows ? 1 : 0);
+  } finally {
+    real.endAll();
+  }
+});
