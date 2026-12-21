@@ -13,7 +13,7 @@ afterEach(async () => {
 
 const serviceCalls = () => world.service.state.requests.filter((request) => request !== 'GET /health');
 
-test('TC-plan-agreement-card-01 plan 500 --propose sends the plan text as a notice, then the card with milestone none, and keeps the hash of the Plan it showed', async () => {
+test('TC-plan-agreement-card-01 plan 500 --propose sends the plan text in notices, then the card with milestone none, and keeps the hash of the Plan it showed', async () => {
   world = await cardWorld();
   const plan = planText();
 
