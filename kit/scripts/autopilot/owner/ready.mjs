@@ -17,7 +17,7 @@ import { currentBranch } from '../solo/guard.mjs';
 import { logPost } from './ask.mjs';
 import { retryBeforePost } from './before-post.mjs';
 import { splitFlags, splitWord } from './flags.mjs';
-import { dropStaleApproval, readyDecision } from './merge/step.mjs';
+import { dropApproval, readyDecision } from './merge/step.mjs';
 import { runHeavy } from './heavy.mjs';
 
 function flagsRefusal({ words, flags }) {
@@ -178,12 +178,13 @@ async function ready(context, args) {
   if (split.error) return { ok: false, reason: split.error };
   const flagged = flagsRefusal(split);
   if (flagged) return { ok: false, reason: flagged };
+  const undropped = dropApproval(context, number, pr);
+  if (undropped) return undropped;
   const settled = await settledPull(context.root, pr, context.clock ?? realClock);
   const badHead = headFormRefusal(pr, settled.head);
   if (badHead) return { ok: false, reason: badHead };
   if (settled.unshown) return refused(passPullGates(context.root, number, settled));
   const { head } = settled;
-  dropStaleApproval(context, number, pr, head);
   const posted = cardKey(number, pr, head);
   if (!split.flags.solo) {
     const kept = postedEntry(context.stateDir, posted, context.stateLock);

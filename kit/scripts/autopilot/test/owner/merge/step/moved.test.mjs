@@ -69,3 +69,12 @@ test('TC-merge-agreed-plan-06 merge without the pull request refuses with its us
   assert.deepEqual(await world.call('merge', ISSUE), { ok: false, reason: 'Usage: merge <issue> <pr>' });
   assert.deepEqual(world.puts(), []);
 });
+
+test('TC-merge-agreed-plan-06 merge after a ready on the same head that a gate now refuses sends no PUT', async () => {
+  await approved();
+  world.github.pulls[PR].body = '## Done\n\n- [ ] AC1 covered\n';
+  assert.equal((await world.ready()).ok, false);
+
+  assert.deepEqual(await world.merge(), noGate(world.head));
+  assert.deepEqual(world.puts(), []);
+});

@@ -22,10 +22,12 @@ const headReason = (pr, now, checked) => `The head of pull request #${pr} is ${n
 /** The head and main ready approved the merge of `pr` by the session at, or null. */
 const approvalOf = ({ stateDir, stateLock }, number, pr) => checkedEntry(stateDir, approvalKey(number, pr), stateLock);
 
-/** Forgets the approval of `pr` when it names another head than `head`, the one ready checks now. */
-export function dropStaleApproval({ stateDir, stateLock }, number, pr, head) {
+/** Forgets the approval of `pr` at the start of every ready, which keeps it again only when it passes: a refusal with `retry` when it cannot, else null. */
+export function dropApproval({ stateDir, stateLock }, number, pr) {
   const approval = tryRead(() => checkedEntry(stateDir, approvalKey(number, pr), stateLock)).value ?? null;
-  if (approval && approval.head !== head) keep(() => clearPosted(stateDir, approvalKey(number, pr), stateLock));
+  if (!approval) return null;
+  const dropped = keep(() => clearPosted(stateDir, approvalKey(number, pr), stateLock));
+  return dropped.stateNotKept ? retry(`The approval of a merge by the session of pull request #${pr} could not be dropped: ${dropped.stateNotKept}. Call ready again.`) : null;
 }
 
 /** What ready does with `pr` whose gates passed on `head`: `{session: true}` once the approval is kept, `{line, sessionMerge}` for the card, `{}` when origin/main names no autoMerge. */
