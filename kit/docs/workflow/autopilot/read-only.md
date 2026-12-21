@@ -15,9 +15,10 @@ The hook of an inline skill stays registered for the rest of the session, so eve
 
 ## What it refuses
 
-- A file tool whose target, with links resolved and `..` read both ways, lies outside the open folders. On Windows a path is compared without case and the Git Bash form `/d/...` is read as `D:\...`.
-- In a shell command: a redirect outside the open folders except to `/dev/null`, `/dev/stdout`, `/dev/stderr`, a descriptor, PowerShell's `$null` and cmd's `nul`; the file commands, packing and unpacking, in-place editors and downloaders that write outside them; inline interpreters, and an interpreter or a shell fed its program by a pipe or a heredoc; formatters and fixers unless they only check; generators; dependency changes; every git command but the reads and the listing forms, and `--output`; the PowerShell and cmd writers, `Invoke-Expression`, `Start-Process` and the `[IO.File]::` writers.
-- A command it cannot read: an unclosed quote or substitution, a program named by a variable, the code of `bash -c`, `eval`, `cmd /c` or `pwsh -Command` held in a variable. A target named by a variable counts as outside.
+- A file tool whose target, with links resolved and `..` read both ways, lies outside the open folders. On Windows a path is compared without case, the Git Bash form `/d/...` is read as `D:\...`, and a path relative to the current folder of a drive, such as `C:kit\a`, counts as outside.
+- In a shell command: a redirect outside the open folders except to `/dev/null`, `/dev/stdout`, `/dev/stderr`, a descriptor, PowerShell's `$null` and cmd's `nul`; the file commands, packing and unpacking, in-place editors and downloaders that write outside them; editors (`ex`, `vi`, `vim`, `ed`, `emacs`) unless they only print their version or help; inline interpreters, and an interpreter or a shell fed its program by a pipe or a heredoc, through any group, subshell or `bash -c` between; formatters and fixers unless they only check; generators and builds (`flutter build`, `npm pack`); dependency and state changes (`terraform apply`); every git command but the reads and the listing forms, `--output`, and `fetch` or `ls-remote` with `--upload-pack`, `--exec` or `-u`; the PowerShell and cmd writers, `Invoke-Expression`, `Start-Process`, the `[IO.File]::` and `New-Object` stream writers and the cmdlets that install modules.
+- A wrapper or a launcher is taken apart and its command judged in its place: `timeout`, `nohup`, `env`, `xargs`, `sudo`, `setsid`, `watch`, `flock` (whose lock file is a write), `trap`, `coproc`, `wsl`, `bash -c`, `eval`, `cmd` with `/c`, `/k`, `/r` or the Git Bash form `//c`, and `powershell` or `pwsh`, whose parameters are read by the shortest prefix that names them.
+- A command it cannot read: an unclosed quote or substitution, a program named by a variable, the code of `bash -c`, `eval`, `cmd /c` or `pwsh -Command` held in a variable, a `powershell` or `pwsh` parameter it cannot name or tell apart from another. A target named by a variable counts as outside.
 
 A false denial costs the model one retry; a false pass costs the property, so whatever the guard cannot read is refused. A program it reads and does not know passes: the table lists writers, not readers.
 
@@ -31,4 +32,14 @@ The guard guards against mistakes; it is not a sandbox. It does not look into:
 - unknown programs that write, and programs that write besides what they are for (a test run that leaves a build folder, a cache);
 - links matched by a glob inside an open folder.
 
-It follows a literal `cd` only where the next command is sure to run in that folder: after `&&`, or after `;` when the folder exists. A `cd` inside a condition, a loop, a pipeline or after `||` leaves the folder unknown, and a relative target then counts as outside.
+Known limit: a link made earlier in the same command is not seen. In `ln -s ../kit .scratch/k && echo x > .scratch/k/a` both writes land in `.scratch/` as the disk stands when the guard reads the command, so the call passes and the second write lands in `kit/`.
+
+Known limit: `tsc` without `--noEmit` is refused even when `tsconfig.json` sets `noEmit`, since the guard does not read the configuration a program reads.
+
+Known limit: the files gawk writes for `--profile`, `--pretty-print` and `--dump-variables` (`awkprof.out`, `awkvars.out` by default) are not refused.
+
+Known limit: a program a variable before the command tells git to run, such as `GIT_SSH_COMMAND` or `GIT_EXTERNAL_DIFF`, is not read.
+
+Known limit: a `CDPATH` set by the shell's own profile rather than in the command or the environment the guard sees is not known, so a `cd` it moves is followed to the folder it names.
+
+It follows a literal `cd`, `pushd` or `Set-Location` only where the next command is sure to run in that folder: after `&&`, or after `;` when the folder exists. A `cd` inside a condition, a loop, a pipeline or after `||` leaves the folder unknown, and a relative target then counts as outside. So does a folder change it does not follow: a `cd` behind `builtin`, `command`, `time` or `exec`, a quoted or escaped `cd`, `eval` of a `cd`, a script run in the same shell (`source`, `.`, cmd's `call`), and a `cd` that `CDPATH` may move when the command or the environment sets it. A chain or a group sent to the background with `&` leaves the folder as it was before it. A command that `sudo -D`, `env -C`, `wsl --cd` or `powershell -WorkingDirectory` runs is judged in that folder.
