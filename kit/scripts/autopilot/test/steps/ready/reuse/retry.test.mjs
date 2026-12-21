@@ -5,11 +5,11 @@ import { config, useConfig } from '../../../../config/active.mjs';
 import { STATUS } from '../../../../parallel/project.mjs';
 import { clearPostedOf } from '../../../../service/state.mjs';
 import { issueUrl, pullUrl } from '../../../support/fake-github.mjs';
-import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, TITLE_READ, T2, T3, arrange, liftTitleRefusal, ownLines, refuseTitleRead, testQueue } from '../support.mjs';
+import { C1, C2, C3, HOLDER, ISSUE, PR, SIX, SIX_COMMANDS, TITLE_READ, T2, T3, arrange, liftTitleRefusal, notCommitRefusal, ownLines, refuseTitleRead, testQueue } from '../support.mjs';
 
 process.env.AUTOPILOT_RESOURCES_HOLDER = HOLDER;
 
-const CARD = { issue: ISSUE, pr: PR, title: 'Gates', summary: 'Adds gates.', url: issueUrl(ISSUE) };
+const CARD = { issue: ISSUE, pr: PR, title: 'Gates', summary: 'Adds gates.', url: issueUrl(ISSUE), head: C1 };
 const MAIN_REFUSAL = 'The branch head does not contain the current origin/main: rebase on origin/main and push, then call ready again.';
 
 let world;
@@ -209,14 +209,15 @@ test('a checks mark made under another checks configuration does not skip the ch
   }
 });
 
-test('a pull request head that is not an object id never skips the checks on a retry', async () => {
+test('a pull request head that is not an object id runs no check, on a second call too', async () => {
   const first = await retriedOnTitleRead({ prHead: 'HEAD' });
-  assert.equal(first.retry, true, first.reason);
+  assert.deepEqual(first, { ok: false, reason: notCommitRefusal('HEAD') });
 
   const second = await world.ready();
 
-  assert.deepEqual(second, { ok: true });
-  assert.deepEqual(world.ran(), SIX_COMMANDS);
+  assert.deepEqual(second, { ok: false, reason: notCommitRefusal('HEAD') });
+  assert.deepEqual(world.ran(), []);
+  assert.deepEqual(world.service.state.cards, []);
 });
 
 const PULL_READ = `gh api repos/{owner}/{repo}/pulls/${PR}`;

@@ -5,7 +5,7 @@ import { basename, join, resolve } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../../../config/active.mjs';
 import { logEvent } from '../../../../run/events.mjs';
-import { BRANCH, C1, ISSUE, NODE_COMMAND, PR, SIX, SIX_COMMANDS, T1, TREES, arrange, readJson, writeJson } from '../support.mjs';
+import { BRANCH, C1, ISSUE, NODE_COMMAND, PR, SIX, SIX_COMMANDS, T1, TREES, arrange, notCommitRefusal, readJson, writeJson } from '../support.mjs';
 
 let world;
 
@@ -14,7 +14,7 @@ afterEach(() => world?.service.close());
 const reusedNames = (result) => (result.reused ?? []).map(({ name }) => name);
 
 for (const head of ['HEAD', BRANCH, C1.slice(0, 7)]) {
-  test(`TC-reuse-green-checks-06 ready sends a pull request head "${head}" that is not an object id to no git command and runs all six checks`, async () => {
+  test(`TC-reuse-green-checks-06 ready sends a pull request head "${head}" that is not an object id to no git command and runs no check`, async () => {
     world = await arrange({ trees: { ...TREES, [BRANCH]: T1, [C1.slice(0, 7)]: T1 } });
     await world.checks();
     world.forget();
@@ -22,9 +22,9 @@ for (const head of ['HEAD', BRANCH, C1.slice(0, 7)]) {
 
     const result = await world.ready();
 
-    assert.deepEqual(result, { ok: true });
-    assert.deepEqual(world.ran(), SIX_COMMANDS);
-    assert.deepEqual(world.github.commands.filter((line) => line === `git rev-parse ${head}^{tree}`), []);
+    assert.deepEqual(result, { ok: false, reason: notCommitRefusal(head) });
+    assert.deepEqual(world.ran(), []);
+    assert.deepEqual(world.github.commands.filter((line) => line.startsWith('git ')), []);
   });
 }
 

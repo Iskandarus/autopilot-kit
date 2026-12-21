@@ -25,7 +25,7 @@ async function arrange(issues, { board, testOn = {}, agents = {}, events = () =>
   repos = testerRepos(issues);
   writeEvents(repos, ...events());
   service = await fakeService({ rows: issues.map((issue) => ({ issue, title: `Task ${issue}`, status: 'readytest' })) });
-  github = fakeGitHub({ realGit: true, board, testOn, agents, pulls: { [PR]: { branch: branchOf(issues[0]), closes: [issues[0]] } } });
+  github = fakeGitHub({ realGit: true, board, testOn, agents, pulls: { [PR]: { branch: branchOf(issues[0]), head: headOf(repos, issues[0]), closes: [issues[0]] } } });
   context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
 }
 

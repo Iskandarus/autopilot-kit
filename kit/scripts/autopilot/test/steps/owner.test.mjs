@@ -8,7 +8,7 @@ import { updateState } from '../../service/state.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeClock } from '../support/clock/fake-clock.mjs';
 import { heldEvents } from '../support/clock/held-events.mjs';
-import { fakeGitHub, issueUrl } from '../support/fake-github.mjs';
+import { DEFAULT_HEAD, fakeGitHub, issueUrl } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 
 const ISSUE = 7012;
@@ -48,7 +48,7 @@ test('ready posts the card, then puts the task with the owner on the board and i
   const result = await steps.ready(context, [String(ISSUE), String(PR), 'Adds', 'pause.']);
 
   assert.deepEqual(result, { ok: true });
-  assert.deepEqual(service.state.cards, [{ issue: ISSUE, pr: PR, title: 'Pause an upload', summary: 'Adds pause.', url: issueUrl(ISSUE) }]);
+  assert.deepEqual(service.state.cards, [{ issue: ISSUE, pr: PR, title: 'Pause an upload', summary: 'Adds pause.', url: issueUrl(ISSUE), head: DEFAULT_HEAD }]);
   assert.deepEqual(github.issues[ISSUE].labels, []);
   assert.equal(github.board.get(ISSUE), 'Waiting for owner');
   assert.equal(service.state.rows[0].status, 'owner');

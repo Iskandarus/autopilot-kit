@@ -21,6 +21,9 @@ export const PR = 7205;
 export const BRANCH = 'ops/demo-gates';
 export const TITLE_READ = `gh api repos/{owner}/{repo}/issues/${ISSUE}`;
 
+/** What ready answers for pull request 7205 at `head`, which is not a 40-character lowercase commit. */
+export const notCommitRefusal = (head) => `GitHub shows ${head} as the head of pull request #${PR}, which is not a 40-character lowercase commit, so no check ran and nothing went to the owner: the card names the head the owner merges. Tell the owner.`;
+
 /** Lets the first issue read (the body gate) through and refuses the second, the one that gives the card its URL and title. */
 export const refuseTitleRead = (github) => {
   github.restFailures[TITLE_READ] = [null, `refused by the test: ${TITLE_READ}`];

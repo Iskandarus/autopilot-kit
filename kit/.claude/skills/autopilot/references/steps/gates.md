@@ -44,7 +44,7 @@ Known limit: a verdict comment that was deleted is not seen, so the older pass o
 
 ## `ready N <pr> "<summary in Russian>" [--ru-title "<title in Russian>"]`
 
-Refuses (in this order) a pull request not open or conflicting, a worktree whose commit is not the head of the pull request, a head without the current `origin/main`, an unticked item in the pull request description, a unit or integration case with no test, and failing checks (the form check, `checks.always`, and the `checks.areas` whose paths changed; a check the record of `checks N` shows green, run locally or in the cloud, for the same clean tree, which is also the pull request head's, under the same checks configuration, is not run again and is named in `reused` of the answer and the `ready` event).
+Refuses at once, before any gate, a pull request whose head is not a 40-character lowercase commit: the card names that head, and the service merges only it. Then refuses (in this order) a pull request not open or conflicting, a worktree whose commit is not the head of the pull request, a head without the current `origin/main`, an unticked item in the pull request description, a unit or integration case with no test, and failing checks (the form check, `checks.always`, and the `checks.areas` whose paths changed; a check the record of `checks N` shows green, run locally or in the cloud, for the same clean tree, which is also the pull request head's, under the same checks configuration, is not run again and is named in `reused` of the answer and the `ready` event).
 
 While GitHub still shows another head than the one last pushed, it reads the pull request again up to 3 times, 5 s apart, before its gates.
 
@@ -58,9 +58,11 @@ Never wrap `ready` in `resources run`: it then refuses at once, since its own pl
 
 A queue that cannot give a place (its state file not JSON, its lock held too long) answers `ok: false` naming it and the check the place was for, with no further check run and no card.
 
-Otherwise it reads the pull request once more: when the head GitHub shows, or `origin/<branch>` here, is no longer the commit the checks passed on, it answers `ok: false` naming both commits, posts and moves nothing, and the next `ready` checks the new head. Else it posts the ready card with Merge, Send back and Skip, then the card to Waiting for owner (with `--solo` only the move, after the same read).
+Otherwise it reads the pull request once more: when the head GitHub shows, or `origin/<branch>` here, is no longer the commit the checks passed on, it answers `ok: false` naming both commits, posts and moves nothing, and the next `ready` checks the new head. Else it posts the ready card with Merge, Send back and Skip, naming as `head` the commit the checks passed on, so the owner's Merge merges that commit or is refused with `head_moved`, then the card to Waiting for owner (with `--solo` only the move, after the same read).
 
 When every check passed but the pull request could not be read again, the issue's URL and title could not be read, the service did not take the card or the state file could not be written before the post, it answers `retry: true`, and the next `ready` on the same pull request head runs every other gate again but no check and takes no place; a new head, checks run in a worktree that was not clean at that head, another checks configuration, a mark of the passed checks that was not kept, a completed hand-over or the owner's press on a card or question of the issue runs the checks again.
+
+When the service refuses the card with a 422 that names its `head`, it answers `ok: false` with no `retry`, marks nothing sent and moves nothing: tell the owner, since a card without its head is never sent instead.
 
 The summary and the title go only to the bot, which speaks Russian; GitHub keeps English.
 
