@@ -1,4 +1,4 @@
-// The setting of merges without the owner's press and the owner paths as committed on origin/main, never as a branch has them.
+// The setting of merges without the owner's press, the owner paths and the roles as committed on origin/main, never as a branch has them, and whether that origin/main is the one the remote has.
 
 import { CONFIG_FILE } from '../../config/fields.mjs';
 import { validConfig } from '../../config/load.mjs';
@@ -8,6 +8,9 @@ import { run } from '../../shell.mjs';
 import { FLOOR, ownerPaths } from './paths.mjs';
 
 export const MERGED_REF = 'refs/remotes/origin/main';
+
+const LS_REMOTE_MS = 30_000;
+const REMOTE_MAIN = /^([0-9a-f]{40})\trefs\/heads\/main$/m;
 
 const off = () => ({ ...AUTO_MERGE_OFF, ownerPaths: [] });
 
@@ -47,6 +50,31 @@ function mergedLockFiles(root) {
 
 /** The `autoMerge` section of the configuration on origin/main; off when that configuration is missing or refused. */
 export const mergedAutoMerge = (root) => mergedConfig(root)?.autoMerge ?? off();
+
+/** Whether the configuration on origin/main names an `autoMerge` section, on or off. */
+export function mergedNamesAutoMerge(root) {
+  try {
+    const raw = JSON.parse(merged(root, CONFIG_FILE) ?? 'null');
+    return raw !== null && typeof raw === 'object' && Object.hasOwn(raw, 'autoMerge');
+  } catch {
+    return false;
+  }
+}
+
+/** The roles of the configuration on origin/main, or null when it cannot be read. */
+export const mergedRoles = (root) => mergedConfig(root)?.roles ?? null;
+
+/** The commit of main on the remote as `git ls-remote` reads it, or null when it cannot be read. */
+export function remoteMain(root) {
+  const listed = run('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeoutMs: LS_REMOTE_MS });
+  return (listed.ok && REMOTE_MAIN.exec(listed.stdout)?.[1]) || null;
+}
+
+/** The commit of origin/main here, or null. */
+export function localMain(root) {
+  const parsed = run('git', ['rev-parse', '--verify', '--quiet', `${MERGED_REF}^{commit}`], { cwd: root });
+  return parsed.ok ? parsed.stdout.trim() : null;
+}
 
 /** The owner path matcher of the configuration and the kit lock on origin/main; every path is an owner path when either cannot be read. */
 export function mergedOwnerPaths(root) {
