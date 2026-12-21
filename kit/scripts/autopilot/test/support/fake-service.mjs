@@ -1,6 +1,6 @@
 // A stand-in for the autopilot service on a local port: the routes the autopilot calls, keeping what it was sent and every request for the test to read.
 // POST /api/cards answers from cardAnswers while it holds any, then checks the head as the service does: absent, null or 40 lowercase hex, else 422 naming head with nothing stored.
-// POST /api/plans answers from planAnswers while it holds any, then checks the milestone and each doneWhen by the service's limits; GET /api/plans/<plan>?version=<n> answers from state.agreedPlans.
+// POST /api/plans answers from planAnswers while it holds any, then checks the milestone and each doneWhen by the service's limits; GET /api/plans/<plan> answers the newest of state.agreedPlans, or the one ?version=<n> names.
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -104,7 +104,8 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
   }
 
   function readPlan(plan, query) {
-    const agreed = state.agreedPlans.find((found) => found.plan === plan && found.version === Number(query.get('version')));
+    const versions = state.agreedPlans.filter((found) => found.plan === plan).sort((a, b) => a.version - b.version);
+    const agreed = query.has('version') ? versions.find((found) => found.version === Number(query.get('version'))) : versions.at(-1);
     return agreed ? [200, agreed] : [404, { detail: `Plan ${plan} has no such agreed version.` }];
   }
 

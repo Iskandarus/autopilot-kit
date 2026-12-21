@@ -20,7 +20,7 @@ test('TC-plan-agreement-card-01 plan 500 --propose sends the plan text as a noti
   const answer = await world.plan(String(PARENT), '--propose');
 
   assert.deepEqual(answer, { ok: true, plan: 500, version: 1, card: 1 });
-  assert.deepEqual(serviceCalls(), ['POST /api/notices', 'POST /api/notices', 'POST /api/notices', 'POST /api/plans']);
+  assert.deepEqual(serviceCalls(), ['POST /api/notices', 'POST /api/notices', 'POST /api/notices', 'POST /api/plans', 'GET /api/plans/500']);
   assert.equal(planShown(world.notices()), plan);
   assert.deepEqual(world.service.state.plans, [{
     plan: 500,

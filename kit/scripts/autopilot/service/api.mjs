@@ -219,7 +219,7 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     removeRow: (issue) => absentIsFine(call('DELETE', `/api/roadmap/rows/${issue}`)),
     reportLimits: (report) => call('PUT', '/api/limits', { body: report }),
     postPlan: (plan) => call('POST', '/api/plans', { body: plan }),
-    readPlan: (plan, version) => call('GET', `/api/plans/${plan}?version=${version}`),
+    readPlan: (plan, version) => call('GET', version === undefined ? `/api/plans/${plan}` : `/api/plans/${plan}?version=${version}`),
   };
 }
 

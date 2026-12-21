@@ -50,6 +50,16 @@ function misfitOf({ tasks }) {
   return index === -1 ? null : `tasks[${index}].doneWhen: the Done when of ${tasks[index].number} has ${lengthOf(tasks[index].doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
 }
 
+/** The version an Agree on the card just answered stores: one past the newest agreed version, read once the older cards of the plan are stale, or null when it cannot be read. */
+async function versionOfCard(service, plan) {
+  try {
+    const newest = await service.readPlan(plan);
+    return newest?.plan === plan && isNumber(newest.version) ? newest.version + 1 : null;
+  } catch (error) {
+    return error.status === 404 ? 1 : null;
+  }
+}
+
 const partName = (index, parts) => (parts === 1 ? "The plan's text" : `Part ${index + 1} of ${parts} of the plan's text`);
 
 /** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and the tasks it showed. */
@@ -61,6 +71,7 @@ export async function proposePlan(context, snapshot, notices) {
     if (!told) return { ok: false, reason: `${partName(index, notices.length)} did not reach the bot, so no card was sent: ${toldReason}` };
   }
   const tasks = snapshot.tasks.map(({ number, role, slug, doneWhen }) => ({ issue: number, role, slug, doneWhen }));
+  forgetProposal(context, snapshot.number);
   let posted;
   try {
     posted = await context.service.postPlan({ plan: snapshot.number, milestone: milestoneOf(snapshot), tasks });
@@ -68,9 +79,10 @@ export async function proposePlan(context, snapshot, notices) {
     if (error.status === 404) return { ok: false, reason: `The service does not take plans yet: agree the plan in the chat with plan ${snapshot.number} --agreed-in-chat.` };
     throw error;
   }
-  if (!isNumber(posted?.version)) return { ok: false, reason: 'The service took the plan but answered no version, so nothing was kept: propose it again.' };
-  keepProposal(context, snapshot.number, { version: posted.version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash }) => ({ number, role, slug, hash })) });
-  return { ok: true, plan: snapshot.number, version: posted.version, card: posted.card };
+  const version = await versionOfCard(context.service, snapshot.number);
+  if (version === null) return { ok: false, reason: `The card of plan ${snapshot.number} was sent, but the service did not say which version it agreed last, so a press on the card will not be recorded: propose it again with plan ${snapshot.number} --propose.` };
+  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash }) => ({ number, role, slug, hash })) });
+  return { ok: true, plan: snapshot.number, version, card: posted.card };
 }
 
 const notRecorded = (plan, serviceVersion, why) => ({ plan, serviceVersion, recorded: false, reason: `${why}: propose it again with plan ${plan} --propose.` });
