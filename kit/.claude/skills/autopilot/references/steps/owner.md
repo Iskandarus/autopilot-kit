@@ -34,6 +34,8 @@ When the task needs a decision or a secret, or `round` refused: commit what is d
 
 Do not wait for the answer; the row comes back as to do once the owner answers.
 
+A wait for an action only the owner can take (trust a folder, sign in, give a code, take a token from BotFather) is such a question too: `ask N` with an option that says the action is done, so the card stands in Waiting for owner and the bot shows it. Blocked is only for a wait on another issue, named with `depend`, or on another project; a card in Blocked sends the owner nothing.
+
 When `ask` prints `"retry":true`, the question is on the issue, but it did not reach the bot or its card did not move: call the same `ask` again later, which repeats neither the comment nor the question.
 
 Without `retry` and with `the service refused what was sent`, the same call is refused again until its cause is fixed. When the reason names a field, change that text and keep the English question and the title of `--new`: another English question is another comment, and after `--new` another question or title is another issue, so then close the first one. When it names the token or the address (401, 404), fix that and call the same `ask` again.
