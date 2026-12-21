@@ -1,5 +1,6 @@
 // A stand-in for the autopilot service on a local port: the routes the autopilot calls, keeping what it was sent and every request for the test to read.
 // POST /api/cards answers from cardAnswers while it holds any, then checks the head as the service does: absent, null or 40 lowercase hex, else 422 naming head with nothing stored.
+// POST /api/plans checks the milestone and each doneWhen by the service's limits; GET /api/plans/<plan>?version=<n> answers from state.agreedPlans.
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,6 +11,7 @@ import { fakeClock } from './clock/fake-clock.mjs';
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const KEEP_ALIVE_MS = 60 * 1000;
 const HEAD = /^[0-9a-f]{40}$/;
+const DONE_WHEN_LIMIT = 3000;
 export const TOKEN = 'test-token';
 export const SESSION_SCHEMA = JSON.parse(readFileSync(new URL('../analyze/fixtures/sessions-schema.json', import.meta.url), 'utf8'));
 const SCHEMA_ANSWER = { schema_version: 1, schema: SESSION_SCHEMA };
@@ -38,8 +40,8 @@ export async function withService(options, build) {
   }
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [], cardAnswers = [] } = {}) {
-  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], cardAnswers: [...cardAnswers], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, plansRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [], cardAnswers = [] } = {}) {
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], plans: [], agreedPlans: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], cardAnswers: [...cardAnswers], polledAt, noticesRoute, plansRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
   const counters = [];
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
@@ -87,6 +89,21 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     const head = body?.head;
     if (head !== undefined && head !== null && !HEAD.test(typeof head === 'string' ? head : '')) return [422, { detail: [{ type: 'string_pattern_mismatch', loc: ['body', 'head'], msg: "String should match pattern '^[0-9a-f]{40}$'", input: head }] }];
     return post(state.cards, 'card', body);
+  }
+
+  function postPlan(body) {
+    if (!(body.milestone?.length >= 1 && body.milestone.length <= 50)) return [422, { detail: 'milestone: String should have 1 to 50 characters' }];
+    const long = body.tasks.findIndex((task) => task.doneWhen.length > DONE_WHEN_LIMIT);
+    if (long !== -1) return [422, { detail: `tasks[${long}].doneWhen: String should have at most ${DONE_WHEN_LIMIT} characters` }];
+    state.plans.push(body);
+    journal.push(`plan ${body.plan}`);
+    const version = state.agreedPlans.filter((agreed) => agreed.plan === body.plan).length + 1;
+    return [201, { card: state.plans.length, message_id: 800 + state.plans.length, plan: body.plan, version }];
+  }
+
+  function readPlan(plan, query) {
+    const agreed = state.agreedPlans.find((found) => found.plan === plan && found.version === Number(query.get('version')));
+    return agreed ? [200, agreed] : [404, { detail: `Plan ${plan} has no such agreed version.` }];
   }
 
   function sendFile(form, headers) {
@@ -145,6 +162,10 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     if (method === 'POST' && path === '/api/cards') return postCard(body);
     if (method === 'POST' && path === '/api/questions') return state.questionAnswers.shift() ?? post(state.questions, 'question', body);
     if (method === 'POST' && path === '/api/notices') return state.noticesRoute ? post(state.notices, 'notice', body) : [404, { detail: 'Not Found' }];
+    if (path.startsWith('/api/plans') && !state.plansRoute) return [404, { detail: 'Not Found' }];
+    if (method === 'POST' && path === '/api/plans') return postPlan(body);
+    const planPath = path.match(/^\/api\/plans\/(\d+)$/);
+    if (method === 'GET' && planPath) return readPlan(Number(planPath[1]), query);
     if (path === '/api/files' && !state.filesRoute) return [404, { detail: 'Not Found' }];
     if (method === 'GET' && path === '/api/files') return [200, { max_bytes: state.fileLimit }];
     if (method === 'POST' && path === '/api/files') return sendFile(body, headers);
