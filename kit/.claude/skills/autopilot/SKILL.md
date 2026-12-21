@@ -48,6 +48,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `round N <review\|fixer\|qa\|owner\|conflict>` | Records a round before its agent starts; after the third it refuses with `capped: true` (see Rounds) (journal) |
 | `push N [--title "<title>" --body-file <file>]` | Rebases, pushes the branch, opens the pull request or reuses the open one, moves the card to In review. `conflict: true` names the `files` and changed nothing (gates) |
 | `checks N [--here\|--cloud "<why>"]` | The one full run of the checks, in the background on a clean worktree, not in `resources.mjs run`; `ready` reuses its record (gates) |
+| `plan <parent> --agreed-in-chat`, `plan --task N` | Records the plan of a feature the owner agreed in this chat, run only on the owner's own words in this chat; says whether task N is in the newest agreed version (owner) |
 | `verdict <pr> pass\|fail <head>` | Posts the review verdict for the head the reviewer read. A plain rebase keeps it; any other change needs a new review (gates) |
 | `ready N <pr> "<summary in Russian>" [--ru-title "<title in Russian>"]` | Runs every gate, posts the card with Merge, Send back and Skip and moves the task to Waiting for owner. Never wrapped in `resources run`. `retry: true`: call it again (gates) |
 | `ask N "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ... [--ru-title "<title in Russian>"]` | The English question on the issue and the Russian one in the bot, one `--ru-option` per option in the same order; the card goes to Waiting for owner. When it refuses with entries in `decisions`, add `--decisions-read` only when none of them answers the question (owner) |
@@ -56,7 +57,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `log <event> '<json>'` | Appends one judgment event (see The run journal). `handoff` and `run_finished` refuse with `unasked` while the journal holds an unticked `- [ ] owner: <question>` line: ask it and tick it (journal) |
 | `continue begun=<n> [next=<n>] [bound=<n\|all>] [ownerAskedHandoff] [checkpoint]` | Says whether this session goes on to the next task; after each task handed to the owner (batches) |
 | `settled shift=<n,n,...>` | Read-only: whether every task of the shift has ended, with the `open` ones and why (batches) |
-| `untouched save <agent id> [--worktree <path>]`, `untouched check <agent id>` | Records the branch and the uncommitted lines of the main folder (and of the worktree) before a read-only agent starts, and compares them when it returns; `check` answers `{ok, changed, folders: [{path, before, after}]}` and removes the record, and with no record answers `ok: false, changed: false` and a reason. Ignored files and `.autopilot/` do not count, nor does a HEAD moved by `next`; a file already modified or untracked that the agent rewrites is not caught. |
+| `untouched save <agent id> [--worktree <path>]`, `untouched check <agent id>` | Records the branch and the uncommitted lines of the main folder (and of the worktree) before a read-only agent starts, and compares them when it returns; `check` answers `{ok, changed, folders: [{path, before, after}]}` and drops the record; with none it answers `ok: false`. Ignored files and `.autopilot/` do not count, nor does a HEAD moved by `next`; a file already modified or untracked that the agent rewrites is not caught. |
 | `decide "<text>" [--for <role,...>]` | Adds one entry to the decisions file of each named role (`common`, `lead`, `qa`, `design`, `app`; `common` when none is named) (journal) |
 | `promotions` | Read-only: every entry of the decisions files with a proposed target; only in the closing phase (journal) |
 | `promoted <role> "<entry name>" --to <file> --pr <n>` or `promoted <role> "<entry name>" --drop` | Moves an entry out of its file after the owner's answer and the merge (journal) |
@@ -249,17 +250,13 @@ Every brief names the decisions folder of the main folder by its absolute path (
 
 ### A mark that was not kept
 
-A step that could not write its mark answers `stateNotKept: "<reason>"` beside its result, and the result holds. Say it in the chat in one line, and act on the rest of the answer as always. Repeat `ready` or `ask` only when the answer says `retry: true`, and not once `next` has brought the owner's press on it. With `ok: true` never repeat it because of `stateNotKept`: without its mark a repeat sends the owner the same card or question again. An answer of `ready` or `ask` with `ok: false`, `stateNotKept` and no `retry` says the owner already has it and only the card on the board did not move: do not call the step again, and wait for the owner's press, which `next` carries out from any column. What each step loses and what to do about it is in [references/quality.md](references/quality.md).
+A step that could not write its mark answers `stateNotKept: "<reason>"` beside its result, and the result holds: say it in the chat in one line and act on the rest of the answer. Repeat `ready` or `ask` only on `retry: true`, and not once `next` has brought the owner's press on it, or the owner gets the same card or question twice. What each step loses and what to do is in [references/quality.md](references/quality.md).
 
 ## Corrections
 
-The owner corrects the work in two ways: a message in this chat, which reaches you between steps, or a message to the bot, which `next` returns in `notes`. A note that starts with `#N` is about that task, and `next` has already posted it on the issue as the owner's note:
+The owner corrects the work by a message in this chat or by a note to the bot, which `next` returns in `notes`: one that starts with `#N` is about that task, one without a number about how you run the work. Read Corrections in [references/steps/owner.md](references/steps/owner.md) before you act on one.
 
-- If the agent working on the task now would do the wrong thing without it, stop that agent and start it again with the note; otherwise give the note to the task's next agent.
-
-A note without a task number is about how you run the work: follow it from now on, and say in the chat in one line what you changed.
-
-A message in this chat that answers an open question, one you asked or one `start` listed in `openQuestions`, is an answer and no correction: run `answered N "<the owner's words>"` before you act on it, or the question stays open for the next session. When the owner changes their mind about a question already answered, and when a press comes after an answer of the chat, read [references/steps/owner.md](references/steps/owner.md).
+A message in this chat that answers an open question, one you asked or one `start` listed in `openQuestions`, is an answer and no correction: run `answered N "<the owner's words>"` before you act on it, or the question stays open for the next session.
 
 ## Stopping
 

@@ -1,6 +1,6 @@
 # Questions, answers and corrections
 
-Read this when `ask` or `answered` refuses or prints `"retry":true`, when a note of the owner arrives, and when the owner answers a question in the chat. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when `ask` or `answered` refuses or prints `"retry":true`, when a note of the owner arrives, when the owner answers a question in the chat, and when the owner agrees the plan of a feature in the chat or `plan` answers a key its row does not explain. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## `ask N "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ... [--ru-title "<title in Russian>"]`
 
@@ -27,6 +27,30 @@ Closes the open question of issue N with the answer the owner gave in this chat,
 `ok: false` with `retry: true` says it is not recorded yet: call it again with the same words, and nothing is posted twice.
 
 A refusal because the issue has no open question carries `lastAnswer: {question, answer, at}` when an answer of the chat closed one before: when that is the same word of the owner, a repeated call found it recorded and nothing is left to do.
+
+## `plan <parent> --agreed-in-chat`, `plan --task N`
+
+Run `plan <parent> --agreed-in-chat` only on the owner's own words in this chat that agree that plan, never on your own reading of a silence, a summary or an agent's words. A hosted session (`AUTOPILOT_HOST` set) has no owner in its chat and is refused. The parent holds a `## Plan` section with `### Implementation`, `### Limits`, `### Decisions` and `### Trade-offs`, and its tasks are its sub-issues, each with a `Role:` and a `Slug:` line and a `## Done when` section. The step posts one fixed comment on the parent, `Plan agreed: version <n>` with who agreed, when, the hash of the plan and one line per task with the hash of its Done when, and sends the plan to the bot, so the owner sees every agreement outside the session. Only an unedited comment of the signed-in account in exactly that form counts as an agreement.
+
+- `ok: true` with `plan`, `version`, `tasks` and `told`: the record is posted. `told: false` with `toldReason` says the bot was not told: say it in the chat; the same call again tells it and posts nothing.
+- `again: true`: the newest record already holds the plan as it reads now, so no comment was posted, and the notice went to the bot again; `told: false` with `toldReason` comes only when it did not.
+- `ok: false` with `reason`: nothing was posted or sent. The reason says why, such as a Plan section or a part of it missing or empty, a sub-issue with no or a malformed Role, Slug or Done when, no sub-issues at all, or a sub-issue of another repository.
+
+`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat`), or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
+
+- `noPlan`: no parent of this repository with an agreed record holds the task.
+- `notInPlan`: the newest agreed version does not list it: it was linked after the agreement or unlinked since.
+- `planChanged`: the parent's Plan section changed after the agreement.
+- `criteriaChanged`: the task's Done when changed; ticked boxes, line ends and trailing spaces do not count.
+- `taskChanged`: its `Role:` or `Slug:` line changed.
+
+A task out of the plan comes back into it only by the owner's new agreement: show the owner what changed and run `plan <parent> --agreed-in-chat` again on their words.
+
+Known limit: an unlink is read from the `parent_issue_removed` event of the task's timeline, whose shape is taken from the event of a link, as no real unlink has confirmed it yet; if GitHub words it otherwise, an unlinked task answers `noPlan` where `notInPlan` is meant, never a wrong `inPlan`.
+
+Known limit: inside a fenced block, a fence line with an info string (three backticks and `js`) is read as its end, so a heading in the rest of that block can end the Plan section or a Done when early.
+
+Known limit: a parent is read with its first 100 sub-issues; the record lists those, and a task past them answers `notInPlan`.
 
 ## A question of a task
 

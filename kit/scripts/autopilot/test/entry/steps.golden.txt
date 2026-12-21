@@ -18,6 +18,7 @@ round
 push
 checks
 verdict
+plan
 ready
 ask
 answered
