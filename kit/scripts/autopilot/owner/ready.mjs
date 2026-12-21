@@ -134,8 +134,9 @@ async function soloHandOver(context, number, posted, { pull, reused, remote, ...
   return { ok: true, url: pull.url, row: moved.row, ...withReused(reused), ...withRemote(remote), ...withOverLimit(gated), ...withNotKept(gated.stateNotKept ? gated : cleared) };
 }
 
-/** Posts the card naming the `checked` head, marks it and logs its event: `{headMoved}` or `{failed}` when it was not posted, else the `stateNotKept` of the mark. */
+/** Posts the card naming the `checked` head, marks it and logs its event: `{headMoved}` or `{failed}` when it was not posted or `checked` is no card head, else the `stateNotKept` of the mark. */
 async function postCard({ root, service, stateDir, stateLock }, number, pr, posted, { words, flags }, { reused, checked }) {
+  if (!CARD_HEAD.test(checked ?? '')) return { failed: { ok: false, reason: `The checks passed, but GitHub shows ${checked} as the head of pull request #${pr}, which is not a 40-character lowercase commit, so nothing went to the owner and the card is not marked sent: tell the owner.` } };
   let issue;
   try {
     issue = issueView(root, number);
