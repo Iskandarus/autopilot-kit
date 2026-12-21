@@ -1,5 +1,4 @@
-// The sub-issue and comment side of the fake GitHub's GraphQL: issue node ids `I_<number>`, parents and comment nodes, one journal line per mutation.
-// An issue is of the configured repository unless model.linkRepositories names another for its number; an unlinked sub-issue gets a parent_issue_removed event in its REST timeline.
+// The sub-issue and comment side of the fake GitHub's GraphQL: issue node ids `I_<number>`, parents and comment nodes, each issue of the configured repository or of the one model.linkRepositories names for its number, one journal line per mutation, and a parent_issue_removed event in the REST timeline of an unlinked sub-issue.
 
 import { config } from '../../../config/active.mjs';
 
@@ -9,10 +8,10 @@ const answer = (data) => ({ ok: true, status: 0, timedOut: false, stdout: JSON.s
 const withErrors = (message) => ({ ok: true, status: 0, timedOut: false, stdout: JSON.stringify({ data: null, errors: [{ message }] }), stderr: '' });
 const numberOf = (id) => Number(id.replace('I_', ''));
 
-const unlinkedEvent = (parent) => ({ event: 'parent_issue_removed', created_at: '2026-12-15T10:00:00Z', parent_issue: { number: parent, repository: { full_name: config().repository } } });
-
 export function fakeLinks(model, journal) {
-  const linkOf = (number) => ({ number, repository: { nameWithOwner: model.linkRepositories?.[number] ?? config().repository } });
+  const repositoryOf = (number) => model.linkRepositories?.[number] ?? config().repository;
+  const linkOf = (number) => ({ number, repository: { nameWithOwner: repositoryOf(number) } });
+  const unlinkedEvent = (parent) => ({ event: 'parent_issue_removed', created_at: '2026-12-15T10:00:00Z', parent_issue: { number: parent, repository: { full_name: repositoryOf(parent) } } });
 
   function readIssue({ number }) {
     const parent = model.parents[number];
