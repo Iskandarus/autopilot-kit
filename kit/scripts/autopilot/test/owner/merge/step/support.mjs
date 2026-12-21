@@ -104,10 +104,7 @@ function squashOnOrigin(worktree, head) {
   return squashed;
 }
 
-/**
- * The world of a merge by the session, changed by the options: the `autoMerge` section on origin/main (none when undefined), the `branch`, the `files` the branch commits, the `parents` of the sub-issues, the issue `bodies` and whether the plan is `agreed` and the head `reviewed`.
- * Answers the repositories, `ready()`, `merge()`, `next()`, the PUTs of a merge, the cards, the notices, the events of the run and `close()`.
- */
+/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run. */
 export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {} } = {}) {
   const previous = useConfig(validConfig(raw()));
   const repos = repositories({ autoMerge, branch, files });
