@@ -11,7 +11,7 @@ const KIT_CLI = join(KIT_FOLDER, 'scripts', 'autopilot', 'kit', 'kit.mjs');
 const RULE = '.claude/rules/autopilot-kit.md';
 const TEAM_RECORD = '.claude/autopilot-team.lock.json';
 const TEAM_CLAUDE = '# Team language\n';
-const IGNORE_CLAUDE = '.claude/*\n!.claude/skills/\n';
+const IGNORE_CLAUDE = '.claude/*\n!.claude/skills/\n!.claude/agents/\n';
 const SENTENCES = [
   'A file listed in `autopilot-kit.lock.json` is a kit file',
   'a kit task: the change is made in the kit, the same for every project, and reaches the project with a kit tag',
