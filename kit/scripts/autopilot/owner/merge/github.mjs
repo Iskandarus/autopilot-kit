@@ -24,12 +24,14 @@ export function pullOf(root, pr) {
   };
 }
 
-/** Squash-merges `pull` only while `head` is its head: `{sha}`, `{headMoved: true}` on GitHub's 409, else `{failure}` with gh's error line. */
+/** Squash-merges `pull` only while `head` is its head: `{sha}`, `{headMoved: true}` on GitHub's 409, else `{failure}` with gh's error line; `answered` when GitHub refused it with a 4xx status, so nothing was merged. */
 export function squashMerge(root, pull, head) {
   const sent = restSend(root, 'PUT', pullPath(pull.number, '/merge'), { merge_method: 'squash', sha: head, commit_title: `${pull.title} (#${pull.number})`, commit_message: '' });
   if (sent.ok) return { sha: JSON.parse(sent.stdout).sha ?? null };
-  if (/\(HTTP 409\)/.test(`${sent.stderr}\n${sent.stdout}`)) return { headMoved: true };
-  return { failure: lastLine(sent) };
+  const said = `${sent.stderr}\n${sent.stdout}`;
+  const answered = /\(HTTP 4\d\d\)/.test(said);
+  if (/\(HTTP 409\)/.test(said)) return { headMoved: true, answered };
+  return { failure: lastLine(sent), answered };
 }
 
 /** Adds the label of a merge by the session to the pull request; true when GitHub took it. */

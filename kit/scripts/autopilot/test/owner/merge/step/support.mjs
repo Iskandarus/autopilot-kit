@@ -11,7 +11,7 @@ import { readEvents } from '../../../../analyze/read/journal.mjs';
 import { logEvent } from '../../../../run/events.mjs';
 import { eventsPathOf, startJournal } from '../../../../run/journal.mjs';
 import { text } from '../../../../service/texts.mjs';
-import { replaceRunner } from '../../../../shell.mjs';
+import { replaceRunner, wrapRunner } from '../../../../shell.mjs';
 import { steps } from '../../../../skill.mjs';
 import { fakeClock } from '../../../support/clock/fake-clock.mjs';
 import { fakeGitHub, pullUrl } from '../../../support/fake-github.mjs';
@@ -96,6 +96,14 @@ export async function assertCardAndRefusal(world, { code, key, values = {} }) {
 }
 
 /** Squashes `head` into main of the origin as GitHub does, keeping it as the head of pull request 412; answers the squashed commit. */
+const isMergePut = (command, args) => command === 'gh' && args.includes('PUT') && args.some((arg) => arg.endsWith('/merge'));
+
+/** Lets GitHub merge on the PUT but loses its answer, as a dropped connection does; answers the unwrap. */
+const losingMergeAnswer = () => wrapRunner((next, command, args, options) => {
+  const result = next(command, args, options);
+  return isMergePut(command, args) ? { ok: false, status: 1, timedOut: false, stdout: '', stderr: 'read: connection reset by peer' } : result;
+});
+
 function squashOnOrigin(worktree, head) {
   gitIn(worktree, 'push', '-q', 'origin', `${head}:refs/pull/${PR}/head`);
   gitIn(worktree, 'fetch', '-q', 'origin');
@@ -125,6 +133,7 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
   const journal = startJournal(repos.root);
   logEvent(repos.root, 'begin', { issue: ISSUE, branch, worktree: repos.worktree }, journal);
   const call = (step, ...args) => steps[step](context, args.map(String));
+  const unwraps = [];
   if (agreed) await call('plan', PARENT, '--agreed-in-chat');
   if (reviewed) await call('verdict', PR, 'pass', repos.head);
   return {
@@ -145,6 +154,9 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
       github.mergeCommit = () => squashOnOrigin(repos.worktree, github.pulls[PR].head);
       gitIn(repos.root, 'branch', '-q', '--set-upstream-to=origin/main', 'main');
     },
+    loseMergeAnswer() {
+      unwraps.push(losingMergeAnswer());
+    },
     pushOneMore(name = 'kit/docs/y.md') {
       const commit = commitAll(repos.worktree, { [name]: 'y' }, 'Add y');
       gitIn(repos.worktree, 'push', '-q', 'origin', branch);
@@ -152,6 +164,7 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
       return commit;
     },
     async close() {
+      for (const unwrap of unwraps) unwrap();
       replaceRunner(null);
       useConfig(previous);
       await service.close();

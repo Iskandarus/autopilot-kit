@@ -58,3 +58,37 @@ test('TC-merge-agreed-plan-01 ready on the session path logs its ready event mar
   assert.deepEqual(world.events('ready').map(({ issue, pr, merge }) => ({ issue, pr, merge })), [{ issue: ISSUE, pr: PR, merge: 'session' }]);
   assert.deepEqual(world.github.issues[ISSUE].labels, []);
 });
+
+const told = () => text('mergedBySession', { url: URL_412, title: TITLE, pr: PR });
+
+test('TC-merge-agreed-plan-05 a merge whose answer was lost is not sent again, and the repeats add the label, the event and the notice once', async () => {
+  world = await mergeWorld();
+  assert.equal((await world.ready()).merge, 'session');
+  world.loseMergeAnswer();
+
+  const lost = await world.merge();
+  assert.equal(lost.retry, true, JSON.stringify(lost));
+  assert.deepEqual(world.github.issues[PR]?.labels ?? [], []);
+
+  const repeat = { ok: true, merged: true, sha: MERGE_SHA, before: true };
+  assert.deepEqual(await world.merge(), repeat);
+  assert.deepEqual(await world.merge(), repeat);
+
+  assert.equal(world.puts().length, 1);
+  assert.deepEqual(world.github.issues[PR].labels, ['auto-merged']);
+  assert.deepEqual(world.events('merged').map(({ issue, pr, auto }) => ({ issue, pr, auto })), [{ issue: ISSUE, pr: PR, auto: true }]);
+  assert.deepEqual(world.notices().filter((notice) => notice === told()), [told()]);
+});
+
+test('TC-merge-agreed-plan-05 a pull request the owner merged at the approved head is never labelled, logged or told as merged by the session', async () => {
+  world = await mergeWorld();
+  assert.equal((await world.ready()).merge, 'session');
+  Object.assign(world.github.pulls[PR], { state: 'MERGED', sha: MERGE_SHA });
+
+  assert.deepEqual(await world.merge(), { ok: true, merged: true, sha: MERGE_SHA, before: true });
+
+  assert.deepEqual(world.puts(), []);
+  assert.deepEqual(world.github.issues[PR]?.labels ?? [], []);
+  assert.deepEqual(world.events('merged'), []);
+  assert.deepEqual(world.notices().filter((notice) => notice === told()), []);
+});
