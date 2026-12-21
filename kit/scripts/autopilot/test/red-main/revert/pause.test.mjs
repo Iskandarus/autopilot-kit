@@ -10,6 +10,9 @@ afterEach(async () => {
   world = null;
 });
 
+const SESSION_PR = 400;
+const OWNER_PR = 401;
+
 const PAUSED = { ok: false, result: 'fail', red: true, paused: true };
 
 const revertBranches = () => gitIn(world.origin, 'for-each-ref', '--format=%(refname)', 'refs/heads/revert/');
@@ -34,8 +37,8 @@ function rebasePull() {
 
 test('TC-revert-red-auto-merge-02 a red main after two merges, one by the session, pauses merges by the session, asks the owner once and pushes no revert', async () => {
   world = await redWorld();
-  world.landOnMain(400, { 'kit/a.md': 'a' }, { auto: true, title: 'Add a' });
-  world.landOnMain(401, { 'kit/b.md': 'b' }, { title: 'Add b' });
+  world.landOnMain(SESSION_PR, { 'kit/a.md': 'a' }, { auto: true, title: 'Add a' });
+  world.landOnMain(OWNER_PR, { 'kit/b.md': 'b' }, { title: 'Add b' });
 
   const red = await world.baseline();
 
@@ -44,7 +47,7 @@ test('TC-revert-red-auto-merge-02 a red main after two merges, one by the sessio
   assert.equal(world.state().mergesPaused.reason, red.reason);
   assert.equal(red.revert, undefined);
   assert.equal(revertBranches(), '');
-  assertAskedOnce(red, ['Add a (#400)', 'Add b (#401)']);
+  assertAskedOnce(red, [`Add a (#${SESSION_PR})`, `Add b (#${OWNER_PR})`]);
 
   const again = await world.baseline();
   assert.equal(again.paused, true);
@@ -71,18 +74,18 @@ test('TC-revert-red-auto-merge-02 a revert that conflicts with a main that moved
 
 test('TC-revert-red-auto-merge-03 a red main whose one merge has no auto-merged label answers as before, with no revert and no pause', async () => {
   world = await redWorld();
-  world.landOnMain(400, { 'kit/a.md': 'a' }, { title: 'Add a' });
+  world.landOnMain(OWNER_PR, { 'kit/a.md': 'a' }, { title: 'Add a' });
 
   const red = await world.baseline();
 
   assert.equal(red.ok, false);
   assert.equal(red.result, 'fail');
   assert.deepEqual(red.failures, [RED_CHECK]);
-  assert.deepEqual(red.since.merges.map(({ subject }) => subject), ['Add a (#400)']);
+  assert.deepEqual(red.since.merges.map(({ subject }) => subject), [`Add a (#${OWNER_PR})`]);
   for (const key of ['revert', 'paused', 'red', 'reason']) assert.equal(key in red, false, key);
   assert.equal(world.state().mergesPaused, undefined);
   assert.equal(revertBranches(), '');
   assert.deepEqual(world.service.state.questions, []);
-  assert.deepEqual(Object.keys(world.github.pulls).map(Number).sort(), [400, PR]);
+  assert.deepEqual(Object.keys(world.github.pulls).map(Number).sort(), [OWNER_PR, PR]);
   assert.equal(world.github.issues[ISSUE].state, 'OPEN');
 });

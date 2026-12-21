@@ -1,4 +1,4 @@
-import { ISSUE, gitIn, redWorld } from './support.mjs';
+import { ISSUE, PR, gitIn, redWorld } from './support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { taskBody } from '../../owner/plan/support.mjs';
@@ -33,7 +33,7 @@ test('TC-revert-red-auto-merge-04 when the revert merges, the task whose branch 
 
   assert.equal(answer.ok, true, JSON.stringify(answer));
   assert.deepEqual({ told: answer.told, blocked: answer.blocked }, { told: [281], blocked: [283] });
-  assert.deepEqual(world.commentsOn(281), ['Main dropped PR #412 by a revert: rebase on origin/main and run ready again.']);
+  assert.deepEqual(world.commentsOn(281), [`Main dropped PR #${PR} by a revert: rebase on origin/main and run ready again.`]);
   assert.deepEqual(world.commentsOn(282), []);
   assert.equal(world.github.board.get(282), 'In progress');
   assert.deepEqual(world.github.blockers[283], [[ISSUE, 'open']]);
