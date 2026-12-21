@@ -4,6 +4,7 @@ import { afterEach, test } from 'node:test';
 import { taskBody } from '../../owner/plan/support.mjs';
 
 const REVERT_PR = 413;
+const OTHER_BLOCKER = 372;
 
 let world = null;
 
@@ -42,7 +43,7 @@ test('TC-revert-red-auto-merge-04 when the revert merges, the task whose branch 
 });
 
 test('TC-revert-red-auto-merge-04 when the revert merges, a task whose Dependencies only say it blocks 501 is left where it is', async () => {
-  world = await redWorld({ bodies: { 283: body('t-283', `\n## Dependencies\n\n- Blocked by #372, #${ISSUE}.\n`), 284: body('t-284', `\n## Dependencies\n\n- Blocks #${ISSUE}.\n`) } });
+  world = await redWorld({ bodies: { 283: body('t-283', `\n## Dependencies\n\n- Blocked by #${OTHER_BLOCKER}, #${ISSUE}.\n`), 284: body('t-284', `\n## Dependencies\n\n- Blocks #${ISSUE}.\n`) } });
   for (const issue of [283, 284]) world.github.board.set(issue, 'Todo');
   await world.sessionMerge();
   assert.equal((await world.baseline()).revert?.pr, REVERT_PR);
