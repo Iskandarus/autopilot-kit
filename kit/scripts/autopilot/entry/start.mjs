@@ -26,6 +26,7 @@ import { git, run } from '../shell.mjs';
 import { mainFolderRefusal } from '../solo/guard.mjs';
 import { agentCapWarnings } from './agent-caps.mjs';
 import { reportLimits } from './report-limits.mjs';
+import { blockedWithoutBlocker } from '../parallel/links/blocked-unexplained.mjs';
 
 export async function start(context) {
   const { root, stateDir, service, host } = context;
@@ -70,5 +71,5 @@ export async function start(context) {
   const ok = warnings.length === 0;
   const limitsLow = limits.lowWindows.map(({ window, left, resetsAt, threshold }) => ({ window, left, resetsAt: new Date(resetsAt * 1000).toISOString(), threshold }));
   if (limitsLow.length > 0) warnings.push(`Low limits: ${limits.low.join('; ')}. An explicit start asks the owner first: start now, wait for the reset and then start, or exit.`);
-  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...(unasked.length > 0 ? { unasked } : {}), ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...releaseReady(context), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), tasksAtOnce: atOnceShown(context), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
+  return { ok, warnings, ...(update ? { kitUpdate: update } : {}), ...(limitsLow.length > 0 ? { limitsLow } : {}), ...(board.valuesLeft.length > 0 ? { valuesLeft: board.valuesLeft } : {}), journal, handoffMissing: missing, ...(unasked.length > 0 ? { unasked } : {}), ledger, ...cleaning, events: eventsPathOf(journal), ...parentsDone(root), ...blockedWithoutBlocker(root), ...releaseReady(context), ...questions.answer, decisions: decisions.paths, project: projectBlock(config()), tasksAtOnce: atOnceShown(context), ...(decisions.note ? { decisionsNote: decisions.note } : {}), ...baselineState(context) };
 }

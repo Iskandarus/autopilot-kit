@@ -23,7 +23,7 @@ import { keptEnvironment } from './environment/kept.mjs';
 import { fakeBoard } from './board/fake-board.mjs';
 import { fakeRows, isRowsRead } from './board/fake-rows.mjs';
 import { NORMAL } from './rate-limit.mjs';
-import { ISSUE_ID_BASE, issueUrl, json, ok, pullUrl } from './rest/answers.mjs';
+import { ISSUE_ID_BASE, issueUrl, json, ok, planted, pullUrl } from './rest/answers.mjs';
 import { fakeRest } from './rest/dispatch.mjs';
 
 export { issueUrl, pullUrl };
@@ -243,7 +243,13 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
     if (post && path === 'repos/{owner}/{repo}/pulls') return createPull(input);
     const found = path.match(/issues\/(\d+)\/dependencies\/blocked_by$/);
     if (!found) return refused(`api ${args.join(' ')}`);
-    if (!post) return json((model.blockers[found[1]] ?? []).map(([number, state]) => ({ number, state })));
+    if (!post) {
+      const line = ['gh', 'api', ...args].join(' ');
+      model.restCalls.push({ line, input });
+      const failure = model.restFailures[line]?.shift();
+      if (failure) return planted(failure);
+      return json((model.blockers[found[1]] ?? []).map(([number, state]) => ({ number, state })));
+    }
     const blocker = Number(args.at(-1).replace('issue_id=', '')) - ISSUE_ID_BASE;
     model.blockers[found[1]] = [...(model.blockers[found[1]] ?? []), [blocker, 'open']];
     journal.push(`dependency ${found[1]} blocked by ${blocker}`);

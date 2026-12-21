@@ -82,6 +82,7 @@ export const BOARD_BEFORE = {
     'gh project field-list 1 --owner example-owner --format json',
     'gh project field-list 1 --owner example-owner --format json',
     'gh project field-list 1 --owner example-owner --format json',
+    'gh project item-list 1 --owner example-owner --format json --limit 2000',
   ],
   push: [
     FIELDS,
