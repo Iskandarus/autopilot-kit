@@ -57,6 +57,26 @@ test('TC-revert-red-auto-merge-02 a red main after two merges, one by the sessio
   await assertCardAndRefusal(world, { code: 'paused', key: 'sessionMergePaused' });
 });
 
+const KEEP = 'Keep merges by the session paused (recommended)';
+
+test('TC-revert-red-auto-merge-02 once the owner pressed Keep, a later red baseline keeps the pause and asks no new question', async () => {
+  world = await redWorld();
+  world.landOnMain(SESSION_PR, { 'kit/a.md': 'a' }, { auto: true, title: 'Add a' });
+  world.landOnMain(OWNER_PR, { 'kit/b.md': 'b' }, { title: 'Add b' });
+  const red = await world.baseline();
+  world.service.addEvent('answer', { issue: red.issue, data: { kind: 'option', option: 0, text: KEEP } });
+  await world.next();
+
+  const again = await world.baseline();
+
+  assert.deepEqual({ ok: again.ok, result: again.result, red: again.red, paused: again.paused }, PAUSED);
+  assert.equal(again.issue, red.issue);
+  assert.equal(again.asked, undefined);
+  assert.equal(world.service.state.questions.length, 1);
+  assert.equal(world.events('ask').length, 1);
+  assert.equal(world.state().mergesPaused.reason, red.reason);
+});
+
 test('TC-revert-red-auto-merge-02 a revert that conflicts with a main that moved meanwhile pauses merges by the session and pushes no revert', async () => {
   world = await redWorld();
   const merged = await world.sessionMerge();

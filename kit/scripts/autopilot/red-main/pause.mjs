@@ -65,7 +65,7 @@ export function questionOpen(context, pause) {
 
 const pauseAnswer = (pause, more) => ({ red: true, paused: true, reason: pause.reason, ...(pause.issue ? { issue: pause.issue } : {}), ...more });
 
-/** Pauses merges by the session for `red`, unless they are paused already, and asks the owner when the question is not open: the answer baseline adds. */
+/** Pauses merges by the session for `red`, unless they are paused already, and asks the owner unless a question was asked for this pause: the answer baseline adds. */
 export async function pauseMerges(context, { reason, sha, failures, merges }) {
   let pause = null;
   const kept = keep(() => updateState(context.stateDir, (data) => {
@@ -73,7 +73,7 @@ export async function pauseMerges(context, { reason, sha, failures, merges }) {
     pause = data[KEY];
   }, context.stateLock));
   if (!pause || kept.stateNotKept) return { red: true, paused: false, reason, ...kept };
-  if (questionOpen(context, pause)) return pauseAnswer(pause, kept);
+  if (pause.issue) return pauseAnswer(pause, kept);
   const asked = await askPause(context, pause);
   return pauseAnswer({ ...pause, issue: asked.asked ?? pause.issue }, { ...kept, ...asked });
 }
