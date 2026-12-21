@@ -31,13 +31,13 @@ test('TC-host-session-step-01 a project with nothing lifted and a covered token 
   assert.equal(existsSync(project.built), false);
 });
 
-test('TC-host-session-step-01 a project that sets relayName gets it in the name in place of the project name', async () => {
-  const project = hostedProject({ working: { ...configWith(), relayName: 'old name' } });
+test('TC-host-session-step-01 a project that sets sessionName gets it in the name in place of the project name', async () => {
+  const project = hostedProject({ working: { ...configWith(), sessionName: 'own name' } });
 
   const answer = await project.hostSession(...ARGS);
 
-  assert.equal(answer.name, 'old name session 3 continue 1a2b3c4d');
-  assert.deepEqual(answer, { ...expected(project.root), name: 'old name session 3 continue 1a2b3c4d' });
+  assert.equal(answer.name, 'own name session 3 continue 1a2b3c4d');
+  assert.deepEqual(answer, { ...expected(project.root), name: 'own name session 3 continue 1a2b3c4d' });
 });
 
 test('TC-host-session-step-01 the command line prints the same answer', () => {

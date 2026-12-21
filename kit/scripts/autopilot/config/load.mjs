@@ -3,7 +3,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_FILE, ConfigError, ConfigMissing, VARIABLE, flag, folder, folderPattern, list, object, pattern, refuse, sessionName, text } from './fields.mjs';
-import { OLD_NAME_FIELD } from '../host/old-names.mjs';
 import { PRIORITIES } from '../process-tree/priority.mjs';
 import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
@@ -172,16 +171,14 @@ function decisionFiles(value = LEAD_DECISIONS) {
   return [...new Set(names)];
 }
 
-/** The name the project gives the sessions of a host, under the new field or the old one, or null. */
-function nameOfSessions(raw) {
-  if (raw[OLD_NAME_FIELD] === undefined) return raw.sessionName === undefined ? null : sessionName(raw.sessionName, 'sessionName');
-  if (raw.sessionName !== undefined) refuse(OLD_NAME_FIELD, 'is the old name of sessionName: keep sessionName alone');
-  return sessionName(raw[OLD_NAME_FIELD], OLD_NAME_FIELD);
+function refuseRelayName(raw) {
+  if (raw?.relayName !== undefined) refuse('relayName', 'is the old name of sessionName: rename it to sessionName');
 }
 
-const TOP = ['repository', 'sessionName', OLD_NAME_FIELD, 'project', 'service', 'secretVariables', 'handoffTokens', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans', 'autoMerge', 'release'];
+const TOP = ['repository', 'sessionName', 'project', 'service', 'secretVariables', 'handoffTokens', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans', 'autoMerge', 'release'];
 
 export function validConfig(raw) {
+  refuseRelayName(raw);
   object(raw, '', TOP);
   const project = object(raw.project, 'project', ['owner', 'number']);
   if (!Number.isInteger(project.number) || project.number < 1) refuse('project.number', 'must be a whole number above 0');
@@ -195,7 +192,7 @@ export function validConfig(raw) {
   const device = deviceCheck(raw.deviceCheck);
   return {
     repository: text(raw.repository, 'repository', REPOSITORY),
-    sessionName: nameOfSessions(raw),
+    sessionName: raw.sessionName === undefined ? null : sessionName(raw.sessionName, 'sessionName'),
     project: { owner: text(project.owner, 'project.owner'), number: project.number },
     service: { urlVariable: variable(service.urlVariable, 'service.urlVariable'), tokenVariable: variable(service.tokenVariable, 'service.tokenVariable') },
     secretVariables: list(raw.secretVariables ?? [], 'secretVariables', variable, { empty: true }),
