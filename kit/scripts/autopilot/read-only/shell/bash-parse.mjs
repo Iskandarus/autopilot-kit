@@ -104,6 +104,7 @@ class Parser {
       if (token.text === 'for' || token.text === 'select') return this.loopHead();
       if (token.text === 'case') return this.caseCommand();
       if (token.text === 'function') return this.functionKeyword();
+      if (token.text === 'coproc') return this.coproc();
     }
     return this.simple();
   }
@@ -158,6 +159,12 @@ class Parser {
     this.at += 1;
     this.depth -= 1;
     return { kind: 'group', list, words, redirects: this.redirects() };
+  }
+
+  coproc() {
+    this.at += 1;
+    if (this.peek()?.kind === 'word' && (isOp(this.peek(1), '(') || isWord(this.peek(1), '{'))) this.at += 1;
+    return { kind: 'subshell', list: [{ pipeline: [this.command()], sep: null, conditional: false }], redirects: [] };
   }
 
   functionKeyword() {

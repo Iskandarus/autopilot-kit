@@ -5,7 +5,7 @@ import { Unreadable } from '../reasons.mjs';
 const BREAKS = new Set([' ', '\t', '\r', '\n', ';', '&', '|', '(', ')', '<', '>']);
 const REDIRECTS = ['&>>', '<<<', '<<-', '&>', '>>', '>|', '>&', '<&', '<>', '<<', '<', '>'];
 const OPERATORS = [';;&', '&&', '||', ';;', ';&', '|&', '&', '|', ';', '(', ')'];
-const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'while', 'until', 'do', 'for', 'select', 'time', '!', '{']);
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'while', 'until', 'do', 'for', 'select', 'time', 'coproc', '!', '{']);
 
 const newWord = () => ({ kind: 'word', text: '', raw: '', dynamic: false, glob: false, quoted: false, subs: [] });
 

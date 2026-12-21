@@ -53,6 +53,33 @@ const groups = {
     ['for f in *; do rm "$f"; done', 'rm'],
     ['cd kit && echo x > .scratch/a', '.scratch/a'],
   ],
+  launchers: [
+    ['cmd //c "del kit\\a"', 'del'],
+    ['cmd //k "del kit\\a"', 'del'],
+    ['cmd /r del kit\\a', 'del'],
+    ['powershell -NoP -NonI -W Hidden -Exec Bypass -Command Remove-Item kit/a', 'Remove-Item'],
+    ['powershell -ex Bypass Remove-Item kit/a', 'Remove-Item'],
+    ['pwsh -CustomPipeName x -c Remove-Item kit/a', 'Remove-Item'],
+    ['pwsh -wd kit -c "Set-Content .scratch/a x"', 'Set-Content'],
+    ['powershell -NoProfile -WorkingDirectory kit -Command "Set-Content .scratch/a x"', 'Set-Content'],
+  ],
+  wrappers: [
+    ['watch rm kit/a', 'rm'],
+    ['watch -n 5 -x rm kit/a', 'rm'],
+    ['setsid rm kit/a', 'rm'],
+    ['flock .scratch/lock rm kit/a', 'rm'],
+    ['flock .scratch/lock -c "rm kit/a"', 'rm'],
+    ['flock kit/lock true', 'flock'],
+    ['wsl rm kit/a', 'rm'],
+    ['wsl -e rm kit/a', 'rm'],
+    ['wsl --cd kit -- touch .scratch/a', 'touch'],
+    ['coproc rm kit/a', 'rm'],
+    ['coproc NAME { rm kit/a; }', 'rm'],
+    ["trap 'rm kit/a' EXIT", 'rm'],
+    ["git fetch --upload-pack 'touch kit/a' origin", 'upload-pack'],
+    ["git ls-remote -u 'touch kit/a' origin", 'git ls-remote -u'],
+    ['git -c protocol.ext.allow=always fetch origin', 'protocol.ext.allow'],
+  ],
 };
 
 for (const [group, examples] of Object.entries(groups)) {

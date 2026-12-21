@@ -23,9 +23,16 @@ const READS = [
   'sort < a.txt',
   'npx prettier --check .',
   'dart format --output=none .',
+  'cmd //c "dir kit"',
+  'powershell -NoP -NonI -Command Get-ChildItem kit',
+  'watch -n 5 git status',
+  'flock .scratch/lock git status',
+  "trap 'echo done' EXIT",
+  'wsl ls kit',
+  'git ls-remote origin',
 ];
 
-const OPEN_WRITES = ['echo x > .scratch/a', 'cp kit/a .scratch/a', 'cd .scratch && echo x > a'];
+const OPEN_WRITES = ['echo x > .scratch/a', 'cp kit/a .scratch/a', 'cd .scratch && echo x > a', 'pwsh -wd .scratch -c "Set-Content a x"', 'flock .scratch/lock true'];
 
 test('TC-read-only-guard-03 a Bash command that only reads is allowed', () => {
   for (const command of READS) assert.equal(bash(root, command), '', command);

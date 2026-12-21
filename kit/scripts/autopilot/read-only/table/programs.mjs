@@ -3,9 +3,9 @@
 import { splitArgs } from '../options.mjs';
 import { Unreadable } from '../reasons.mjs';
 import { RUN_TIME, literal } from '../scope.mjs';
+import { FED, LAUNCHERS } from './launchers.mjs';
 
 const INLINE = 'runs code given inline';
-const FED = 'reads its program from a pipe or a heredoc';
 
 /** A program that runs the command after its options and `skip` operands, with `spec` naming its options that take a value. */
 const wrapper = (spec = {}, skip = 0) => (args, scope) => {
@@ -13,6 +13,50 @@ const wrapper = (spec = {}, skip = 0) => (args, scope) => {
   const command = operands.slice(skip);
   if (command.length > 0) scope.judge(command, scope);
 };
+
+/** Reads `code` as a bash command run by `scope`'s shell, as `sh -c` would. */
+function readCode(code, scope) {
+  if (!code || code.dynamic) throw new Unreadable();
+  scope.read(code.text, scope.with({ dialect: 'bash' }));
+}
+
+/** Reads the words of a command line that a program hands to `sh -c` joined by spaces. */
+function readJoined(words, scope) {
+  if (words.some((word) => word.dynamic)) throw new Unreadable();
+  scope.read(words.map((word) => word.text).join(' '), scope.with({ dialect: 'bash' }));
+}
+
+function sudo(args, scope) {
+  const long = ['user', 'group', 'prompt', 'close-from', 'chdir', 'host', 'role', 'type', 'command-timeout', 'other-user'];
+  const parsed = splitArgs(args, { short: 'ugpCDhrtTUR', long, leading: true });
+  const folder = parsed.values('D', 'chdir')[0];
+  const inner = folder ? scope.with({ cwd: scope.folder(folder) }) : scope;
+  if (parsed.operands.length > 0) inner.judge(parsed.operands, inner);
+}
+
+function watch(args, scope) {
+  const parsed = splitArgs(args, { short: 'nq', long: ['interval', 'equexit'], leading: true });
+  if (parsed.operands.length === 0) return;
+  if (parsed.has('x', 'exec')) scope.judge(parsed.operands, scope.with({ fed: false }));
+  else readJoined(parsed.operands, scope.with({ fed: false }));
+}
+
+function flock(args, scope, label) {
+  const parsed = splitArgs(args, { short: 'wE', long: ['timeout', 'wait', 'conflict-exit-code'], leading: true });
+  const [lock, ...rest] = parsed.operands;
+  if (!lock || (rest.length === 0 && /^\d+$/.test(lock.text))) return;
+  scope.write(label, lock);
+  const [first, code] = rest;
+  if (first && /^(-c|--command)$/.test(first.text)) readCode(code, scope);
+  else if (rest.length > 0) scope.judge(rest, scope);
+}
+
+function trap(args, scope) {
+  const parsed = splitArgs(args, { leading: true });
+  const [action, ...signals] = parsed.operands;
+  if (parsed.has('l', 'p') || !action || signals.length === 0 || action.text === '-' || action.text === '') return;
+  readCode(action, scope.with({ fed: false }));
+}
 
 function commandBuiltin(args, scope) {
   const parsed = splitArgs(args, { leading: true });
@@ -57,27 +101,18 @@ function runPackage(operands, scope) {
 
 function npx(args, scope) {
   const parsed = splitArgs(args, { short: 'pc', long: ['package', 'call'], leading: true });
-  const code = parsed.values('c', 'call')[0];
-  if (code) {
-    if (code.dynamic) throw new Unreadable();
-    scope.read(code.text, scope.with({ dialect: 'bash' }));
-  }
+  const [code] = parsed.values('c', 'call');
+  if (code) readCode(code, scope);
   runPackage(parsed.operands, scope);
 }
 
 function shell(args, scope, label) {
   const parsed = splitArgs(args, { short: 'oO', long: ['rcfile', 'init-file'], leading: true });
-  if (parsed.has('c')) {
-    const [code] = parsed.operands;
-    if (!code || code.dynamic) throw new Unreadable();
-    scope.read(code.text, scope.with({ dialect: 'bash', fed: false }));
-  } else if ((parsed.operands.length === 0 || parsed.has('s')) && scope.fed) scope.refuse(label, FED);
+  if (parsed.has('c')) readCode(parsed.operands[0], scope);
+  else if ((parsed.operands.length === 0 || parsed.has('s')) && scope.fed) scope.refuse(label, FED);
 }
 
-function evaluate(args, scope) {
-  if (args.some((word) => word.dynamic)) throw new Unreadable();
-  scope.read(args.map((word) => word.text).join(' '), scope.with({ dialect: 'bash', fed: false }));
-}
+const evaluate = (args, scope) => readJoined(args, scope);
 
 /** An interpreter: `inline` names its options that take code, `spec` its options that take a value. */
 const interpreter = (inline, spec = {}, more = () => {}) => (args, scope, label) => {
@@ -111,40 +146,6 @@ const inPlace = (parsed, scope, label) => {
   return true;
 };
 
-function powershell(args, scope, label) {
-  let index = 0;
-  for (; index < args.length && /^[-/]/.test(args[index].text); index += 1) {
-    const name = args[index].text.replace(/^[-/]+/, '').toLowerCase();
-    if (name === '') break;
-    if (name === 'e' || name === 'ec' || (name.length > 1 && 'encodedcommand'.startsWith(name))) scope.refuse(`${label} -EncodedCommand`, 'hides its command');
-    if (name === 'c' || (name.length > 2 && 'command'.startsWith(name))) {
-      index += 1;
-      break;
-    }
-    if (name === 'f' || 'file'.startsWith(name)) return;
-    if (['ep', 'executionpolicy', 'windowstyle', 'w', 'configurationname', 'wd', 'workingdirectory', 'outputformat', 'of', 'inputformat', 'if', 'version', 'v', 'settingsfile'].includes(name)) index += 1;
-  }
-  const rest = args.slice(index);
-  if (rest.length === 0 || (rest.length === 1 && rest[0].text === '-')) {
-    if (scope.fed) scope.refuse(label, FED);
-    return;
-  }
-  if (label.toLowerCase() === 'pwsh' && !/^[-/]c/i.test(args[index - 1]?.text ?? '')) return;
-  if (rest.some((word) => word.dynamic)) throw new Unreadable();
-  scope.read(rest.map((word) => word.text).join(' '), scope.with({ dialect: 'powershell', fed: false }));
-}
-
-function cmd(args, scope, label) {
-  const at = args.findIndex((word) => /^\/[ck]/i.test(word.text));
-  if (at < 0) {
-    if (scope.fed) scope.refuse(label, FED);
-    return;
-  }
-  const rest = [{ ...args[at], text: args[at].text.slice(2) }, ...args.slice(at + 1)].filter((word) => word.text !== '');
-  if (rest.some((word) => word.dynamic)) throw new Unreadable();
-  scope.read(rest.map((word) => word.text).join(' '), scope.with({ dialect: 'cmd', fed: false }));
-}
-
 const SHELLS = ['bash', 'sh', 'zsh', 'dash', 'ksh', 'mksh', 'ash', 'fish'];
 const PYTHONS = ['python', 'python2', 'python3', 'py', 'pypy', 'pypy3'];
 
@@ -159,11 +160,15 @@ export const PROGRAMS = {
   ionice: wrapper({ short: 'cnp', long: ['class', 'classdata', 'pid'] }),
   stdbuf: wrapper({ short: 'ioe', long: ['input', 'output', 'error'] }),
   caffeinate: wrapper({ short: 'tw' }),
-  sudo: wrapper({ short: 'ugpCDhrtTUR', long: ['user', 'group', 'prompt', 'close-from', 'chdir', 'host', 'role', 'type', 'command-timeout', 'other-user'] }),
+  setsid: wrapper(),
+  sudo,
   doas: wrapper({ short: 'uC' }),
   exec: wrapper({ short: 'a' }),
   builtin: wrapper(),
   command: commandBuiltin,
+  watch,
+  flock,
+  trap,
   time,
   env,
   xargs,
@@ -179,7 +184,5 @@ export const PROGRAMS = {
   perl: interpreter(['e', 'E'], { short: 'IMmx' }, inPlace),
   ruby: interpreter(['e'], { short: 'rIC' }, inPlace),
   php: interpreter(['r'], { short: 'cdfz' }),
-  powershell,
-  pwsh: powershell,
-  cmd,
+  ...LAUNCHERS,
 };
