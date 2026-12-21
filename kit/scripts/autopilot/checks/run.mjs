@@ -6,6 +6,7 @@ import { limitOf } from '../heavy/lessons/apply.mjs';
 import { ownTempFolder } from '../own-temp/folder.mjs';
 import { endedLine } from '../process-tree/names.mjs';
 import { tellCheckRefusal } from '../process-tree/priority.mjs';
+import { withPlace } from '../resources/run.mjs';
 import { run, runAsync } from '../shell.mjs';
 
 const MINUTE_MS = 60 * 1000;
@@ -18,12 +19,13 @@ const placeOf = (place) => (place?.key ? { resource: place.resource, place: plac
 
 function begin(check, stores, now, { capMs = null, place = null, why } = {}) {
   const temp = check.ownTemp ? ownTempFolder('autopilot-check-') : null;
+  const env = place?.key ? withPlace(temp?.env, place) : temp?.env;
   const limitMs = limitOf(check, stores);
   const capped = capMs !== null && capMs < limitMs;
   const timeoutMs = capped ? capMs : limitMs;
   const runLine = stores.history?.start(check, placeOf(place), now) ?? null;
   const finish = (fields) => runLine?.finish({ limitMs: timeoutMs, ...fields, ...(place?.short ? { short: true } : {}), why });
-  return { temp, timeoutMs, capped, finish, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(temp ? { env: temp.env } : {}) } };
+  return { temp, timeoutMs, capped, finish, started: now(), options: { cwd: check.cwd, timeoutMs, endTree: true, priority: config().checks.priority, ...(env ? { env } : {}) } };
 }
 
 export const span = (ms, limitMs) => (limitMs % MINUTE_MS === 0 ? `${Math.floor(ms / MINUTE_MS)} min` : `${Math.floor(ms / 100) / 10} s`);

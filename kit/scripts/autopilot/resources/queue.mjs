@@ -4,9 +4,10 @@ import { randomBytes } from 'node:crypto';
 import { watch as watchFolder } from 'node:fs';
 import { hostname } from 'node:os';
 import { alive as pidAlive } from '../process-tree/end.mjs';
-import { isCloud } from './cloud/rules.mjs';
-import { endOf, exclusiveOn } from './kinds.mjs';
-import { ONE_ATTEMPT, OUTCOMES, admissible, holding, isStale, keyOf, oneAttemptPlace, retryOf, standings } from './rules.mjs';
+import { isCloud, sameMachine } from './cloud/rules.mjs';
+import { endOf, exclusiveOn, isWhole } from './kinds.mjs';
+import { ONE_ATTEMPT, OUTCOMES, admissible, heldBySession, holding, isStale, keyOf, oneAttemptPlace, outerPlace, retryOf, standings } from './rules.mjs';
+import { PLACE_VARIABLE } from './run.mjs';
 import { STATE_FILE, onWrite, openStore, resourcesDir } from './store.mjs';
 
 export const POLL_MS = 30 * 1000;
@@ -17,6 +18,9 @@ const MINUTE = 60 * 1000;
 export class PlaceGone extends Error {
   code = 'PLACE_GONE';
 }
+
+/** A whole place that would wait for a place of its own session for ever: refused before it joins. */
+export class WholeRefused extends Error {}
 
 function realSleep(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -44,15 +48,15 @@ export const goneMessage = (key) => `the place ${key} is no longer in the queue`
 const abortError = (signal) => signal.reason ?? new DOMException('This operation was aborted', 'AbortError');
 const minutesOf = (value) => (Number.isFinite(value) && value > 0 ? value : DEFAULT_MINUTES);
 
-/** The queue on the state and history files of `dir`, on the given clock and pid probe, on this computer by the name `machine`, on `store` when given, `wait(ms)` being the synchronous pause between reads of a broken state; `watch(dir, onChange)` returns a closable watch, or is null for none. */
-export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, machine = hostname(), oneAttempt = ONE_ATTEMPT, wait: pauseBetweenReads, store = openStore(dir, pauseBetweenReads ? { now, wait: pauseBetweenReads } : {}) } = {}) {
+/** The queue on the state and history files of `dir`, on the given clock and pid probe, on this computer by the name `machine`, on `store` when given, `wait(ms)` being the synchronous pause between reads of a broken state; `watch(dir, onChange)` returns a closable watch, or is null for none, and `inside` is the key of the place this process runs in. */
+export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSleep, alive = pidAlive, watch = watchState, pid = process.pid, pollMs = POLL_MS, machine = hostname(), oneAttempt = ONE_ATTEMPT, inside = process.env[PLACE_VARIABLE], wait: pauseBetweenReads, store = openStore(dir, pauseBetweenReads ? { now, wait: pauseBetweenReads } : {}) } = {}) {
   const iso = (ms) => new Date(ms).toISOString();
 
   const machineOf = (entry) => entry.machine ?? machine;
 
   const line = (event, entry, extra = {}) => {
-    const { resource, holder, agent, project, what, exclusive, short, alone, vcpu, since, until } = entry;
-    return { at: iso(now()), event, key: keyOf(entry), resource, machine: machineOf(entry), vcpu, holder, agent, project, what, pid: entry.pid, exclusive, short, alone, since, until, ...extra };
+    const { resource, holder, agent, project, what, exclusive, short, alone, whole, vcpu, since, until } = entry;
+    return { at: iso(now()), event, key: keyOf(entry), resource, machine: machineOf(entry), vcpu, holder, agent, project, what, pid: entry.pid, exclusive, short, alone, whole, since, until, ...extra };
   };
 
   function admit(entry, at) {
@@ -92,10 +96,12 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
 
   const find = (entries, key) => entries.find((entry) => entry.key === key) ?? null;
 
-  function placeFrom(request, at) {
+  /** The waiting place for `request`, with the key of the one among `entries` it runs inside. */
+  function placeFrom(request, at, entries) {
     const joinedAt = iso(at);
     const minutes = minutesOf(request.minutes);
     const nonce = randomBytes(3).toString('hex');
+    const within = outerPlace(entries, request, inside);
     return {
       ...request,
       machine: machineOf(request),
@@ -107,6 +113,7 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
       heartbeatAt: joinedAt,
       minutes,
       waiterPid: pid,
+      ...(within ? { within } : {}),
       key: [request.resource, request.holder, joinedAt, request.pid ?? '', nonce].join('|'),
     };
   }
@@ -116,14 +123,10 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     return line('joined', place, retried ? { retryOf: retried } : {});
   }
 
-  function enqueue(request) {
-    const at = now();
-    const place = placeFrom(request, at);
-    const after = transact((entries, lines) => {
-      lines.push(joinedLine(place, at));
-      return [...entries, place];
-    });
-    return find(after, place.key) ?? place;
+  /** Throws WholeRefused for a whole `place` whose session holds one of `entries` on that machine. */
+  function refuseWhole(place, entries) {
+    const own = isWhole(place) ? heldBySession(entries, place) : null;
+    if (own) throw new WholeRefused(`a whole place would wait for ever for the place on ${own.resource} that ${own.holder} already holds: give that one back first`);
   }
 
   /** Joins with the request `pick(entries, at)` answers for the queues as they stand at `at`, the look and the join being one change; the place, or null when it answers none. */
@@ -134,18 +137,21 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
       const current = settle(entries, lines);
       const request = pick(current.entries, at);
       if (!request) return current.changed ? current.entries : null;
-      place = placeFrom(request, at);
+      place = placeFrom(request, at, current.entries);
+      refuseWhole(place, current.entries);
       lines.push(joinedLine(place, at));
       return [...current.entries, place];
     });
     return place && (find(after, place.key) ?? place);
   }
 
+  const enqueue = (request) => enqueueChosen(() => request);
+
   function heartbeat(key, { minutes } = {}) {
     const after = transact((entries) => {
       if (!find(entries, key)) return null;
       const at = now();
-      const expectedEnd = (entry) => (minutes && !isCloud(entry.resource) ? { until: iso(endOf(entry, at, minutes, holding(entry) && !Number.isNaN(Date.parse(entry.since)) ? Date.parse(entry.since) : at)) } : {});
+      const expectedEnd = (entry) => (minutes && (!isCloud(entry.resource) || isWhole(entry)) ? { until: iso(endOf(entry, at, minutes, holding(entry) && !Number.isNaN(Date.parse(entry.since)) ? Date.parse(entry.since) : at)) } : {});
       return entries.map((entry) => (entry.key === key ? { ...entry, heartbeatAt: iso(at), ...expectedEnd(entry) } : entry));
     });
     return find(after, key);
@@ -185,7 +191,7 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
       const ended = store.history().findLast((row) => row.event === 'ended' && row.key === key);
       if (ended && ended.outcome !== 'stale') throw new PlaceGone(goneMessage(key));
       lines.push(line('rejoined', back));
-      const next = entries.findIndex((entry) => entry.resource === back.resource && !holding(entry) && entry.joinedAt > back.joinedAt);
+      const next = entries.findIndex((entry) => sameMachine(entry, back) && !holding(entry) && entry.joinedAt > back.joinedAt);
       return next < 0 ? [...entries, back] : [...entries.slice(0, next), back, ...entries.slice(next)];
     });
     return find(after, key);

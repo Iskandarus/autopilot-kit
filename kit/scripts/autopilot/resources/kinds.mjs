@@ -1,4 +1,4 @@
-// The kinds of a place on a shared resource: exclusive, shared, short (beside a heavy one for a few minutes) and alone (exclusive with no short one beside it).
+// The kinds of a place on a shared resource: exclusive, shared, short (beside a heavy one for a few minutes), alone (exclusive with no short one beside it) and whole (nothing else on its machine).
 
 import { isCloud } from './cloud/rules.mjs';
 
@@ -18,7 +18,10 @@ export const isShort = (entry) => entry.short === true && !isExclusive(entry);
 
 export const isAlone = (entry) => entry.alone === true && isExclusive(entry);
 
-export const kindName = (entry) => (isAlone(entry) ? 'alone' : isExclusive(entry) ? 'exclusive' : isShort(entry) ? 'short' : 'shared');
+/** Whether `entry` asks for its whole machine: this computer through an exclusive place on the processor, or a cloud. */
+export const isWhole = (entry) => entry.whole === true && (isCloud(entry.resource) || (SHAREABLE.includes(entry.resource) && isExclusive(entry)));
+
+export const kindName = (entry) => (isWhole(entry) ? 'whole' : isAlone(entry) ? 'alone' : isExclusive(entry) ? 'exclusive' : isShort(entry) ? 'short' : 'shared');
 
 /** The expected end, in ms, of `entry` for `minutes` more from `at`; a short place ends at most 3 min after `start`, when it was let in. */
 export const endOf = (entry, at, minutes, start = at) => (isShort(entry) ? Math.min(at + minutes * MINUTE, start + SHORT_MS) : at + minutes * MINUTE);
