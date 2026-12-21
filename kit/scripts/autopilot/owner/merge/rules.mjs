@@ -1,9 +1,10 @@
-// The rules a merge by the session holds to, in order, each refusal named by a code with its reason and the line the owner reads on the card.
+// The rules a merge by the session holds to, in order, each refusal named by a code with its reason and the line the owner reads on the card, and the shorter ones of the revert of its own merge.
 
 import { readEvents } from '../../analyze/read/journal.mjs';
 import { matchesPattern, patternRoot } from '../../config/patterns.mjs';
 import { issueBody } from '../../parallel/issues.mjs';
 import { pauseOf } from '../../red-main/pause.mjs';
+import { notARevert } from '../../red-main/reverted/inverse.mjs';
 import { currentJournal, eventsPathOf } from '../../run/journal.mjs';
 import { openQuestion } from '../../service/state/questions.mjs';
 import { text } from '../../service/texts.mjs';
@@ -133,4 +134,12 @@ export function ruleRefusal(context, number, pull, remote) {
     if (broken) return broken;
   }
   return null;
+}
+
+/** The first rule the merge of the revert `pull` for issue `number` breaks, as `ruleRefusal` answers: on, not paused, and the exact inverse of a merge the session made of that issue. */
+export function revertRefusal(context, number, pull, remote) {
+  const off = offRule(context, remote) ?? pausedRule(context);
+  if (off) return off;
+  const reason = notARevert(context.root, number, pull);
+  return reason ? refusal('notARevert', reason, 'sessionMergeNotARevert') : null;
 }
