@@ -93,16 +93,27 @@ function powershell(args, scope, label) {
   pwsh(args, scope, label);
 }
 
-const CMD_RUNS = /^\/\/?[ckr]/i;
+/** The words cmd runs: what follows the first /c, /k or /r in its switches, each /-joined word split as cmd splits it; null when it runs none. */
+function cmdRuns(args) {
+  for (let at = 0; at < args.length; at += 1) {
+    const word = args[at];
+    if (word.dynamic) throw new Unreadable();
+    const text = word.text.startsWith('//') ? word.text.slice(1) : word.text;
+    for (let slash = text.indexOf('/'); slash >= 0; slash = text.indexOf('/', slash + 2)) {
+      const letter = text[slash + 1];
+      if (letter === undefined || letter === '/') throw new Unreadable();
+      if (/[ckr]/i.test(letter)) return [{ ...word, text: text.slice(slash + 2) }, ...args.slice(at + 1)].filter((part) => part.text !== '');
+    }
+  }
+  return null;
+}
 
 function cmd(args, scope, label) {
-  const at = args.findIndex((word) => CMD_RUNS.test(word.text));
-  if (at < 0) {
+  const rest = cmdRuns(args);
+  if (rest === null || rest.length === 0) {
     if (scope.fed) scope.refuse(label, FED);
     return;
   }
-  const length = CMD_RUNS.exec(args[at].text)[0].length;
-  const rest = [{ ...args[at], text: args[at].text.slice(length) }, ...args.slice(at + 1)].filter((word) => word.text !== '');
   if (rest.some((word) => word.dynamic)) throw new Unreadable();
   scope.read(rest.map((word) => word.text).join(' '), scope.with({ dialect: 'cmd' }));
 }

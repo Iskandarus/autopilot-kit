@@ -27,6 +27,7 @@ const READS = [
   'powershell -NoP -NonI -Command Get-ChildItem kit',
   'powershell -i Text Get-ChildItem kit',
   'powershell -Version 5.1 -NoProfile -Command Get-ChildItem kit',
+  'cmd /s/c "dir kit"',
   'watch -n 5 git status',
   'flock .scratch/lock git status',
   "trap 'echo done' EXIT",

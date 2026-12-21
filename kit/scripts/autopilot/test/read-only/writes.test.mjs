@@ -71,6 +71,12 @@ const groups = {
     ['powershell -in Text Remove-Item kit/a', 'Remove-Item'],
     ['powershell -Version 5.1 -c Remove-Item kit/a', 'Remove-Item'],
     ['powershell -wd .scratch -c "Remove-Item a"', 'Remove-Item'],
+    ['cmd /s/c del kit\\a', 'del'],
+    ['cmd /q/k del kit\\a', 'del'],
+    ['cmd /e:on/c del kit\\a', 'del'],
+    ['cmd /D/S/C "del kit\\a"', 'del'],
+    ['cmd /s/cdel kit\\a', 'del'],
+    ['cmd S:/c del kit\\a', 'del'],
   ],
   wrappers: [
     ['watch rm kit/a', 'rm'],
