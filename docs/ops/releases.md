@@ -14,6 +14,7 @@ The next release is planned right after the last one is out, so that a fault or 
 - **A patch release has its own milestone.** An urgent fix is planned as `v12.1.1` with a milestone of that name, made and set the same way, so the tasks of the release it delays keep theirs.
 - **Room for faults.** About a fifth of the time of a release is left free. An ordinary fault that does not fit waits for the next release.
 - **The date moves, the list does not.** An urgent fix (below) delays the date of the plan and takes nothing out of it.
+- **Releases do not wait for projects.** A task or a release of the kit never waits for another project to move to a new kit; the projects move when they need to, and a project whose host still uses old names stays on the older kit, this repository too.
 
 ## The description of the kit
 
