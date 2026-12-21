@@ -95,7 +95,6 @@ export async function assertCardAndRefusal(world, { code, key, values = {} }) {
   return answer.sessionMerge.reason;
 }
 
-/** Squashes `head` into main of the origin as GitHub does, keeping it as the head of pull request 412; answers the squashed commit. */
 const isMergePut = (command, args) => command === 'gh' && args.includes('PUT') && args.some((arg) => arg.endsWith('/merge'));
 
 /** Lets GitHub merge on the PUT but loses its answer, as a dropped connection does; answers the unwrap. */
@@ -104,6 +103,7 @@ const losingMergeAnswer = () => wrapRunner((next, command, args, options) => {
   return isMergePut(command, args) ? { ok: false, status: 1, timedOut: false, stdout: '', stderr: 'read: connection reset by peer' } : result;
 });
 
+/** Squashes `head` into main of the origin as GitHub does, keeping it as the head of pull request 412; answers the squashed commit. */
 function squashOnOrigin(worktree, head) {
   gitIn(worktree, 'push', '-q', 'origin', `${head}:refs/pull/${PR}/head`);
   gitIn(worktree, 'fetch', '-q', 'origin');
