@@ -27,7 +27,7 @@ const installerFiles = (fetched) => [...fetched.kit].filter(([path]) => path.sta
 
 const isThisInstaller = (fetched) => installerFiles(fetched).every(([path, entry]) => bytesHere(path)?.equals(entry.bytes) === true);
 
-/** Who plans the move to `tag`: `{line}` for this installer, with no line for a tag that ships no installer, or `{handOver: true}`. */
+/** Who plans the move to `tag`: `{line, own}` when this installer is the tag's, `{line}` when it plans for the tag (none for a tag with neither the marker nor an installer), or `{handOver: true}`. */
 function planner(fetched, tag) {
   const installer = fetched.kit.has(INSTALLER);
   if (!fetched.kit.has(MARKER)) return { line: installer ? byThis(tag, 'it predates the hand-over') : null };
