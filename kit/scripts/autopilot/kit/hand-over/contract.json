@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "command": ["<mode>", "--from", "<source>", "--ref", "<tag>", "--project", "<root>"],
+  "handedOver": "scripts/autopilot/kit/hand-over/handed-over"
+}
