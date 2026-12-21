@@ -22,10 +22,10 @@ export const isRevertSubject = (subject) => subject.startsWith('Revert "');
 export const isRevertBranch = (branch) => branch.startsWith(REVERT_BRANCH);
 
 /** The fixed arguments of a diff that git apply takes back whole. */
-export const diffArgs = (from, to) => ['-c', 'core.quotepath=false', 'diff', '--binary', '--full-index', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', from, to];
+const diffArgs = (from, to) => ['-c', 'core.quotepath=false', 'diff', '--binary', '--full-index', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', from, to];
 
 /** The tree of `base` with the change of `sha` undone: `{tree}`, or `{conflict: true}` when the inverse does not apply. */
-function inverseTree(root, sha, base) {
+export function inverseTree(root, sha, base) {
   if (base === sha) return { tree: git(['rev-parse', `${sha}~1^{tree}`], root) };
   const index = resolve(root, git(['rev-parse', '--git-path', 'autopilot-revert.index'], root));
   const env = { ...process.env, GIT_INDEX_FILE: index };

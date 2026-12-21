@@ -4,13 +4,11 @@ import { AUTO_MERGED_LABEL, pullOf } from '../../owner/merge/github.mjs';
 import { namesOf } from '../../owner/plan/sections.mjs';
 import { issueBody, issueRead } from '../../parallel/issues.mjs';
 import { run } from '../../shell.mjs';
-import { REVERT_BRANCH, diffArgs, revertedIn } from '../revert.mjs';
+import { REVERT_BRANCH, inverseTree, revertedIn } from '../revert.mjs';
 import { pullOfSubject } from '../since.mjs';
 
 const MAIN = 'refs/remotes/origin/main';
 const SHORT = 12;
-const HUNK = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@.*$/gm;
-const INDEX = /^index [0-9a-f]+\.\.[0-9a-f]+(?: \d+)?$/gm;
 
 const gitOk = (root, args) => run('git', args, { cwd: root }).ok;
 
@@ -20,8 +18,11 @@ function gitText(root, args, what) {
   return done.stdout;
 }
 
-/** The text of a diff with its line numbers and blob names left out, so a change made at another place of the same files compares equal. */
-const changeText = (root, from, to) => gitText(root, diffArgs(from, to), `The diff of ${from.slice(0, SHORT)} and ${to.slice(0, SHORT)}`).replace(HUNK, '@@').replace(INDEX, 'index');
+/** Whether the tree of `head` is the tree of `parent` with the change of `sha` undone, as baseline builds its revert. */
+function undoesExactly(root, sha, parent, head) {
+  const expected = inverseTree(root, sha, parent);
+  return !expected.conflict && expected.tree === gitText(root, ['rev-parse', `${head}^{tree}`], `The tree of ${head}`).trim();
+}
 
 /** The head commit as `{parents, message}`. */
 function commitOf(root, head) {
@@ -55,5 +56,5 @@ export function notARevert(root, number, pull) {
   if (!gitOk(root, ['merge-base', '--is-ancestor', sha, parent])) return `${sha.slice(0, SHORT)} is not on main under the head of pull request #${pull.number}`;
   const own = notOwnMerge(root, number, names, sha);
   if (own) return own;
-  return changeText(root, parent, pull.head) === changeText(root, sha, `${sha}~1`) ? null : `the change of pull request #${pull.number} is not the exact inverse of ${sha.slice(0, SHORT)}`;
+  return undoesExactly(root, sha, parent, pull.head) ? null : `the change of pull request #${pull.number} is not the exact inverse of ${sha.slice(0, SHORT)}`;
 }
