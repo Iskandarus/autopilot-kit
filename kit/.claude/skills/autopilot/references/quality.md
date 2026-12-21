@@ -16,7 +16,7 @@ The second end of a timed-out check is made by its supervisor, the process that 
 
 Known limit: after a cut supervisor whose process list cannot be read nothing is ended, so the tree of the check runs on until it is ended by hand; the log names it, `the tree of the check with pid 4242 could not be ended: the processes could not be listed: ...`.
 
-Known limit: the wait of the runner asks by the pid alone, so a pid of the check that Windows gave to another program within those seconds costs up to 10 s and one wrong line that the check was still running; nothing is ended and the verdict is the same.
+Known limit: the wait of the runner asks by the pid alone, so a pid of the check that the system gave to another program within those seconds costs up to 10 s and one wrong line that the check was still running; nothing is ended and the verdict is the same.
 
 A run on this computer has a second limit beside it, the project's limit of a run here (`checks.localLimitMinutes`, 5 minutes unless it names another): past it `resources run` ends the run and does it in the cloud, and the gates name a check marked local that passed past it. The rule is in The limit of a run here in [resources.md](resources.md).
 
