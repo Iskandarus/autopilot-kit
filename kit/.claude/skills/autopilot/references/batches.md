@@ -39,7 +39,7 @@ From the moment the end is reached:
 4. Stop each listed agent with `TaskStop`, write into the journal where it stopped (its task, stage and last change) with `log escalation` or in the task's section, and give the task to a fresh agent with a recovery brief (see Recovery).
 5. When every agent is done and cards wait, a card in Waiting for owner holds the session: start the background `wait` and end the turn. It is not an end. Carry out what the owner does, as `next` reports it:
    - Merge settles the task: it is Done.
-   - Send back, an answer to an `ask` and a refused Merge (`notMerged`) bring the task back in `reopened` or `todo` (on `conflict`, `push N` and `ready` again): it goes through the stages again in this session, then `ready` again.
+   - Send back, an answer to an `ask` and a refused Merge (`notMerged`) bring the task back in `reopened` or `todo` (on `conflict` or `head_moved`, `push N` and `ready` again, as [next/merged.md](next/merged.md) says): it goes through the stages again in this session, then `ready` again.
    - Skip releases the task from the shift: drop it from the list, it stays where it is for the next session.
    - A task is Cancelled only by the owner's answer, never by the Lead alone.
 6. After each of these changes run `node scripts/autopilot/skill.mjs settled shift=<n,n,...>`. While `settled` is false, `open` names each task and the reason it is not ended: `waiting_owner` waits for the owner, `in_progress`, `in_review`, `ready_for_test`, `in_test`, `todo` and `backlog` need work, `blocked_by_shift` is to be fixed under step 1 and `blocked_without_blocker` needs the blocker named with `depend`. Go back to step 2.
