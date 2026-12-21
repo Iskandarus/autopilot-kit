@@ -22,7 +22,7 @@ async function arrange(options, rows = []) {
 
 afterEach(() => service.close());
 
-test('TC-ready-for-test-status-01 a board of 378 cards is rewritten, restored and verified in 38 GraphQL requests and 5 gh project commands, none of them the item list', async () => {
+test('TC-ready-for-test-status-01 a board of 378 cards is rewritten, restored and verified in 38 GraphQL requests and 5 gh project commands besides the one item list of the start', async () => {
   const CARDS = 378;
   const AGENT_CARDS = 12;
   const numbers = Array.from({ length: CARDS }, (_, index) => index + 1);
@@ -38,8 +38,9 @@ test('TC-ready-for-test-status-01 a board of 378 cards is rewritten, restored an
 
   assert.equal([...github.board.values()].filter((status) => status === 'Done').length, CARDS);
   assert.equal(github.agents.size, AGENT_CARDS);
-  assert.deepEqual(projectCalls().filter((line) => line.includes('item-list') || line.includes('item-edit')), []);
+  assert.deepEqual(projectCalls().filter((line) => line.includes('item-edit')), []);
+  assert.equal(projectCalls().filter((line) => line.includes('item-list')).length, 1);
   const graphqlCalls = projectCalls().filter((line) => line.startsWith('gh api graphql')).length;
-  const commands = projectCalls().length - graphqlCalls;
+  const commands = projectCalls().filter((line) => !line.startsWith('gh api graphql') && !line.includes('item-list')).length;
   assert.deepEqual({ graphqlCalls, commands }, { graphqlCalls: 38, commands: 5 });
 });

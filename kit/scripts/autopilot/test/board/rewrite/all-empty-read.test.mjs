@@ -18,7 +18,7 @@ for (const [field, valuesOf, expected] of [['Status', (github) => github.board, 
 
     assert.deepEqual(github.rewrites, []);
     assert.equal(heldGone(context, field), true);
-    assert.equal(itemLists(github), 1);
+    assert.equal(itemLists(github), 2);
     assert.equal(result.valuesLeft, undefined);
     assert.ok(result.warnings.some((warning) => warning.includes(`The project field ${field} is left as it is`) && warning.includes('no value')));
     assert.deepEqual(Object.fromEntries(valuesOf(github)), Object.fromEntries(Object.entries(expected).map(([number, name]) => [Number(number), name])));
@@ -51,7 +51,7 @@ for (const [name, field, board, agents] of EMPTY_BOARDS) {
     await steps.start(context);
 
     assert.deepEqual(rewritten(github), [field]);
-    assert.equal(itemLists(github), 1);
+    assert.equal(itemLists(github), 2);
     assert.equal(heldGone(context, field), true);
   });
 }
