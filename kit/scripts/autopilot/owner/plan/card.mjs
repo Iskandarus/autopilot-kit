@@ -1,4 +1,4 @@
-// The plan card in the bot: `plan <parent> --propose` sends the plan's text as a notice and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
+// The plan card in the bot: `plan <parent> --propose` sends the whole text of the plan in notices and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { toldOwner } from '../../service/api.mjs';
@@ -40,10 +40,14 @@ const proposalOf = (context, plan) => {
 
 const milestoneOf = ({ milestone }) => (milestone ?? '').trim().slice(0, MILESTONE_LIMIT).trim() || 'none';
 
-/** Sends `notice`, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and the tasks it showed. */
-export async function proposePlan(context, snapshot, notice) {
-  const { told, toldReason } = await toldOwner(context.service, notice);
-  if (!told) return { ok: false, reason: `The plan's text did not reach the bot, so no card was sent: ${toldReason}` };
+const partName = (index, parts) => (parts === 1 ? "The plan's text" : `Part ${index + 1} of ${parts} of the plan's text`);
+
+/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and the tasks it showed. */
+export async function proposePlan(context, snapshot, notices) {
+  for (const [index, notice] of notices.entries()) {
+    const { told, toldReason } = await toldOwner(context.service, notice);
+    if (!told) return { ok: false, reason: `${partName(index, notices.length)} did not reach the bot, so no card was sent: ${toldReason}` };
+  }
   const tasks = snapshot.tasks.map(({ number, role, slug, doneWhen }) => ({ issue: number, role, slug, doneWhen }));
   let posted;
   try {

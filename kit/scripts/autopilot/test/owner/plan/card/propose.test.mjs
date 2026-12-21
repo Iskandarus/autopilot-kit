@@ -1,11 +1,8 @@
 process.env.TZ = 'Asia/Tashkent';
-import { cardWorld } from './support.mjs';
+import { cardWorld, planShown } from './support.mjs';
 import { D1, D2, PARENT, planText, sha256, taskBody } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { text } from '../../../../service/texts.mjs';
-
-const LINK = 'https://github.com/owner/repo/issues/500';
 
 let world;
 
@@ -23,8 +20,8 @@ test('TC-plan-agreement-card-01 plan 500 --propose sends the plan text as a noti
   const answer = await world.plan(String(PARENT), '--propose');
 
   assert.deepEqual(answer, { ok: true, plan: 500, version: 1, card: 1 });
-  assert.deepEqual(serviceCalls(), ['POST /api/notices', 'POST /api/plans']);
-  assert.deepEqual(world.notices(), [text('planProposed', { link: LINK, title: 'Feature X', tasks: 2, plan: `${plan.slice(0, 3500)}...` })]);
+  assert.deepEqual(serviceCalls(), ['POST /api/notices', 'POST /api/notices', 'POST /api/notices', 'POST /api/plans']);
+  assert.equal(planShown(world.notices()), plan);
   assert.deepEqual(world.service.state.plans, [{
     plan: 500,
     milestone: 'none',
@@ -72,7 +69,7 @@ test('a plan whose text the bot did not take sends no card and keeps nothing', a
 
   const answer = await world.plan(String(PARENT), '--propose');
 
-  assert.deepEqual(answer, { ok: false, reason: "The plan's text did not reach the bot, so no card was sent: The service has no /api/notices yet." });
+  assert.deepEqual(answer, { ok: false, reason: "Part 1 of 3 of the plan's text did not reach the bot, so no card was sent: The service has no /api/notices yet." });
   assert.deepEqual(serviceCalls(), ['POST /api/notices']);
   assert.equal(world.kept(), undefined);
 });

@@ -20,8 +20,26 @@ const cut = (plan) => (plan.length > NOTICE_PLAN_LIMIT ? `${plan.slice(0, NOTICE
 /** The text of the notice that tells the owner in the bot of an agreement: the link first, then the plan cut at the limit. */
 export const agreementNotice = (snapshot, version) => text('planAgreedInChat', { link: snapshot.url, title: snapshot.title, version, tasks: snapshot.tasks.length, plan: cut(snapshot.plan.text) });
 
-/** The text of the notice that carries a proposed plan to the bot ahead of its card: the link first, then the plan cut at the limit. */
-export const proposalNotice = (snapshot) => text('planProposed', { link: snapshot.url, title: snapshot.title, tasks: snapshot.tasks.length, plan: cut(snapshot.plan.text) });
+/** `plan` in parts of at most the limit, each ending at a line break when one falls in its second half, so that the parts joined are `plan`. */
+export function partsOf(plan) {
+  const parts = [];
+  let rest = plan;
+  while (rest.length > NOTICE_PLAN_LIMIT) {
+    const lineEnd = rest.lastIndexOf('\n', NOTICE_PLAN_LIMIT - 1) + 1;
+    const end = lineEnd > NOTICE_PLAN_LIMIT / 2 ? lineEnd : NOTICE_PLAN_LIMIT;
+    parts.push(rest.slice(0, end));
+    rest = rest.slice(end);
+  }
+  return [...parts, rest];
+}
+
+/** The notices that carry a proposed plan to the bot ahead of its card: the whole plan, one notice per part, each naming its place when there are several. */
+export function proposalNotices(snapshot) {
+  const head = { link: snapshot.url, title: snapshot.title, tasks: snapshot.tasks.length };
+  const parts = partsOf(snapshot.plan.text);
+  if (parts.length === 1) return [text('planProposed', { ...head, plan: parts[0] })];
+  return parts.map((plan, index) => text('planProposedPart', { ...head, part: index + 1, parts: parts.length, plan }));
+}
 
 async function again(service, snapshot, version) {
   const { told, toldReason } = await toldOwner(service, agreementNotice(snapshot, version));
@@ -43,7 +61,7 @@ async function agreedInChat(context, number) {
 
 async function propose(context, number) {
   const snapshot = snapshotOf(context.root, number);
-  return snapshot.reason ? refusal(snapshot.reason) : proposePlan(context, snapshot, proposalNotice(snapshot));
+  return snapshot.reason ? refusal(snapshot.reason) : proposePlan(context, snapshot, proposalNotices(snapshot));
 }
 
 export async function planStep(context, args) {
