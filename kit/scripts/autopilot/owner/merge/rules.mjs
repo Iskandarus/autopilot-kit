@@ -1,7 +1,6 @@
 // The rules a merge by the session holds to, in order, each refusal named by a code with its reason and the line the owner reads on the card.
 
 import { readEvents } from '../../analyze/read/journal.mjs';
-import { config } from '../../config/active.mjs';
 import { matchesPattern, patternRoot } from '../../config/patterns.mjs';
 import { issueBody } from '../../parallel/issues.mjs';
 import { currentJournal, eventsPathOf } from '../../run/journal.mjs';
@@ -14,7 +13,7 @@ import { namesOf } from '../plan/sections.mjs';
 import { taskInPlan } from '../plan/task.mjs';
 import { ownerPathsChanged } from './paths.mjs';
 import { reviewOf } from './review.mjs';
-import { MERGED_REF, localMain, mergedAutoMerge, mergedOwnerPaths, mergedRoles } from './setting.mjs';
+import { MERGED_REF, localMain, mergedAutoMerge, mergedOwnerPaths, mergedRoles, mergedTestFolders } from './setting.mjs';
 
 const REMOTE_DIFFERS = 'the local origin/main differs from the remote: fetch and call ready again';
 
@@ -88,9 +87,8 @@ function reviewRule({ root }, { pull }) {
   return review.reviewed ? null : refusal('notReviewed', review.reason, 'sessionMergeNotReviewed');
 }
 
-/** The case IDs the test files of `commit` name. */
-function caseIds(root, commit) {
-  const { folders } = config().testCases;
+/** The case IDs the test files of `commit` in `folders` name. */
+function caseIds(root, commit, folders) {
   const found = run('git', ['grep', '-I', '-o', '-E', '-e', CASE_ID, commit, '--', ...folders.map(patternRoot)], { cwd: root });
   if (!found.ok && found.status !== 1) throw new Error(`The case IDs of the tests at ${commit} cannot be read: ${found.stderr.trim()}`);
   return new Set(found.stdout.split('\n').filter(Boolean).flatMap((line) => {
@@ -101,8 +99,9 @@ function caseIds(root, commit) {
 }
 
 function casesRule({ root }, { pull }) {
-  const atHead = caseIds(root, pull.head);
-  const removed = [...caseIds(root, MERGED_REF)].filter((id) => !atHead.has(id)).sort();
+  const folders = mergedTestFolders(root);
+  const atHead = caseIds(root, pull.head, folders);
+  const removed = [...caseIds(root, MERGED_REF, folders)].filter((id) => !atHead.has(id)).sort();
   return removed.length === 0 ? null : refusal('caseRemoved', `the cases ${removed.join(', ')} are in the tests of origin/main but not at the head`, 'sessionMergeCaseRemoved', { ids: removed.join(', ') });
 }
 

@@ -1,4 +1,4 @@
-// The setting of merges without the owner's press, the owner paths and the roles as committed on origin/main, never as a branch has them, and whether that origin/main is the one the remote has.
+// The setting of merges without the owner's press, the owner paths, the roles and the test case folders as committed on origin/main, never as a branch has them, and whether that origin/main is the one the remote has.
 
 import { CONFIG_FILE } from '../../config/fields.mjs';
 import { validConfig } from '../../config/load.mjs';
@@ -63,6 +63,13 @@ export function mergedNamesAutoMerge(root) {
 
 /** The roles of the configuration on origin/main, or null when it cannot be read. */
 export const mergedRoles = (root) => mergedConfig(root)?.roles ?? null;
+
+/** The test case folders of the configuration on origin/main; throws when they cannot be read. */
+export function mergedTestFolders(root) {
+  const folders = mergedConfig(root)?.testCases?.folders;
+  if (!Array.isArray(folders)) throw new Error('The test case folders of the configuration on origin/main cannot be read.');
+  return folders;
+}
 
 /** The commit of main on the remote as `git ls-remote` reads it, or null when it cannot be read. */
 export function remoteMain(root) {

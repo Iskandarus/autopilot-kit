@@ -1,6 +1,7 @@
 import { CASES, DOC, ISSUE, PR, assertCardAndRefusal, docChange, mergeWorld } from './support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { config, useConfig } from '../../../../config/active.mjs';
 import { updateState } from '../../../../service/state.mjs';
 import { keepQuestion } from '../../../../service/state/questions.mjs';
 
@@ -42,6 +43,14 @@ const EXAMPLES = [
     reason: 'the change differs from the reviewed one: review it again',
   },
   { name: 'TC-x-one-02 in the tests of the base but gone at the head', options: { files: { [DOC]: docChange(), [CASES]: null } }, code: 'caseRemoved', key: 'sessionMergeCaseRemoved', values: { ids: 'TC-x-one-02' } },
+  {
+    name: 'TC-x-one-02 gone at the head while the working copy names other test folders than origin/main',
+    options: { files: { [DOC]: docChange(), [CASES]: null } },
+    change: () => useConfig({ ...config(), testCases: { ...config().testCases, folders: ['kit/docs/'] } }),
+    code: 'caseRemoved',
+    key: 'sessionMergeCaseRemoved',
+    values: { ids: 'TC-x-one-02' },
+  },
 ];
 
 for (const { name, options = {}, change = () => {}, code, key, values, reason } of EXAMPLES) {
