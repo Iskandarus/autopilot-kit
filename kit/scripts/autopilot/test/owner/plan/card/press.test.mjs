@@ -1,10 +1,11 @@
 process.env.TZ = 'Asia/Tashkent';
-import { cardWorld } from './support.mjs';
+import { PRESSED_AT, cardWorld } from './support.mjs';
 import { D1, D2, PARENT, PLAN_PARTS, parentBody, planText, sha256 } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { takeAgreement, takeDecline } from '../../../../owner/plan/card.mjs';
 
 let world;
 
@@ -114,5 +115,14 @@ test('a plan_agreed whose tasks differ from the card kept here records nothing',
   const answer = await world.next();
 
   assert.deepEqual(answer.plansAgreed, [{ plan: 500, serviceVersion: 1, recorded: false, reason: 'The tasks the service agreed are not the ones the card of plan 500 showed: propose it again with plan 500 --propose.' }]);
+  assert.deepEqual(world.posted(), []);
+});
+
+test('an event that names a plan or a version past nine digits is refused as naming none, like the record and plan parse them', async () => {
+  world = await cardWorld();
+
+  await assert.rejects(takeAgreement(world.context, { at: PRESSED_AT, data: { plan: 1_000_000_000, version: 1 } }), /names no plan and version/);
+  await assert.rejects(takeAgreement(world.context, { at: PRESSED_AT, data: { plan: PARENT, version: 1_000_000_000 } }), /names no plan and version/);
+  assert.throws(() => takeDecline(world.context, { at: PRESSED_AT, data: { plan: 1_000_000_000 } }), /names no plan/);
   assert.deepEqual(world.posted(), []);
 });

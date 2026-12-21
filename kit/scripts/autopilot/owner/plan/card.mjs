@@ -10,7 +10,9 @@ const MILESTONE_LIMIT = 50;
 
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const isNumber = (value) => Number.isInteger(value) && value > 0;
+const NUMBER_LIMIT = 999_999_999;
+
+const isNumber = (value) => Number.isInteger(value) && value > 0 && value <= NUMBER_LIMIT;
 
 const proposalsOf = (data) => (isEntry(data.planProposals) ? data.planProposals : {});
 
