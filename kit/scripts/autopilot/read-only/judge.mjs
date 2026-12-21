@@ -43,10 +43,7 @@ function judge(tool, target, scope, named) {
   return '';
 }
 
-/**
- * The guard's stdout for one hook input: empty when the call passes, a denial otherwise.
- * `args` are its `--allow <folder>` pairs, `env` names CLAUDE_PROJECT_DIR, `platform` reads the paths.
- */
+/** The guard's stdout for one hook input with its `--allow` arguments: empty when the call passes, a denial otherwise. */
 export function decide(stdin, { args = [], env = {}, platform = process.platform } = {}) {
   const allowed = allowedFolders(args);
   if (allowed === null) return denial(ARGUMENTS_UNREADABLE);

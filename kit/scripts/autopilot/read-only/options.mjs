@@ -2,10 +2,7 @@
 
 const valueOf = (word, text) => ({ ...word, text, raw: text });
 
-/**
- * `short` holds the letters and `long` the names of the options that take a value; with `leading`, options end at the first operand,
- * as for a program that runs the rest as a command of its own.
- */
+/** Splits `args` with `short` and `long` naming the options that take a value; with `leading`, options end at the first operand. */
 export function splitArgs(args, { short = '', long = [], leading = false } = {}) {
   const options = [];
   const operands = [];
