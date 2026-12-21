@@ -220,3 +220,11 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     reportLimits: (report) => call('PUT', '/api/limits', { body: report }),
   };
 }
+
+const TOLD_REASONS = { none: 'No service is connected, so the bot was not told.', missing: 'The service has no /api/notices yet.', failed: 'The service did not take the notice.' };
+
+/** `{told: true}` when the service took the notice `text`, otherwise `{told: false, toldReason}`. */
+export async function toldOwner(service, text) {
+  const sent = service ? await service.notify(text).catch(() => 'failed') : 'none';
+  return sent === 'sent' ? { told: true } : { told: false, toldReason: TOLD_REASONS[sent] ?? TOLD_REASONS.failed };
+}
