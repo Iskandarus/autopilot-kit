@@ -1,4 +1,5 @@
 // A stand-in for the autopilot service on a local port: the routes the autopilot calls, keeping what it was sent and every request for the test to read.
+// POST /api/cards answers from cardAnswers while it holds any, then checks the head as the service does: absent, null or 40 lowercase hex, else 422 naming head with nothing stored.
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -8,6 +9,7 @@ import { fakeClock } from './clock/fake-clock.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const KEEP_ALIVE_MS = 60 * 1000;
+const HEAD = /^[0-9a-f]{40}$/;
 export const TOKEN = 'test-token';
 export const SESSION_SCHEMA = JSON.parse(readFileSync(new URL('../analyze/fixtures/sessions-schema.json', import.meta.url), 'utf8'));
 const SCHEMA_ANSWER = { schema_version: 1, schema: SESSION_SCHEMA };
@@ -36,8 +38,8 @@ export async function withService(options, build) {
   }
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [] } = {}) {
-  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [], cardAnswers = [] } = {}) {
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], cardAnswers: [...cardAnswers], polledAt, noticesRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
   const counters = [];
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
@@ -77,6 +79,14 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
     list.push(body);
     journal.push(`${name} ${body.issue ?? ''}`.trim());
     return [201, { card: list.length, message_id: 500 + list.length }];
+  }
+
+  function postCard(body) {
+    const queued = state.cardAnswers.shift();
+    if (queued) return queued;
+    const head = body?.head;
+    if (head !== undefined && head !== null && !HEAD.test(typeof head === 'string' ? head : '')) return [422, { detail: [{ type: 'string_pattern_mismatch', loc: ['body', 'head'], msg: "String should match pattern '^[0-9a-f]{40}$'", input: head }] }];
+    return post(state.cards, 'card', body);
   }
 
   function sendFile(form, headers) {
@@ -132,7 +142,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
   }
 
   async function route(method, path, query, body, headers) {
-    if (method === 'POST' && path === '/api/cards') return post(state.cards, 'card', body);
+    if (method === 'POST' && path === '/api/cards') return postCard(body);
     if (method === 'POST' && path === '/api/questions') return state.questionAnswers.shift() ?? post(state.questions, 'question', body);
     if (method === 'POST' && path === '/api/notices') return state.noticesRoute ? post(state.notices, 'notice', body) : [404, { detail: 'Not Found' }];
     if (path === '/api/files' && !state.filesRoute) return [404, { detail: 'Not Found' }];

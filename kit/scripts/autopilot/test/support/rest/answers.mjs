@@ -2,6 +2,9 @@
 
 export const ISSUE_ID_BASE = 900000;
 
+/** The head commit of a pull request, and of a worktree, that names none. */
+export const DEFAULT_HEAD = 'feed'.repeat(10);
+
 export const issueUrl = (number) => `https://github.com/owner/repo/issues/${number}`;
 export const pullUrl = (number) => `https://github.com/owner/repo/pull/${number}`;
 

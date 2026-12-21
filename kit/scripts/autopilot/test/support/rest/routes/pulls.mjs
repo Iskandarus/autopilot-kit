@@ -3,7 +3,7 @@
 // A model pull request holds gh's words (state OPEN, CLOSED or MERGED, mergeable MERGEABLE, CONFLICTING or UNKNOWN), its head commit, the sha of its merge, files, title, body, closes and created date, its `author` and `association` as an issue does, its `labels`, and `headRepo`, the id of the repository of its head (null for a deleted fork), BASE_REPO by default.
 
 import { config } from '../../../../config/active.mjs';
-import { httpError, json, pullUrl } from '../answers.mjs';
+import { DEFAULT_HEAD, httpError, json, pullUrl } from '../answers.mjs';
 import { restAuthor } from './issues.mjs';
 
 const DEFAULT_PAGE = 30;
@@ -34,7 +34,7 @@ const listItem = (number, pull) => ({
   created_at: createdAt(number, pull),
   body: pull.body ?? null,
   html_url: pullUrl(number),
-  head: { ref: pull.branch, sha: pull.head ?? 'feed000', label: `${ownerName()}:${pull.branch}`, repo: headRepo(pull) },
+  head: { ref: pull.branch, sha: pull.head ?? DEFAULT_HEAD, label: `${ownerName()}:${pull.branch}`, repo: headRepo(pull) },
   base: { ref: pull.base ?? 'main', repo: { id: BASE_REPO } },
 });
 
