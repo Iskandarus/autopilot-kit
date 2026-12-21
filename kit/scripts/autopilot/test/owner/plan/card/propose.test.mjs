@@ -1,6 +1,6 @@
 process.env.TZ = 'Asia/Tashkent';
 import { cardWorld, planShown } from './support.mjs';
-import { D1, D2, PARENT, planText, sha256, taskBody } from '../support.mjs';
+import { D1, D2, PARENT, planText, sha256 } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
@@ -53,7 +53,8 @@ test('TC-plan-agreement-card-05 a service that answers 404 on /api/plans is refu
 });
 
 test('TC-plan-agreement-card-05 a 422 naming tasks[1].doneWhen is refused with that name, and no plan hash is kept', async () => {
-  world = await cardWorld({ issues: { 502: { state: 'OPEN', labels: [], title: 'X docs', body: taskBody({ role: 'docs', slug: 'x-docs', doneWhen: `- [ ] AC1: ${'x'.repeat(3000)}` }) } } });
+  world = await cardWorld();
+  world.service.state.planAnswers.push([422, { detail: 'tasks[1].doneWhen: String should have at most 3000 characters' }]);
 
   const answer = await world.plan(String(PARENT), '--propose');
 

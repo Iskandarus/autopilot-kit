@@ -1,6 +1,6 @@
 // A stand-in for the autopilot service on a local port: the routes the autopilot calls, keeping what it was sent and every request for the test to read.
 // POST /api/cards answers from cardAnswers while it holds any, then checks the head as the service does: absent, null or 40 lowercase hex, else 422 naming head with nothing stored.
-// POST /api/plans checks the milestone and each doneWhen by the service's limits; GET /api/plans/<plan>?version=<n> answers from state.agreedPlans.
+// POST /api/plans answers from planAnswers while it holds any, then checks the milestone and each doneWhen by the service's limits; GET /api/plans/<plan>?version=<n> answers from state.agreedPlans.
 
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -40,8 +40,8 @@ export async function withService(options, build) {
   }
 }
 
-export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, plansRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [], cardAnswers = [] } = {}) {
-  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], plans: [], agreedPlans: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], cardAnswers: [...cardAnswers], polledAt, noticesRoute, plansRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
+export async function fakeService({ journal = [], rows = [], polledAt = new Date().toISOString(), noticesRoute = true, plansRoute = true, filesRoute = true, fileLimit = 1 << 20, otherProjects = [], token: ownToken = TOKEN, project = 'project', githubProject = null, sessionSchema = SCHEMA_ANSWER, sessionAnswers = [], sessionsAnswer, questionAnswers = [], cardAnswers = [], planAnswers = [] } = {}) {
+  const state = { requests: [], urls: [], authorizations: [], rows: rowsOf(rows), added: [], events: [], cards: [], questions: [], notices: [], plans: [], agreedPlans: [], files: [], limits: null, sessions: [], stored: [], sessionAnswers: [...sessionAnswers], sessionsAnswer, questionAnswers: [...questionAnswers], cardAnswers: [...cardAnswers], planAnswers: [...planAnswers], polledAt, noticesRoute, plansRoute, filesRoute, fileLimit, refused: new Set(), unanswered: new Set(), failingAcks: 0, closed: false, arrived: 0, aborted: 0 };
   const counters = [];
   const projects = new Map([[ownToken, { name: project, githubProject, polledAt }], ...otherProjects.map((other, index) => [other.token, { name: other.name ?? `other-${index + 1}`, githubProject: other.githubProject ?? null, polledAt: other.polledAt }])]);
   const tokenOf = (header) => [...projects.keys()].find((token) => header === `Bearer ${token}`);
@@ -92,6 +92,8 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
   }
 
   function postPlan(body) {
+    const queued = state.planAnswers.shift();
+    if (queued) return queued;
     if (!(body.milestone?.length >= 1 && body.milestone.length <= 50)) return [422, { detail: 'milestone: String should have 1 to 50 characters' }];
     const long = body.tasks.findIndex((task) => task.doneWhen.length > DONE_WHEN_LIMIT);
     if (long !== -1) return [422, { detail: `tasks[${long}].doneWhen: String should have at most ${DONE_WHEN_LIMIT} characters` }];

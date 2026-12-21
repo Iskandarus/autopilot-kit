@@ -7,10 +7,11 @@ import { agreedAt, agreementsOf, recordText } from './record.mjs';
 import { hashOf } from './sections.mjs';
 
 const MILESTONE_LIMIT = 50;
+const TASK_LIMIT = 20;
+const DONE_WHEN_LIMIT = 3000;
+const NUMBER_LIMIT = 999_999_999;
 
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-const NUMBER_LIMIT = 999_999_999;
 
 const isNumber = (value) => Number.isInteger(value) && value > 0 && value <= NUMBER_LIMIT;
 
@@ -40,10 +41,21 @@ const proposalOf = (context, plan) => {
 
 const milestoneOf = ({ milestone }) => (milestone ?? '').trim().slice(0, MILESTONE_LIMIT).trim() || 'none';
 
+const lengthOf = (value) => [...value.trim()].length;
+
+/** The field of `snapshot` the service would refuse on a card, named as the service names it, or null; the milestone is fitted, not refused. */
+function misfitOf({ tasks }) {
+  if (tasks.length > TASK_LIMIT) return `tasks: the plan has ${tasks.length} tasks, and a card takes at most ${TASK_LIMIT}.`;
+  const index = tasks.findIndex(({ doneWhen }) => lengthOf(doneWhen) === 0 || lengthOf(doneWhen) > DONE_WHEN_LIMIT);
+  return index === -1 ? null : `tasks[${index}].doneWhen: the Done when of ${tasks[index].number} has ${lengthOf(tasks[index].doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
+}
+
 const partName = (index, parts) => (parts === 1 ? "The plan's text" : `Part ${index + 1} of ${parts} of the plan's text`);
 
 /** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and the tasks it showed. */
 export async function proposePlan(context, snapshot, notices) {
+  const misfit = misfitOf(snapshot);
+  if (misfit) return { ok: false, reason: `The service would refuse the card, so nothing was sent: ${misfit}` };
   for (const [index, notice] of notices.entries()) {
     const { told, toldReason } = await toldOwner(context.service, notice);
     if (!told) return { ok: false, reason: `${partName(index, notices.length)} did not reach the bot, so no card was sent: ${toldReason}` };
