@@ -1,0 +1,197 @@
+{
+  "install": {
+    "way": "manifest",
+    "seeds": [
+      ".github/pull_request_template.md",
+      ".github/ISSUE_TEMPLATE/task.md",
+      ".github/ISSUE_TEMPLATE/bug.md",
+      ".github/ISSUE_TEMPLATE/config.yml",
+      "docs/workflow/test-cases.md",
+      "docs/workflow/test-cases.md: text This file is a seed of the autopilot kit"
+    ]
+  },
+  "capabilities": {
+    "start": {
+      "files": [
+        ".claude/skills/autopilot/SKILL.md",
+        "scripts/autopilot/skill.mjs"
+      ],
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs start", "held": "scripts/autopilot/skill.mjs: step start" },
+        { "run": "node scripts/autopilot/skill.mjs baseline", "held": "scripts/autopilot/skill.mjs: step baseline" },
+        { "run": "node scripts/autopilot/skill.mjs begin N <role>/<slug>", "held": "scripts/autopilot/skill.mjs: step begin" },
+        { "run": "node scripts/autopilot/skill.mjs done-here", "held": "scripts/autopilot/skill.mjs: step done-here" },
+        { "run": "/autopilot", "held": ".claude/skills/autopilot/SKILL.md" }
+      ]
+    },
+    "tasks": {
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs next", "held": "scripts/autopilot/skill.mjs: step next" },
+        { "run": "node scripts/autopilot/skill.mjs status N <status>", "held": "scripts/autopilot/skill.mjs: step status" },
+        { "run": "node scripts/autopilot/skill.mjs ready N <pr> \"<summary>\"", "held": "scripts/autopilot/skill.mjs: step ready" }
+      ],
+      "words": { "task": "issue" }
+    },
+    "update": {
+      "files": ["scripts/autopilot/kit/kit.mjs"],
+      "commands": [
+        { "run": "node scripts/autopilot/kit/kit.mjs update --ref <tag>", "held": "scripts/autopilot/kit/kit.mjs: command update" }
+      ]
+    },
+    "config": {
+      "files": [
+        "scripts/autopilot/config/load.mjs",
+        "scripts/autopilot/config/load.mjs: export validConfig",
+        "scripts/autopilot/config/load.mjs: export ConfigError"
+      ]
+    },
+    "worktrees": {
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs begin N <role>/<slug>", "held": "scripts/autopilot/skill.mjs: step begin" }
+      ]
+    },
+    "formCheck": {
+      "commands": [
+        { "run": "node scripts/check-repo-form.mjs", "held": "scripts/check-repo-form.mjs" }
+      ]
+    },
+    "commitHooks": {
+      "files": [".githooks/"],
+      "commands": [
+        { "run": "node scripts/form/check-commit-messages.mjs --message <file>", "held": "scripts/form/check-commit-messages.mjs" }
+      ]
+    },
+    "board": {
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs status N <status>", "held": "scripts/autopilot/skill.mjs: step status" }
+      ],
+      "words": {
+        "backlog": "Backlog",
+        "todo": "Todo",
+        "progress": "In progress",
+        "review": "In review",
+        "readytest": "Ready for test",
+        "test": "In test",
+        "owner": "Waiting for owner",
+        "blocked": "Blocked",
+        "done": "Done",
+        "cancelled": "Cancelled"
+      }
+    },
+    "roadmap": {
+      "files": ["scripts/autopilot/parallel/rows/queue.mjs"],
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs unplaced", "held": "scripts/autopilot/skill.mjs: step unplaced" }
+      ]
+    },
+    "ownerQuestions": {
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs ask N \"<question>\" \"<option>\"", "held": "scripts/autopilot/skill.mjs: step ask" }
+      ]
+    },
+    "testers": {
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs test-take <group>", "held": "scripts/autopilot/skill.mjs: step test-take" }
+      ]
+    },
+    "review": {
+      "files": [".claude/skills/autopilot/references/quality.md: text Fix or known limit"],
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs round N <kind>", "held": "scripts/autopilot/skill.mjs: step round" }
+      ]
+    },
+    "journal": {
+      "files": [
+        "scripts/autopilot/run/decisions/archive.mjs",
+        "scripts/autopilot/leftovers/leftovers.mjs"
+      ],
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs log <event> '<json>'", "held": "scripts/autopilot/skill.mjs: step log" },
+        { "run": "node scripts/autopilot/skill.mjs decide \"<text>\" --for <roles>", "held": "scripts/autopilot/skill.mjs: step decide" },
+        { "run": "/analyze-autopilot", "held": ".claude/skills/analyze-autopilot/SKILL.md" }
+      ]
+    },
+    "cloudChecks": {
+      "files": ["scripts/autopilot/checks/remote/section.mjs"],
+      "commands": [
+        { "run": "node scripts/autopilot/skill.mjs checks N", "held": "scripts/autopilot/skill.mjs: step checks" }
+      ]
+    },
+    "longRuns": "lacks"
+  },
+  "beyond": [
+    {
+      "name": "Host session",
+      "sentence": "For the program that hosts the sessions of a project, never for an agent: gives each session its settings, its MCP file and its name.",
+      "run": "node scripts/autopilot/skill.mjs host-session <session id> <number> <start|continue|recover>",
+      "held": "scripts/autopilot/skill.mjs: text host-session"
+    }
+  ],
+  "state": [".autopilot/"],
+  "settings": [
+    {
+      "field": "tasks.atOnce",
+      "kind": "number",
+      "whole": true,
+      "above": 0,
+      "default": 3,
+      "held": [
+        "scripts/autopilot/config/rules.mjs: export DEFAULT_AT_ONCE",
+        "scripts/autopilot/skill.mjs: step tasks-at-once"
+      ],
+      "question": "How many tasks may the team work on at the same time?",
+      "choices": [
+        { "value": 1, "leads": "One task at a time: the gentlest on the computer, and the work takes the longest." },
+        { "value": 3, "leads": "Recommended: a good pace for one computer." },
+        { "value": 5, "leads": "The work is done sooner, and the computer and the usage limits of the account are loaded more." }
+      ]
+    },
+    {
+      "field": "liftedBans",
+      "kind": "oneOf",
+      "default": [],
+      "held": [
+        "scripts/autopilot/config/rules.mjs: export liftedBans",
+        ".claude/skills/autopilot/references/session/lifted-bans.md"
+      ],
+      "question": "May the unattended sessions of the team use the raw GitHub programming interface (the gh api command), which the kit blocks by default?",
+      "choices": [
+        { "value": [], "leads": "Recommended: the block stays, and the team uses only the kit's own steps to reach GitHub." },
+        { "value": ["gh api"], "leads": "A session can then reach all of GitHub, merging and deleting included; only the written rules stand in the way." }
+      ]
+    },
+    {
+      "field": "checks.runOn",
+      "kind": "oneOf",
+      "default": "local",
+      "held": [
+        "scripts/autopilot/config/active.mjs: export runOn",
+        "scripts/autopilot/checks/remote/section.mjs"
+      ],
+      "question": "Where should the long test runs go?",
+      "choices": [
+        { "value": "local", "leads": "Recommended: this computer. It is free, and it is busy while a run goes." },
+        { "value": "cloud", "leads": "Only a rented computer, which costs money per run and needs an account set up first; nothing heavy runs here." },
+        { "value": "hybrid", "leads": "The kit picks, for each run, this computer or the rented one, whichever ends sooner; it needs the same account." }
+      ],
+      "clouds": [
+        { "name": "AWS Fargate", "file": ".claude/skills/autopilot/references/clouds/aws.md", "section": "What the owner sets up" },
+        { "name": "A Linux server over SSH", "file": ".claude/skills/autopilot/references/clouds/ssh.md", "section": "What the owner sets up" },
+        { "name": "A script of your own", "file": ".claude/skills/autopilot/references/clouds/command.md", "section": "What the owner sets up" }
+      ]
+    },
+    {
+      "field": "checks.localLimitMinutes",
+      "kind": "number",
+      "above": 0,
+      "default": 5,
+      "held": ["scripts/autopilot/config/load.mjs: export LOCAL_LIMIT_MINUTES"],
+      "question": "After how many minutes should a run on this computer be stopped and done in the cloud instead? It matters only when the runs may go to a rented computer.",
+      "choices": [
+        { "value": 5, "leads": "Recommended: a short run stays here, a long one moves to the cloud." },
+        { "value": 15, "leads": "More runs finish here, and the computer is busy longer." },
+        { "value": false, "leads": "No limit: a run stays on this computer until it ends." }
+      ]
+    }
+  ]
+}
