@@ -31,5 +31,5 @@ The kit is what a project installs to run the Claude Code autopilot; [README.md]
 
 ## Branches
 
-- Nobody writes to `main` directly. One task, one branch, one pull request; the owner merges, squash only.
+- Nobody writes to `main` directly. One task, one branch, one pull request; the owner merges, squash only, or the session through `merge` under a feature plan the owner agreed ([auto-merge.md](kit/docs/workflow/autopilot/auto-merge.md)).
 - Rebase on `origin/main` to resolve a conflict, and `git push --force-with-lease` only to your own branch.

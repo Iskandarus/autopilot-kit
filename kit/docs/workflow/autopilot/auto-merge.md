@@ -1,0 +1,68 @@
+# Merges without the owner's press
+
+A project may let the session merge the pull requests of a feature plan the owner agreed, instead of the owner pressing Merge on a card. The press in the bot stays a supported way: every pull request a rule refuses goes to the owner on the usual card. The steps are in [SKILL.md](../../../.claude/skills/autopilot/SKILL.md); the answers of `ready`, `merge` and `baseline` are in [gates.md](../../../.claude/skills/autopilot/references/steps/gates.md), and the answers of `plan` in [owner.md](../../../.claude/skills/autopilot/references/steps/owner.md).
+
+## The setting
+
+The section `autoMerge` of `autopilot.config.json` has `enabled` (default `false`), `maxChangedLines` (default 200) and `ownerPaths` (a list of paths or `folder/` entries, none by default). Only the configuration committed on `origin/main` counts, never the one a branch carries. A project with no `autoMerge` section merges as before, and one whose section has `enabled: false` merges as before too, with the owner's card naming the `off` rule.
+
+## A feature plan
+
+The plan of a feature is agreed with the owner before any of its work is merged without the owner's press. The parent issue holds a `## Plan` section with four sub-headings, each with text under it: `### Implementation`, `### Limits`, `### Decisions` and `### Trade-offs`. The tasks are the sub-issues of the parent; each has a `Role:` line (a role name), a `Slug:` line (lowercase words joined by hyphens) and one `## Done when` section that is not empty.
+
+A task's branch is `<role>/<slug>` from its two lines. The agreement hashes the Plan section of the parent and, for each task, its Done when section and its Role and Slug, so an edit after the agreement takes that part out of the plan.
+
+## The agreement
+
+Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version.
+
+- In the chat: `plan <parent> --agreed-in-chat`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step tells the owner in the bot, so every agreement is seen outside the session.
+- In the bot: `plan <parent> --propose` sends the text of the plan and a card with each task's role, slug and Done when; the owner's Agree posts the record, and `next` lists it in `plansAgreed`. Not yet comes back in `plansDeclined`.
+
+`plan --task N` says whether task N is in the newest agreed version. The details of both steps, their refusals and their known limits are in [owner.md](../../../.claude/skills/autopilot/references/steps/owner.md).
+
+## The rules of `merge`
+
+`ready` checks these rules once every gate passed, and `merge N <pr>` checks them again before it merges. The first one broken refuses with its `code`, and `ready` then posts the usual card with the rule's line for the owner.
+
+| Code | The rule |
+| --- | --- |
+| `off` | `autoMerge.enabled` is true on `origin/main`, and the local `origin/main` is the commit `git ls-remote origin refs/heads/main` names |
+| `paused` | merges by the session are not paused after a red main |
+| `notOwnBranch` | the pull request targets `main` of this repository, from the branch `<role>/<slug>` of the task, not from a fork |
+| `notInPlan` | the task is in the newest agreed version of a plan |
+| `planChanged` | the Plan section of the parent is as it was agreed |
+| `criteriaChanged` | the Done when of the task is as it was agreed |
+| `taskChanged` | the Role and Slug lines of the task are as they were agreed |
+| `ownerPath` | no changed path is an owner path (below) |
+| `outsideRole` | every changed path is inside the folders of the task's role in the configuration on `origin/main` |
+| `tooLarge` | the added and deleted lines are at most `autoMerge.maxChangedLines`, and no file is binary |
+| `openQuestion` | no question of the task is open |
+| `rounds` | the task has had fewer than 3 rounds |
+| `notReviewed` | the head has a pass verdict on its patch |
+| `caseRemoved` | every case ID the tests of `origin/main` name, in the test case folders of the configuration, is named at the head too |
+
+A rule that cannot be read answers `unread` (with `retry: true` for the pull request itself), and the revert of a merge has the shorter rules below.
+
+## The floor of owner paths
+
+A path only the owner merges is any of these, on `origin/main`'s configuration and kit lock; a rename counts by both names, and a path git does not print in its plain form counts as one:
+
+- the floor of the kit, which no configuration lowers: `autopilot.config.json`, `autopilot-kit.lock.json`, every file the lock lists, `CLAUDE.md`, `.claude/`, `.github/`, `.mcp.json`, `.gitignore` and the hooks folder;
+- every path of the `securityPaths` of the configuration;
+- every entry of `autoMerge.ownerPaths`.
+
+## The step `merge N <pr>`
+
+`merge N <pr>` squash-merges the pull request pinned to the head `ready` approved (`merge: "session"` in its answer, with no card), labels it `auto-merged`, logs `merged` with `auto: true`, tells the owner in the bot and answers `merged: true`. A head or a `main` that moved since `ready` refuses with `retry: true`: call `ready` again. It never merges twice.
+
+The one permission a project gives it is the entry `Bash(node scripts/autopilot/skill.mjs merge *)` in the `allow` list of its settings, naming the step. The kit adds no `allow`, and `gh pr merge` and `gh api` stay denied to sessions, so the step is the one way a session merges. The full answer is under `merge N <pr>` in [gates.md](../../../.claude/skills/autopilot/references/steps/gates.md).
+
+## A red main, the pause and the revert
+
+When `baseline` finds `main` red and a merge by the session is among the merges since the last green commit, it acts by what it finds:
+
+- the one merge since green is the session's own: `baseline` opens a pull request that reverts it from a `revert/` branch, and the session merges that pull request with `merge <issue> <pr>` at once, with no `ready`. It checks only `off`, `paused` and `notARevert` (the pull request is one commit that is the exact inverse of the session's own merge of that task). The task opens again in Todo with `reopened`;
+- more merges since green, a revert that conflicts, or a red main after a revert: merges by the session are paused and the owner is asked once, in the bot, on an issue of its own. While paused every `ready` posts the card with the code `paused`.
+
+`automerge` shows the pause. `automerge resume` asks the owner again when the question is not open and never lifts the pause: only the owner's answer Resume in the bot does, and the next `next` then lists `mergesResumed: true`. The pause lives in the run state, which nobody edits by hand. See `baseline` in [gates.md](../../../.claude/skills/autopilot/references/steps/gates.md) and `mergesResumed` in [answers.md](../../../.claude/skills/autopilot/references/next/answers.md).
