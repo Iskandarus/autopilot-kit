@@ -49,6 +49,27 @@ for (const example of EXAMPLES) {
   });
 }
 
+const MORE = [
+  { name: 'a second Plan section', world: { issues: parent(`${parentBody()}\n## Plan\n\n${planText()}\n`) }, reason: 'Issue 500 has more than one Plan section' },
+  { name: 'nothing under Limits', world: { issues: parent(parentBody(planText({ ...PLAN_PARTS, Limits: '   ' }))) }, reason: 'The plan of issue 500 has nothing under Limits' },
+  { name: 'a Role line of 502 that is not a role name', world: { issues: task502({ role: 'Docs team' }) }, reason: 'Issue 502 has a Role line that is not a role name: "Docs team"' },
+  { name: 'a Slug line of 502 that is not a slug', world: { issues: task502({ slug: 'x_docs' }) }, reason: 'Issue 502 has a Slug line that is not a slug of lowercase words joined by hyphens: "x_docs"' },
+  { name: 'two Done when sections in 502', world: { issues: task502({ doneWhen: `${D2}\n\n## Done when\n\n- [ ] AC2: more.` }) }, reason: 'Issue 502 has more than one Done when section' },
+  { name: 'an empty Done when section in 502', world: { issues: task502({ doneWhen: '' }) }, reason: 'Issue 502 has an empty Done when section' },
+];
+
+for (const example of MORE) {
+  test(`a plan with ${example.name} is refused with its reason, and no comment and no notice is sent`, async () => {
+    world = await planWorld(example.world);
+
+    const answer = await world.plan(String(PARENT), '--agreed-in-chat');
+
+    assert.deepEqual(answer, { ok: false, reason: example.reason });
+    assert.deepEqual(world.posted(), []);
+    assert.deepEqual(world.service.state.requests, []);
+  });
+}
+
 test('TC-feature-plan-in-chat-02 the step run with AUTOPILOT_HOST=4242 in its environment is refused before it reads or sends anything', async () => {
   const service = await fakeService();
   try {

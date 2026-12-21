@@ -60,12 +60,16 @@ for (const example of EXAMPLES) {
   });
 }
 
-test('a task whose Role or Slug line changed after the agreement answers taskChanged', async () => {
+test('TC-feature-plan-in-chat-07 501 whose Role line changed to docs answers taskChanged', async () => {
   setBody(501, taskBody({ role: 'docs', slug: 'x-one', doneWhen: D1 }));
-  assert.deepEqual(await world.plan('--task', '501'), outside('taskChanged'));
 
-  setBody(501, taskBody({ role: 'core', slug: 'x-other', doneWhen: D1 }));
-  assert.deepEqual(await world.plan('--task', '501'), outside('taskChanged'));
+  assert.deepEqual(await world.plan('--task', '501'), { ok: true, inPlan: false, reason: 'taskChanged', plan: 500, version: 1 });
+});
+
+test('TC-feature-plan-in-chat-07 501 whose Slug line changed to x-two answers taskChanged', async () => {
+  setBody(501, taskBody({ role: 'core', slug: 'x-two', doneWhen: D1 }));
+
+  assert.deepEqual(await world.plan('--task', '501'), { ok: true, inPlan: false, reason: 'taskChanged', plan: 500, version: 1 });
 });
 
 test('a task whose Done when section is gone, and a parent whose Plan section is gone, are out of the plan', async () => {
