@@ -33,7 +33,7 @@ test('TC-revert-red-auto-merge-04 when the revert merges, the task whose branch 
   const answer = await world.mergeRevert(REVERT_PR);
 
   assert.equal(answer.ok, true, JSON.stringify(answer));
-  assert.deepEqual({ told: answer.told, blocked: answer.blocked }, { told: [281], blocked: [283] });
+  assert.deepEqual({ rebaseTold: answer.rebaseTold, blocked: answer.blocked }, { rebaseTold: [281], blocked: [283] });
   assert.deepEqual(world.commentsOn(281), [`Main dropped PR #${PR} by a revert: rebase on origin/main and run ready again.`]);
   assert.deepEqual(world.commentsOn(282), []);
   assert.equal(world.github.board.get(282), 'In progress');
@@ -42,7 +42,7 @@ test('TC-revert-red-auto-merge-04 when the revert merges, the task whose branch 
   assert.deepEqual(world.commentsOn(283), []);
 });
 
-test('TC-revert-red-auto-merge-04 when the revert merges, a task whose Dependencies only say it blocks 501 is left where it is', async () => {
+test('TC-revert-red-auto-merge-04 when the revert merges, a task whose Dependencies only say it blocks the reverted task is left where it is', async () => {
   world = await redWorld({ bodies: { 283: body('t-283', `\n## Dependencies\n\n- Blocked by #${OTHER_BLOCKER}, #${ISSUE}.\n`), 284: body('t-284', `\n## Dependencies\n\n- Blocks #${ISSUE}.\n`) } });
   for (const issue of [283, 284]) world.github.board.set(issue, 'Todo');
   await world.sessionMerge();

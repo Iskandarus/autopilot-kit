@@ -43,7 +43,7 @@ export function logReverted(root, number, pull) {
   return logged;
 }
 
-/** Does what is left after the revert `pull` of issue `number` merged, setting each mark of `done` it finished: `{told, blocked}` of the tasks built on top, `notDone` with the reason of each step that failed or could not start. */
+/** Does what is left after the revert `pull` of issue `number` merged, setting each mark of `done` it finished: `{rebaseTold, blocked}` of the tasks built on top, `notDone` with the reason of each step that failed or could not start. */
 export async function finishRevert(context, number, pull, done) {
   const notDone = [];
   let reverted = null;

@@ -31,7 +31,7 @@ function holds(root, branch, sha) {
 
 export const rebaseLine = (pr) => `Main dropped PR #${pr} by a revert: rebase on origin/main and run ready again.`;
 
-/** Tells or blocks each open task built on the merge `sha` of pull request `pr` that the revert `revert` dropped from issue `number`: `{told, blocked}`. */
+/** Tells or blocks each open task built on the merge `sha` of pull request `pr` that the revert `revert` dropped from issue `number`: `{rebaseTold, blocked}`. */
 export async function tellBuiltOnTop(context, number, { pr, sha, revert }) {
   const { root } = context;
   run('git', ['fetch', 'origin'], { cwd: root });
@@ -51,5 +51,5 @@ export async function tellBuiltOnTop(context, number, { pr, sha, revert }) {
       told.push(issue);
     }
   }
-  return { told, blocked };
+  return { rebaseTold: told, blocked };
 }
