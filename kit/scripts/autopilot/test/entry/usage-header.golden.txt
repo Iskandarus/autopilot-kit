@@ -20,6 +20,7 @@
 //   node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat | plan <parent> --propose | plan --task <issue>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
+//   node scripts/autopilot/skill.mjs merge <issue> <pr>
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]
 //   node scripts/autopilot/skill.mjs answered <issue> "<the owner's words in the chat>"
