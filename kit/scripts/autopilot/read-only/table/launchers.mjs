@@ -62,6 +62,7 @@ function readParameters(args, scope, label, windows) {
     if (kind === 'file') return { file: value ?? null };
     if (kind === 'folder' && value) folder = value;
   }
+  if (!windows && args[index]?.dynamic) throw new Unreadable();
   return { rest: args.slice(index), folder, script: !windows };
 }
 

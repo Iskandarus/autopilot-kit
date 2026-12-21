@@ -39,5 +39,9 @@ test('TC-read-only-guard-04 a target the guard cannot read counts as outside and
 });
 
 test('TC-read-only-guard-04 a launcher parameter the guard cannot name, or one it cannot tell apart, makes the command unreadable', () => {
-  for (const command of ['powershell -Bogus x -c Remove-Item kit/a', 'pwsh -in x -c Remove-Item kit/a', 'cmd /s//c del kit\\a', 'cmd /q/ del kit\\a'])assert.equal(denialReason(bash(root, command)), COMMAND_UNREADABLE, command);
+  for (const command of ['powershell -Bogus x -c Remove-Item kit/a', 'pwsh -in x -c Remove-Item kit/a', 'cmd /s//c del kit\\a', 'cmd /q/ del kit\\a']) assert.equal(denialReason(bash(root, command)), COMMAND_UNREADABLE, command);
+});
+
+test('TC-read-only-guard-last-limits-01 a launcher whose parameters end in a dynamic word is denied as unreadable', () => {
+  for (const command of ['pwsh $X Remove-Item kit/a', 'pwsh -NoLogo $X Remove-Item kit/a', 'powershell $X Remove-Item kit/a']) assert.equal(denialReason(bash(root, command)), COMMAND_UNREADABLE, command);
 });

@@ -53,3 +53,7 @@ test('TC-read-only-guard-03 a PowerShell command that only reads is allowed', ()
 test('TC-read-only-guard-03 a command that writes only under .scratch/ is allowed', () => {
   for (const command of OPEN_WRITES) assert.equal(bash(root, command), '', command);
 });
+
+test('TC-read-only-guard-last-limits-02 a dynamic word after a static script name is allowed', () => {
+  assert.equal(bash(root, 'pwsh ./s.ps1 $X'), '');
+});
