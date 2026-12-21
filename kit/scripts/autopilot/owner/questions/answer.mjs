@@ -3,6 +3,7 @@
 import { commentOnce, issueState, questionHash } from '../../parallel/issues.mjs';
 import { STATUS, readCardOrThrow } from '../../parallel/project.mjs';
 import { moveTaskOrFail } from '../../parallel/tasks.mjs';
+import { liftOnPress } from '../../red-main/pause.mjs';
 import { logEvent, logOwnerEvent } from '../../run/events.mjs';
 import { clearPostedOf, proveWritable } from '../../service/state.mjs';
 import { closeInChat } from '../../service/state/questions.mjs';
@@ -17,7 +18,7 @@ const postAnswer = (root, issue, text, { isOption, mark }) => commentOnce(root, 
 
 const itemOf = (issue, answer, words, open) => ({ issue, answer, ...words, ...(open ? {} : { issueClosed: true }), decide: DECIDE });
 
-/** Carries out an `answer` event of the bot, its words on the issue before the card, and returns its item, with `cardUnarchived: true` when the card was brought out of the archive; one on a closed issue moves nothing, and neither does one for a question answered in the chat already, which brings those words as `before`. */
+/** Carries out an `answer` event of the bot, its words on the issue before the card, and returns its item, with `cardUnarchived: true` when the card was brought out of the archive and `mergesResumed: true` when it was the owner's Resume of paused merges by the session; one on a closed issue moves nothing, and neither does one for a question answered in the chat already, which brings those words as `before`. */
 export async function takePress(context, { id, at, issue, data }) {
   const isOption = data.kind ? data.kind !== 'text' : (data.option ?? null) !== null;
   const pressed = isOption ? data.text : null;
@@ -26,8 +27,9 @@ export async function takePress(context, { id, at, issue, data }) {
   const words = late ?? clearPostedOf(context.stateDir, issue, context.stateLock, settleQuestion(context.root, { issue, id, pressed }));
   postAnswer(context.root, issue, data.text, { isOption, mark: `event ${id}` });
   const moved = !late && open ? await moveTaskOrFail(context, issue, 'todo') : {};
+  const resumed = isOption && liftOnPress(context, issue, pressed);
   logOwnerEvent(() => logEvent(context.root, 'answered', { issue }), `answered event of issue ${issue}`, 'The answer is acknowledged all the same; the figures of the run miss it.');
-  return { ...itemOf(issue, data.text, words, open), ...(moved.cardUnarchived ? { cardUnarchived: true } : {}) };
+  return { ...itemOf(issue, data.text, words, open), ...(moved.cardUnarchived ? { cardUnarchived: true } : {}), ...(resumed ? { mergesResumed: true } : {}) };
 }
 
 function logChatAnswer(root, issue) {

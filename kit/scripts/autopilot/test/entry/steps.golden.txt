@@ -21,6 +21,7 @@ verdict
 plan
 ready
 merge
+automerge
 ask
 answered
 log

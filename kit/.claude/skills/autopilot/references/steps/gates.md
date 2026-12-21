@@ -80,6 +80,8 @@ Known limit: after a merge whose request failed with no 4xx answer of GitHub, a 
 
 Known limit: GitHub pins the head of the merge but not main, so a main that moves in the seconds between `git ls-remote` and the merge is merged unchecked.
 
+Known limit: the pause of merges by the session after a red main lives in the run state, so a session that deletes that state by hand lifts it, which only the owner's Resume in the bot is meant to do.
+
 ## Step 5 of One task, in full
 
 5. **The owner.** Done means: every case passes, every criterion has evidence, the checks are green on a head with the current `origin/main`, every finding is triaged, no deviation or question is open, the branch merges cleanly, and the description carries the cases table and the ticked "Done" list.
