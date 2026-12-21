@@ -171,6 +171,13 @@ async function botHandOver(context, number, pr, posted, split, gated) {
   return refusal ?? { ok: true, ...withReused(reused), ...withRemote(remote), ...withOverLimit(gated), ...withNotKept(gated), ...withSessionMerge(split), ...kept };
 }
 
+/** Hands the pull request to `merge` of the session: no card, the ready event marked `merge: "session"` and the reopened label gone. */
+function sessionHandOver({ root }, number, pr, gated) {
+  logPost(root, 'ready', { issue: Number(number), pr: Number(pr), ...withReused(gated.reused), merge: 'session' });
+  removeLabel(root, number, REOPENED_LABEL);
+  return { ok: true, merge: 'session', head: gated.pull.head, ...withReused(gated.reused), ...withRemote(gated.remote), ...withOverLimit(gated), ...withNotKept(gated) };
+}
+
 async function ready(context, args) {
   const { word, rest: [number, pr, ...rest] = [], error } = splitWord(args);
   if (error) return { ok: false, reason: error };
@@ -195,7 +202,7 @@ async function ready(context, args) {
   const card = cardKey(number, pr, gated.pull.head);
   if (split.flags.solo) return soloHandOver(context, number, card, gated);
   const decided = readyDecision(context, number, pr, gated.pull.head);
-  if (decided.session) return { ok: true, merge: 'session', head: gated.pull.head, ...withReused(gated.reused), ...withRemote(gated.remote), ...withOverLimit(gated), ...withNotKept(gated) };
+  if (decided.session) return sessionHandOver(context, number, pr, gated);
   return botHandOver(context, number, pr, card, { ...split, ...decided }, gated);
 }
 

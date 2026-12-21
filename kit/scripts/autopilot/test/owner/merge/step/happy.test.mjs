@@ -48,3 +48,13 @@ test('TC-merge-agreed-plan-05 a repeated merge sends no second PUT, and next end
   assert.equal(world.github.board.get(ISSUE), 'Done');
   assert.deepEqual((await world.next()).merged.filter(({ issue }) => issue === ISSUE), []);
 });
+
+test('TC-merge-agreed-plan-01 ready on the session path logs its ready event marked merge session and removes the reopened label', async () => {
+  world = await mergeWorld();
+  world.github.issues[ISSUE].labels = ['reopened'];
+
+  assert.equal((await world.ready()).merge, 'session');
+
+  assert.deepEqual(world.events('ready').map(({ issue, pr, merge }) => ({ issue, pr, merge })), [{ issue: ISSUE, pr: PR, merge: 'session' }]);
+  assert.deepEqual(world.github.issues[ISSUE].labels, []);
+});
