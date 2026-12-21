@@ -75,19 +75,19 @@ export function namesOf(number, body) {
   return slug.reason ? slug : { role: role.value, slug: slug.value };
 }
 
-/** `{hash}` of a task's one Done when section, or the `reason` it has none, several or an empty one. */
+/** `{text, hash}` of a task's one Done when section, or the `reason` it has none, several or an empty one. */
 export function criteriaOf(number, body) {
   const sections = sectionsOf(body, 2, 'Done when');
   if (sections.length === 0) return { reason: `Issue ${number} has no Done when section` };
   if (sections.length > 1) return { reason: `Issue ${number} has more than one Done when section` };
   if (normalized(sections[0]) === '') return { reason: `Issue ${number} has an empty Done when section` };
-  return { hash: hashOf(sections[0]) };
+  return { text: unixLines(sections[0]).trim(), hash: hashOf(sections[0]) };
 }
 
-/** `{role, slug, hash}` of a task, the hash that of its Done when section, or the `reason` it cannot be a task of a plan. */
+/** `{role, slug, hash, doneWhen}` of a task, the hash and the text those of its Done when section, or the `reason` it cannot be a task of a plan. */
 export function taskOf(number, body) {
   const names = namesOf(number, body);
   if (names.reason) return names;
   const criteria = criteriaOf(number, body);
-  return criteria.reason ? criteria : { ...names, hash: criteria.hash };
+  return criteria.reason ? criteria : { ...names, hash: criteria.hash, doneWhen: criteria.text };
 }
