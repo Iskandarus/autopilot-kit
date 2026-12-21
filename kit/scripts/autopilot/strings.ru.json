@@ -21,5 +21,6 @@
   "recommendedSuffix": "(рекомендую)",
   "releaseNumber": "Следующий выпуск: {title}, срок {date}.",
   "releaseNumberUndated": "Следующий выпуск: {title}, срок пока не назван.",
-  "planAgreedInChat": "{link}\nПлан согласован в чате: {title}. Версия {version}, задач: {tasks}.\n\n{plan}"
+  "planAgreedInChat": "{link}\nПлан согласован в чате: {title}. Версия {version}, задач: {tasks}.\n\n{plan}",
+  "planProposed": "{link}\nПлан на согласование: {title}, задач: {tasks}. Карточка с кнопками придёт следом.\n\n{plan}"
 }

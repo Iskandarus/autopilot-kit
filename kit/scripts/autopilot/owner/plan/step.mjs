@@ -1,9 +1,10 @@
-// The step `plan`: `plan <parent> --agreed-in-chat` records the owner's agreement given in the chat on the parent and tells the owner in the bot, and `plan --task N` says whether task N is inside the newest agreed version.
+// The step `plan`: `plan <parent> --agreed-in-chat` records the owner's agreement given in the chat on the parent and tells the owner in the bot, `plan <parent> --propose` sends the plan to the owner to agree in the bot, and `plan --task N` says whether task N is inside the newest agreed version.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { toldOwner } from '../../service/api.mjs';
 import { text } from '../../service/texts.mjs';
+import { proposePlan } from './card.mjs';
 import { agreedAt, agreementsOf, agreesWith, recordText } from './record.mjs';
 import { snapshotOf } from './snapshot.mjs';
 import { taskInPlan } from './task.mjs';
@@ -18,6 +19,9 @@ const cut = (plan) => (plan.length > NOTICE_PLAN_LIMIT ? `${plan.slice(0, NOTICE
 
 /** The text of the notice that tells the owner in the bot of an agreement: the link first, then the plan cut at the limit. */
 export const agreementNotice = (snapshot, version) => text('planAgreedInChat', { link: snapshot.url, title: snapshot.title, version, tasks: snapshot.tasks.length, plan: cut(snapshot.plan.text) });
+
+/** The text of the notice that carries a proposed plan to the bot ahead of its card: the link first, then the plan cut at the limit. */
+export const proposalNotice = (snapshot) => text('planProposed', { link: snapshot.url, title: snapshot.title, tasks: snapshot.tasks.length, plan: cut(snapshot.plan.text) });
 
 async function again(service, snapshot, version) {
   const { told, toldReason } = await toldOwner(service, agreementNotice(snapshot, version));
@@ -37,12 +41,18 @@ async function agreedInChat(context, number) {
   return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(await toldOwner(context.service, agreementNotice(snapshot, version))) };
 }
 
+async function propose(context, number) {
+  const snapshot = snapshotOf(context.root, number);
+  return snapshot.reason ? refusal(snapshot.reason) : proposePlan(context, snapshot, proposalNotice(snapshot));
+}
+
 export async function planStep(context, args) {
   try {
     if (args[0] === '--task') return args.length === 2 && NUMBER.test(args[1]) ? taskInPlan(context.root, Number(args[1])) : refusal(USAGE);
     const [number, flag, ...rest] = args;
-    if (!NUMBER.test(number ?? '') || flag !== '--agreed-in-chat' || rest.length > 0) return refusal(USAGE);
-    return await agreedInChat(context, Number(number));
+    if (!NUMBER.test(number ?? '') || rest.length > 0) return refusal(USAGE);
+    if (flag === '--propose') return await propose(context, Number(number));
+    return flag === '--agreed-in-chat' ? await agreedInChat(context, Number(number)) : refusal(USAGE);
   } catch (error) {
     return refusal(reasonOf(error));
   }
