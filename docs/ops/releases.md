@@ -15,6 +15,12 @@ The next release is planned right after the last one is out, so that a fault or 
 - **Room for faults.** About a fifth of the time of a release is left free. An ordinary fault that does not fit waits for the next release.
 - **The date moves, the list does not.** An urgent fix (below) delays the date of the plan and takes nothing out of it.
 
+## The description of the kit
+
+`autopilot-kit.profile.json` at the root is what the team creator reads to write a team: the kit's capabilities with their commands and files, and the settings a new project can be asked about. A part, a command or a setting of the kit that comes or goes changes this file in the same pull request, and its test under `kit/scripts/autopilot/test/description/` holds the file to the kit: it fails when the file names a file, a step, an export, a command or a default the kit does not have.
+
+The limit of that test is that it checks only what the file names. A part, a command or a setting the kit gains is not in the file until somebody adds it, so the pull request that brings one adds its entry.
+
 ## What is urgent
 
 A fault is urgent when it is one of three things:
@@ -35,7 +41,8 @@ Done by `ops` in a worktree on a branch of its own, `ops/<slug>`, from the task 
 4. Cut the annotated tag on `main`, after the owner's yes: `git tag -a v13 -m "Kit release v13"`. The first line of its text says what the release is; a released tag is never moved.
 5. The main chat pushes the tag: `git push origin v13`.
 6. Move the install of this repository to the new tag, on a branch of its own through a pull request: `node scripts/autopilot/kit/kit.mjs update --ref v13`. It rewrites the kit files at the root and `autopilot-kit.lock.json`, and is never done by hand; the commit holds the files it changed and the lock.
-7. Decide the plan of the next release alone, as above, and ask the owner only for its tag once its milestone is done.
+7. Check the description of the kit as the creator reads it, in a clone of the [team creator](https://github.com/Iskandarus/team-creator): `node setup/kit-check/describe.mjs --from <the kit's GitHub URL> --ref v13`. It answers `"ok":true` for the release that first holds `autopilot-kit.profile.json` and for every later one; an answer without it is a fault of the release, repaired before the plan of the next one.
+8. Decide the plan of the next release alone, as above, and ask the owner only for its tag once its milestone is done.
 
 ## An urgent release
 

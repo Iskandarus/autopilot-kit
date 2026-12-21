@@ -51,6 +51,8 @@ An install or an update also refuses a tag that ships a file the project owns: `
 
 `autopilot-kit.json` at the root says what a tag ships: `root` is the folder that maps to the project's root (`kit/`), `files` are the kit files, `exclude` leaves out what stays here (the kit's own tests and live checks), and `seeds` are written only where the project has no file of that path and then belong to the project: the issue and pull request templates and `docs/workflow/test-cases.md`. `.mcp.json` is a seed the kit fills in: it is written from `service.urlVariable` and `service.tokenVariable` of the project's `autopilot.config.json`, kept whole when it exists, and never rewritten by an update.
 
+`autopilot-kit.profile.json` at the root describes the kit at that tag: its capabilities with their commands and files, and the settings of `autopilot.config.json` a new project can be asked about. The team creator reads it to write a team, so a new release needs no change of the creator. It is not a kit file or a seed: no install or update puts it into a project, and it is [kept true to the kit by a test](docs/ops/releases.md).
+
 The Russian texts of the autopilot are in `scripts/autopilot/strings.ru.json`, the one kit file with non-ASCII characters. A project whose form check forbids them exempts it in the form section of its `autopilot.config.json`:
 
 ```json
@@ -73,6 +75,7 @@ Releases are the tags `v1`, `v2` and on, and from `v12` also `v12.1` and `v12.0.
 
 - `kit/` - the tree that maps to a project's root: `scripts/`, `.claude/skills/`, `.claude/rules/`, `.githooks/`, `.github/`, `docs/workflow/`, `.mcp.json` and an `autopilot.config.json` the kit's own tests read
 - `autopilot-kit.json` - the manifest of what a tag ships
+- `autopilot-kit.profile.json` - the description of the kit for the team creator; no install or update puts it into a project
 - `autopilot.config.json` - the configuration of this repository for the form check and the tests run from its root
 
 ## Refusal codes
