@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { endedLine } from './names.mjs';
 import { endLeft } from './table/left.mjs';
-import { endAndAwaitGone, endAndAwaitHolders, endOrphan, GONE_BOUND_MS } from './end.mjs';
+import { endOrphan } from './table/orphan.mjs';
+import { awaitGone, endAndAwaitHolders, GONE_BOUND_MS } from './end.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('./supervise.mjs', import.meta.url));
 const SUPERVISOR_MARGIN_MS = 60 * 1000;
@@ -34,17 +35,17 @@ function launchSupervisorAsync(request, { over = null, ...options }) {
   });
 }
 
-function survivorLine(ended) {
-  return ended?.stillRunning ? `the check with pid ${ended.pid} was still running after its tree was ended\n` : '';
+function survivorLine(waited) {
+  return waited?.stillRunning ? `the check with pid ${waited.pid} was still running after its tree was ended\n` : '';
 }
 
-function unanswered(result, ended) {
+function unanswered(result, orphan) {
   return {
     ok: false,
     status: result.status,
-    timedOut: Boolean(ended),
+    timedOut: Boolean(orphan),
     stdout: result.stdout ?? '',
-    stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}${survivorLine(ended)}`,
+    stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}${orphan?.note ?? ''}`,
   };
 }
 
@@ -75,8 +76,8 @@ function answerOf(result, pidFile, waits) {
   }
   if (outcome.timedOut && outcome.gone) return endLeftRunning(outcome, waits);
   if (outcome.timedOut) {
-    const ended = endAndAwaitGone(pidFile, waits);
-    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${survivorLine(ended)}` };
+    const waited = awaitGone(pidFile, waits);
+    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${survivorLine(waited)}` };
   }
   if (outcome.heldOpen) return endHeldOpen(outcome, waits);
   return { ok: outcome.status === 0, ...outcome };

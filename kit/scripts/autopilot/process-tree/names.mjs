@@ -8,7 +8,16 @@ export const NAMED_MAX = 20;
 
 export const nameOnly = ({ pid, name }) => ({ pid, name });
 
-const ownRoot = (list, { pid, started }) => list.find((p) => p.pid === pid && !(Date.parse(p.created) > started));
+/** The process of `list` that is the check `{ pid, started }`: the one with its pid created no later than the check started. */
+export const ownRoot = (list, { pid, started }) => list.find((p) => p.pid === pid && !(Date.parse(p.created) > started));
+
+/** The process list read through `take`, refused when it takes longer than its bound. */
+export function listWithin(take, now) {
+  const began = now();
+  const list = take({ timeoutMs: LIST_BOUND_MS });
+  if (now() - began > LIST_BOUND_MS) throw new Error(`the listing passed its bound of ${LIST_BOUND_MS / 1000} s`);
+  return list;
+}
 
 /** Lists the tree under `pid` within the bound, then ends it whatever the listing did; answers `{ ended }` or `{ ended: [], unlisted }`, and with `gone` what `endLeft` needs when the root had exited by itself. */
 export function endNamingTree(pid, { onWindows = process.platform === 'win32', take = snapshot, kill = endTree, now = Date.now, launched, started } = {}) {
@@ -20,10 +29,8 @@ export function endNamingTree(pid, { onWindows = process.platform === 'win32', t
   const goneWith = (named, reached) => ({ root, goneBy: now(), named: brief(named), reached });
   let tree = [];
   let unread = {};
-  const began = now();
   try {
-    const list = take({ timeoutMs: LIST_BOUND_MS });
-    if (now() - began > LIST_BOUND_MS) throw new Error(`the listing passed its bound of ${LIST_BOUND_MS / 1000} s`);
+    const list = listWithin(take, now);
     const top = ownRoot(list, root);
     if (!top) return { ended: [], gone: goneWith(holdersOf(list, root), false) };
     tree = treeOf(list, top);

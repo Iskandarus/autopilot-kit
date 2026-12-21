@@ -27,7 +27,7 @@ test('the async run answers the exit code and output of a real command while the
   }
 });
 
-test('the async run answers a timed-out outcome only after the root pid is gone, and removes its pid folder', async () => {
+test('the async run answers a timed-out outcome only after the root pid is gone, ends nothing itself, and removes its pid folder', async () => {
   const events = [];
   let pidFile = null;
   const launch = async (request, options) => {
@@ -41,7 +41,7 @@ test('the async run answers a timed-out outcome only after the root pid is gone,
   const result = await runEndingTreeAsync('node', ['x'], { timeoutMs: 1500 }, { launch, ...waits });
 
   assert.deepEqual([result.ok, result.timedOut], [false, true]);
-  assert.deepEqual(events, ['launch 61500', 'end 4242']);
+  assert.deepEqual(events, ['launch 61500']);
   assert.equal(existsSync(dirname(pidFile)), false);
 });
 

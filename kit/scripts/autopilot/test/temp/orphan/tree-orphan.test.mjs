@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { visibleWindowCount } from '../../support/desktop/visible-windows.mjs';
 import { runEndingTree } from '../../../process-tree/run.mjs';
+import { endProcesses } from '../../../process-tree/table/processes.mjs';
 import { endGrandchild, grandchildPid, realSleep, waitForFile, waitUntilGone } from '../grandchild.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('../../../process-tree/supervise.mjs', import.meta.url));
@@ -54,6 +55,12 @@ function startTree(folder) {
   return checkPid(folder);
 }
 
+function startTimedTree(folder) {
+  const launched = Date.now();
+  const pid = startTree(folder);
+  return { pid, launched, started: Date.now() };
+}
+
 function checkPid(folder) {
   return Number(readFileSync(join(folder, 'own.pid'), 'utf8'));
 }
@@ -76,8 +83,8 @@ function endAll(folder) {
   endGrandchild(folder);
 }
 
-function writePidFile(request, pid, ended) {
-  writeFileSync(request.pidFile, JSON.stringify(ended ? { pid, ended: true } : { pid }));
+function writePidFile(request, { pid, ...record }) {
+  writeFileSync(request.pidFile, JSON.stringify({ pid, ...record }));
 }
 
 function runWith(folder, launch, clock) {
@@ -101,7 +108,7 @@ test('TC-cut-supervisor-tree-01 a supervisor cut before it answers has the tree 
   try {
     const answer = runWith(folder, (request) => {
       pidFolder = dirname(request.pidFile);
-      writePidFile(request, startTree(folder));
+      writePidFile(request, startTimedTree(folder));
       return { status: null, stdout: '', error: { code: 'ETIMEDOUT', message: 'spawnSync ETIMEDOUT' } };
     }, clock);
 
@@ -137,7 +144,7 @@ for (const { expected, ...result } of EXITS_WITHOUT_ANSWER) {
     const folder = folderOf();
     try {
       const answer = runWith(folder, (request) => {
-        writePidFile(request, startTree(folder));
+        writePidFile(request, startTimedTree(folder));
         return result;
       }, fakeClock());
 
@@ -158,7 +165,7 @@ for (const [label, ended] of [['no pid file', false], ['a pid file marked ended'
     try {
       const answer = runEndingTree('node', ['x'], { timeoutMs: 30000 }, {
         launch: (request) => {
-          if (ended) writePidFile(request, bystander.pid, true);
+          if (ended) writePidFile(request, { pid: bystander.pid, ended: true });
           return { status: 3, stdout: '', stderr: 'supervisor text' };
         },
         kill: (pid) => kills.push(pid),
@@ -232,7 +239,8 @@ test('TC-cut-supervisor-tree-06 the supervisor writes the pid of the check befor
     const seen = JSON.parse(readFileSync(join(normal, 'seen.json'), 'utf8'));
 
     assert.equal(first.outcome.status, 0);
-    assert.deepEqual(seen, { pid: checkPid(normal) });
+    assert.deepEqual(seen, { pid: checkPid(normal), launched: seen.launched, started: seen.started });
+    assert.ok(Number.isInteger(seen.launched) && seen.launched <= seen.started, 'the file says when the check was launched and started');
     assert.deepEqual(first.file, { pid: checkPid(normal), ended: true });
 
     const second = supervise(limited, 1500, 'alone');
@@ -265,12 +273,16 @@ test('TC-load-proof-tree-tests-04 a check killed at the limit before it writes a
 test('a supervisor whose tree is ended but whose pid is still running at the bound names that pid in the answer', () => {
   const sleeps = [];
   let time = 0;
+  const launched = Date.parse('2026-12-20T10:00:00.000Z');
+  const ownRow = { pid: process.pid, ppid: 1, name: 'node.exe', commandLine: 'node', created: '2026-12-20T10:00:00.0010000Z' };
   const answer = runEndingTree('node', ['x'], { timeoutMs: 30000 }, {
     launch: (request) => {
-      writePidFile(request, process.pid);
+      writePidFile(request, { pid: process.pid, launched, started: launched + 4 });
       return { status: null, stdout: '', stderr: 'cut\n' };
     },
     kill: () => {},
+    take: () => [ownRow],
+    end: (targets, options) => endProcesses(targets, { ...options, take: () => [ownRow], kill: () => 0 }),
     now: () => time,
     sleep: (ms) => {
       sleeps.push(ms);
