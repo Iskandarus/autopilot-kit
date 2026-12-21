@@ -25,6 +25,8 @@ const READS = [
   'dart format --output=none .',
   'cmd //c "dir kit"',
   'powershell -NoP -NonI -Command Get-ChildItem kit',
+  'powershell -i Text Get-ChildItem kit',
+  'powershell -Version 5.1 -NoProfile -Command Get-ChildItem kit',
   'watch -n 5 git status',
   'flock .scratch/lock git status',
   "trap 'echo done' EXIT",

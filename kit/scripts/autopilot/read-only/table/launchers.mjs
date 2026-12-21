@@ -1,4 +1,4 @@
-// The launchers of another shell: powershell and pwsh with their parameters read by prefix, cmd with its /c, /k and /r, and wsl.
+// The launchers of another shell: Windows PowerShell and pwsh, each with its own reading of its parameters, cmd with its /c, /k and /r, and wsl.
 
 import { splitArgs } from '../options.mjs';
 import { Unreadable } from '../reasons.mjs';
@@ -6,8 +6,10 @@ import { literal } from '../scope.mjs';
 
 export const FED = 'reads its program from a pipe or a heredoc';
 
-/** The parameters of powershell.exe and pwsh: the full name, the shortest prefix that names it, and what follows it. */
-const PARAMETERS = [
+const DASH = /^[-/\u2013\u2014\u2015]/;
+
+/** The parameters of pwsh: the full name, the shortest prefix that names it, and what follows it. */
+const PWSH = [
   ['help', 'h', 'switch'], ['?', '?', 'switch'], ['login', 'l', 'switch'], ['nologo', 'nol', 'switch'], ['noexit', 'noe', 'switch'],
   ['noprofile', 'nop', 'switch'], ['noprofileloadtime', 'noprofileloadtime', 'switch'], ['noninteractive', 'noni', 'switch'], ['interactive', 'i', 'switch'],
   ['sta', 'sta', 'switch'], ['mta', 'mta', 'switch'], ['servermode', 's', 'switch'], ['namedpipeservermode', 'nam', 'switch'],
@@ -22,44 +24,73 @@ const PARAMETERS = [
   ['command', 'c', 'command'], ['commandwithargs', 'commandwithargs', 'command'], ['cwa', 'cwa', 'command'],
 ];
 
-/** What follows the parameter `name` names; unreadable when it names none, or parameters of different kinds. */
-function kindOf(name) {
-  const kinds = new Set(PARAMETERS.filter(([full, shortest]) => name.length >= shortest.length && full.startsWith(name)).map(([, , kind]) => kind));
-  if (kinds.size !== 1) throw new Unreadable();
-  return [...kinds][0];
+/** The parameters of Windows PowerShell 5.1 as its own reader takes them; -WorkingDirectory there does not move the folder. */
+const WINDOWS = [
+  ['help', 'h', 'switch'], ['?', '?', 'switch'], ['nologo', 'nol', 'switch'], ['noexit', 'noe', 'switch'], ['noprofile', 'nop', 'switch'],
+  ['noninteractive', 'noni', 'switch'], ['sta', 's', 'switch'], ['mta', 'mta', 'switch'], ['servermode', 's', 'switch'],
+  ['namedpipeservermode', 'nam', 'switch'], ['socketservermode', 'so', 'switch'], ['importsystemmodules', 'imp', 'switch'],
+  ['inputformat', 'i', 'value'], ['if', 'if', 'value'], ['outputformat', 'o', 'value'], ['of', 'of', 'value'], ['windowstyle', 'w', 'value'],
+  ['executionpolicy', 'ex', 'value'], ['ep', 'ep', 'value'], ['configurationname', 'config', 'value'], ['encodedarguments', 'encodeda', 'value'], ['ea', 'ea', 'value'],
+  ['workingdirectory', 'wo', 'value'], ['wd', 'wd', 'value'],
+  ['encodedcommand', 'e', 'encoded'], ['ec', 'ec', 'encoded'],
+  ['file', 'f', 'file'],
+  ['command', 'c', 'command'],
+];
+
+/** What follows the parameter `name` of `table`: null when it names none, unreadable when it names parameters of different kinds. */
+function kindOf(table, name) {
+  const kinds = new Set(table.filter(([full, shortest]) => name.length >= shortest.length && full.startsWith(name)).map(([, , kind]) => kind));
+  if (kinds.size > 1) throw new Unreadable();
+  return kinds.size === 1 ? [...kinds][0] : null;
 }
 
-function powershell(args, scope, label) {
-  const pwsh = label.toLowerCase() === 'pwsh';
+/** Reads the parameters before the command: pwsh takes `-name:value` and refuses an unknown name, Windows PowerShell runs from it. */
+function readParameters(args, scope, label, windows) {
   let folder = null;
-  let command = false;
   let index = 0;
-  for (; index < args.length && /^[-/]/.test(args[index].text); index += 1) {
-    const [, name, attached] = /^[-/]+([^:]*)(?::(.*))?$/s.exec(args[index].text);
+  for (; index < args.length && DASH.test(args[index].text); index += 1) {
+    if (args[index].dynamic) throw new Unreadable();
+    const [, name, attached] = windows ? [null, args[index].text.slice(1)] : /^[-/\u2013\u2014\u2015]+([^:]*)(?::(.*))?$/s.exec(args[index].text);
     if (name === '') break;
-    const kind = kindOf(name.toLowerCase());
+    const kind = kindOf(windows ? WINDOWS : PWSH, name.toLowerCase());
+    if (kind === null && windows) return { rest: args.slice(index), folder, script: false };
+    if (kind === null) throw new Unreadable();
     if (kind === 'encoded') scope.refuse(`${label} -EncodedCommand`, 'hides its command');
-    if (kind === 'command') {
-      [index, command] = [index + 1, true];
-      break;
-    }
+    if (kind === 'command') return { rest: args.slice(index + 1), folder, script: false };
     if (kind === 'switch') continue;
     const value = attached === undefined ? args[++index] : literal(attached);
-    if (kind === 'file') {
-      if ((!value || value.text === '-') && scope.fed) scope.refuse(label, FED);
-      return;
-    }
+    if (kind === 'file') return { file: value ?? null };
     if (kind === 'folder' && value) folder = value;
   }
-  const rest = args.slice(index);
+  return { rest: args.slice(index), folder, script: !windows };
+}
+
+function launch(reading, scope, label) {
+  if (reading.file !== undefined) {
+    if ((!reading.file || reading.file.text === '-') && scope.fed) scope.refuse(label, FED);
+    return;
+  }
+  const { rest, folder, script } = reading;
   if (rest.length === 0 || (rest.length === 1 && rest[0].text === '-')) {
     if (scope.fed) scope.refuse(label, FED);
     return;
   }
-  if (pwsh && !command) return;
+  if (script) return;
   if (rest.some((word) => word.dynamic)) throw new Unreadable();
   const inner = folder ? scope.with({ cwd: scope.folder(folder) }) : scope;
   inner.read(rest.map((word) => word.text).join(' '), inner.with({ dialect: 'powershell' }));
+}
+
+const pwsh = (args, scope, label) => launch(readParameters(args, scope, label, false), scope, label);
+
+/** A word the launcher of Windows PowerShell reads with its value when it comes first: -Version or -PSConsoleFile by any prefix. */
+const nativeFirst = (word) => /^-./.test(word?.text ?? '') && ['version', 'psconsolefile'].some((full) => full.startsWith(word.text.slice(1).toLowerCase()));
+
+/** Judges powershell as Windows PowerShell reads it, with and without its launcher's first parameter, and as pwsh, which may run by that name. */
+function powershell(args, scope, label) {
+  launch(readParameters(args, scope, label, true), scope, label);
+  if (nativeFirst(args[0])) launch(readParameters(args.slice(2), scope, label, true), scope, label);
+  pwsh(args, scope, label);
 }
 
 const CMD_RUNS = /^\/\/?[ckr]/i;
@@ -95,4 +126,4 @@ function wsl(args, scope, label) {
   inner.read(operands.map((word) => word.text).join(' '), inner.with({ dialect: 'bash' }));
 }
 
-export const LAUNCHERS = { powershell, pwsh: powershell, cmd, wsl };
+export const LAUNCHERS = { powershell, pwsh, cmd, wsl };
