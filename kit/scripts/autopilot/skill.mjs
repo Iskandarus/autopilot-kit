@@ -83,7 +83,7 @@ import { cleanStep } from './parallel/clean/step.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
 import { cleanupStep } from './run/clear/cleanup.mjs';
-import { hostOfRun } from './run/launch.mjs';
+import { hostOfRun, relayOnlyRefusal } from './run/launch.mjs';
 import { recoverStep } from './run/in-flight/recover.mjs';
 import { stalledStep } from './run/in-flight/stalled.mjs';
 import { continueStep } from './run/continue.mjs';
@@ -176,7 +176,7 @@ async function main() {
   try {
     const root = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
     openProject(root);
-    context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), host: hostOfRun() };
+    context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), host: hostOfRun(), relayOnly: relayOnlyRefusal() };
     if (!everyStep[step]) {
       print({ ok: false, reason: `Unknown step "${step}". Steps: ${Object.keys(everyStep).join(', ')}.` });
       process.exitCode = 2;

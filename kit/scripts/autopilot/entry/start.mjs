@@ -29,6 +29,7 @@ import { reportLimits } from './report-limits.mjs';
 
 export async function start(context) {
   const { root, stateDir, service, host } = context;
+  if (context.relayOnly) return { ok: false, reason: context.relayOnly };
   const held = mainFolderRefusal(root, stateDir, context.stateLock);
   if (held) return { ok: false, reason: held };
   if (!host) {
