@@ -24,11 +24,11 @@ export const UNTICKED = '## Done when\n\n- [x] AC1: it runs\n- [ ] AC2: the firs
 
 export const mergedPull = (fields = {}) => ({ branch: BRANCH, closes: [], state: 'MERGED', sha: 'abc1234', head: 'beef205', ...fields });
 
-/** The common start; `body` is the issue's Done-when, `begun: false` leaves out the begin of the task. */
-export async function finishWorld({ body = TICKED, pulls = { [PR]: mergedPull() }, begun = true, text = EVIDENCE } = {}) {
+/** The common start; `body` is the issue's Done-when, `begun: false` leaves out the begin of the task, `branchCommits` the commits of branches beyond origin/main, `restFailures` the refused REST lines. */
+export async function finishWorld({ body = TICKED, pulls = { [PR]: mergedPull() }, begun = true, text = EVIDENCE, branchCommits = {}, restFailures = {} } = {}) {
   const journal = [];
   const service = await fakeService({ journal, rows: [{ issue: ISSUE, title: TITLE, status: 'todo' }] });
-  const github = fakeGitHub({ journal, issues: { [ISSUE]: { state: 'OPEN', labels: [], title: TITLE, body } }, pulls });
+  const github = fakeGitHub({ journal, issues: { [ISSUE]: { state: 'OPEN', labels: [], title: TITLE, body } }, pulls, branchCommits, restFailures });
   const context = { ...mainFolder(), service: service.client(), ledgerLock: {} };
   const { events } = await steps.start(context);
   if (begun) await steps.begin(context, [String(ISSUE), BRANCH]);
