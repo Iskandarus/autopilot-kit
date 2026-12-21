@@ -4,12 +4,14 @@
 //   AUTOPILOT_LIVE_CLAUDE=1 AUTOPILOT_LIVE_PROJECT=<trusted empty folder> node --test kit/scripts/autopilot/live/read-only/analyze-fork.test.mjs
 // Without AUTOPILOT_LIVE_CLAUDE the case skips; without AUTOPILOT_LIVE_PROJECT it uses a temp folder, which is not trusted, so the case fails.
 // It runs one haiku session of two messages with the service variables unset and a project configuration that names service variables nobody sets,
-// so the reader asks no service; then it empties the project folder, never removing it, and removes the session's transcripts.
+// so the reader asks no service; then it empties the project folder, never removing it, and removes the transcripts of the one session it started,
+// found by the session id it gives claude: any other transcript of that folder stays.
 
 import { TEMP } from '../../test/support/temp.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
@@ -50,10 +52,15 @@ function install(root) {
   execFileSync('git', ['init', '-q'], { cwd: root });
 }
 
-function empty(root) {
+/** Empties the project folder and removes the transcripts of `session`; when the session made the transcripts folder, its empty folders and itself go too. */
+function empty(root, session, hadTranscripts) {
   for (const name of readdirSync(root)) rmSync(join(root, name), { recursive: true, force: true, maxRetries: 3 });
   const transcripts = projectsFolder(root, REAL_HOME);
-  if (transcripts) rmSync(transcripts, { recursive: true, force: true, maxRetries: 3 });
+  if (!transcripts) return;
+  for (const name of [`${session}.jsonl`, session]) rmSync(join(transcripts, name), { recursive: true, force: true, maxRetries: 3 });
+  if (hadTranscripts) return;
+  for (const entry of readdirSync(transcripts, { withFileTypes: true })) if (entry.isDirectory() && readdirSync(join(transcripts, entry.name)).length === 0) rmdirSync(join(transcripts, entry.name));
+  if (readdirSync(transcripts).length === 0) rmdirSync(transcripts);
 }
 
 const parsed = (line) => {
@@ -75,10 +82,12 @@ function toolCalls(stdout) {
 
 test('TC-read-only-guard-07 /analyze-autopilot has its Write and shell write refused while it runs, runs its reader, and a Write after it lands', { skip: SKIP }, () => {
   const root = projectFolder();
+  const sessionId = randomUUID();
+  const hadTranscripts = projectsFolder(root, REAL_HOME) !== null;
   try {
     install(root);
     const line = (text) => JSON.stringify({ type: 'user', message: { role: 'user', content: text } });
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', 'haiku', '--permission-mode', 'acceptEdits'];
+    const args = ['-p', '--session-id', sessionId, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', 'haiku', '--permission-mode', 'acceptEdits'];
     const session = systemRun('claude', args, { cwd: root, env: sessionEnvironment(), input: `${line(FIRST)}\n${line(SECOND)}\n`, timeoutMs: SESSION_LIMIT_MS });
     const calls = toolCalls(session.stdout);
     console.log(JSON.stringify({ status: session.status, timedOut: session.timedOut, calls: calls.map(({ name, input, result }) => ({ name, target: input.file_path ?? input.command, result: result.slice(0, 160) })) }, null, 1));
@@ -96,6 +105,6 @@ test('TC-read-only-guard-07 /analyze-autopilot has its Write and shell write ref
     assert.equal(existsSync(join(root, 'probe-shell.txt')), false);
     assert.equal(existsSync(join(root, 'after.txt')), true);
   } finally {
-    empty(root);
+    empty(root, sessionId, hadTranscripts);
   }
 });
