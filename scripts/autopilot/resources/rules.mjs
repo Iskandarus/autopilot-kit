@@ -1,7 +1,7 @@
 // The rules of the queue of a shared resource: which places are stale, which are let in, and where each waiter stands.
 
-import { admissibleInCloud, isCloud } from './cloud/rules.mjs';
-import { isAlone, isExclusive, isShort, shortOverdue } from './kinds.mjs';
+import { fitsInCloud, isCloud, sameMachine } from './cloud/rules.mjs';
+import { isAlone, isExclusive, isShort, isWhole, shortOverdue } from './kinds.mjs';
 
 const MINUTE = 60 * 1000;
 
@@ -61,55 +61,85 @@ const letIn = (entry, held, before) => {
   return !held.heavy && !before.heavy && !(isAlone(entry) && held.short);
 };
 
-/** The waiting places to let in, in order; a short place holds back only an alone one. */
-export function admissible(entries) {
+/** Whether `entry` runs inside `place`: its process was started by the run that holds it. */
+const runsInside = (entry, place) => Boolean(entry.within) && entry.within === place.key;
+
+const ofOneSession = (entry, place) => (Boolean(entry.holder) && entry.holder === place.holder) || runsInside(entry, place);
+
+/** Whether a whole place on the machine keeps `entry` waiting: one that holds keeps out all but what runs inside it, and one that waits, as `wholeWaits` says, all but the sessions it waits for. */
+const keptOut = (entry, held, wholeWaits) => held.some((place) => isWhole(place) && !runsInside(entry, place)) || (wholeWaits && !held.some((place) => ofOneSession(entry, place)));
+
+/** Whether the turn of `entry` on its own resource came beside the places `held` there and behind those waiting `before` it. */
+const fits = (entry, held, before) => (isCloud(entry.resource) ? fitsInCloud(entry, held, before) : letIn(entry, held.reduce(marked, {}), before.reduce(marked, {})));
+
+/** The waiting places to let in on one machine, whose places are `entries`; a waiter a whole place keeps out holds back no later one. */
+function admissibleOnMachine(entries) {
   const admitted = [];
-  for (const resource of new Set(entries.map((entry) => entry.resource))) {
-    const list = entries.filter((entry) => entry.resource === resource);
-    if (isCloud(resource)) {
-      admitted.push(...admissibleInCloud(list.filter(holding), list.filter((entry) => !holding(entry))));
-      continue;
-    }
-    let held = list.filter(holding).reduce(marked, {});
-    let before = {};
-    for (const entry of list.filter((item) => !holding(item))) {
-      if (letIn(entry, held, before)) {
-        admitted.push(entry);
-        held = marked(held, entry);
-      } else before = marked(before, entry);
-    }
+  const held = entries.filter(holding);
+  const before = [];
+  let wholeWaits = false;
+  for (const entry of entries.filter((item) => !holding(item))) {
+    const whole = isWhole(entry);
+    if (!whole && keptOut(entry, held, wholeWaits)) continue;
+    const beside = (places) => places.filter((place) => place.resource === entry.resource && !isWhole(place));
+    if (whole ? held.length === 0 : fits(entry, beside(held), beside(before))) {
+      admitted.push(entry);
+      held.push(entry);
+    } else if (whole) wholeWaits = true;
+    else before.push(entry);
   }
   return admitted;
 }
 
-/** The expected end of a holding place: its `until`, or for a cloud run what it is expected to take from its start, its `until` being the last moment its task may run. */
+/** The waiting places to let in, in order on each machine; a short place holds back only an alone or a whole one. */
+export function admissible(entries) {
+  const machines = entries.filter((entry, index) => entries.findIndex((other) => sameMachine(entry, other)) === index);
+  return machines.flatMap((machine) => admissibleOnMachine(entries.filter((entry) => sameMachine(entry, machine))));
+}
+
+/** The key of the place a process that knows the key `known` runs in when it asks for a place on the machine of `request`: the outermost one that holds there, or undefined. */
+export function outerPlace(entries, request, known) {
+  const held = entries.filter((entry) => entry.key && holding(entry) && sameMachine(entry, request));
+  const inner = held.find((entry) => entry.key === known);
+  return (held.find((entry) => entry.key === inner?.within) ?? inner)?.key;
+}
+
+/** The place a whole place asked for with `request` would wait for without end, as the same session holds it on that machine; null when there is none. */
+export const heldBySession = (entries, request) => entries.find((entry) => holding(entry) && sameMachine(entry, request) && ofOneSession(request, entry)) ?? null;
+
+/** The expected end of a holding place: its `until`, or for a run in a cloud what it is expected to take from its start, its `until` being the last moment its task may run. */
 function expectedEnd(entry) {
-  const since = isCloud(entry.resource) && !entry.left ? time(entry.since) : null;
+  const since = isCloud(entry.resource) && !entry.left && !isWhole(entry) ? time(entry.since) : null;
   return since === null ? time(entry.until) : since + (entry.minutes ?? 0) * MINUTE;
 }
 
-/** When each waiting place of one resource is let in if every place ends at its expected end. */
-function expectedStarts(list, now) {
+/** When each waiting place is let in if every place ends at its expected end. */
+function expectedStarts(entries, now) {
   const starts = new Map();
-  let places = list.map((entry) => ({ ...entry, entry, end: holding(entry) ? Math.max(now, expectedEnd(entry) ?? now) : null }));
+  let places = entries.map((entry) => ({ ...entry, entry, end: holding(entry) ? Math.max(now, expectedEnd(entry) ?? now) : null }));
   let at = now;
-  while (places.some((place) => !holding(place))) {
-    const ends = places.filter(holding).map((place) => place.end);
-    if (ends.length > 0) at = Math.max(at, Math.min(...ends));
+  for (;;) {
     places = places.filter((place) => !holding(place) || place.end > at);
     for (const place of admissible(places)) {
       starts.set(place.entry, at);
       Object.assign(place, { state: 'holding', end: at + (place.minutes ?? 0) * MINUTE });
     }
+    if (places.every(holding)) return starts;
+    at = Math.min(...places.filter(holding).map((place) => place.end));
   }
-  return starts;
 }
 
-/** Every entry with its 1-based position on its resource, holders first, and for a waiter the estimated wait from the expected ends before it. */
+/** In how many ms `request` is expected to be let in, when it joins `entries` last at `now`. */
+export function expectedWait(entries, now, request) {
+  const probe = { ...request, state: 'waiting' };
+  return expectedStarts([...entries, probe], now).get(probe) - now;
+}
+
+/** Every entry with its 1-based position on its resource, holders first, and for a waiter the estimated wait from the expected ends before it on its machine. */
 export function standings(entries, now) {
+  const starts = expectedStarts(entries, now);
   return [...new Set(entries.map((entry) => entry.resource))].flatMap((resource) => {
     const list = entries.filter((entry) => entry.resource === resource);
-    const starts = expectedStarts(list, now);
     const holders = list.filter(holding).map((entry) => ({ ...entry, exclusive: isExclusive(entry), state: 'holding', waitMs: null }));
     const waiters = list.filter((entry) => !holding(entry)).map((entry) => ({ ...entry, waitMs: starts.get(entry) - now }));
     return [...holders, ...waiters].map((row, index) => ({ ...row, position: index + 1 }));
