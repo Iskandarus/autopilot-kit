@@ -12,6 +12,7 @@ afterEach(async () => {
 const EXAMPLES = [
   { name: 'the config on main off', options: { autoMerge: { enabled: false, maxChangedLines: 60 } }, code: 'off', key: 'sessionMergeOff' },
   { name: 'a branch from a fork', options: { pull: { headRepo: 999 } }, code: 'notOwnBranch', key: 'sessionMergeNotOwnBranch' },
+  { name: 'a pull request whose base is release/v1', options: { pull: { base: 'release/v1' } }, code: 'notOwnBranch', key: 'sessionMergeNotMain' },
   { name: 'a branch that is not <role>/<slug> of 501', options: { branch: 'core/x-other' }, code: 'notOwnBranch', key: 'sessionMergeNotOwnBranch' },
   { name: '501 in no agreed plan', options: { agreed: false }, code: 'notInPlan', key: 'sessionMergeNotInPlan' },
   {

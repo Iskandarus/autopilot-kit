@@ -28,6 +28,7 @@ function offRule({ root }, remote) {
 }
 
 function branchRule(context, { number, names, pull }) {
+  if (pull.base !== 'main') return refusal('notOwnBranch', `pull request #${pull.number} targets ${pull.base}, not main of this repository`, 'sessionMergeNotMain');
   const own = names.reason ? null : `${names.role}/${names.slug}`;
   if (!pull.fork && pull.branch === own) return null;
   const wanted = own ? `${own} of this repository` : `a branch of this repository named by the Role and Slug lines of issue ${number}`;

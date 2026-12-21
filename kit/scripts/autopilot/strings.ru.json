@@ -23,6 +23,7 @@
   "sessionMergeOff": "Слияние сессией выключено в настройке на main.",
   "sessionMergeRemoteDiffers": "Сессия не слила сама: локальный origin/main не совпадает с удалённым.",
   "sessionMergeNotOwnBranch": "Сессия не слила сама: запрос не из ветки задачи в этом репозитории.",
+  "sessionMergeNotMain": "Сессия не слила сама: запрос направлен не в main.",
   "sessionMergeNotInPlan": "Сессия не слила сама: задачи нет в согласованном плане.",
   "sessionMergePlanChanged": "Сессия не слила сама: план изменился после согласования.",
   "sessionMergeCriteriaChanged": "Сессия не слила сама: критерии задачи изменились после согласования.",

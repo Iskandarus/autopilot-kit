@@ -7,7 +7,7 @@ import { lastLine } from '../../shell.mjs';
 
 export const AUTO_MERGED_LABEL = 'auto-merged';
 
-/** The pull request as `{number, open, merged, sha, head, branch, fork, title, url}`, `sha` the commit of its merge; throws with gh's error line. */
+/** The pull request as `{number, open, merged, sha, head, branch, base, fork, title, url}`, `sha` the commit of its merge; throws with gh's error line. */
 export function pullOf(root, pr) {
   const data = restRead(root, pullPath(pr));
   return {
@@ -17,6 +17,7 @@ export function pullOf(root, pr) {
     sha: data.merge_commit_sha ?? null,
     head: data.head.sha,
     branch: data.head.ref,
+    base: data.base?.ref ?? null,
     fork: !data.head.repo || data.head.repo.id !== data.base?.repo?.id,
     title: data.title ?? '',
     url: data.html_url,
