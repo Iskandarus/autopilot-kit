@@ -239,7 +239,8 @@ test('TC-cut-supervisor-tree-06 the supervisor writes the pid of the check befor
     const seen = JSON.parse(readFileSync(join(normal, 'seen.json'), 'utf8'));
 
     assert.equal(first.outcome.status, 0);
-    assert.deepEqual(seen, { pid: checkPid(normal) });
+    assert.deepEqual(seen, { pid: checkPid(normal), launched: seen.launched, started: seen.started });
+    assert.ok(Number.isInteger(seen.launched) && seen.launched <= seen.started, 'the file says when the check was launched and started');
     assert.deepEqual(first.file, { pid: checkPid(normal), ended: true });
 
     const second = supervise(limited, 1500, 'alone');

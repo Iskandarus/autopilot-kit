@@ -132,7 +132,7 @@ function startCheck(plan) {
   launched = Date.now();
   child = spawn(plan.file, plan.args, { ...plan.options, detached: !onWindows, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   started = Date.now();
-  if (pidFile) writeCheckFile(pidFile, { pid: child.pid });
+  if (pidFile) writeCheckFile(pidFile, { pid: child.pid, launched, started });
   if (Number.isFinite(timeoutMs)) timer = setTimeout(stop, timeoutMs);
   if (stopsOnInput) stopWhenAsked();
   for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => keep(output[name], chunk));
