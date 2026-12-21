@@ -1,4 +1,7 @@
 // The sub-issue and comment side of the fake GitHub's GraphQL: issue node ids `I_<number>`, parents and comment nodes, one journal line per mutation.
+// An issue is of the configured repository unless model.linkRepositories names another for its number; an unlinked sub-issue gets a parent_issue_removed event in its REST timeline.
+
+import { config } from '../../../config/active.mjs';
 
 export const issueNodeId = (number) => `I_${number}`;
 
@@ -6,7 +9,11 @@ const answer = (data) => ({ ok: true, status: 0, timedOut: false, stdout: JSON.s
 const withErrors = (message) => ({ ok: true, status: 0, timedOut: false, stdout: JSON.stringify({ data: null, errors: [{ message }] }), stderr: '' });
 const numberOf = (id) => Number(id.replace('I_', ''));
 
+const unlinkedEvent = (parent) => ({ event: 'parent_issue_removed', created_at: '2026-12-15T10:00:00Z', parent_issue: { number: parent, repository: { full_name: config().repository } } });
+
 export function fakeLinks(model, journal) {
+  const linkOf = (number) => ({ number, repository: { nameWithOwner: model.linkRepositories?.[number] ?? config().repository } });
+
   function readIssue({ number }) {
     const parent = model.parents[number];
     return answer({ repository: { issue: { id: issueNodeId(number), parent: parent ? { number: parent } : null } } });
@@ -16,6 +23,12 @@ export function fakeLinks(model, journal) {
     const parent = model.parents[number];
     const children = Object.entries(model.parents).filter(([, of]) => of === number).map(([child]) => ({ number: Number(child), state: model.issues[child]?.state ?? 'OPEN' }));
     return answer({ repository: { issue: { parent: parent ? { number: parent } : null, subIssues: { nodes: children } } } });
+  }
+
+  function readFamily({ number }) {
+    const parent = model.parents[number];
+    const children = Object.entries(model.parents).filter(([, of]) => of === number).map(([child]) => ({ ...linkOf(Number(child)), state: model.issues[child]?.state ?? 'OPEN' }));
+    return answer({ repository: { issue: { parent: parent ? linkOf(parent) : null, subIssues: { nodes: children } } } });
   }
 
   function readNode({ id }) {
@@ -39,7 +52,12 @@ export function fakeLinks(model, journal) {
   }
 
   function remove({ issueId, subIssueId }) {
-    return mutate('removeSubIssue', () => { delete model.parents[numberOf(subIssueId)]; }, `${issueId} ${subIssueId}`);
+    return mutate('removeSubIssue', () => {
+      const child = numberOf(subIssueId);
+      delete model.parents[child];
+      model.lists ??= {};
+      model.lists[`issues/${child}/timeline`] = [...(model.lists[`issues/${child}/timeline`] ?? []), unlinkedEvent(numberOf(issueId))];
+    }, `${issueId} ${subIssueId}`);
   }
 
   function minimize({ subjectId, classifier }) {
@@ -52,6 +70,7 @@ export function fakeLinks(model, journal) {
     if (query.includes('minimizeComment(')) return minimize(variables);
     if (query.includes('issue(number:$number){id parent')) return readIssue(variables);
     if (query.includes('issue(number:$number){parent{number} subIssues')) return readRelatives(variables);
+    if (query.includes('issue(number:$number){parent{number repository')) return readFamily(variables);
     if (query.includes('node(id:$id){__typename')) return readNode(variables);
     return null;
   };
