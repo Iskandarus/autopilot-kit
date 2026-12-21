@@ -2,7 +2,8 @@ import { TEMP } from '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { MANIFEST_V1, commitAll, kit, kitSource, lockOf, porcelain, read, sampleProject, sha256, snapshot, tagCrafted } from '../support.mjs';
+import { sandboxConfig } from '../../config/support.mjs';
+import { MANIFEST_V1, TEAM_RECORD, commitAll, kit, kitSource, lockOf, porcelain, read, sampleProject, sha256, snapshot, tagCrafted } from '../support.mjs';
 
 const KIT_AGENT = '.claude/agents/autopilot-read-only.md';
 const OTHER_AGENT = '.claude/agents/reviewer.md';
@@ -62,5 +63,23 @@ for (const mode of ['install', 'update']) {
     assert.deepEqual(snapshot(root), files);
     assert.deepEqual(porcelain(root), status);
     assert.deepEqual(readdirSync(TEMP).sort(), temp);
+  });
+}
+
+const OWNED_BY_PROJECT = {
+  'its configuration': { 'autopilot.config.json': `${JSON.stringify({ ...sandboxConfig(), worktrees: { folder: '../sandbox-wt', copy: [KIT_AGENT] } }, null, 2)}\n` },
+  'its team record': { [KIT_AGENT]: AGENT_V1, [TEAM_RECORD]: `${JSON.stringify({ creator: 'a'.repeat(40), spec: { spec: 1 }, files: { [KIT_AGENT]: sha256(AGENT_V1) } }, null, 2)}\n` },
+};
+
+for (const [owner, files] of Object.entries(OWNED_BY_PROJECT)) {
+  test(`an install of the kit read-only agent is refused when the project names that file in ${owner}`, () => {
+    const root = sampleProject(files);
+    const before = snapshot(root);
+
+    const result = kit(root, 'install', '--from', source.url, '--ref', 'v20');
+
+    assert.equal(result.code, 1, result.stdout);
+    assert.ok(result.stderr.includes(`- the kit ships ${KIT_AGENT}, which the project owns`), result.stderr);
+    assert.deepEqual(snapshot(root), before);
   });
 }
