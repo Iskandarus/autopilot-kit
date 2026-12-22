@@ -17,7 +17,7 @@ Every step is `node scripts/autopilot/skill.mjs <step> ...` from the main folder
 A row gives the usage and what you need every time. The word in brackets at its end names the reference that holds the rest; read it when the answer carries a key or a refusal the row does not explain:
 
 - the session: [start](references/session/start.md), [clean](references/session/clean.md), [unplaced](references/session/unplaced.md), [journal](references/session/journal.md), [stopping](references/session/stopping.md), [batches](references/batches.md), [releases](references/releases.md)
-- a task: [begin](references/steps/begin.md), [gates](references/steps/gates.md), [testers](references/steps/testers.md), [owner](references/steps/owner.md), [board](references/steps/board.md), [github](references/steps/github.md), [resources](references/resources.md)
+- a task: [begin](references/steps/begin.md), [gates](references/steps/gates.md), [testers](references/steps/testers.md), [owner](references/steps/owner.md), [board](references/steps/board.md), [github](references/steps/github.md), [resources](references/resources.md), [ux](references/ux.md)
 - the answer of `next`: [rows](references/next/rows.md), [merged](references/next/merged.md), [answers](references/next/answers.md), [events](references/next/events.md)
 
 | Step | What it does |
@@ -163,6 +163,8 @@ author -> Lead review (findings in the PR) -> Ready for test -> the testers
 | A change to a path of `securityPaths` | `test-designer` on opus, or the author when small | `reviewer` on opus | the testers its `Test on` names |
 
 A task is small when its issue's Suggested model is Haiku or its Files / modules name at most two files. A change past the light path (see Tokens) gets the `reviewer` whatever its kind. Why the stages are these is in `docs/workflow/autopilot.md`.
+
+A change that touches a path of `ux.paths` of `autopilot.config.json` also follows [references/ux.md](references/ux.md), which can change its review and its QA: the UX report and the learned rules.
 
 A small task gets no `test-designer`: write the `Slug:` line yourself, `begin` it and brief the author to write the cases first, from the issue and in the format of [test-cases.md](../../../docs/workflow/test-cases.md), into Criteria and test cases of its notes, and to hand them back before its first change. Check them against the criteria (each one covered, a `happy` and an `edge` or `error` case, concrete values), write them into the issue, then resume that author with `SendMessage` to do the work. The cases are still in the issue before the work starts.
 
