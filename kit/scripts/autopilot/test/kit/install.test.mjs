@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { writeFiles } from '../config/support.mjs';
+import { GATES, editWithTheOldTime } from './in-way/fixture.mjs';
 import { KIT_V1, commitAll, kit, kitSource, porcelain, read, sampleProject, snapshot } from './support.mjs';
 
 const source = kitSource();
@@ -36,6 +37,13 @@ test('install refuses a file at a kit path that git does not hold, and changes n
   writeFiles(root, { 'scripts/autopilot/skill.mjs': 'export const local = true;\n' });
 
   assertRefusedUnchanged(root, ['install', '--from', source.url, '--ref', 'v1'], /scripts\/autopilot\/skill\.mjs is already in the project with changes git does not hold/);
+});
+
+test('install refuses a hand-kept copy git calls unchanged when the commit holds other bytes, and changes nothing', () => {
+  const root = sampleProject({ [GATES]: 'export const handKept = 1;\n' });
+  editWithTheOldTime(root, GATES);
+
+  assertRefusedUnchanged(root, ['install', '--from', source.url, '--ref', 'v1'], /scripts\/autopilot\/gates\.mjs is already in the project with changes git does not hold/);
 });
 
 test('install refuses a kit installed at another tag and points to update', () => {
