@@ -49,7 +49,7 @@ for (const fields of [{ relayName: 'Docs' }, { relayName: 'Docs', sessionName: '
     assert.ok(answer.reason.startsWith('autopilot.config.json: relayName '), answer.reason);
     assert.ok(answer.reason.includes('sessionName'), answer.reason);
     if (fields.relayName !== null) assert.equal(answer.reason.includes(fields.relayName), false, answer.reason);
-    assert.equal(answer.reason, RELAY_NAME_REFUSAL);
+    assert.equal(answer.reason, RELAY_NAME_REFUSAL.slice(0, -1));
   });
 }
 

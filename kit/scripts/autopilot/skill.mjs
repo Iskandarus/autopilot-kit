@@ -100,7 +100,7 @@ import { promotionsStep } from './run/decisions/promotions.mjs';
 import { openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { connect, settingsFromEnvironment } from './service/api.mjs';
-import { hostSessionStep } from './host/step.mjs';
+import { hostReason, hostSessionStep } from './host/step.mjs';
 import { git } from './shell.mjs';
 import { doneHere } from './solo/here.mjs';
 import { agent, status, depend, limit } from './entry/board.mjs';
@@ -195,7 +195,8 @@ async function main() {
     print(value);
     if (value.ok === false && FAILS_WITH_EXIT.has(step)) process.exitCode = 1;
   } catch (error) {
-    print({ ok: false, reason: error.message.slice(0, 800) });
+    const reason = error.message.slice(0, 800);
+    print({ ok: false, reason: Object.hasOwn(hostSteps, step) ? hostReason(reason) : reason });
     process.exitCode = error instanceof ConfigError ? 2 : 1;
   }
 }

@@ -70,12 +70,12 @@ for (const [name, mcp, problem] of [
 const USAGE = 'host-session <session id> <number> <start|continue|recover>';
 
 for (const [name, args, reason] of [
-  ['the id ../x', ['../x', '3', 'continue'], `The session id "../x" is not a plain session id: ${USAGE}.`],
-  ['the number 0', [ID, '0', 'continue'], `The number "0" is not a whole number above 0: ${USAGE}.`],
-  ['the kind resume', [ID, '3', 'resume'], `The kind "resume" is not start, continue or recover: ${USAGE}.`],
-  ['no arguments', [], `The session id is missing: ${USAGE}.`],
-  ['no kind', [ID, '3'], `The kind is missing: ${USAGE}.`],
-  ['a fourth argument', [...ARGS, 'more'], `"more" is an argument too many: ${USAGE}.`],
+  ['the id ../x', ['../x', '3', 'continue'], `The session id "../x" is not a plain session id: ${USAGE}`],
+  ['the number 0', [ID, '0', 'continue'], `The number "0" is not a whole number above 0: ${USAGE}`],
+  ['the kind resume', [ID, '3', 'resume'], `The kind "resume" is not start, continue or recover: ${USAGE}`],
+  ['no arguments', [], `The session id is missing: ${USAGE}`],
+  ['no kind', [ID, '3'], `The kind is missing: ${USAGE}`],
+  ['a fourth argument', [...ARGS, 'more'], `"more" is an argument too many: ${USAGE}`],
 ]) {
   test(`TC-host-session-step-06 ${name} is refused with a reason that names the argument, and no file is written`, async () => {
     const empty = hostedProject();
