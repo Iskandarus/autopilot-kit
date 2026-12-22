@@ -106,7 +106,7 @@ function carryOut(command, { cwd, executable, fs, seen, makeStaging }) {
   const handed = handOver({ mode, source, tag, root, flags, fetched, staging, executable });
   if (handed.answer) return { handed: handed.answer };
   if (handed.line) seen.lines.push(handed.line);
-  const plan = (mode === 'install' ? planInstall : planUpdate)(root, { source, tag, fetched, lock, allowed, compare });
+  const plan = (mode === 'install' ? planInstall : planUpdate)(root, { source, tag, fetched, lock, allowed, compare, fs });
   const image = remoteImage(root);
   applyPlan(root, plan, backups, fs);
   const replaced = plan.replaced ?? [];
@@ -124,7 +124,7 @@ function removalLines(fs, staging) {
   }
 }
 
-/** Runs one kit command in `cwd` and answers its exit code with the lines it printed; `executable` starts the installer of a tag it hands over to, and `fs` writes the project and removes the temp folder, replaced only by tests. */
+/** Runs one kit command in `cwd` and answers its exit code with the lines it printed; `executable` starts the installer of a tag it hands over to, and `fs` reads and writes the project in an update and removes the temp folder, replaced only by tests. */
 export function runKit(argv, cwd = process.cwd(), { executable, fs = nodeFs } = {}) {
   let command;
   try {
