@@ -17,7 +17,7 @@ export const normalized = (text) => unixLines(text).replace(/- \[[xX]\]/g, '- [ 
 export const hashOf = (text) => createHash('sha256').update(normalized(text)).digest('hex');
 
 /** The lines of `text`, each with its heading `{level, title}` when it is one, and `fenced` when it belongs to a fenced block. */
-function linesOf(text) {
+export function linesOf(text) {
   let fence = null;
   return unixLines(text).split('\n').map((line) => {
     const opening = FENCE.exec(line);

@@ -20,6 +20,7 @@
   "hostNotClearedCleanup": "Автопилот остановлен: отчёт сессии {session} отправлен, но очистку отказались делать ({reason}).",
   "recommendedSuffix": "(рекомендую)",
   "mergedBySession": "{url}\nСессия слила по согласованному плану: {title} (#{pr}).",
+  "uxNotChecked": "UX: не проверено правил: {count} из {total}.",
   "sessionMergeOff": "Слияние сессией выключено в настройке на main.",
   "sessionMergeRemoteDiffers": "Сессия не слила сама: локальный origin/main не совпадает с удалённым.",
   "sessionMergeNotOwnBranch": "Сессия не слила сама: запрос не из ветки задачи в этом репозитории.",
