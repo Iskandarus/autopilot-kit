@@ -12,7 +12,7 @@ A file in the way of an update that equals what a tag of the kit's source shippe
 The option `--allow-replace` of the update is the user's permission. With it the update
 
 - replaces a kit file edited in the project, puts back one removed there, removes an edited one the new tag drops, and replaces a file of the project at the path of a file new in the kit;
-- always refuses, and changes nothing, over a file the project owns (`autopilot.config.json`, `CLAUDE.md`, `.mcp.json`, `.gitignore`, the project's agents, the files of the team's record and the files the configuration names) that the tag ships, a file with changes git does not hold, and a folder or a symlink at the path.
+- always refuses, and changes nothing, over a file the project owns (`autopilot.config.json`, `CLAUDE.md`, `.mcp.json`, `.gitignore`, the project's agents, the files of the team's record and the files the configuration names) that the tag ships, a file with changes git does not hold whose content no tag shipped, and a folder or a symlink at the path.
 
 Only the user gives this permission. An agent never adds `--allow-replace` by itself: it shows the user the files the update named and adds the option only after the user's yes to them.
 
