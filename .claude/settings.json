@@ -19,7 +19,8 @@
       "Bash(git commit *)",
       "Bash(node scripts/form/check-commit-messages.mjs *)",
       "Bash(node scripts/check-repo-form.mjs *)",
-      "Bash(node --test *)"
+      "Bash(node --test *)",
+      "Bash(node scripts/autopilot/skill.mjs merge *)"
     ],
     "deny": [
       "Bash(gh pr merge*)",

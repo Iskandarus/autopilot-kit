@@ -92,6 +92,20 @@
       ]
     }
   ],
+  "autoMerge": {
+    "enabled": true,
+    "maxChangedLines": 60,
+    "ownerPaths": [
+      "autopilot-kit.json",
+      "kit/scripts/autopilot/config/",
+      "kit/scripts/autopilot/baseline.mjs",
+      "kit/scripts/autopilot/red-main/",
+      "kit/.claude/",
+      "kit/.github/",
+      "kit/docs/workflow/test-cases.md",
+      "docs/workflow/test-cases.md"
+    ]
+  },
   "hooksPath": ".githooks",
   "tasks": {
     "atOnce": 5
