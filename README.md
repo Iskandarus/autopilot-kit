@@ -50,7 +50,9 @@ The update to the first tag that carries the `.autopilot/` line is carried out b
 
 An update prints the line about hooks that are not executable, described under Install, also for a hook it did not change. The update to the first tag that carries this line is carried out by the older `kit.mjs`, which prints none, so run `node scripts/autopilot/kit/kit.mjs update --ref <tag>` once more at the same tag: it names the hooks and the command `git add --chmod=+x -- <paths>` that makes them executable. Run that command and commit.
 
-When a tag renames a kit file only by letter case and the disk ignores the case (Windows, and macOS by default), the update writes the file under its new name; a folder that also holds files which stay keeps its spelling. Git keeps the old name on such a disk, so when it tracks that name the update prints on stderr, still with exit code 0: `renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: <new paths>; before the next commit run in the project's root: git mv <old> <new>`, one `git mv` for each file, joined with ` && `. Run the printed commands in the project's root before the commit.
+When a tag renames a kit file only by letter case and the disk ignores the case (Windows, and macOS by default), the update writes the file under its new name; a folder that also holds files which stay keeps its spelling. Git keeps the old name on such a disk, so when it tracks that name the update prints on stderr, still with exit code 0: `renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: <new paths>; before git add run in the project's root: git mv <old> <new>`, with one `git mv` for each file, joined with `; `.
+
+Known limit: when the tag also changes the content of such a file, an update killed after it wrote the file and before it wrote the lock is refused when it runs again; commit the file and run the update again with `--allow-replace`.
 
 ### What an update replaces
 
