@@ -1,4 +1,5 @@
 import { KIT_FOLDER, SKILL_FOLDER, readSkill, references, skillCopy } from './support.mjs';
+import { installed, unheldLinks } from './shipped.mjs';
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
@@ -48,5 +49,19 @@ test('TC-skill-references-02 a planted link to a missing file and a planted miss
   assert.deepEqual(linkFindings(copy), [
     'SKILL.md links references/steps/none.md, which does not exist',
     'references/next/rows.md names the heading "No such part", which references/steps/gates.md does not have',
+  ]);
+});
+
+test('TC-shipped-links-resolve-01 every relative link of the shipped texts opens a kit file, a seed or a folder that holds one', () => {
+  const { shipped, texts } = installed();
+  assert.ok(texts.length > 0);
+  assert.deepEqual(unheldLinks(texts, shipped), []);
+});
+
+test('TC-shipped-links-resolve-02 a shipped text linking to a file the kit does not install is named with its line and path', () => {
+  const { shipped } = installed();
+  const text = '# Releases\n\nA release plan needs no agreement.\nSee [auto-merge.md](../../../../docs/workflow/autopilot/auto-merge.md).\n';
+  assert.deepEqual(unheldLinks([{ path: '.claude/skills/autopilot/references/releases.md', text }], shipped), [
+    '.claude/skills/autopilot/references/releases.md:4 links docs/workflow/autopilot/auto-merge.md, which the kit does not install',
   ]);
 });
