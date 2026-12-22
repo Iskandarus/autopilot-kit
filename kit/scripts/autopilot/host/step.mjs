@@ -18,6 +18,11 @@ const ARGUMENTS = [
   { name: 'kind', form: 'start, continue or recover', fits: (value) => KINDS.includes(value) },
 ];
 
+/** A reason as the host takes it: the host's texts add the final period. */
+export const hostReason = (reason) => reason.replace(/[.\s]+$/, '');
+
+const refused = (reason) => ({ ok: false, reason: hostReason(reason) });
+
 function refusalOf(args) {
   for (const [index, { name, form, fits }] of ARGUMENTS.entries()) {
     if (args[index] === undefined) return `The ${name} is missing: ${USAGE}.`;
@@ -39,12 +44,12 @@ function tokenVariables(merged) {
 
 export function hostSessionStep({ root, stateDir }, args) {
   const refusal = refusalOf(args);
-  if (refusal) return { ok: false, reason: refusal };
+  if (refusal) return refused(refusal);
   const [id, number, kind] = args;
   const merged = mergedConfiguration(root);
   const { variables, problem: undenied } = tokenVariables(merged);
   const { path: settings, problem, bans } = buildSettings({ merged, built: join(stateDir, BUILT_SETTINGS), variables });
-  if (!settings) return { ok: false, reason: `${problem}, so the session would run without a deny it needs: do not start it.` };
+  if (!settings) return refused(`${problem}, so the session would run without a deny it needs: do not start it.`);
   const { file, problem: unusable } = mcpConfig(root);
   const warnings = [...(undenied ? [undenied] : []), ...(problem ? [`${problem}, so the ban on ${bans.join(', ')} stays.`] : []), ...(unusable ? [unusable] : [])];
   return { ok: true, name: `${sessionName()} session ${number} ${kind} ${id.slice(0, 8)}`, settings, mcpConfig: file ?? NO_SERVERS, warnings };

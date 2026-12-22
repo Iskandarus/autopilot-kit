@@ -99,7 +99,7 @@ test('a rename that fails refuses the session and leaves no temporary file', asy
 
   const answer = await found.hostSession(...ARGS);
 
-  assert.deepEqual(answer, { ok: false, reason: 'session-settings.json cannot be written (ENOSPC), so the session would run without a deny it needs: do not start it.' });
+  assert.deepEqual(answer, { ok: false, reason: 'session-settings.json cannot be written (ENOSPC), so the session would run without a deny it needs: do not start it' });
   assert.deepEqual(found.names(), [BUILT_NAME]);
 });
 
