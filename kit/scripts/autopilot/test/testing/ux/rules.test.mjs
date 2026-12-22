@@ -78,6 +78,29 @@ test('TC-ux-report-gate-07 a rules file with no ID, or with IDs only in fenced c
   assert.equal('noRulesFile' in answer, false);
 });
 
+for (const line of ['- ux-P02: Keep the sort', '## Ux-p02: Keep the sort', '- uX-P02: Keep the sort']) {
+  test(`TC-ux-process-01 a learned rule written as "${line}" is refused by file and line and nothing is recorded`, async () => {
+    world = await withFiles({ [RULES_FILE]: `${LEARNED}\n\n${line}` });
+    const before = world.traces();
+
+    const answer = await world.verdict('pass', report());
+
+    assert.equal(answer.ok, false, 'the rule was dropped');
+    for (const part of [RULES_FILE, 'line 5', line, '## UX-P<name>: <text>']) assert.ok(answer.reason.includes(part), answer.reason);
+    assert.deepEqual(world.traces(), before);
+  });
+}
+
+test('TC-ux-process-02 a line that only mentions a mixed-case ID or the name ux-rules is not refused', async () => {
+  const mentions = '- See ux-P02 for the sort.\n\nUx-P02: Keep the sort\n\n- Ux-rules is that skill.\n\n```\n## Ux-p02: An example\n```';
+  world = await withFiles({ [RULES_FILE]: `${LEARNED}\n\n${mentions}` });
+
+  const answer = await world.verdict('pass', report());
+
+  assert.equal(answer.ok, true, answer.reason);
+  assert.equal(answer.ux.rules, 8);
+});
+
 const OTHER_FORMS = [
   ['no colon', '## UX-P02 Keep the sort'],
   ['bold', '- **UX-P02**: Keep the sort'],
@@ -89,6 +112,7 @@ const OTHER_FORMS = [
   ['a tag', '- <b>UX-P02</b>: Keep the sort'],
   ['a quote', '> - UX-P02: Keep the sort'],
   ['lower case', '- ux-p02: Keep the sort'],
+  ['mixed case', '- ux-P02: Keep the sort'],
   ['an underlined heading', 'UX-P02: Keep the sort\n---------------------'],
 ];
 

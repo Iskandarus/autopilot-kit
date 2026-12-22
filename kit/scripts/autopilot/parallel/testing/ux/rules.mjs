@@ -12,7 +12,7 @@ const LEARNED = { line: /^\s*(?:#{1,6}|[-*+]|\d+[.)])\s+(UX-[^\s:]*)(?=:|\s*$)/,
 const ITEM = /^[\s>]*(?:(?:#{1,6}|[-*+]|\d+[.)])\s+)+/;
 const DECORATION = /^(?:\[[xX]\]|<[^>]*>|[^\p{L}\p{N}])+/u;
 const UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
-const RULE_START = /^(?:UX-|ux-p?\d)/;
+const RULE_START = /^(?:UX-|[Uu][Xx]-[Pp]?\d)/;
 const FILE_ENTRY = /^100(?:644|755) blob ([0-9a-f]+)\t/;
 const SHOWN = 60;
 
