@@ -1,6 +1,7 @@
 import { TEMP } from '../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { writeFiles } from '../config/support.mjs';
 import { GATES, editWithTheOldTime } from './in-way/fixture.mjs';
@@ -45,6 +46,22 @@ test('install refuses a hand-kept copy git calls unchanged when the commit holds
 
   assertRefusedUnchanged(root, ['install', '--from', source.url, '--ref', 'v1'], /scripts\/autopilot\/gates\.mjs is already in the project with changes git does not hold/);
 });
+
+const links = [
+  { name: 'to a file', arrange: (root) => symlinkSync('own.mjs', join(root, GATES), 'file') },
+  { name: 'to a folder', arrange: (root) => symlinkSync(mkdtempSync(join(TEMP, 'elsewhere-')), join(root, GATES), 'junction') },
+  { name: 'to nothing', arrange: (root) => symlinkSync('gone.mjs', join(root, GATES), 'file') },
+];
+
+for (const { name, arrange } of links) {
+  test(`TC-update-replaces-shipped-04 install over a committed symlink at a kit path names the symlink: ${name}`, () => {
+    const root = sampleProject({ 'scripts/autopilot/own.mjs': 'export const own = true;\n' });
+    arrange(root);
+    commitAll(root, 'a symlink at a kit path');
+
+    assertRefusedUnchanged(root, ['install', '--from', source.url, '--ref', 'v1'], new RegExp(`nothing changed:\\n- ${GATES.replaceAll('.', '\\.')} lies behind the symlink ${GATES.replaceAll('.', '\\.')} in the project\\n$`));
+  });
+}
 
 test('install refuses a kit installed at another tag and points to update', () => {
   const root = sampleProject();

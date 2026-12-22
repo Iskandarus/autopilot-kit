@@ -53,8 +53,10 @@ export function planInstall(root, target) {
   const plan = { writes: [], removes: [], notes: [], report: { written: [], replaced: [], seeded: [], kept: [] } };
   for (const [path, entry] of fetched.kit) {
     const disk = onDisk(root, path);
-    if (disk.kind === 'other') problems.push(`${path} is a folder or lies under a file in the project`);
-    else if (disk.kind === 'file' && sameContent(disk.bytes, entry.hash)) continue;
+    if (disk.kind === 'file' && sameContent(disk.bytes, entry.hash)) continue;
+    const link = symlinkOnTheWay(nodeFs, root, path);
+    if (link) problems.push(linkCause(path, link));
+    else if (disk.kind === 'other') problems.push(`${path} is a folder or lies under a file in the project`);
     else if (disk.kind === 'file' && !isHeld(path, disk.bytes)) problems.push(`${path} is already in the project with changes git does not hold`);
     else {
       plan.writes.push(write(path, entry, disk.bytes ?? null));
