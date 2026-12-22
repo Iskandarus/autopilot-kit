@@ -50,7 +50,7 @@ You coordinate. Your context is sent again on every turn, so research and work t
 - **A change to files** goes to the role of `.claude/agents/` whose folders hold them, as step 1 of One task says.
 - **What stays with you:** triage, the review of the light path, the steps of `skill.mjs`, decisions, the texts to the owner, and a lookup of a few calls whose place is known.
 
-A subagent starts no agent. One that needs research beyond its task hands the question back to you; you start the `Explore` agent and give its conclusion to the author with `SendMessage` or in the next brief, by Resume or fresh in the skill.
+A subagent starts no agent. One that needs research beyond its task hands the question back to you; you start the `Explore` agent and give its conclusion to the author with `SendMessage` or in the next brief, by Resume or fresh in the skill. Every brief tells the agent to hand such a question back.
 
 The brief of a research holds the question, what is already known, and the form and the length of the conclusion, and asks for each source as `file:line` or a link.
 
