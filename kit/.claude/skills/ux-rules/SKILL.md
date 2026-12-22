@@ -28,6 +28,8 @@ Read your own row, and in that file only the section it names. Every path here s
 | reviewer | `.claude/skills/ux-rules/references/roles.md`, section `## Reviewer` |
 | qa | `.claude/skills/ux-rules/references/roles.md`, section `## QA` |
 
+The rows are for the work, not for the name of your role: whoever does the work of a role takes its row. In a team with no qa, the reviewer also takes the row of qa and checks the running app; what they cannot run is `not checked` with the reason.
+
 ## Why and how to check
 
 `.claude/skills/ux-rules/references/rules.md` holds, for each rule, why it holds, a bad example and how to check it.
