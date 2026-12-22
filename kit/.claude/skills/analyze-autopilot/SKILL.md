@@ -24,7 +24,7 @@ You read the statistics of a run or of a period and judge them. You change nothi
 3. Answer in Russian, in this order and nothing more:
    - **Verdict**: one or two sentences, with the share of the limits (or that they are unknown), the tasks handed over and merged, and the partial sessions when there are any.
    - **Strengths**: what worked, with the numbers.
-   - **Weaknesses**: what used more of the limits than it should, with the numbers. Every general-purpose agent the statistics list is one, named with its description and share: the autopilot starts only the project's roles.
+   - **Weaknesses**: what used more of the limits than it should, with the numbers. Every general-purpose agent the statistics list is one, named with its description and share: the autopilot starts only the project's roles and `Explore`.
    - **Bottlenecks**: where the time or tokens waited (a role, a task, the Lead share, a Lead context near the threshold, low cache hits, many rounds, many agents or Lead wake-ups for a small task, interruptions).
    - **Improvements**: at most six, ranked by saving, each naming the file to change (`.claude/skills/autopilot/SKILL.md`, `.claude/agents/<role>.md`, `scripts/autopilot/...`, `docs/workflow/...`) and the change in one line.
 4. Send nothing: the host of the run and `cleanup` send each session's data to the service when the session ends, and the service builds the HTML report on request.
