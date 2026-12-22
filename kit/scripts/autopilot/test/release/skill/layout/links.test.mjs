@@ -111,3 +111,26 @@ test('TC-shipped-links-resolve-02 a link whose target starts with a slash is nam
     '.claude/skills/autopilot/SKILL.md:1 links /references/releases.md, an absolute path no project has',
   ]);
 });
+
+const BAD_LINK = '[a](bad.md)';
+const BAD_TARGET = '.claude/skills/autopilot/bad.md';
+
+test('TC-shipped-links-resolve-01 a four-backtick fence holding an inner three-backtick pair with a broken link between them reports nothing', () => {
+  const text = ['````', '```', BAD_LINK, '```', '````', ''].join('\n');
+  assert.deepEqual(unheldLinks([{ path: SKILL_TEXT, text }], SHIPPED), []);
+});
+
+test('TC-shipped-links-resolve-02 a broken link after a tilde fence closed by a line of three backticks is named with its line', () => {
+  const text = ['~~~', '```', '~~~', BAD_LINK, ''].join('\n');
+  assert.deepEqual(unheldLinks([{ path: SKILL_TEXT, text }], SHIPPED), [`${SKILL_TEXT}:4 links ${BAD_TARGET}, which the kit does not install`]);
+});
+
+test('TC-shipped-links-resolve-02 a broken link after a four-backtick fence with an inner three-backtick line is named with its line', () => {
+  const text = ['````', '```', '````', BAD_LINK, ''].join('\n');
+  assert.deepEqual(unheldLinks([{ path: SKILL_TEXT, text }], SHIPPED), [`${SKILL_TEXT}:4 links ${BAD_TARGET}, which the kit does not install`]);
+});
+
+test('TC-shipped-links-resolve-02 a line that starts with an inline span of three backticks opens no fence, so a broken link after it is named', () => {
+  const text = ['```x``` text', BAD_LINK, ''].join('\n');
+  assert.deepEqual(unheldLinks([{ path: SKILL_TEXT, text }], SHIPPED), [`${SKILL_TEXT}:2 links ${BAD_TARGET}, which the kit does not install`]);
+});

@@ -5,7 +5,8 @@ import { join, posix } from 'node:path';
 
 const MANIFEST_PATH = join(KIT_FOLDER, '..', 'autopilot-kit.json');
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-const FENCE = /^ {0,3}(```|~~~)/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,}) *$/;
 const CODE_SPAN = /(`+).*?\1/g;
 const DEFINITION = /^ {0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))/;
 const MARKUP = /<(?:a|img|link|source|iframe)\b[^>]*?\s(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
@@ -44,15 +45,30 @@ export function installed() {
 
 const literalPrefix = (pattern) => pattern.split('/').filter((segment) => segment !== '' && !segment.includes('*')).join('/');
 
+const openingFence = (raw) => {
+  const [, marker, rest] = FENCE.exec(raw) ?? [];
+  if (marker === undefined) return null;
+  return marker[0] === '`' && rest.includes('`') ? null : marker;
+};
+
+const closesFence = (raw, opening) => {
+  const marker = CLOSING_FENCE.exec(raw)?.[1];
+  return marker !== undefined && marker[0] === opening[0] && marker.length >= opening.length;
+};
+
 /** The link targets of a text with their lines, outside fenced code and code spans. */
 function linksIn(text) {
-  let fenced = false;
+  let fence = null;
   return text.split('\n').flatMap((raw, index) => {
-    if (FENCE.test(raw)) {
-      fenced = !fenced;
+    if (fence !== null) {
+      if (closesFence(raw, fence)) fence = null;
       return [];
     }
-    if (fenced) return [];
+    const opening = openingFence(raw);
+    if (opening !== null) {
+      fence = opening;
+      return [];
+    }
     const line = raw.replace(CODE_SPAN, ' ');
     const inline = [...line.matchAll(INLINE_LINK)].map((match) => targetOf(match));
     const markup = [...line.matchAll(MARKUP)].map((match) => firstDefined(match, [1, 2, 3]));
