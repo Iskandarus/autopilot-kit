@@ -10,6 +10,9 @@ const READS_AGAIN = 3;
 
 export const short = (commit) => commit.slice(0, 12);
 
+/** The form of a head a ready card names: the service takes no other. */
+export const CARD_HEAD = /^[0-9a-f]{40}$/;
+
 const pushedHead = (folder, branch) => gitAnswer(['rev-parse', `refs/remotes/origin/${branch}`], folder);
 
 const fetched = (folder) => gitAnswer(['fetch', 'origin'], folder) !== null;
@@ -23,9 +26,10 @@ function unshownCommit(folder, { open, branch, head }) {
   return OBJECT_ID.test(pushed ?? '') && pushed !== head ? pushed : null;
 }
 
-/** The pull request once GitHub shows the head `origin/<branch>` has here, read again up to 3 times, 5 s apart on `clock`; `unshown` is the commit it still does not show, else null. */
+/** The pull request once GitHub shows the head `origin/<branch>` has here, read again up to 3 times, 5 s apart on `clock`, and at once for a head no card can name; `unshown` is the commit it still does not show, else null. */
 export async function settledPull(root, pr, { sleep }) {
   let pull = pullRead(root, pr);
+  if (!CARD_HEAD.test(pull.head ?? '')) return { ...pull, unshown: null };
   let unshown = unshownCommit(root, pull);
   if (unshown && fetched(root)) {
     unshown = unshownCommit(root, pull);

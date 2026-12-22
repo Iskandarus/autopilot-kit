@@ -1,6 +1,8 @@
-// The merges of main since the last commit found green, named when a baseline is red.
+// The merges of main since the last commit found green, named when a baseline is red, and which of them the session made.
 
 import { isGreen } from '../checks/covers.mjs';
+import { AUTO_MERGED_LABEL } from '../owner/merge/github.mjs';
+import { issueRead } from '../parallel/issues.mjs';
 import { run } from '../shell.mjs';
 
 const WINDOW = 50;
@@ -28,3 +30,22 @@ export function mergesSince(context, sha) {
   if (at !== -1) return { green: commits[at].sha, merges: commits.slice(0, at) };
   return { green: null, merges: commits.slice(0, WINDOW), ...(commits.length > WINDOW ? { more: true } : {}) };
 }
+
+const SQUASH_SUBJECT = /\(#([1-9]\d{0,8})\)$/;
+
+/** The pull request the subject of a squash commit names, or null. */
+export const pullOfSubject = (subject) => Number(SQUASH_SUBJECT.exec(subject.trim())?.[1] ?? 0) || null;
+
+function labelled(root, pr, label) {
+  try {
+    return issueRead(root, pr).labels.includes(label);
+  } catch {
+    return null;
+  }
+}
+
+/** Each of `merges` with the `pr` its subject names and `auto`: true for a merge by the session, false for the owner's, null when its label cannot be read. */
+export const withMerger = (root, merges) => merges.map((merge) => {
+  const pr = pullOfSubject(merge.subject);
+  return { ...merge, pr, auto: pr === null ? false : labelled(root, pr, AUTO_MERGED_LABEL) };
+});

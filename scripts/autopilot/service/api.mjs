@@ -1,4 +1,4 @@
-// The REST API of the autopilot service: what goes to the owner, what the owner did, the roadmap and the plan limits.
+// The REST API of the autopilot service: what goes to the owner, what the owner did, the roadmap, the plan limits and the feature plans the owner agrees in the bot.
 
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -218,5 +218,15 @@ export function connect({ url = '', token = '', urlVariable = config().service.u
     setRowStatus: (issue, status) => absentIsFine(call('PATCH', `/api/roadmap/rows/${issue}`, { body: { status } })),
     removeRow: (issue) => absentIsFine(call('DELETE', `/api/roadmap/rows/${issue}`)),
     reportLimits: (report) => call('PUT', '/api/limits', { body: report }),
+    postPlan: (plan) => call('POST', '/api/plans', { body: plan }),
+    readPlan: (plan, version) => call('GET', version === undefined ? `/api/plans/${plan}` : `/api/plans/${plan}?version=${version}`),
   };
+}
+
+const TOLD_REASONS = { none: 'No service is connected, so the bot was not told.', missing: 'The service has no /api/notices yet.', failed: 'The service did not take the notice.' };
+
+/** `{told: true}` when the service took the notice `text`, otherwise `{told: false, toldReason}`. */
+export async function toldOwner(service, text) {
+  const sent = service ? await service.notify(text).catch(() => 'failed') : 'none';
+  return sent === 'sent' ? { told: true } : { told: false, toldReason: TOLD_REASONS[sent] ?? TOLD_REASONS.failed };
 }

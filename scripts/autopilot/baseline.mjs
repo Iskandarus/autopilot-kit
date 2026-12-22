@@ -7,6 +7,7 @@ import { logPath } from './gates.mjs';
 import { runBaselineChecks } from './heavy/run/baseline.mjs';
 import { splitWord } from './owner/flags.mjs';
 import { pullMain } from './parallel/finish/tidy.mjs';
+import { redMain } from './red-main/red.mjs';
 import { mergesSince } from './red-main/since.mjs';
 import { logEvent, logOwnerEvent } from './run/events.mjs';
 import { keep, openState, tryRead, updateState } from './service/state.mjs';
@@ -72,7 +73,9 @@ export async function baseline(context, args = []) {
     });
     if (newlyRed) await service.notify(text('baselineRed', { sha: sha.slice(0, SHORT_SHA), failures: failures.join(', '), log }));
     logOwnerEvent(() => logEvent(root, 'baseline', { result: 'fail', sha }), 'baseline event', 'The result is recorded all the same; the figures of the run miss it.');
-    return { ok: false, result: 'fail', sha, failures, timedOut, log, since: mergesSince(context, sha), ...withRemote, ...kept };
+    const since = mergesSince(context, sha);
+    const red = await redMain(context, { sha, since, failures });
+    return { ok: false, result: 'fail', sha, failures, timedOut, log, since, ...red, ...withRemote, ...kept };
   }
   const baselineConfigHash = checksConfigHash();
   const kept = keep(() => updateState(stateDir, (data) => {
