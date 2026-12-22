@@ -234,7 +234,7 @@ A `test-designer` has no Suggested model yet: it runs on sonnet, and on opus for
 
 ### The light path
 
-A change of at most 60 added plus removed lines in `git diff --stat origin/main...HEAD`, with no changed path under a role whose `review` is `reviewer`, and none on `securityPaths`, gets no reviewer, whether it is docs, configuration or a script. You read the diff and run the tampering scan of `reviewer.md` yourself. Any other change gets the reviewer.
+A change of at most 60 added plus removed lines in `git diff --stat origin/main...HEAD`, with no changed path under a role whose `review` is `reviewer`, and none on `securityPaths`, gets no reviewer, whether it is docs, configuration or a script. You read the diff and run the tampering scan of `reviewer.md` yourself. Any other change gets the reviewer. In a team without `testers` a change that touches `ux.paths` gets the reviewer all the same (see [references/ux.md](references/ux.md)).
 
 ### Resume or fresh
 

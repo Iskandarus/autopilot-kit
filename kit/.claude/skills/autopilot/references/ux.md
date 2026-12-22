@@ -47,6 +47,8 @@ You never edit the state of a line: `fail` stays `fail` and `not checked` stays 
 
 A `fail` sends the task back to its author as a bug of the task, and rule 3 of Fix or known limit in [quality.md](quality.md) does not apply to it, since the gate refuses it. With testers, record `test-done <group> N fail --ux-report <file>` and `reopen N "<bugs>"`, as for any bug. Without testers, record `verdict <pr> fail <head> --ux-report <file>`, then `round N review` and the author. The fixed change needs a new report.
 
+When you find a `fail` wrong, or older than the task, do not change it and do not pass the report: start a fresh agent of the same kind with the card, the head, that line and your reason (tell a tester not to run `test-take`), and have it judge that rule again. Its line takes the place of the old one in the file. When the report was already recorded, pass the corrected file with the same step: the newer report of the same group, or of the reviewer, replaces the older one.
+
 ## Rules not checked
 
 A `not checked` rule never counts as passed. Each goes to the owner with its reason. The answers of `test-done`, `verdict` and `ready` hold them in `ux.notChecked`. The owner's card shows only their count, so put the IDs and the reasons into the summary of `ready`; when `ready` posts no card (`merge: "session"`), say them in the chat.
@@ -71,4 +73,4 @@ Check: <what to do and what must be seen>
 
 Commit it before the final report, since any later commit asks for new reports. From that commit on, the report has a line for the new rule too. When the task is already past its report and is not coming back, put the rule into the pull request of the task that fixes the inconvenience.
 
-**For any project.** Ask the owner with `ask --new "<title>" "<question>" "<option>"...`, which does not hold the task. Until the answer the rule stays in the project's file, written as above. After a yes, send it to the live session of the kit (find it with `ListAgents`, write with `SendMessage`). With none, file it as an issue in the repository `autopilot-kit.lock.json` names as `source`, with an `## Origin` section: the project, your role, what was seen, the issue or pull request it arose from and the date. That text may be public: no path, name or account of the owner's machine in it.
+**For any project.** Ask the owner with `ask --new "<title>" "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ...`, which does not hold the task. Until the answer the rule stays in the project's file, written as above. After a yes, send it to the live session of the kit (find it with `ListAgents`, write with `SendMessage`). With none, file it as an issue in the repository `autopilot-kit.lock.json` names as `source`, with an `## Origin` section: the project, your role, what was seen, the issue or pull request it arose from and the date. That text may be public: no path, name or account of the owner's machine in it.
