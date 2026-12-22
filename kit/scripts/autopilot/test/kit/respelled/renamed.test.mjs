@@ -11,6 +11,7 @@ import { NEW_OLD, NEW_SKILL, OLD_7, SKILL_7, TAG, sourceRenaming, update } from 
 const sameSkill = sourceRenaming({ [NEW_SKILL]: KIT_V1[SKILL] });
 const changedSkill = sourceRenaming({ [NEW_SKILL]: SKILL_7 });
 const changedFolder = sourceRenaming({ [NEW_OLD]: OLD_7 });
+const both = sourceRenaming({ [NEW_SKILL]: SKILL_7, [NEW_OLD]: OLD_7 });
 
 const FOLDER = 'scripts/autopilot';
 const MINE = `${FOLDER}/dropped/mine.txt`;
@@ -111,9 +112,19 @@ test('TC-update-case-rename-06 an update gives the git mv of a file renamed only
   const apart = update(keeping, keepingDisk(keeping, NEW_SKILL));
 
   assert.equal(respelled.code, 0, respelled.err.join('\n'));
-  assert.deepEqual(gitMoves(respelled.err), [`renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: ${NEW_SKILL}; before the next commit run in the project's root: git mv ${SKILL} ${NEW_SKILL}`]);
+  assert.deepEqual(gitMoves(respelled.err), [`renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: ${NEW_SKILL}; before git add run in the project's root: git mv ${SKILL} ${NEW_SKILL}`]);
   assert.equal(apart.code, 0, apart.err.join('\n'));
   assert.deepEqual(gitMoves(apart.err), []);
+});
+
+test('TC-update-case-rename-07 an update that renames two files only by letter case gives both git mv in one line every shell can run', () => {
+  const root = installedProject(both);
+
+  const { code, err } = update(root, foldingDisk(root));
+
+  assert.equal(code, 0, err.join('\n'));
+  assert.deepEqual(gitMoves(err), [`renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: ${NEW_OLD}, ${NEW_SKILL}; before git add run in the project's root: git mv ${OLD} ${NEW_OLD}; git mv ${SKILL} ${NEW_SKILL}`]);
+  assert.doesNotMatch(gitMoves(err)[0], /&&/);
 });
 
 test('an update gives no git mv for a file renamed only by letter case that git does not hold', () => {

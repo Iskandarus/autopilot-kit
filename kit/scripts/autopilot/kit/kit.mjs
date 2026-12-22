@@ -62,8 +62,8 @@ function hookLines(root, paths) {
 function renameLines(root, renamed) {
   const held = heldInIndex(root, renamed);
   if (held.length === 0) return [];
-  const commands = held.map(({ from, to }) => `git mv ${shellWord(from)} ${shellWord(to)}`).join(' && ');
-  return [`renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: ${held.map(({ to }) => to).join(', ')}; before the next commit run in the project's root: ${commands}`];
+  const commands = held.map(({ from, to }) => `git mv ${shellWord(from)} ${shellWord(to)}`).join('; ');
+  return [`renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: ${held.map(({ to }) => to).join(', ')}; before git add run in the project's root: ${commands}`];
 }
 
 function summary(mode, lock, tag, report, image) {
