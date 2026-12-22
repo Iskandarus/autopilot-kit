@@ -17,13 +17,14 @@ const folded = (path) => path.normalize('NFD').toUpperCase().toLowerCase();
 
 const ownedBy = (pattern, path) => matchesPattern(folded(pattern), folded(path)) && !(path === KIT_AGENT && pattern === AGENTS_FOLDER);
 
-/** What the project owns, in any case of the letters: `ships(path)` for a file a tag brings, `keeps(path)` for a file the kit wrote and a tag drops. */
+/** Answers whether the project owns a path, in any case of its letters. */
 function ownership(root) {
   const patterns = ownedPatterns(root);
   const team = new Set(teamRecordPaths(root).map(folded));
-  const owns = (path, among) => team.has(folded(path)) || among.some((pattern) => ownedBy(pattern, path));
-  return { ships: (path) => owns(path, patterns), keeps: (path) => owns(path, path === KIT_AGENT ? patterns.filter((pattern) => pattern !== AGENTS_FOLDER) : patterns) };
+  return (path) => team.has(folded(path)) || patterns.some((pattern) => ownedBy(pattern, path));
 }
+
+const shippedOwned = (kit, owns) => [...kit.keys()].filter(owns);
 
 function ignoredKitFiles(root, kit) {
   return ignoredByGit(root, [...kit.keys()]).map(({ path, rule }) => `${path} of the kit is ignored by git in the project (${rule}): the project's .gitignore must keep it`);
@@ -47,8 +48,7 @@ function seedMcp(root, plan, problems) {
 
 export function planInstall(root, target) {
   const { fetched } = target;
-  const { ships } = ownership(root);
-  const problems = [...fetched.kit.keys()].filter(ships).map(ownedCause);
+  const problems = shippedOwned(fetched.kit, ownership(root)).map(ownedCause);
   const isHeld = heldByGit(root);
   const plan = { writes: [], removes: [], notes: [], report: { written: [], replaced: [], seeded: [], kept: [] } };
   for (const [path, entry] of fetched.kit) {
@@ -92,7 +92,7 @@ function ownershipOrCause(root, others) {
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     others.push(...error.causes);
-    return { ships: () => false, keeps: () => false };
+    return () => false;
   }
 }
 
@@ -112,8 +112,8 @@ export function planSameTag(root, { lock, tag, allowed, fetchKit }) {
   const plan = { writes: [], removes: [], notes: [], replaced: [] };
   const others = [];
   const found = changedInProject(shipped, diskAt);
-  const owner = found.length > 0 ? ownershipOrCause(root, others) : null;
-  const entries = judged(root, [...found.filter(({ path }) => owner.ships(path)).map(({ path }) => asOwned(path)), ...found], { shipped, keeps: owner?.keeps, diskAt });
+  const owns = found.length > 0 ? ownershipOrCause(root, others) : null;
+  const entries = judged(root, [...found.filter(({ path }) => owns(path)).map(({ path }) => asOwned(path)), ...found], { shipped, keeps: owns, diskAt });
   ignoreStateFolder(root, plan, others);
   others.push(...linkCauses(root, plan, entries));
   refuseInTheWay({ found, entries, others, allowed });
@@ -148,11 +148,11 @@ function planDropped(plan, { fetched, locked, diskAt, keeps }) {
 export function planUpdate(root, target) {
   const { fetched, lock, allowed } = target;
   const diskAt = diskReader(root);
-  const owner = ownership(root);
-  const keeps = (path) => fetched.seeds.has(path) || owner.keeps(path);
+  const owns = ownership(root);
+  const keeps = (path) => fetched.seeds.has(path) || owns(path);
   const locked = new Map(Object.entries(lock.files));
   const shipped = new Map([...fetched.kit].map(([path, entry]) => [path, entry.hash]));
-  const found = [...[...shipped.keys()].filter(owner.ships).map(asOwned), ...changedInProject(locked, diskAt), ...alreadyThere(locked, shipped, diskAt)];
+  const found = [...shippedOwned(fetched.kit, owns).map(asOwned), ...changedInProject(locked, diskAt), ...alreadyThere(locked, shipped, diskAt)];
   const entries = judged(root, found, { shipped, keeps, diskAt });
   const plan = { writes: [], removes: [], notes: [], replaced: replacedOf(entries), report: { changed: [], added: [], removed: [], released: [] } };
   planKitWrites(plan, { fetched, locked, diskAt });

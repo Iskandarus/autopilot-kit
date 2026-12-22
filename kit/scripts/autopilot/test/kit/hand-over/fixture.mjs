@@ -19,7 +19,8 @@ export const WORKTREE_CLI = fileURLToPath(new URL('../../../kit/kit.mjs', import
 
 const PLAN = 'scripts/autopilot/kit/plan.mjs';
 const MARKER = 'scripts/autopilot/kit/hand-over/contract.json';
-const EXEMPTION = ' && !(path === KIT_AGENT && pattern === AGENTS_FOLDER)';
+const SHIPPED_OWNED = '[...kit.keys()].filter(owns)';
+const SHIPPED_OWNED_BEFORE = '[...kit.keys()].filter((path) => path === KIT_AGENT || owns(path))';
 const MANIFEST = 'autopilot-kit.json';
 const FIXED_DATE = { GIT_AUTHOR_DATE: '946684800 +0000', GIT_COMMITTER_DATE: '946684800 +0000' };
 
@@ -77,11 +78,11 @@ function buildSource() {
   const text = (tag, path) => gitIn(bare, ['cat-file', 'blob', `${tag}:${path}`]);
   gitIn(bare, ['update-ref', 'refs/tags/h1', 'refs/heads/main']);
   const plan = text('h1', kitPath(PLAN));
-  assert.ok(plan.includes(EXEMPTION), 'the installer of h1 exempts the kit agent');
+  assert.ok(plan.includes(SHIPPED_OWNED), 'the installer of h1 asks what the project owns of the files a tag ships');
   const manifest = JSON.parse(text('h1', MANIFEST));
   assert.ok(manifest.files.includes(KIT_AGENT), 'h1 ships the kit agent');
   const h0Manifest = `${JSON.stringify({ ...manifest, files: manifest.files.filter((path) => path !== KIT_AGENT) })}\n`;
-  tagged(bare, 'h0', 'h1', { [kitPath(PLAN)]: blob(`${plan.replace(EXEMPTION, '')}\n`), [MANIFEST]: blob(h0Manifest) });
+  tagged(bare, 'h0', 'h1', { [kitPath(PLAN)]: blob(`${plan.replace(SHIPPED_OWNED, SHIPPED_OWNED_BEFORE)}\n`), [MANIFEST]: blob(h0Manifest) });
   const stub = blob(STUB);
   tagged(bare, 'h1-old', 'h1', { [kitPath(MARKER)]: null });
   tagged(bare, 'hs', 'h1', { [kitPath(INSTALLER)]: stub });
