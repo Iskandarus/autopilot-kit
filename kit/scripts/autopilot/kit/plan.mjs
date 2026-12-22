@@ -26,8 +26,8 @@ function ownership(root) {
 
 const shippedOwned = (kit, owns) => [...kit.keys()].filter(owns);
 
-function ignoredKitFiles(root, kit) {
-  return ignoredByGit(root, [...kit.keys()]).map(({ path, rule }) => `${path} of the kit is ignored by git in the project (${rule}): the project's .gitignore must keep it`);
+function ignoredKitFiles(root, paths) {
+  return ignoredByGit(root, [...paths]).map(({ path, rule }) => `${path} of the kit is ignored by git in the project (${rule}): the project's .gitignore must keep it`);
 }
 
 function addLock(plan, { source, tag, fetched }) {
@@ -72,7 +72,7 @@ export function planInstall(root, target) {
   }
   seedMcp(root, plan, problems);
   ignoreStateFolder(root, plan, problems);
-  problems.push(...ignoredKitFiles(root, fetched.kit));
+  problems.push(...ignoredKitFiles(root, fetched.kit.keys()));
   if (problems.length > 0) throw new Refusal(problems);
   return addLock(plan, target);
 }
@@ -86,38 +86,42 @@ function linkCauses(root, plan, entries) {
   return touched.map((path) => [path, symlinkOnTheWay(nodeFs, root, path)]).filter(([, link]) => link).map(([path, link]) => linkCause(path, link));
 }
 
-function ownershipOrCause(root, others) {
+/** What `read` answers, or `fallback` with the causes of its refusal added to `others`. */
+function orCauses(others, fallback, read) {
   try {
-    return ownership(root);
+    return read();
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     others.push(...error.causes);
-    return () => false;
+    return fallback;
   }
 }
 
 /** The writes that bring the files `entries` names back to the tag the lock holds, from the kit `fetchKit` answers. */
 function putBack(entries, { lock, tag, fetchKit, diskAt }) {
-  if (entries.length === 0) return [];
   const kit = fetchKit();
   const moved = entries.filter(({ path }) => kit.get(path)?.hash !== lock.files[path]);
   if (moved.length > 0) throw new Refusal(moved.map(({ path }) => `the tag ${tag} does not hold ${path} as ${LOCK_FILE} names it`));
   return entries.map(({ path }) => write(path, kit.get(path), diskAt(path).bytes ?? null));
 }
 
-/** The change of a run at the tag the lock already holds: the line that ignores the state folder and, once allowed, the kit files the project edited or removed. */
-export function planSameTag(root, { lock, tag, allowed, fetchKit }) {
+/** The change of a run at the tag the lock already holds: the line that ignores the state folder and, once allowed, the kit files the project edited or removed; `offers` says to refuse as well over what would stop the permission. */
+export function planSameTag(root, { lock, tag, allowed, offers, fetchKit }) {
   const diskAt = diskReader(root);
   const shipped = new Map(Object.entries(lock.files));
   const plan = { writes: [], removes: [], notes: [], replaced: [] };
   const others = [];
   const found = changedInProject(shipped, diskAt);
-  const owns = found.length > 0 ? ownershipOrCause(root, others) : null;
+  const owns = found.length > 0 ? orCauses(others, () => false, () => ownership(root)) : null;
   const entries = judged(root, [...found.filter(({ path }) => owns(path)).map(({ path }) => asOwned(path)), ...found], { shipped, keeps: owns, diskAt });
   ignoreStateFolder(root, plan, others);
   others.push(...linkCauses(root, plan, entries));
+  const offered = offers && found.length > 0;
+  if (offered) others.push(...ignoredKitFiles(root, shipped.keys()));
+  const supplies = offered && others.length === 0 && entries.every(({ blockedBy }) => !blockedBy);
+  const writes = supplies ? orCauses(others, [], () => putBack(entries, { lock, tag, fetchKit, diskAt })) : [];
   refuseInTheWay({ found, entries, others, allowed });
-  plan.writes.unshift(...putBack(entries, { lock, tag, fetchKit, diskAt }));
+  plan.writes.unshift(...writes);
   plan.replaced = replacedOf(entries);
   return plan;
 }
@@ -159,7 +163,7 @@ export function planUpdate(root, target) {
   planDropped(plan, { fetched, locked, diskAt, keeps });
   const others = [];
   ignoreStateFolder(root, plan, others);
-  others.push(...ignoredKitFiles(root, fetched.kit));
+  others.push(...ignoredKitFiles(root, fetched.kit.keys()));
   addLock(plan, target);
   others.push(...linkCauses(root, plan, entries));
   refuseInTheWay({ found, entries, others, allowed });

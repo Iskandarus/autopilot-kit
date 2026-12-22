@@ -87,7 +87,7 @@ function carryOut(command, { cwd, executable, fs, seen, makeStaging }) {
   const backups = join(staging, 'backups');
   mkdirSync(backups);
   if (lock && lock.tag === tag && lock.source === source) {
-    const plan = planSameTag(root, { lock, tag, allowed, fetchKit: () => readTag(source, tag, staging).kit });
+    const plan = planSameTag(root, { lock, tag, allowed, offers: flags.length > 0, fetchKit: () => readTag(source, tag, staging).kit });
     applyPlan(root, plan, backups, fs);
     return { result: 'already', lines: [`already at ${tag}`, ...replacedLines(plan.replaced), ...plan.notes, ...machineLines(tag, () => lockedKit(root, lock))], replaced: plan.replaced, err: hookLines(root, Object.keys(lock.files)) };
   }

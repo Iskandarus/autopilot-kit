@@ -1,10 +1,10 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { sandboxConfig, writeFiles } from '../../config/support.mjs';
-import { KIT_V1, KIT_V2, PROJECT_FILES, commitAll, hashes, kit, kitSource, lockOf, porcelain, read, sampleProject, tagCrafted } from '../support.mjs';
+import { KIT_V1, KIT_V2, PROJECT_FILES, commitAll, hashes, kit, kitSource, lockOf, porcelain, read, run, sampleProject, tagCrafted } from '../support.mjs';
 import { GATES, HEADER, NEXT, OLD, SKILL, WAYS, alreadyThereCause, covered, documentOf, edit, editedCause, installedProject, linesOf, removedCause, runUnchanged } from './fixture.mjs';
 
 const source = kitSource();
@@ -87,17 +87,51 @@ test('an allowed update to the tag already installed puts the edited and the rem
   assert.deepEqual(porcelain(root), [` M ${GATES}`]);
 });
 
-test('an allowed update to the tag already installed refuses when the tag no longer holds the file the lock names', () => {
-  const moveTag = (text) => tagCrafted(source.bare, 'moving', [{ path: GATES, text }]);
-  moveTag('export const gates = 3;\n');
-  const root = installedProject(source, {}, 'moving');
-  moveTag('export const gates = 4;\n');
-  rmSync(join(root, GATES));
+const MOVED = 'the tag moving does not hold scripts/autopilot/gates.mjs as autopilot-kit.lock.json names it';
 
-  const result = runUnchanged(root, ['update', '--ref', 'moving', '--allow-replace']);
+const lost = [
+  { name: 'the tag moved', lose: (moveTag) => moveTag('export const gates = 4;\n'), cause: MOVED },
+  { name: 'the tag is gone', lose: () => run(['update-ref', '-d', 'refs/tags/moving'], source.bare), cause: `the tag moving does not exist in ${source.url}` },
+];
 
-  assert.equal(result.code, 1);
-  assert.deepEqual(linesOf(result.stderr), [HEADER, `- the tag moving does not hold ${GATES} as autopilot-kit.lock.json names it`]);
+for (const { name, lose, cause } of lost) {
+  test(`at the tag already installed the permission is not offered when the source cannot supply the files: ${name}`, () => {
+    const moveTag = (text) => tagCrafted(source.bare, 'moving', [{ path: GATES, text }]);
+    moveTag('export const gates = 3;\n');
+    const root = installedProject(source, {}, 'moving');
+    lose(moveTag);
+    rmSync(join(root, GATES));
+    const update = ['update', '--ref', 'moving'];
+
+    const text = runUnchanged(root, update);
+    const asked = documentOf(runUnchanged(root, [...update, '--json']));
+    const allowed = runUnchanged(root, [...update, '--allow-replace', '--json']);
+
+    assert.deepEqual(linesOf(text.stderr), [HEADER, `- ${removedCause(GATES)}`, WAYS]);
+    assert.deepEqual([asked.canReplace, asked.inTheWay, asked.reasons], [false, [covered(GATES, 'removed', 'put-back')], [removedCause(GATES), cause]]);
+    assert.equal(allowed.code, 1);
+    assert.deepEqual(linesOf(allowed.stderr), [HEADER, `- ${cause}`]);
+    assert.deepEqual([documentOf(allowed).canReplace, documentOf(allowed).inTheWay], [false, asked.inTheWay]);
+  });
+}
+
+test('at the tag already installed a removed kit file git ignores is refused and not put back', () => {
+  const root = installedProject(source);
+  appendFileSync(join(root, '.gitignore'), `${SKILL}\n`);
+  run(['rm', '-q', '--cached', SKILL], root);
+  commitAll(root, 'ignore a kit file');
+  rmSync(join(root, SKILL));
+  const cause = `${SKILL} of the kit is ignored by git in the project (.gitignore:2:${SKILL}): the project's .gitignore must keep it`;
+  const update = ['update', '--ref', 'v1'];
+
+  const text = runUnchanged(root, update);
+  const asked = documentOf(runUnchanged(root, [...update, '--json']));
+  const allowed = runUnchanged(root, [...update, '--allow-replace']);
+
+  assert.deepEqual(linesOf(text.stderr), [HEADER, `- ${removedCause(SKILL)}`, WAYS]);
+  assert.deepEqual([asked.canReplace, asked.reasons], [false, [removedCause(SKILL), cause]]);
+  assert.equal(allowed.code, 1);
+  assert.deepEqual(linesOf(allowed.stderr), [HEADER, `- ${cause}`]);
 });
 
 const dropped = [
