@@ -1,4 +1,4 @@
-// The testers' verdicts of a task as the run journals hold them. A verdict counts after the latest reopen, while the task's own diff (origin/main...head) keeps the patch id it had; with no worktree to compare, every verdict since the reopen counts, and when the worktree is there but its patch id cannot be read, none does.
+// The testers' verdicts of a task as the run journals hold them. A verdict counts after the latest reopen, while the task's own diff (origin/main...head) keeps the patch id it had; with no worktree to compare, every verdict since the reopen counts, and when the worktree is there but its patch id cannot be read, none does. In a project with the section ux a pass of a UI change covers its group only with that group's UX report of the change.
 
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +8,8 @@ import { runFolder } from '../../run/journal.mjs';
 import { run } from '../../shell.mjs';
 import { diffEnvironment, patchTextArgs } from '../../task-diff/args.mjs';
 import { groupsOfTestOn, qaGroups, without } from './groups.mjs';
+import { uiPathAt } from './ux/paths.mjs';
+import { readReports } from './ux/record.mjs';
 
 const EVENTS_FILE = /\.events\.jsonl$/;
 
@@ -68,12 +70,21 @@ export function needsOf(events, issue) {
   return queued ? qaGroups().filter((group) => queued.needs.includes(group)) : null;
 }
 
-/** What the task needs, its verdicts that count and what is left to check; without a queue entry the needs are what Test on and the passes name. */
+/** The groups of `passed` whose pass covers their need for the change at `head`: all of them, but for a change of the UI only those with a UX report of it. */
+function covering(root, passed, head) {
+  if (passed.length === 0 || !uiPathAt(root, head).path) return passed;
+  const patchId = patchIdOf(root, head);
+  const reports = patchId ? readReports(root, patchId) : {};
+  return passed.filter((group) => group in reports);
+}
+
+/** What the task needs, its fails that count, the passes that cover a need and what is left to check; without a queue entry the needs are what Test on and the passes name. */
 export function standingOf(root, issue, { testOn = null, events = allEvents(root) } = {}) {
   const task = taskOf(root, issue);
   const { passed, failed } = verdictsOf(root, issue, { events, task });
   const needs = needsOf(events, issue) ?? qaGroups().filter((group) => groupsOfTestOn(testOn).includes(group) || passed.includes(group));
-  return { task, needs, passed, failed, left: without(needs, passed) };
+  const covered = covering(root, passed, task?.head ?? latestTake(events, issue)?.head);
+  return { task, needs, passed: covered, failed, left: without(needs, covered) };
 }
 
 export const arrivalOf = (events, issue) => ofIssue(events, issue).findLast((event) => event.event === 'test_queue')?.ts ?? null;

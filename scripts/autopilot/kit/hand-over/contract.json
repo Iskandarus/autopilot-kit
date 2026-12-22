@@ -1,5 +1,6 @@
 {
   "version": 1,
   "command": ["<mode>", "--from", "<source>", "--ref", "<tag>", "--project", "<root>"],
+  "options": ["--json", "--allow-replace"],
   "handedOver": "scripts/autopilot/kit/hand-over/handed-over"
 }

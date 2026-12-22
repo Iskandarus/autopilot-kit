@@ -5,9 +5,12 @@ import { dirname, join } from 'node:path';
 import { CONFIG_FILE, ConfigError, loadConfig } from '../config/load.mjs';
 import { git, lines, refuse } from './git.mjs';
 import { pathProblem } from './manifest.mjs';
+import { MCP_FILE } from './seed/mcp.mjs';
 import { sha256 } from './source.mjs';
 
 export const LOCK_FILE = 'autopilot-kit.lock.json';
+
+export const IGNORE_FILE = '.gitignore';
 
 /** The record of the files the autopilot creator wrote, each with its hash; the record and every file it lists are the project's. */
 export const TEAM_RECORD = '.claude/autopilot-team.lock.json';
@@ -38,8 +41,8 @@ export const AGENTS_FOLDER = '.claude/agents/';
 /** The one agent file the kit ships: the read-only agent its read-only skills fork into. */
 export const KIT_AGENT = `${AGENTS_FOLDER}autopilot-read-only.md`;
 
-/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, the lock, and the files the configuration names. */
-export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', AGENTS_FOLDER, LOCK_FILE, ...configuredFiles(root)];
+/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, .mcp.json, .gitignore, the lock, and the files the configuration names. */
+export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', AGENTS_FOLDER, MCP_FILE, IGNORE_FILE, LOCK_FILE, ...configuredFiles(root)];
 
 /** The image of the remote section of the project's configuration, or null when it has none. */
 export function remoteImage(root) {
@@ -83,34 +86,33 @@ export function lockBytes({ source, tag, commit, files }) {
   return Buffer.from(`${JSON.stringify({ source, tag, commit, files: sorted }, null, 2)}\n`);
 }
 
+function underAFile(root, path) {
+  for (let at = dirname(path); at !== '.'; at = dirname(at)) {
+    const above = statSync(join(root, at), { throwIfNoEntry: false });
+    if (above) return !above.isDirectory();
+  }
+  return false;
+}
+
 /** What is at `path`: `{kind: 'absent'}`, `{kind: 'file', bytes}` or `{kind: 'other'}` for a folder or a path under a file. */
 export function onDisk(root, path) {
   const file = join(root, path);
   try {
     if (!statSync(file).isFile()) return { kind: 'other' };
   } catch (error) {
-    return { kind: error.code === 'ENOENT' ? 'absent' : 'other' };
+    return { kind: error.code === 'ENOENT' && !underAFile(root, path) ? 'absent' : 'other' };
   }
   return { kind: 'file', bytes: readFileSync(file) };
 }
 
-/** Whether `bytes` are the content of `hash`, also when a checkout turned its line ends into CRLF. */
-export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(bytes.toString('latin1').replace(/\r\n/g, '\n'), 'latin1')) === hash);
-
-/** The paths git holds unchanged in the project, or an empty set when it is not a repository. */
-export function committedClean(root) {
-  const tracked = git(['ls-files', '-z'], { cwd: root });
-  const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all'], { cwd: root });
-  if (!tracked.ok || !status.ok) return new Set();
-  const clean = new Set(lines(tracked.stdout, '\0'));
-  const entries = lines(status.stdout, '\0');
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index];
-    clean.delete(entry.slice(3));
-    if (/^[RC]/.test(entry)) clean.delete(entries[(index += 1)]);
-  }
-  return clean;
+/** The bytes as text to compare, CRLF read as LF unless they hold a NUL, one character a byte. */
+export function lineEndsAside(bytes) {
+  const text = bytes.toString('latin1');
+  return text.includes('\0') ? text : text.replaceAll('\r\n', '\n');
 }
+
+/** Whether `bytes` are the content of `hash`, also when a checkout turned the line ends of a text into CRLF. */
+export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(lineEndsAside(bytes), 'latin1')) === hash);
 
 /** The rules in the answer of `git check-ignore --verbose -z`, each with the path it decides. */
 export function ignoreRules(stdout) {

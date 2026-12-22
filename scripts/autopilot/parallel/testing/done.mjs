@@ -1,4 +1,4 @@
-// The test-done step records a tester's verdict and moves the card on; reopen sends the triaged failures back to the author, both groups' in one round.
+// The test-done step records a tester's verdict, with its UX report when it has one, and moves the card on; reopen sends the triaged failures back to the author, both groups' in one round.
 
 import { NO_AGENT } from '../agent.mjs';
 import { assignTestOn } from '../fields/test-on.mjs';
@@ -11,10 +11,11 @@ import { currentJournal, writeTaskLines } from '../../run/journal.mjs';
 import { roundStep } from '../../shift/rounds.mjs';
 import { readCardWith, setCard, toReview } from './cards.mjs';
 import { agentOf, groupsOfAgent, qaGroups, shownTestOn, testOnOf, without } from './groups.mjs';
+import { keptAnswer, reportNeeded, splitReport, takeReport } from './ux/given.mjs';
 import { allEvents, failedSinceReopen, latestTake, patchIdOf, standingOf, taskOf } from './verdicts.mjs';
 
 const RESULTS = ['pass', 'fail'];
-const usage = () => `Name the group, the issue and the verdict: test-done <${qaGroups().join('|')}> <issue> <${RESULTS.join('|')}>.`;
+const usage = () => `Name the group, the issue and the verdict: test-done <${qaGroups().join('|')}> <issue> <${RESULTS.join('|')}> [--ux-report <file>].`;
 
 function readCard(root, issue) {
   try {
@@ -57,8 +58,17 @@ async function moveOn(context, issue, { remaining, result, standing, task }) {
   return (await toReview(context, issue, task)).done;
 }
 
-export async function testDoneStep(context, [group, number, result]) {
-  if (!qaGroups().includes(group) || !/^[1-9]\d*$/.test(number ?? '') || !RESULTS.includes(result)) return { ok: false, reason: usage() };
+/** The UX report a verdict comes with as `{report}`, kept by the patch id its head has in the main folder, `{}` when it has none and needs none, or the `refusal`. */
+function reportOf(root, file, { issue, group, result, head }) {
+  if (file !== null) return takeReport(root, group, file, { result, head, patchId: patchIdOf(root, head) });
+  const refusal = result === 'pass' ? reportNeeded(root, issue, head) : null;
+  return refusal ? { refusal } : {};
+}
+
+export async function testDoneStep(context, args) {
+  const { file, rest: [group, number, result, ...extra] = [], refusal: badOption } = splitReport(args);
+  if (badOption) return { ok: false, reason: badOption };
+  if (!qaGroups().includes(group) || !/^[1-9]\d*$/.test(number ?? '') || !RESULTS.includes(result) || extra.length > 0) return { ok: false, reason: usage() };
   const { root } = context;
   const issue = Number(number);
   const { card, reason } = readCard(root, issue);
@@ -70,11 +80,13 @@ export async function testDoneStep(context, [group, number, result]) {
   const task = taskOf(root, issue);
   const head = latestTake(events, issue, group)?.head ?? task?.head ?? null;
   const verdict = { issue, group, result, head, patchId: task && head ? patchIdOf(task.worktree, head) : null };
+  const { report, refusal: noReport } = reportOf(root, file, verdict);
+  if (noReport) return { ok: false, reason: noReport };
   const standing = standingOf(root, issue, { testOn: card.testOn, events: [...events, { ...verdict, event: 'qa' }] });
   logEvent(root, 'qa', { ...verdict, left: standing.left });
   noteStanding(root, issue, standing, head);
   const remaining = without(groupsOfAgent(card.agent), [group]);
-  return { ok: true, issue, group, result, ...(await moveOn(context, issue, { remaining, result, standing, task })) };
+  return { ok: true, issue, group, result, ...(report ? keptAnswer(group, report) : {}), ...(await moveOn(context, issue, { remaining, result, standing, task })) };
 }
 
 export async function reopenStep(context, [number, ...bugs]) {

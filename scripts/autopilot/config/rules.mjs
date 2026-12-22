@@ -1,4 +1,4 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold, the bans the project lifts, the merges without the owner's press and the release section.
+// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold, the bans the project lifts, the merges without the owner's press, the release section and the section of the UX reports.
 
 import { GROUP, KIND } from './devices/lists.mjs';
 import { flag, folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
@@ -96,6 +96,22 @@ export function releaseSection(value = {}) {
     askBeforeRelease: value.askBeforeRelease === undefined ? true : flag(value.askBeforeRelease, 'release.askBeforeRelease'),
     way: value.way === undefined ? null : text(value.way, 'release.way'),
   };
+}
+
+const UX_FILES = Object.freeze({ profile: 'docs/ux/profile.md', rules: 'docs/ux/rules.md', platform: 'docs/ux/platform.md' });
+
+function projectFile(value, field) {
+  text(value, field);
+  if (/^[A-Za-z]:|\\/.test(value) || value.split('/').some((part) => ['', '.', '..'].includes(part))) refuse(field, 'must be a file inside the project');
+  return value;
+}
+
+/** The optional `ux`: the paths of the UI and the project's own files of the UX rules, or null, which turns the gate of the UX reports off. */
+export function uxSection(value) {
+  if (value === undefined) return null;
+  object(value, 'ux', ['paths', ...Object.keys(UX_FILES)]);
+  const files = Object.entries(UX_FILES).map(([name, usual]) => [name, value[name] === undefined ? usual : projectFile(value[name], `ux.${name}`)]);
+  return { paths: list(value.paths, 'ux.paths', pattern), ...Object.fromEntries(files) };
 }
 
 /** What `start` prints for the skill: the roles with their folders, model and review, the testers, the security paths and the secret files. */
