@@ -14,6 +14,7 @@ import { parse, usageLines } from './command/arguments.mjs';
 import { Refusal, git, refuse } from './git.mjs';
 import { handOver } from './hand-over/hand-over.mjs';
 import { isKitFileChanged, replacedLines } from './in-way/refusal.mjs';
+import { comparedWithTags } from './in-way/shipped.mjs';
 import { planInstall, planSameTag, planUpdate } from './plan.mjs';
 import { HOOKS_FOLDER, LOCK_FILE, plainHooks, readLock, remoteImage } from './project.mjs';
 import { checkNames, readTag } from './source.mjs';
@@ -71,6 +72,14 @@ export function failureLines(mode, error) {
   return [`kit: ${mode} failed and changed nothing: ${error.message}`];
 }
 
+/** Answers which tag of `source` shipped each file it is given, by path; `seen` takes why the tags could not be read, before the planner line. */
+const comparing = (source, staging, seen) => (files) => {
+  const { tagOf, notCompared } = comparedWithTags(source, staging, files);
+  seen.notCompared = notCompared;
+  if (notCompared) seen.lines.unshift(notCompared);
+  return tagOf;
+};
+
 /** Carries out a parsed command and answers its `{result, lines, replaced, err}`, or `{handed}`, the answer of the installer it handed over to; `seen` takes what a failure still reports. */
 function carryOut(command, { cwd, executable, fs, seen, makeStaging }) {
   const { mode, ref: tag, flags } = command;
@@ -87,16 +96,17 @@ function carryOut(command, { cwd, executable, fs, seen, makeStaging }) {
   const staging = makeStaging();
   const backups = join(staging, 'backups');
   mkdirSync(backups);
+  const compare = comparing(source, staging, seen);
   if (lock && lock.tag === tag && lock.source === source) {
-    const plan = planSameTag(root, { lock, tag, allowed, offers: flags.length > 0, fetchKit: () => readTag(source, tag, staging).kit });
+    const plan = planSameTag(root, { lock, tag, allowed, offers: flags.length > 0, compare, fetchKit: () => readTag(source, tag, staging).kit });
     applyPlan(root, plan, backups, fs);
-    return { result: 'already', lines: [`already at ${tag}`, ...replacedLines(plan.replaced), ...plan.notes, ...machineLines(tag, () => lockedKit(root, lock))], replaced: plan.replaced, err: hookLines(root, Object.keys(lock.files)) };
+    return { result: 'already', lines: [`already at ${tag}`, ...replacedLines(plan.replaced), ...plan.notes, ...machineLines(tag, () => lockedKit(root, lock)), ...seen.lines], replaced: plan.replaced, err: hookLines(root, Object.keys(lock.files)) };
   }
   const fetched = readTag(source, tag, staging);
   const handed = handOver({ mode, source, tag, root, flags, fetched, staging, executable });
   if (handed.answer) return { handed: handed.answer };
   if (handed.line) seen.lines.push(handed.line);
-  const plan = (mode === 'install' ? planInstall : planUpdate)(root, { source, tag, fetched, lock, allowed });
+  const plan = (mode === 'install' ? planInstall : planUpdate)(root, { source, tag, fetched, lock, allowed, compare });
   const image = remoteImage(root);
   applyPlan(root, plan, backups, fs);
   const replaced = plan.replaced ?? [];
@@ -122,8 +132,8 @@ export function runKit(argv, cwd = process.cwd(), { executable, fs = nodeFs } = 
   } catch (error) {
     return { code: 2, out: [], err: usageLines(error) };
   }
-  const seen = { from: null, lines: [] };
-  const printed = ({ lines, ...answer }) => (command.flags.includes('--json') ? [documentLine({ ...answer, from: seen.from, to: command.ref, lines })] : lines);
+  const seen = { from: null, notCompared: null, lines: [] };
+  const printed = ({ lines, ...answer }) => (command.flags.includes('--json') ? [documentLine({ ...answer, from: seen.from, to: command.ref, notCompared: seen.notCompared, lines })] : lines);
   let staging = null;
   const makeStaging = () => (staging = mkdtempSync(join(tmpdir(), 'autopilot-kit-')));
   const answered = () => {

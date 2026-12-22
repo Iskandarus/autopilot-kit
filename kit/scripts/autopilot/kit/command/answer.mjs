@@ -13,6 +13,6 @@ export function stopped(error) {
 }
 
 /** The document in one line; `lines` are what stdout holds without `--json`. */
-export function documentLine({ result, from, to, canReplace = false, inTheWay = [], replaced = [], reasons = [], lines }) {
-  return JSON.stringify({ format: FORMAT, result, from, to, canReplace, inTheWay, replaced, reasons, notCompared: null, lines });
+export function documentLine({ result, from, to, canReplace = false, inTheWay = [], replaced = [], reasons = [], notCompared = null, lines }) {
+  return JSON.stringify({ format: FORMAT, result, from, to, canReplace, inTheWay, replaced, reasons, notCompared, lines });
 }

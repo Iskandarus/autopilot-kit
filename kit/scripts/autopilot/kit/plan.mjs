@@ -5,7 +5,7 @@ import { matchesPattern } from '../config/patterns.mjs';
 import { symlinkOnTheWay } from './apply.mjs';
 import { Refusal } from './git.mjs';
 import { heldByGit } from './in-way/held.mjs';
-import { linkCause, ownedCause, refuseInTheWay, replacedOf } from './in-way/refusal.mjs';
+import { askedAbout, linkCause, ownedCause, refuseInTheWay, replacedOf } from './in-way/refusal.mjs';
 import { alreadyThere, changedInProject, diskReader, judged } from './in-way/survey.mjs';
 import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
 import { ignoreStateFolder } from './seed/state-folder.mjs';
@@ -49,12 +49,14 @@ function seedMcp(root, plan, problems) {
 export function planInstall(root, target) {
   const { fetched } = target;
   const problems = shippedOwned(fetched.kit, ownership(root)).map(ownedCause);
-  const isHeld = heldByGit(root);
+  const isHeld = heldByGit(root, [...fetched.kit.keys()]);
   const plan = { writes: [], removes: [], notes: [], report: { written: [], replaced: [], seeded: [], kept: [] } };
   for (const [path, entry] of fetched.kit) {
     const disk = onDisk(root, path);
-    if (disk.kind === 'other') problems.push(`${path} is a folder or lies under a file in the project`);
-    else if (disk.kind === 'file' && sameContent(disk.bytes, entry.hash)) continue;
+    if (disk.kind === 'file' && sameContent(disk.bytes, entry.hash)) continue;
+    const link = symlinkOnTheWay(nodeFs, root, path);
+    if (link) problems.push(linkCause(path, link));
+    else if (disk.kind === 'other') problems.push(`${path} is a folder or lies under a file in the project`);
     else if (disk.kind === 'file' && !isHeld(path, disk.bytes)) problems.push(`${path} is already in the project with changes git does not hold`);
     else {
       plan.writes.push(write(path, entry, disk.bytes ?? null));
@@ -105,20 +107,20 @@ function putBack(entries, { lock, tag, fetchKit, diskAt }) {
   return entries.map(({ path }) => write(path, kit.get(path), diskAt(path).bytes ?? null));
 }
 
-/** The change of a run at the tag the lock already holds: the line that ignores the state folder and, once allowed, the kit files the project edited or removed; `offers` says to refuse as well over what would stop the permission. */
-export function planSameTag(root, { lock, tag, allowed, offers, fetchKit }) {
+/** The change of a run at the tag the lock already holds: the line that ignores the state folder and the kit files the project edited or removed, once allowed or when a tag shipped their bytes; `offers` says to refuse as well over what would stop the permission. */
+export function planSameTag(root, { lock, tag, allowed, offers, compare, fetchKit }) {
   const diskAt = diskReader(root);
   const shipped = new Map(Object.entries(lock.files));
   const plan = { writes: [], removes: [], notes: [], replaced: [] };
   const others = [];
   const found = changedInProject(shipped, diskAt);
   const owns = found.length > 0 ? orCauses(others, () => false, () => ownership(root)) : null;
-  const entries = judged(root, [...found.filter(({ path }) => owns(path)).map(({ path }) => asOwned(path)), ...found], { shipped, keeps: owns, diskAt });
+  const entries = judged(root, [...found.filter(({ path }) => owns(path)).map(({ path }) => asOwned(path)), ...found], { shipped, keeps: owns, diskAt, compare });
   ignoreStateFolder(root, plan, others);
   others.push(...linkCauses(root, plan, entries));
-  const offered = offers && found.length > 0;
-  if (offered) others.push(...ignoredKitFiles(root, shipped.keys()));
-  const supplies = offered && others.length === 0 && entries.every(({ blockedBy }) => !blockedBy);
+  const mayWrite = found.length > 0 && (offers || askedAbout(entries).length === 0);
+  if (mayWrite) others.push(...ignoredKitFiles(root, shipped.keys()));
+  const supplies = mayWrite && others.length === 0 && entries.every(({ blockedBy }) => !blockedBy);
   const writes = supplies ? orCauses(others, [], () => putBack(entries, { lock, tag, fetchKit, diskAt })) : [];
   refuseInTheWay({ found, entries, others, allowed });
   plan.writes.unshift(...writes);
@@ -150,14 +152,14 @@ function planDropped(plan, { fetched, locked, diskAt, keeps }) {
 }
 
 export function planUpdate(root, target) {
-  const { fetched, lock, allowed } = target;
+  const { fetched, lock, allowed, compare } = target;
   const diskAt = diskReader(root);
   const owns = ownership(root);
   const keeps = (path) => fetched.seeds.has(path) || owns(path);
   const locked = new Map(Object.entries(lock.files));
   const shipped = new Map([...fetched.kit].map(([path, entry]) => [path, entry.hash]));
   const found = [...shippedOwned(fetched.kit, owns).map(asOwned), ...changedInProject(locked, diskAt), ...alreadyThere(locked, shipped, diskAt)];
-  const entries = judged(root, found, { shipped, keeps, diskAt });
+  const entries = judged(root, found, { shipped, keeps, diskAt, compare });
   const plan = { writes: [], removes: [], notes: [], replaced: replacedOf(entries), report: { changed: [], added: [], removed: [], released: [] } };
   planKitWrites(plan, { fetched, locked, diskAt });
   planDropped(plan, { fetched, locked, diskAt, keeps });

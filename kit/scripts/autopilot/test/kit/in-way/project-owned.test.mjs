@@ -2,8 +2,8 @@ import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sandboxConfig, writeFiles } from '../../config/support.mjs';
-import { MANIFEST_V1, PROJECT_FILES, TEAM_FILES_V4, TEAM_RECORD, commitAll, kitSource, sha256, tagCrafted } from '../support.mjs';
-import { GATES, blocked, covered, documentOf, edit, installedProject, linesOf, ownedCause, runUnchanged } from './fixture.mjs';
+import { MANIFEST_V1, PROJECT_FILES, TEAM_FILES_V4, TEAM_RECORD, commitAll, kitSource, sampleProject, sha256, tagCrafted } from '../support.mjs';
+import { GATES, HEADER, blocked, covered, documentOf, edit, installedProject, linesOf, ownedCause, runUnchanged } from './fixture.mjs';
 
 const source = kitSource();
 const AGENT = '.claude/agents/backend.md';
@@ -14,6 +14,8 @@ const manifest = (...files) => ({ path: 'autopilot-kit.json', text: JSON.stringi
 
 tagCrafted(source.bare, 'ships-copied', [manifest(COPIED), { path: COPIED, text: '{ "kit": true }\n' }]);
 tagCrafted(source.bare, 'ships-claude', [manifest('Claude.md'), { path: 'Claude.md', text: '# The kit\n' }]);
+const SHIPPED_TEXT = { '.mcp.json': '{ "mcpServers": {} }\n', '.gitignore': '.autopilot/\nkit/\n' };
+for (const [path, text] of Object.entries(SHIPPED_TEXT)) tagCrafted(source.bare, `ships${path}`, [manifest(path), { path, text }]);
 tagCrafted(source.bare, 'ships-same-agent', [manifest('.claude/agents/'), { path: AGENT, text: PROJECT_FILES[AGENT] }]);
 
 const TEAM = { '.claude/settings.json': '{ "permissions": {} }\n', 'docs/workflow/team.md': '# The team of the project\n' };
@@ -58,3 +60,25 @@ test('a locked file the project now owns is not put back at the tag already inst
   assert.deepEqual(documentOf(result).inTheWay, [blocked(GATES, 'project-owned', 'project-owned')]);
   assert.deepEqual(documentOf(result).reasons, [ownedCause(GATES)]);
 });
+
+const PROJECT_TEXT = { '.mcp.json': '{ "mcpServers": { "own": {} } }\n', '.gitignore': '.autopilot/\nlocal/\n' };
+
+for (const [path, text] of Object.entries(PROJECT_TEXT)) {
+  test(`TC-update-replaces-shipped-03 a tag that ships ${path} as a kit file refuses an allowed update`, () => {
+    const root = installedProject(source, { [path]: text });
+
+    const update = runUnchanged(root, ['update', '--ref', `ships${path}`, '--allow-replace']);
+
+    assert.equal(update.code, 1);
+    assert.deepEqual(linesOf(update.stderr), [HEADER, `- ${ownedCause(path)}`]);
+  });
+
+  test(`a tag that ships ${path} as a kit file refuses an install`, () => {
+    const root = sampleProject({ [path]: text });
+
+    const install = runUnchanged(root, ['install', '--from', source.url, '--ref', `ships${path}`]);
+
+    assert.equal(install.code, 1);
+    assert.deepEqual(linesOf(install.stderr).slice(1), [`- ${ownedCause(path)}`]);
+  });
+}

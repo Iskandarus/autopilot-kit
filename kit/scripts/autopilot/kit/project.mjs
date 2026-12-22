@@ -5,9 +5,12 @@ import { dirname, join } from 'node:path';
 import { CONFIG_FILE, ConfigError, loadConfig } from '../config/load.mjs';
 import { git, lines, refuse } from './git.mjs';
 import { pathProblem } from './manifest.mjs';
+import { MCP_FILE } from './seed/mcp.mjs';
 import { sha256 } from './source.mjs';
 
 export const LOCK_FILE = 'autopilot-kit.lock.json';
+
+export const IGNORE_FILE = '.gitignore';
 
 /** The record of the files the autopilot creator wrote, each with its hash; the record and every file it lists are the project's. */
 export const TEAM_RECORD = '.claude/autopilot-team.lock.json';
@@ -38,8 +41,8 @@ export const AGENTS_FOLDER = '.claude/agents/';
 /** The one agent file the kit ships: the read-only agent its read-only skills fork into. */
 export const KIT_AGENT = `${AGENTS_FOLDER}autopilot-read-only.md`;
 
-/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, the lock, and the files the configuration names. */
-export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', AGENTS_FOLDER, LOCK_FILE, ...configuredFiles(root)];
+/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, .mcp.json, .gitignore, the lock, and the files the configuration names. */
+export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', AGENTS_FOLDER, MCP_FILE, IGNORE_FILE, LOCK_FILE, ...configuredFiles(root)];
 
 /** The image of the remote section of the project's configuration, or null when it has none. */
 export function remoteImage(root) {
@@ -102,8 +105,14 @@ export function onDisk(root, path) {
   return { kind: 'file', bytes: readFileSync(file) };
 }
 
-/** Whether `bytes` are the content of `hash`, also when a checkout turned its line ends into CRLF. */
-export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(bytes.toString('latin1').replace(/\r\n/g, '\n'), 'latin1')) === hash);
+/** The bytes as text to compare, CRLF read as LF unless they hold a NUL, one character a byte. */
+export function lineEndsAside(bytes) {
+  const text = bytes.toString('latin1');
+  return text.includes('\0') ? text : text.replaceAll('\r\n', '\n');
+}
+
+/** Whether `bytes` are the content of `hash`, also when a checkout turned the line ends of a text into CRLF. */
+export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(lineEndsAside(bytes), 'latin1')) === hash);
 
 /** The rules in the answer of `git check-ignore --verbose -z`, each with the path it decides. */
 export function ignoreRules(stdout) {

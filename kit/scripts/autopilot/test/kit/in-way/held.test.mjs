@@ -43,3 +43,14 @@ test('git holds nothing for bytes the commit does not give back, a path it canno
   assert.equal(heldByGit(staged)('a.mjs', Buffer.from('one\n')), false);
   assert.equal(heldByGit(join(root, '.git'))('a.mjs', Buffer.from('one\n')), false);
 });
+
+test('a file whose required filter fails is not held, and the committed files asked with it are', () => {
+  const root = sampleProject({ '.gitattributes': 'filtered.mjs filter=failing\n', 'a.mjs': 'one\n', 'filtered.mjs': 'one\n', 'z.mjs': 'one\r\n' });
+  for (const [key, value] of [['clean', 'cat'], ['smudge', 'false'], ['required', 'true']]) run(['config', `filter.failing.${key}`, value], root);
+  const paths = ['a.mjs', 'filtered.mjs', 'z.mjs'];
+
+  const isHeld = heldByGit(root, paths);
+
+  assert.deepEqual(paths.map((path) => isHeld(path, Buffer.from('one\n'))), [true, false, true]);
+  assert.equal(isHeld('a.mjs', Buffer.from('two\n')), false);
+});
