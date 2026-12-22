@@ -20,7 +20,7 @@ function linkFindings(folder) {
   const unlinked = files.filter((path) => path !== NAMED_BY_HOST && !skill.includes(`](${path})`)).map((path) => `${path} is not linked from SKILL.md`);
   const broken = ['SKILL.md', ...files].flatMap((from) => {
     const text = readSkill(from, folder);
-    const lost = [...text.matchAll(INLINE_LINK)].map((match) => inReferences(from, targetOf(match))).filter((path) => path && !files.includes(path)).map((path) => `${from} links ${path}, which does not exist`);
+    const lost = [...text.matchAll(INLINE_LINK)].map(targetOf).filter(Boolean).map((target) => inReferences(from, target)).filter((path) => path && !files.includes(path)).map((path) => `${from} links ${path}, which does not exist`);
     const headless = [...text.matchAll(SEE_HEADING)]
       .map(([, heading, target]) => ({ heading, path: inReferences(from, target) }))
       .filter(({ heading, path }) => files.includes(path) && !headings(readSkill(path, folder)).includes(heading))
