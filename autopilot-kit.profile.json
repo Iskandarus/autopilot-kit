@@ -137,6 +137,12 @@
       "sentence": "The skill ux-rules: general UX rules for any UI, with the parts of the test designer, the author, the reviewer and qa in .claude/skills/ux-rules/references/roles.md.",
       "run": "/ux-rules",
       "held": ".claude/skills/ux-rules/SKILL.md"
+    },
+    {
+      "name": "UX report gate",
+      "sentence": "With the section ux in the configuration, a task that changes the UI reaches the owner only with a complete UX report: a pass, a fail or a reason not checked for each UX rule.",
+      "run": "node scripts/autopilot/skill.mjs verdict <pr> pass <head> --ux-report <file>",
+      "held": "scripts/autopilot/skill.mjs: step verdict"
     }
   ],
   "state": [".autopilot/"],
