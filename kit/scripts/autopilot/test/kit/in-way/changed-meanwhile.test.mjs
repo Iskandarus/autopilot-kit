@@ -5,7 +5,7 @@ import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runKit } from '../../../kit/kit.mjs';
-import { commitAll, kitSource, read, snapshot } from '../support.mjs';
+import { commitAll, kitSource, read, sampleProject, snapshot } from '../support.mjs';
 import { GATES, HOOK, OLD, edit, installedProject } from './fixture.mjs';
 
 const source = kitSource();
@@ -67,6 +67,17 @@ test('an update with no permission fails over an unedited kit file that changes 
   const result = runKit(['update', '--ref', 'v2'], root, { fs });
 
   assert.equal(result.code, 1);
+  assert.equal(read(root, GATES), MEANWHILE);
+});
+
+test('an install fails over a hand-kept copy that changes between its plan and its write', () => {
+  const root = sampleProject({ [GATES]: 'export const handKept = 1;\n' });
+  const fs = changingBeforeTheFirstWrite(() => writeFileSync(join(root, GATES), MEANWHILE));
+
+  const result = runKit(['install', '--from', source.url, '--ref', 'v1'], root, { fs });
+
+  assert.equal(result.code, 1);
+  assert.deepEqual(result.err, [`kit: install failed and changed nothing: ${GATES} changed while the kit ran: run the command again`]);
   assert.equal(read(root, GATES), MEANWHILE);
 });
 

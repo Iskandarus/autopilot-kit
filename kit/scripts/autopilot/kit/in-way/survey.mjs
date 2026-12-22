@@ -2,7 +2,8 @@
 
 import * as nodeFs from 'node:fs';
 import { symlinkOnTheWay } from '../apply.mjs';
-import { committedClean, onDisk, sameContent } from '../project.mjs';
+import { onDisk, sameContent } from '../project.mjs';
+import { heldByGit } from './held.mjs';
 
 /** What is on disk at each path of `root`, read once, so a plan and its writes speak of the same bytes. */
 export function diskReader(root) {
@@ -37,7 +38,7 @@ export function alreadyThere(locked, shipped, diskAt) {
 const blocked = (blockedBy, more = {}) => ({ blockedBy, outcome: null, ...more });
 const covered = (outcome) => ({ blockedBy: null, outcome });
 
-function verdict(root, { path, kind }, { shipped, keeps, diskAt, held }) {
+function verdict(root, { path, kind }, { shipped, keeps, diskAt, isHeld }) {
   if (kind === 'project-owned') return blocked('project-owned');
   const ships = shipped.has(path);
   if (!ships && (kind === 'removed' || keeps(path))) return covered('none');
@@ -46,15 +47,14 @@ function verdict(root, { path, kind }, { shipped, keeps, diskAt, held }) {
   const link = symlinkOnTheWay(nodeFs, root, path);
   if (link) return blocked('symlink', { link });
   if (kind === 'removed') return covered('put-back');
-  if (!sameContent(disk.bytes, shipped.get(path)) && !held().has(path)) return blocked('uncommitted');
+  if (!sameContent(disk.bytes, shipped.get(path)) && !isHeld(path, disk.bytes)) return blocked('uncommitted');
   return covered(ships ? 'replaced' : 'removed');
 }
 
 /** One entry per path of `found`, the first kind named for it, with its verdict; `keeps` says which dropped files stay the project's. */
 export function judged(root, found, { shipped, keeps, diskAt }) {
-  let clean;
-  const held = () => (clean ??= committedClean(root));
+  const isHeld = heldByGit(root);
   const first = new Map();
   for (const item of found) if (!first.has(item.path)) first.set(item.path, item);
-  return [...first.values()].map((item) => ({ ...item, ...verdict(root, item, { shipped, keeps, diskAt, held }) }));
+  return [...first.values()].map((item) => ({ ...item, ...verdict(root, item, { shipped, keeps, diskAt, isHeld }) }));
 }

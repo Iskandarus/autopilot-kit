@@ -1,11 +1,11 @@
 import { TEMP } from '../../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { writeFiles } from '../../config/support.mjs';
-import { commitAll, kitSource, run } from '../support.mjs';
-import { GATES, NEXT, SKILL, blocked, covered, documentOf, edit, installedProject, linesOf, runUnchanged, uncommittedCause } from './fixture.mjs';
+import { KIT_V1, commitAll, kit, kitSource, read, run } from '../support.mjs';
+import { GATES, NEXT, SKILL, blocked, covered, documentOf, edit, editWithTheOldTime, installedProject, linesOf, runUnchanged, statusIsClean, uncommittedCause } from './fixture.mjs';
 
 const source = kitSource();
 const NEXT_FOLDER = 'scripts/autopilot/run';
@@ -23,11 +23,35 @@ function ignoredNext(root) {
   writeFiles(root, { [NEXT]: OWN_NEXT });
 }
 
+function editedBesideARename(root) {
+  writeFiles(root, { 'Rules.md': '# The rules of the project\n' });
+  commitAll(root, 'add the rules');
+  const renamed = 'scripts/autopilot/a.md';
+  renameSync(join(root, 'Rules.md'), join(root, renamed));
+  run(['add', '--intent-to-add', renamed], root);
+  edit(root, GATES);
+  assert.ok(run(['status', '--porcelain=v1', '-z'], root).includes(` R ${renamed}\0Rules.md\0 M ${GATES}\0`));
+}
+
+function editedPastACleanFilter(root) {
+  const script = join(root, '.git/without-local.mjs').replaceAll('\\', '/');
+  writeFileSync(script, "import { readFileSync } from 'node:fs';\nprocess.stdout.write(String(readFileSync(0)).replace(/^.*local.*\\n/gm, ''));\n");
+  run(['config', 'filter.without-local.clean', `'${process.execPath.replaceAll('\\', '/')}' '${script}'`], root);
+  writeFiles(root, { '.gitattributes': `${GATES} filter=without-local\n` });
+  commitAll(root, 'keep local lines out of git');
+  edit(root, GATES);
+  run(['add', GATES], root);
+  statusIsClean(root);
+}
+
 const uncommitted = [
   { name: 'modified', path: GATES, kind: 'edited', arrange: (root) => edit(root, GATES) },
   { name: 'modified and staged', path: GATES, kind: 'edited', arrange: (root) => { edit(root, GATES); run(['add', GATES], root); } },
   { name: 'modified under assume-unchanged', path: GATES, kind: 'edited', arrange: withFlag('--assume-unchanged') },
   { name: 'modified under skip-worktree', path: GATES, kind: 'edited', arrange: withFlag('--skip-worktree') },
+  { name: 'modified beside a file renamed in the work tree', path: GATES, kind: 'edited', arrange: editedBesideARename },
+  { name: 'modified in a line a clean filter keeps out of git', path: GATES, kind: 'edited', arrange: editedPastACleanFilter },
+  { name: 'modified with the size and the time git remembers', path: GATES, kind: 'edited', arrange: (root) => editWithTheOldTime(root, GATES) },
   { name: 'untracked', path: NEXT, kind: 'already-there', arrange: (root) => writeFiles(root, { [NEXT]: OWN_NEXT }) },
   { name: 'ignored by .gitignore', path: NEXT, kind: 'already-there', arrange: ignoredNext },
 ];
@@ -115,3 +139,23 @@ test('an uncommitted edit refuses an allowed run at the tag already installed', 
   assert.equal(result.code, 1);
   assert.deepEqual(documentOf(result).inTheWay, [blocked(GATES, 'edited', 'uncommitted'), SKILL_COVERED]);
 });
+
+function checkedOutWithCrlf(root) {
+  rmSync(join(root, SKILL));
+  run(['-c', 'core.autocrlf=true', 'checkout', '--', SKILL], root);
+  assert.ok(read(root, SKILL).includes('\r\n'));
+}
+
+for (const { name, arrange } of [{ name: 'CRLF where the commit holds LF', arrange: checkedOutWithCrlf }, { name: 'LF where a checkout writes CRLF', arrange: () => {} }]) {
+  test(`an allowed update replaces a committed edit whatever its line ends on disk: ${name}`, () => {
+    const root = projectWithSkillEdited();
+    run(['config', 'core.autocrlf', 'true'], root);
+    arrange(root);
+
+    const result = kit(root, ...allowed);
+
+    assert.equal(result.code, 0, result.stdout);
+    assert.equal(documentOf(result).replaced[0].path, SKILL);
+    assert.equal(read(root, SKILL), KIT_V1[SKILL]);
+  });
+}

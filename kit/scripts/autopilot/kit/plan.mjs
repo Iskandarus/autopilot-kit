@@ -4,11 +4,12 @@ import * as nodeFs from 'node:fs';
 import { matchesPattern } from '../config/patterns.mjs';
 import { symlinkOnTheWay } from './apply.mjs';
 import { Refusal } from './git.mjs';
+import { heldByGit } from './in-way/held.mjs';
 import { linkCause, ownedCause, refuseInTheWay, replacedOf } from './in-way/refusal.mjs';
 import { alreadyThere, changedInProject, diskReader, judged } from './in-way/survey.mjs';
 import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
 import { ignoreStateFolder } from './seed/state-folder.mjs';
-import { AGENTS_FOLDER, KIT_AGENT, LOCK_FILE, committedClean, ignoredByGit, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
+import { AGENTS_FOLDER, KIT_AGENT, LOCK_FILE, ignoredByGit, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
 
 const write = (path, entry, planned) => ({ path, bytes: entry.bytes, executable: entry.mode === '100755', planned });
 
@@ -48,15 +49,15 @@ export function planInstall(root, target) {
   const { fetched } = target;
   const { ships } = ownership(root);
   const problems = [...fetched.kit.keys()].filter(ships).map(ownedCause);
-  const clean = committedClean(root);
+  const isHeld = heldByGit(root);
   const plan = { writes: [], removes: [], notes: [], report: { written: [], replaced: [], seeded: [], kept: [] } };
   for (const [path, entry] of fetched.kit) {
     const disk = onDisk(root, path);
     if (disk.kind === 'other') problems.push(`${path} is a folder or lies under a file in the project`);
     else if (disk.kind === 'file' && sameContent(disk.bytes, entry.hash)) continue;
-    else if (disk.kind === 'file' && !clean.has(path)) problems.push(`${path} is already in the project with changes git does not hold`);
+    else if (disk.kind === 'file' && !isHeld(path, disk.bytes)) problems.push(`${path} is already in the project with changes git does not hold`);
     else {
-      plan.writes.push(write(path, entry));
+      plan.writes.push(write(path, entry, disk.bytes ?? null));
       plan.report[disk.kind === 'file' ? 'replaced' : 'written'].push(path);
     }
   }

@@ -2,9 +2,9 @@
 
 import { TEMP } from '../../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { appendFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { commitAll, kit, porcelain, sampleProject, snapshot } from '../support.mjs';
+import { commitAll, kit, porcelain, read, run, sampleProject, snapshot } from '../support.mjs';
 
 export const GATES = 'scripts/autopilot/gates.mjs';
 export const SKILL = 'scripts/autopilot/skill.mjs';
@@ -25,6 +25,21 @@ export const blocked = (path, kind, blockedBy) => ({ path, kind, blockedBy, outc
 
 export const linesOf = (text) => text.trimEnd().split(/\r?\n/);
 export const edit = (root, path) => appendFileSync(join(root, path), 'export const local = true;\n');
+
+export const statusIsClean = (root) => assert.equal(run(['status', '--porcelain'], root), '');
+
+/** Edits a digit of a committed file so that git, told to compare only size and time, calls the file unchanged. */
+export function editWithTheOldTime(root, path) {
+  const file = join(root, path);
+  const old = new Date('2001-01-01T00:00:00Z');
+  run(['config', 'core.trustctime', 'false'], root);
+  run(['config', 'core.checkStat', 'minimal'], root);
+  utimesSync(file, old, old);
+  run(['update-index', '--refresh'], root);
+  writeFileSync(file, read(root, path).replace('1', '9'));
+  utimesSync(file, old, old);
+  statusIsClean(root);
+}
 
 /** A committed project with the kit of `source` at `tag`. */
 export function installedProject(source, extra = {}, tag = 'v1') {
