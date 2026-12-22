@@ -3,7 +3,10 @@
 import '../../support/sandbox.mjs';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { config, useConfig } from '../../../config/active.mjs';
+import { uxSection } from '../../../config/rules.mjs';
 import { text } from '../../../service/texts.mjs';
+import { logEvent } from '../../../run/events.mjs';
 import { ISSUE, PR, mergeWorld } from '../../owner/merge/step/support.mjs';
 import { readSkill } from '../../release/skill/ux-rules/support.mjs';
 
@@ -33,8 +36,10 @@ export const uxLine = (count, total) => text('uxNotChecked', { count, total });
 const AGENT = (groups) => (groups.length > 1 ? 'qa-both' : `qa-${groups[0]}`);
 const TEST_ON = { desktop: 'Desktop', mobile: 'Mobile' };
 
+/** The merge world with the section ux; a null in `mainFiles` leaves that file out of main. */
 export async function uxWorld({ mainFiles = {}, ...options } = {}) {
-  const world = await mergeWorld({ autoMerge: null, ux: UX, files: { [UI_FILE]: 'home' }, mainFiles: { [SKILL_FILE]: SKILL_TEXT, [RULES_FILE]: LEARNED, ...mainFiles }, ...options });
+  const onMain = Object.entries({ [SKILL_FILE]: SKILL_TEXT, [RULES_FILE]: LEARNED, ...mainFiles }).filter(([, content]) => content !== null);
+  const world = await mergeWorld({ autoMerge: null, ux: UX, files: { [UI_FILE]: 'home' }, mainFiles: Object.fromEntries(onMain), ...options });
   const { github, base, root } = world;
   const folder = join(root, '.git', 'autopilot', 'ux');
   const head = () => github.pulls[PR].head;
@@ -53,8 +58,13 @@ export async function uxWorld({ mainFiles = {}, ...options } = {}) {
       github.agents.set(ISSUE, AGENT(groups));
       github.testOn.set(ISSUE, groups.length > 1 ? 'Both' : TEST_ON[groups[0]]);
     },
+    /** Logs the test-take of the tester of `group`. */
+    take: (group, taken = head()) => logEvent(root, 'test_take', { issue: ISSUE, group, head: taken }),
     done: (group, result, content) => world.call('test-done', group, ISSUE, result, ...withReport(content)),
     verdict: (result, content) => world.call('verdict', PR, result, head(), ...withReport(content)),
+    queue: (testOn) => world.call('status', ISSUE, 'readytest', '--test-on', testOn),
+    /** Turns the section ux on in a world that began without it. */
+    turnOn: () => useConfig({ ...config(), ux: uxSection(UX) }),
     solo: () => world.call('ready', ISSUE, PR, '--solo'),
     stored: () => (existsSync(folder) ? readdirSync(folder) : []),
     hasFolder: () => existsSync(folder),
