@@ -50,14 +50,16 @@ function verdict(root, { path, kind }, { shipped, keeps, diskAt }) {
   return covered(ships ? 'replaced' : 'removed');
 }
 
-/** One entry per path of `found`, the first kind named for it, with its verdict; `keeps` says which dropped files stay the project's. */
-export function judged(root, found, { shipped, keeps, diskAt }) {
+/** One entry per path of `found`, the first kind named for it, with its verdict and the tag that shipped its bytes; `keeps` says which dropped files stay the project's, and `compare` answers the tag of each file, by path. */
+export function judged(root, found, { shipped, keeps, diskAt, compare }) {
   const first = new Map();
   for (const item of found) if (!first.has(item.path)) first.set(item.path, item);
-  const entries = [...first.values()].map((item) => ({ ...item, ...verdict(root, item, { shipped, keeps, diskAt }) }));
+  const entries = [...first.values()].map((item) => ({ ...item, ...verdict(root, item, { shipped, keeps, diskAt }), shippedIn: null }));
   const readable = entries.filter(({ path, kind, blockedBy }) => !blockedBy && kind !== 'removed' && diskAt(path).kind === 'file');
-  const overwritten = readable.filter(({ path, outcome }) => outcome !== 'none' && !sameContent(diskAt(path).bytes, shipped.get(path))).map(({ path }) => path);
+  if (readable.length === 0) return entries;
+  const tagOf = compare(readable.map(({ path }) => ({ path, bytes: diskAt(path).bytes })));
+  const overwritten = readable.filter(({ path, outcome }) => outcome !== 'none' && !tagOf.has(path) && !sameContent(diskAt(path).bytes, shipped.get(path))).map(({ path }) => path);
   const isHeld = heldByGit(root, overwritten);
   const lost = new Set(overwritten.filter((path) => !isHeld(path, diskAt(path).bytes)));
-  return entries.map((entry) => ({ ...entry, ...(lost.has(entry.path) ? blocked('uncommitted') : {}) }));
+  return entries.map((entry) => ({ ...entry, shippedIn: tagOf.get(entry.path) ?? null, ...(lost.has(entry.path) ? blocked('uncommitted') : {}) }));
 }

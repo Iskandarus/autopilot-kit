@@ -1,4 +1,4 @@
-// What an update says about the files in its way: the causes it refuses with, and the lines and records of the files it replaced once allowed.
+// What an update says about the files in its way: the causes it refuses with, and the lines and records of the files it replaced.
 
 import { Refusal } from '../git.mjs';
 
@@ -37,18 +37,23 @@ const BLOCKED = {
 const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 const listed = ({ path, kind, blockedBy, outcome }) => ({ path, kind, blockedBy, outcome });
 
-/** Refuses over `others`, over every file `found` in the way without the user's permission, and over each entry it does not cover with it. */
+/** The entries the user is asked about: those whose bytes no tag of the kit shipped. */
+export const askedAbout = (entries) => entries.filter((entry) => !entry.shippedIn);
+
+/** Refuses over `others`, over every file `found` in the way the user is asked about without the permission, and over each entry it does not cover with it. */
 export function refuseInTheWay({ found, entries, others, allowed }) {
-  const blocked = entries.filter((entry) => entry.blockedBy);
-  const causes = [...(allowed ? blocked.map((entry) => BLOCKED[entry.blockedBy](entry)) : found.map((item) => FOUND[item.kind](item))), ...others];
+  const asked = askedAbout(entries);
+  const paths = new Set(asked.map(({ path }) => path));
+  const blocked = asked.filter((entry) => entry.blockedBy);
+  const causes = [...(allowed ? blocked.map((entry) => BLOCKED[entry.blockedBy](entry)) : found.filter(({ path }) => paths.has(path)).map((item) => FOUND[item.kind](item))), ...others];
   if (causes.length === 0) return;
-  throw new InTheWay(causes, entries.map(listed).sort(byPath), entries.length > 0 && blocked.length === 0 && others.length === 0);
+  throw new InTheWay(causes, asked.map(listed).sort(byPath), asked.length > 0 && blocked.length === 0 && others.length === 0);
 }
 
-/** The records of the files an allowed update replaces, puts back or removes, in path order. */
-export const replacedOf = (entries) => entries.filter((entry) => entry.outcome !== 'none').sort(byPath).map(({ path, kind, outcome }) => ({ path, kind, outcome, because: 'allowed', shippedIn: null }));
+/** The records of the files in the way an update replaces, puts back or removes, in path order. */
+export const replacedOf = (entries) => entries.filter((entry) => entry.outcome !== 'none').sort(byPath).map(({ path, kind, outcome, shippedIn }) => ({ path, kind, outcome, because: shippedIn ? 'shipped' : 'allowed', shippedIn }));
 
 const DONE = { replaced: 'replaced', 'put-back': 'put back', removed: 'removed' };
 const WAS = { edited: 'edited in the project', removed: 'removed in the project', 'already-there': 'already in the project' };
 
-export const replacedLines = (replaced) => replaced.map(({ path, kind, outcome }) => `${DONE[outcome]} ${path} (${WAS[kind]})`);
+export const replacedLines = (replaced) => replaced.map(({ path, kind, outcome, shippedIn }) => `${DONE[outcome]} ${path} (${shippedIn ? `equals what ${shippedIn} shipped` : WAS[kind]})`);
