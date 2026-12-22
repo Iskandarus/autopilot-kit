@@ -21,7 +21,7 @@ git clone https://github.com/Iskandarus/autopilot-kit.git
 node autopilot-kit/kit/scripts/autopilot/kit/kit.mjs install --from https://github.com/Iskandarus/autopilot-kit.git --ref v6 --project <project>
 ```
 
-Install writes the kit files and `autopilot-kit.lock.json`, which holds the source, the tag, the commit and the hash of every kit file it wrote. Commit the lock with the files. A second run at the same tag compares every kit file with its hash in the lock and prints `already at v6`.
+Install writes the kit files and `autopilot-kit.lock.json`, which holds the source, the tag, the commit and the hash of every kit file it wrote. Commit the lock with the files. A second run at the same tag compares every kit file with its hash in the lock and prints `already at v6`. An install refuses a kit path that is, or lies behind, a symlink, and names the symlink, unless the file read through it already holds the kit's content.
 
 The kit's git hooks in `.githooks/` must be executable in git, or a clone on Linux or macOS skips them. On Windows git reads no mode from the disk and would record them as `100644`, and the kit stages nothing itself. So install, update and a run at the same tag look at the modes after their writes and name every such hook on stderr, still with exit code 0: `not executable in git, so a clone on Linux or macOS skips them: <paths>; before the next commit run in the project's root: git add --chmod=+x -- <paths>`. Run the printed command in the project's root and commit; it begins with `chmod +x <paths> && ` where git does read the mode from the disk. When git cannot tell, the line is `the modes of the git hooks could not be read: <git's error>; git ls-files -s -- .githooks must show 100755 for each`.
 
@@ -54,7 +54,9 @@ An update prints the line about hooks that are not executable, described under I
 
 A kit file belongs to the kit, and a change to it goes into this repository. So an update refuses, and changes nothing, when a kit file was edited or removed in the project, or when the project already has a file with other content at the path of a file new in the kit. A refusal over an edited or removed kit file ends with a line naming the two ways out: a kit task, made in this repository the same for every project and reaching the project with a tag; or the project's task, which moves the behaviour into the project's own files and puts the kit file back as the kit ships it. The kit ships this rule to every project as the kit file `.claude/rules/autopilot-kit.md`, which Claude Code loads for the session and every subagent of the project, except a subagent started with `omitClaudeMd`. A project sees the new refusal line only once it runs a tag that carries it.
 
-The user may allow the update to replace such files, with `update --ref <tag> --allow-replace`. Only the user gives this permission: an agent shows the user the files the update named and adds the option after the user's yes to them, never by itself. The permission covers files of the kit, never a file the project owns:
+One kind of file holds no work of the project and is replaced without a question, also at the tag already installed: an edited kit file, or a file of the project at the path of a file new in the kit, whose content equals what any tag of the source shipped at that same path as a kit file (a seed does not count). A CRLF checkout of a text counts as equal unless the file holds a NUL, the executable bit is ignored, and the file need not be committed. The update prints `replaced <path> (equals what <tag> shipped)`, or `removed <path> (equals what <tag> shipped)` when the new tag drops the file, and names the newest release that matches, or a tag that is no release when no release does. It fetches the tags, without their history, only when such a comparison is needed. When they cannot be read, nothing is replaced unasked and stdout says `not compared with the tags of <source>: <git error>`. A refusal over another file does not name these files and still changes nothing.
+
+The user may allow the update to replace the other files in the way, with `update --ref <tag> --allow-replace`. Only the user gives this permission: an agent shows the user the files the update named and adds the option after the user's yes to them, never by itself. The permission covers files of the kit, never a file the project owns:
 
 | In the way | With `--allow-replace` |
 |---|---|
@@ -62,15 +64,15 @@ The user may allow the update to replace such files, with `update --ref <tag> --
 | a kit file removed in the project | put back |
 | a file of the project at the path of a file new in the kit | replaced |
 | a file the project owns that the tag ships | refused |
-| a file with changes git does not hold | refused: commit them first, then run the update again |
+| a file with changes git does not hold, with content no tag shipped | refused: commit them first, then run the update again |
 | a folder or a symlink at the path | refused |
 | a kit file that git ignores in the project | refused |
 
-One refused file refuses the whole update, and nothing is changed. An update that goes through names each file it replaced, put back or removed. At the tag already installed, `--allow-replace` brings the edited and removed kit files back to that tag.
+One refused file refuses the whole update, and nothing is changed. An update that goes through names each file it replaced, put back or removed. At the tag already installed, `--allow-replace` brings every edited and removed kit file back to that tag.
 
 An install or an update also refuses, before it writes anything, a kit file that git ignores in the project: the project's `.gitignore` must keep every kit file, `.claude/rules/autopilot-kit.md` and the agent file `.claude/agents/autopilot-read-only.md` included, and `git check-ignore -v <path>` names the rule that ignores it.
 
-An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/` (except the kit's agent file `.claude/agents/autopilot-read-only.md`), the files the configuration names, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists. The paths are compared in any case of the letters.
+An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.mcp.json`, the root `.gitignore`, `.claude/agents/` (except the kit's agent file `.claude/agents/autopilot-read-only.md`), the files the configuration names, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists. The paths are compared in any case of the letters.
 
 ### An update run by a program
 
@@ -86,19 +88,19 @@ An install or an update also refuses a tag that ships a file the project owns: `
 | `result` | `updated`; `already` (the tag was installed, also when files were put back, which `replaced` then names); `refused`; `failed` (nothing changed); `half-done` (the undo failed too) |
 | `from`, `to` | the installed tag, null when it was not read, and the target tag |
 | `canReplace` | true when files are in the way, the permission covers every one and there is no other cause to refuse |
-| `inTheWay` | on a refusal, one `{path, kind, blockedBy, outcome}` for each file in the way |
+| `inTheWay` | on a refusal, one `{path, kind, blockedBy, outcome}` for each file in the way, without those a tag shipped |
 | `replaced` | on success, one `{path, kind, outcome, because, shippedIn}` for each file in the way that was replaced, put back or removed |
 | `reasons` | why the update stopped |
 | `lines` | what stdout holds without `--json` |
-| `notCompared` | null |
+| `notCompared` | null, or the whole `not compared with the tags of ...` line, which `lines` holds too |
 
 | Value of | Is one of |
 |---|---|
 | `kind` | `edited`, `removed`, `already-there` (a file of the project at the path of a file new in the kit), `project-owned`, which wins over the others |
 | `blockedBy` | null when the permission covers the file, else the first that holds of `project-owned`, `not-a-file`, `symlink`, `uncommitted` |
 | `outcome` | what the permission does: `replaced`, `put-back`, `removed`, `none` (already gone and dropped by the tag, or left to the project); null when blocked |
-| `because` | `allowed` |
-| `shippedIn` | null |
+| `because` | `allowed`, or `shipped` for a file replaced without a question |
+| `shippedIn` | the tag that shipped the content of a `shipped` file, else null |
 
 A field or a value is renamed or removed only in a major release.
 
