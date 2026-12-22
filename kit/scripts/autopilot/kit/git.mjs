@@ -39,20 +39,37 @@ export function mustGit(args, options) {
   return result.stdout;
 }
 
-const OBJECT = /^[0-9a-f]+ ([a-z]+) (\d+)$/;
+const OBJECT = /^([0-9a-f]+) ([a-z]+) (\d+)$/;
 
-/** The blobs in the answer of `git cat-file --batch`, one per name asked, null where git holds no blob. */
-export function batchedBlobs(stdout) {
-  const blobs = [];
+/** The objects in the answer of `git cat-file --batch` as `{id, type, content}`, one per name asked, null where git holds none. */
+export function batchedObjects(stdout) {
+  const objects = [];
   for (let at = 0; at < stdout.length; ) {
     const end = stdout.indexOf(0x0a, at);
-    const [, type, size] = OBJECT.exec(String(stdout.subarray(at, end))) ?? [];
+    const [, id, type, size] = OBJECT.exec(String(stdout.subarray(at, end))) ?? [];
     const start = end + 1;
     const content = type ? stdout.subarray(start, start + Number(size)) : null;
-    blobs.push(type === 'blob' ? content : null);
+    objects.push(content && { id, type, content });
     at = content ? start + content.length + 1 : start;
   }
-  return blobs;
+  return objects;
+}
+
+/** The content of a blob of `batchedObjects`, null for anything else. */
+export const blobContent = (object) => (object?.type === 'blob' ? object.content : null);
+
+/** The mode of each name in a tree of `batchedObjects`, none for anything else. */
+export function modesIn(object) {
+  const modes = new Map();
+  if (object?.type !== 'tree') return modes;
+  const { id, content } = object;
+  for (let at = 0; at < content.length; ) {
+    const space = content.indexOf(0x20, at);
+    const end = content.indexOf(0, space);
+    modes.set(String(content.subarray(space + 1, end)), String(content.subarray(at, space)));
+    at = end + 1 + id.length / 2;
+  }
+  return modes;
 }
 
 export const lines = (buffer, separator = '\n') => String(buffer).split(separator).filter(Boolean);

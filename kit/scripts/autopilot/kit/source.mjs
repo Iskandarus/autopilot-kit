@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { batchedBlobs, git, gitFailure, lines, mustGit, refuse } from './git.mjs';
+import { batchedObjects, blobContent, git, gitFailure, lines, mustGit, refuse } from './git.mjs';
 import { MANIFEST_FILE, classify, readManifest } from './manifest.mjs';
 
 const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.+/-]*$/;
@@ -28,8 +28,11 @@ function tree(bare, commit) {
   }).filter((entry) => entry.type === 'blob' || entry.type === 'commit');
 }
 
-/** The blobs `names` name in the repository `bare`, in their order, null where it holds none; asks git once. */
-export const blobsAt = (bare, names) => batchedBlobs(sourceGit(['cat-file', '--batch'], { cwd: bare, input: names.map((name) => `${name}\n`).join('') }));
+/** The objects `names` name in the repository `bare`, in their order, null where it holds none; asks git once. */
+export const objectsAt = (bare, names) => batchedObjects(sourceGit(['cat-file', '--batch'], { cwd: bare, input: names.map((name) => `${name}\n`).join('') }));
+
+/** The contents of the blobs `names` name, as `objectsAt` answers them. */
+export const blobsAt = (bare, names) => objectsAt(bare, names).map(blobContent);
 
 function readBlobs(bare, entries) {
   const blobs = blobsAt(bare, entries.map((entry) => entry.object));

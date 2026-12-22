@@ -1,10 +1,10 @@
 // Which tag of the kit's source shipped the bytes of a file in an update's way, so that the file holds no work of the project.
 
 import { compareReleases, parseRelease } from '../../newer-kit/release.mjs';
-import { Refusal, lines } from '../git.mjs';
-import { MANIFEST_FILE, pathProblem, readManifest, shippedAs } from '../manifest.mjs';
+import { Refusal, blobContent, lines, modesIn } from '../git.mjs';
+import { MANIFEST_FILE, REGULAR_MODES, pathProblem, readManifest, shippedAs } from '../manifest.mjs';
 import { sameContent } from '../project.mjs';
-import { blobsAt, fetchTags, sha256, sourceGit } from '../source.mjs';
+import { blobsAt, fetchTags, objectsAt, sha256, sourceGit } from '../source.mjs';
 
 const TAG_REF = /^([0-9a-f]+) refs\/tags\/(.+)$/s;
 const NOT_ASKED = /[\0\r\n]/;
@@ -42,12 +42,22 @@ function shipsAsKitFile(manifest, path) {
   return file && !seed && !NOT_ASKED.test(path);
 }
 
+/** Where git finds `path` of the project in a tag: the name of its object, and the folder and the entry that hold its mode. */
+function placeIn({ commit, manifest }, path) {
+  const inSource = `${manifest.root}${path}`;
+  const folderEnds = inSource.lastIndexOf('/');
+  return { object: `${commit}:${inSource}`, folder: `${commit}:${inSource.slice(0, Math.max(folderEnds, 0))}`, entry: inSource.slice(folderEnds + 1) };
+}
+
 function tagsThatShipped(bare, files) {
-  const pairs = kitTags(bare).flatMap(({ name, commit, manifest }) => files.filter(({ path }) => shipsAsKitFile(manifest, path)).map((file) => ({ ...file, tag: name, object: `${commit}:${manifest.root}${file.path}` })));
-  const blobs = blobsAt(bare, pairs.map(({ object }) => object));
+  const pairs = kitTags(bare).flatMap((tag) => files.filter(({ path }) => shipsAsKitFile(tag.manifest, path)).map((file) => ({ ...file, tag: tag.name, ...placeIn(tag, file.path) })));
+  const folders = [...new Set(pairs.map(({ folder }) => folder))];
+  const objects = objectsAt(bare, [...folders, ...pairs.map(({ object }) => object)]);
+  const modes = new Map(folders.map((folder, index) => [folder, modesIn(objects[index])]));
   const tagOf = new Map();
-  pairs.forEach(({ path, bytes, tag }, index) => {
-    if (!tagOf.has(path) && blobs[index] && sameContent(bytes, sha256(blobs[index]))) tagOf.set(path, tag);
+  pairs.forEach(({ path, bytes, tag, folder, entry }, index) => {
+    const shipped = REGULAR_MODES.includes(modes.get(folder).get(entry)) ? blobContent(objects[folders.length + index]) : null;
+    if (!tagOf.has(path) && shipped && sameContent(bytes, sha256(shipped))) tagOf.set(path, tag);
   });
   return tagOf;
 }

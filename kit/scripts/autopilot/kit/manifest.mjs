@@ -7,7 +7,7 @@ export const MANIFEST_FILE = 'autopilot-kit.json';
 
 const KEYS = ['root', 'files', 'exclude', 'seeds'];
 const NEVER_INSTALLED = /\.test\.mjs$/;
-const REGULAR_MODES = ['100644', '100755'];
+export const REGULAR_MODES = ['100644', '100755'];
 const GIT_FOLDER = /^(\.git[. ]*|git~\d+)$/i;
 
 /** Why `path` cannot be a file of the project, or null when it can. */

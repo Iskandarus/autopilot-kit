@@ -15,7 +15,7 @@ const textsOf = (version) => Object.fromEntries(PATHS.map((path, index) => [path
 function sourceOfMany() {
   const work = mkdtempSync(join(TEMP, 'kit-many-'));
   run(['init', '-q'], work);
-  for (const tag of ['v1', 'v2']) {
+  for (const tag of ['v1', 'v2', 'v3']) {
     writeFiles(work, { 'autopilot-kit.json': '{ "files": ["scripts/"] }\n', ...textsOf(tag) });
     commitAll(work, tag);
     run(['tag', tag], work);
@@ -27,29 +27,36 @@ function sourceOfMany() {
 
 const source = sourceOfMany();
 
-/** Updates a project whose first `edited` kit files differ and are committed, and answers how many git processes ran. */
-function gitProcesses(edited) {
+/** Runs an update of a project whose first `count` kit files hold other texts and are committed, and answers how many git processes ran. */
+function gitProcesses(count, { textOf, ref, options, because }) {
   const root = installedProject(source);
-  const paths = PATHS.slice(0, edited);
-  for (const path of paths) writeFileSync(join(root, path), 'export const own = true;\n');
-  commitAll(root, 'edit the kit in the project');
+  const paths = PATHS.slice(0, count);
+  for (const path of paths) writeFileSync(join(root, path), textOf(path));
+  commitAll(root, 'other texts at the paths of the kit');
   const trace = mkdtempSync(join(TEMP, 'git-trace-'));
   process.env.GIT_TRACE2_EVENT = trace;
   let update;
   try {
-    update = kit(root, 'update', '--ref', 'v2', '--allow-replace', '--json');
+    update = kit(root, 'update', '--ref', ref, '--json', ...options);
   } finally {
     delete process.env.GIT_TRACE2_EVENT;
   }
   assert.equal(update.code, 0, update.stdout);
-  assert.deepEqual(documentOf(update).replaced.map(({ path }) => path), [...paths].sort());
-  assert.equal(read(root, paths.at(-1)), textsOf('v2')[paths.at(-1)]);
+  assert.deepEqual(documentOf(update).replaced.map((entry) => [entry.path, entry.because]), [...paths].sort().map((path) => [path, because]));
+  assert.equal(read(root, paths.at(-1)), textsOf(ref)[paths.at(-1)]);
   return readdirSync(trace).length;
 }
 
+const EDITED = { textOf: () => 'export const own = true;\n', ref: 'v2', options: ['--allow-replace'], because: 'allowed' };
+const SHIPPED = { textOf: (path) => textsOf('v2')[path], ref: 'v3', options: [], because: 'shipped' };
+
 test('TC-update-replaces-shipped-05 an allowed update starts as many git processes for 50 edited files as for one', () => {
-  const forOne = gitProcesses(1);
+  const forOne = gitProcesses(1, EDITED);
 
   assert.ok(forOne > 0);
-  assert.equal(gitProcesses(COUNT), forOne);
+  assert.equal(gitProcesses(COUNT, EDITED), forOne);
+});
+
+test('an update starts as many git processes for 50 files a tag shipped as for one', () => {
+  assert.equal(gitProcesses(COUNT, SHIPPED), gitProcesses(1, SHIPPED));
 });
