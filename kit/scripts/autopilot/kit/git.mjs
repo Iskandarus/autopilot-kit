@@ -21,7 +21,17 @@ export function git(args, { cwd, input } = {}) {
   return { ok: !result.error && result.status === 0, status: result.status, stdout: result.stdout ?? Buffer.alloc(0), stderr: String(result.stderr ?? '').trim() };
 }
 
-export const gitFailure = (args, result) => `git ${args[0]} failed: ${result.stderr.split('\n').slice(-3).join(' ')}`;
+const LINES_TOLD = 3;
+const isError = (line) => /^(?:fatal|error):/.test(line);
+
+/** What a failed call says in up to three lines of git: its last errors, then what stands beside them, or the last lines when none is an error. */
+export function gitFailure(args, { stderr }) {
+  const said = stderr.split('\n');
+  const errors = said.filter(isError).slice(-LINES_TOLD);
+  const others = said.filter((line) => line && !isError(line));
+  const told = errors.length > 0 ? [...errors, ...others].slice(0, LINES_TOLD) : said.slice(-LINES_TOLD);
+  return `git ${args[0]} failed: ${told.join(' ')}`;
+}
 
 export function mustGit(args, options) {
   const result = git(args, options);
