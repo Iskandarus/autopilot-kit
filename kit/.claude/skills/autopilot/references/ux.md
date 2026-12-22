@@ -49,7 +49,7 @@ A `fail` sends the task back to its author as a bug of the task, and rule 3 of F
 
 When you find a `fail` wrong, or older than the task, do not change it and do not pass the report: start a fresh agent of the same kind with the card, the head, that line and your reason (tell a tester not to run `test-take`), and have it judge that rule again. Its line takes the place of the old one in the file.
 
-When the report was already recorded, the way depends on the step. Without testers, pass the corrected file with `verdict` again. With testers the group's tester is off the card after `test-done`, so a second `test-done` is refused: queue the card again with `status N readytest --test-on <Desktop|Mobile>` and start that group's tester as usual, `test-take` included, with the line and your reason in its brief. Either way the newer report replaces the older one.
+When the report was already recorded, the way depends on the step. Without testers, pass the corrected file with `verdict` again. With testers a second `test-done` of the group is refused, so the group tests again: when nothing else failed, do not `reopen` the task, wait until every tester on the card has its `test-done`, and run `status N readytest --test-on <Desktop|Mobile|Both|Browser>`. Name every group the task needs, not only this one: the flag replaces what the task needs, and a group whose pass still counts is skipped by itself. Then start the group's tester as usual, `test-take` included, with the line and your reason in its brief. Either way the newer report replaces the older one.
 
 ## Rules not checked
 
