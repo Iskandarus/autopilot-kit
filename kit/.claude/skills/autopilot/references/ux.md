@@ -47,7 +47,9 @@ You never edit the state of a line: `fail` stays `fail` and `not checked` stays 
 
 A `fail` sends the task back to its author as a bug of the task, and rule 3 of Fix or known limit in [quality.md](quality.md) does not apply to it, since the gate refuses it. With testers, record `test-done <group> N fail --ux-report <file>` and `reopen N "<bugs>"`, as for any bug. Without testers, record `verdict <pr> fail <head> --ux-report <file>`, then `round N review` and the author. The fixed change needs a new report.
 
-When you find a `fail` wrong, or older than the task, do not change it and do not pass the report: start a fresh agent of the same kind with the card, the head, that line and your reason (tell a tester not to run `test-take`), and have it judge that rule again. Its line takes the place of the old one in the file. When the report was already recorded, pass the corrected file with the same step: the newer report of the same group, or of the reviewer, replaces the older one.
+When you find a `fail` wrong, or older than the task, do not change it and do not pass the report: start a fresh agent of the same kind with the card, the head, that line and your reason (tell a tester not to run `test-take`), and have it judge that rule again. Its line takes the place of the old one in the file.
+
+When the report was already recorded, the way depends on the step. Without testers, pass the corrected file with `verdict` again. With testers the group's tester is off the card after `test-done`, so a second `test-done` is refused: queue the card again with `status N readytest --test-on <Desktop|Mobile>` and start that group's tester as usual, `test-take` included, with the line and your reason in its brief. Either way the newer report replaces the older one.
 
 ## Rules not checked
 
