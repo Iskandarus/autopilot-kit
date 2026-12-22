@@ -48,15 +48,38 @@ The newest verdict of the signed-in account counts, and only while the pull requ
 
 Any other result or head is refused with the usage, and a failed fetch is refused, each posting nothing.
 
+With `--ux-report <file>` the reviewer's UX report goes in with the verdict (see The section `ux` and the UX report). A report that is refused stops the step, and nothing is posted or kept. When only the comment fails, the report is kept and the answer says so: call `verdict` again.
+
 Known limit: a verdict comment that was deleted is not seen, so the older pass on the same patch counts again; the verdict is posted again with `verdict`.
+
+## The section `ux` and the UX report
+
+The optional section `ux` of `autopilot.config.json` turns the gate of the UX reports on; without it no step asks for a report, and `--ux-report` is refused.
+
+| Field | Holds | Default |
+|---|---|---|
+| `paths` | the paths of the UI, in the form of the paths of an area | none, required |
+| `profile` | the project's profile for the UX rules | `docs/ux/profile.md` |
+| `rules` | the rules the project learned | `docs/ux/rules.md` |
+| `platform` | the project's way to check a platform | `docs/ux/platform.md` |
+
+The report is a text file with one line for each rule of `.claude/skills/ux-rules/SKILL.md` and of the file `rules`, both read at the commit the report is for: `<ID>: pass`, `<ID>: fail` or `<ID>: not checked: <reason>`, with a note after `pass` or `fail` in the same form. In the file `rules` a rule is a heading or a list item that starts with its ID (`UX-P...`), with a colon or nothing after the ID.
+
+It is given with `--ux-report <file>` to `test-done` by a tester, or to `verdict` by the reviewer. Every fault is named in one answer and nothing is recorded: a rule with no line, twice or unknown, an unknown state, `not checked` with no reason, another line, a `fail` with a passed verdict, or rules that cannot be read. The answer holds `ux`, the number of `rules` and those `notChecked` with their reasons, and `noRulesFile` when the file `rules` is not in the commit.
+
+It is kept by the patch id of the change, as a verdict is: a plain rebase keeps it, any other change needs a new one, and a newer report of the same group, or of the reviewer, takes the place of the older one.
+
+Known limits: the code cannot see whether a report is true; a `fail` given after `ready` passed on the same change is not looked at again; a card posted before the section was turned on stays; and the owner's own merge on GitHub asks for no report.
 
 ## `ready N <pr> "<summary in Russian>" [--ru-title "<title in Russian>"]`
 
-Refuses at once, before any gate, a pull request whose head is not a 40-character lowercase commit: the card names that head, and the service merges only it. Then refuses (in this order) a pull request not open or conflicting, a worktree whose commit is not the head of the pull request, a head without the current `origin/main`, an unticked item in the pull request description, a unit or integration case with no test, and failing checks (the form check, `checks.always`, and the `checks.areas` whose paths changed; a check the record of `checks N` shows green, run locally or in the cloud, for the same clean tree, which is also the pull request head's, under the same checks configuration, is not run again and is named in `reused` of the answer and the `ready` event).
+Refuses at once, before any gate, a pull request whose head is not a 40-character lowercase commit: the card names that head, and the service merges only it. Then refuses (in this order) a pull request not open or conflicting, a worktree whose commit is not the head of the pull request, a head without the current `origin/main`, an unticked item in the pull request description, a unit or integration case with no test, a change of the paths of `ux` with no UX report or with a `fail` in one, and failing checks (the form check, `checks.always`, and the `checks.areas` whose paths changed; a check the record of `checks N` shows green, run locally or in the cloud, for the same clean tree, which is also the pull request head's, under the same checks configuration, is not run again and is named in `reused` of the answer and the `ready` event).
 
 While GitHub still shows another head than the one last pushed, it reads the pull request again up to 3 times, 5 s apart, before its gates.
 
-Every gate that needs no processor comes first: the pull request and its head, `origin/main`, the description, the cases, the form check and each check marked `"cheap": true`, so such a refusal answers at once and takes no place in the queue.
+For a change that touches a path of `ux.paths` it takes the reports on the current patch id: only the testers' in a team with `testers`, the reviewer's too in a team without them and with `--solo`. A `fail` in any report, whoever gave it, refuses. The answer then holds `ux`, and the card says how many rules were not checked, on a line of its own after the summary; a rule counts when any of the reports leaves it unchecked. A merge by the session posts no card, so there only the answer says it.
+
+Every gate that needs no processor comes first: the pull request and its head, `origin/main`, the description, the cases, the UX report, the form check and each check marked `"cheap": true`, so such a refusal answers at once and takes no place in the queue.
 
 With a `remote` section, a clean worktree whose tree is the pull request head's sends each heavy check left to the cloud instead, one after another or side by side as `checks.cloudAtOnce` allows (see references/remote-checks.md), with no place on the processor, and answers `remote` (see [references/remote-checks.md](../remote-checks.md)); a check marked `local`, and one the cloud gives no verdict on with every check after it, takes the place described next, as does every check with `checks.runOn` `local`, while with `cloud` a check with no verdict ends `ready` with `ok: false` and no card.
 

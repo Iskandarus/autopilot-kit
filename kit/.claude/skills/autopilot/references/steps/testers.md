@@ -32,6 +32,8 @@ The tester's own first step (see The testers): hands out the next card the group
 
 Records your triaged verdict of that group's tester as the `qa` event and moves the card on; refuses, changing nothing, a card not In test or a group not on it (see The testers).
 
+With `--ux-report <file>` the tester's UX report goes in with the verdict. In a project with the section `ux`, a pass of a change that touches its paths is refused without one, as is a pass whose change cannot be read; a fail needs none. The lines of the report, its faults and the keys `ux` and `noRulesFile` of the answer are in The section `ux` and the UX report of [gates.md](gates.md).
+
 ## `test-on N [Desktop|Mobile|Both|none]`
 
 Sets the card's field `Test on`, clears it with `none`, or with no value prints what it holds as `testOn` (`null` when empty).
