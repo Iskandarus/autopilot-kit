@@ -28,9 +28,8 @@ function removeFolder(fs, folder) {
 }
 
 function refuseChanged(fs, target, { path, planned }) {
-  if (planned === undefined) return;
   const bytes = fs.existsSync(target) ? fs.readFileSync(target) : null;
-  const same = bytes === null || planned === null ? bytes === planned : bytes.equals(planned);
+  const same = bytes && planned ? bytes.equals(planned) : bytes === planned;
   if (!same) throw new Error(`${path} changed while the kit ran: run the command again`);
 }
 
@@ -45,7 +44,7 @@ function writeOne(fs, root, { path, bytes, executable, planned }, backup, undo) 
   const staged = `${target}.kit-${process.pid}.tmp`;
   try {
     fs.writeFileSync(staged, bytes, { mode: executable ? 0o755 : 0o644 });
-    refuseChanged(fs, target, { path, planned });
+    if (planned !== undefined) refuseChanged(fs, target, { path, planned });
     fs.renameSync(staged, target);
   } catch (error) {
     fs.rmSync(staged, { force: true });
@@ -54,7 +53,7 @@ function writeOne(fs, root, { path, bytes, executable, planned }, backup, undo) 
   undo.push(existed ? { name: `put back ${path}`, run: () => fs.copyFileSync(backup, target) } : { name: `remove ${path}`, run: () => fs.unlinkSync(target) });
 }
 
-/** Removes one file of the plan, with `planned` only while the disk still holds those bytes. */
+/** Removes one file of the plan, only while the disk still holds `planned`, the bytes the plan read. */
 function removeOne(fs, root, { path, planned }, backup, undo) {
   const target = join(root, path);
   if (fs.existsSync(target)) fs.copyFileSync(target, backup);
@@ -99,13 +98,13 @@ function refuseSymlinks(fs, root, paths) {
   if (problems.length > 0) throw new Refusal(problems);
 }
 
-/** Applies `plan` to `root`, keeping the files it replaces in `backups` until it is done; a removal is a path or `{path, planned}`, and `fs` is replaced only by tests. */
+/** Applies `plan` to `root`, keeping the files it replaces in `backups` until it is done; `fs` is replaced only by tests. */
 export function applyPlan(root, plan, backups, fs = nodeFs) {
-  const removes = plan.removes.map((item) => (typeof item === 'string' ? { path: item } : item));
-  refuseSymlinks(fs, root, [...plan.writes, ...removes].map(({ path }) => path));
+  const { writes, removes } = plan;
+  refuseSymlinks(fs, root, [...writes, ...removes].map(({ path }) => path));
   const undo = [];
   try {
-    plan.writes.forEach((item, index) => writeOne(fs, root, item, join(backups, `write-${index}`), undo));
+    writes.forEach((item, index) => writeOne(fs, root, item, join(backups, `write-${index}`), undo));
     removes.forEach((item, index) => removeOne(fs, root, item, join(backups, `remove-${index}`), undo));
   } catch (error) {
     const failed = [];

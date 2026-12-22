@@ -28,7 +28,7 @@ const PLAN = {
     { path: 'b/c/added.mjs', bytes: Buffer.from('added\n') },
     { path: 'autopilot-kit.lock.json', bytes: Buffer.from('{}\n') },
   ],
-  removes: ['a/removed.mjs', 'keep.md'],
+  removes: [{ path: 'a/removed.mjs', planned: Buffer.from('gone\n') }, { path: 'keep.md', planned: Buffer.from('keep\n') }],
 };
 
 for (const [name, number] of [['writeFileSync', 3], ['unlinkSync', 2]]) {
@@ -46,12 +46,21 @@ for (const [name, number] of [['writeFileSync', 3], ['unlinkSync', 2]]) {
 test('a plan that applies writes its files, removes the dropped ones and their emptied folders', () => {
   const root = mkdtempSync(join(TEMP, 'kit-apply-'));
   writeFiles(root, { 'a/changed.mjs': 'old\n', 'r/s/removed.mjs': 'gone\n' });
-  const plan = { writes: [{ path: 'a/changed.mjs', bytes: Buffer.from('new\n') }, { path: 'b/added.mjs', bytes: Buffer.from('added\n') }], removes: ['r/s/removed.mjs'] };
+  const plan = { writes: [{ path: 'a/changed.mjs', bytes: Buffer.from('new\n') }, { path: 'b/added.mjs', bytes: Buffer.from('added\n') }], removes: [{ path: 'r/s/removed.mjs', planned: Buffer.from('gone\n') }] };
 
   applyPlan(root, plan, mkdtempSync(join(TEMP, 'kit-backups-')));
 
   assert.deepEqual(Object.keys(snapshot(root)).sort(), ['a/', 'a/changed.mjs', 'b/', 'b/added.mjs']);
   assert.equal(readFileSync(join(root, 'a/changed.mjs'), 'utf8'), 'new\n');
+});
+
+test('a removal that names no bytes the plan read removes nothing', () => {
+  const root = mkdtempSync(join(TEMP, 'kit-apply-'));
+  writeFiles(root, { 'keep.md': 'keep\n' });
+
+  for (const item of ['keep.md', { path: 'keep.md' }]) assert.throws(() => applyPlan(root, { writes: [], removes: [item] }, mkdtempSync(join(TEMP, 'kit-backups-'))));
+
+  assert.equal(readFileSync(join(root, 'keep.md'), 'utf8'), 'keep\n');
 });
 
 test('a change whose mkdirSync fails after making part of the folders removes the part it made', () => {
