@@ -58,16 +58,19 @@ export function batchedObjects(stdout) {
 /** The content of a blob of `batchedObjects`, null for anything else. */
 export const blobContent = (object) => (object?.type === 'blob' ? object.content : null);
 
-/** The mode of each name in a tree of `batchedObjects`, none for anything else. */
+/** The mode of each name, its bytes as latin1, in a tree of `batchedObjects`; none for anything else and for a tree that cannot be read to its end. */
 export function modesIn(object) {
   const modes = new Map();
   if (object?.type !== 'tree') return modes;
   const { id, content } = object;
   for (let at = 0; at < content.length; ) {
     const space = content.indexOf(0x20, at);
-    const end = content.indexOf(0, space);
-    modes.set(String(content.subarray(space + 1, end)), String(content.subarray(at, space)));
-    at = end + 1 + id.length / 2;
+    const end = content.indexOf(0, at);
+    const next = end + 1 + id.length / 2;
+    if (space < 0 || end < space || next > content.length) return new Map();
+    const name = content.toString('latin1', space + 1, end);
+    if (!modes.has(name)) modes.set(name, content.toString('latin1', at, space));
+    at = next;
   }
   return modes;
 }

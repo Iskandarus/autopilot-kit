@@ -42,11 +42,11 @@ function shipsAsKitFile(manifest, path) {
   return file && !seed && !NOT_ASKED.test(path);
 }
 
-/** Where git finds `path` of the project in a tag: the name of its object, and the folder and the entry that hold its mode. */
+/** Where git finds `path` of the project in a tag: the name of its object, and the folder and the entry, as `modesIn` names it, that hold its mode. */
 function placeIn({ commit, manifest }, path) {
   const inSource = `${manifest.root}${path}`;
   const folderEnds = inSource.lastIndexOf('/');
-  return { object: `${commit}:${inSource}`, folder: `${commit}:${inSource.slice(0, Math.max(folderEnds, 0))}`, entry: inSource.slice(folderEnds + 1) };
+  return { object: `${commit}:${inSource}`, folder: `${commit}:${inSource.slice(0, Math.max(folderEnds, 0))}`, entry: Buffer.from(inSource.slice(folderEnds + 1)).toString('latin1') };
 }
 
 function tagsThatShipped(bare, files) {
