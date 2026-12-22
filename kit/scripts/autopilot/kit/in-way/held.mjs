@@ -30,14 +30,19 @@ function committedClean(root) {
   return clean;
 }
 
-/** What a checkout of the commit writes at each of `paths`, as text to compare; the random mark parts the files, since git names their sizes before its filters. */
-function checkedOut(root, paths) {
-  const entries = lines(git(['ls-tree', '-r', '-z', 'HEAD'], { cwd: root }).stdout, '\0').map((entry) => REGULAR_FILE.exec(entry)).filter((entry) => entry && paths.has(entry[2]));
+/** What a checkout writes for each of `entries`, or null when git cannot say it of all of them; the random mark parts the files, since git names their sizes before its filters. */
+function filtered(root, entries) {
   const mark = `${randomUUID()}\n`;
   const answer = git(['cat-file', '--filters', `--batch=${mark.trimEnd()}`], { cwd: root, input: entries.map(([, object, path]) => `${object} ${path}\n`).join('') });
   const files = answer.stdout.toString('latin1').split(mark).slice(1);
-  if (!answer.ok || files.length !== entries.length) return new Map();
-  return new Map(entries.map(([, , path], index) => [path, lineEndsAside(Buffer.from(files[index].slice(0, -1), 'latin1'))]));
+  if (!answer.ok || files.length !== entries.length) return null;
+  return entries.map(([, , path], index) => [path, lineEndsAside(Buffer.from(files[index].slice(0, -1), 'latin1'))]);
+}
+
+/** What a checkout of the commit writes at each of `paths`, as text to compare, without the files git cannot give back: one call for all, and one for each file only when that fails. */
+function checkedOut(root, paths) {
+  const entries = lines(git(['ls-tree', '-r', '-z', 'HEAD'], { cwd: root }).stdout, '\0').map((entry) => REGULAR_FILE.exec(entry)).filter((entry) => entry && paths.has(entry[2]));
+  return new Map(filtered(root, entries) ?? entries.flatMap((entry) => filtered(root, [entry]) ?? []));
 }
 
 /** Answers whether git can give back `bytes` read at a path of `root`: the path is clean and a checkout of the commit returns them. The first question asks git for all of `paths` at once. */
