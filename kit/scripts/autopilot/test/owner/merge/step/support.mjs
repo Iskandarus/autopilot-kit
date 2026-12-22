@@ -31,8 +31,15 @@ export const CASES = 'kit/scripts/x.test.mjs';
 
 export const gitIn = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-const raw = () => ({
+const testersOf = (groups) => ({
+  agents: Object.fromEntries(groups.map((group) => [`qa-${group}`, `Checks on ${group}`])),
+  testers: Object.fromEntries(groups.map((group) => [group, { agent: `qa-${group}`, description: `Checks on ${group}` }])),
+});
+
+const raw = ({ ux, testers = [] } = {}) => ({
   ...sandboxConfig(),
+  ...(testers.length > 0 ? testersOf(testers) : {}),
+  ...(ux ? { ux } : {}),
   roles: { core: { folders: ['kit/'], description: 'Works in kit/' }, docs: { folders: ['docs/'], description: 'Works on the docs' } },
   checks: { priority: 'normal', form: { name: 'check-repo-form', run: ['node', 'scripts/check-repo-form.mjs'] }, areas: [{ folder: 'app', paths: ['app/'], checks: [{ run: ['flutter', 'test'] }] }] },
   testCases: { folders: ['kit/scripts/'] },
@@ -59,7 +66,7 @@ export function commitAll(folder, files, message) {
   return gitIn(folder, 'rev-parse', 'HEAD');
 }
 
-function repositories({ autoMerge, branch, files }) {
+function repositories({ autoMerge, branch, files, mainFiles, settings }) {
   const base = mkdtempSync(join(TEMP, 'merge-'));
   const root = join(base, 'main');
   const origin = join(base, 'origin.git');
@@ -72,7 +79,7 @@ function repositories({ autoMerge, branch, files }) {
   gitIn(root, 'symbolic-ref', 'HEAD', 'refs/heads/main');
   for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.hooksPath', hooks]]) gitIn(root, 'config', key, value);
   appendFileSync(join(root, '.git', 'info', 'exclude'), '.autopilot/\n');
-  const onMain = { 'autopilot.config.json': JSON.stringify({ ...raw(), ...(autoMerge === undefined ? {} : { autoMerge }) }, null, 2), [DOC]: docLines(20, 'line').join('\n'), [CASES]: "test('TC-x-one-02 keeps x', () => {});", 'CLAUDE.md': '# Rules', 'docs/x.md': '# X' };
+  const onMain = { 'autopilot.config.json': JSON.stringify({ ...raw(settings), ...(autoMerge === null ? {} : { autoMerge }) }, null, 2), [DOC]: docLines(20, 'line').join('\n'), [CASES]: "test('TC-x-one-02 keeps x', () => {});", 'CLAUDE.md': '# Rules', 'docs/x.md': '# X', ...mainFiles };
   const main = commitAll(root, onMain, 'Start');
   gitIn(root, 'remote', 'add', 'origin', origin);
   gitIn(root, 'push', '-q', '-u', 'origin', 'main');
@@ -112,10 +119,11 @@ function squashOnOrigin(worktree, head) {
   return squashed;
 }
 
-/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run. */
-export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {} } = {}) {
-  const previous = useConfig(validConfig(raw()));
-  const repos = repositories({ autoMerge, branch, files });
+/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run; `autoMerge` null leaves the section out, `testers` names tester groups and `mainFiles` adds files to main. */
+export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {}, ux = null, testers = [], mainFiles = {} } = {}) {
+  const settings = { ux, testers };
+  const previous = useConfig(validConfig(raw(settings)));
+  const repos = repositories({ autoMerge, branch, files, mainFiles, settings });
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'X one', status: 'progress' }] });
   const github = fakeGitHub({
     realGit: true,

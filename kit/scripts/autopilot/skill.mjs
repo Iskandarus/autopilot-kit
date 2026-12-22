@@ -13,12 +13,12 @@
 //   node scripts/autopilot/skill.mjs agent <issue> <a role or agent of autopilot.config.json|none>
 //   node scripts/autopilot/skill.mjs test-on <issue> [Desktop|Mobile|Both|none]
 //   node scripts/autopilot/skill.mjs test-take <desktop|mobile>
-//   node scripts/autopilot/skill.mjs test-done <desktop|mobile> <issue> <pass|fail>
+//   node scripts/autopilot/skill.mjs test-done <desktop|mobile> <issue> <pass|fail> [--ux-report <file>]
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
 //   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
-//   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head>
+//   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head> [--ux-report <file>]
 //   node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat | plan <parent> --propose | plan --task <issue>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo

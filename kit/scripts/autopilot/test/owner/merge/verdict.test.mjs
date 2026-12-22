@@ -7,7 +7,7 @@ import { reviewOf } from '../../../owner/merge/review.mjs';
 import { gitIn } from '../../clean/support.mjs';
 import { BRANCH, DIFFERS, PR, pullRequest } from './support.mjs';
 
-const USAGE = 'Usage: verdict <pr> pass|fail <head>';
+const USAGE = 'Usage: verdict <pr> pass|fail <head> [--ux-report <file>]';
 
 let it;
 const verdict = (...args) => steps.verdict(it.repos.context, args.map(String));
