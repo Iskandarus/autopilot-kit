@@ -1,6 +1,7 @@
 // The step `milestone`: sets or clears an issue's milestone and makes a milestone, through REST alone.
 
 import { config } from '../config/active.mjs';
+import { toldOwner } from '../service/api.mjs';
 import { text } from '../service/texts.mjs';
 import { issuePath, restPages, restWrite } from '../gh-rest/rest.mjs';
 import { reasonOf } from '../issues/args.mjs';
@@ -27,8 +28,7 @@ function createOptions(rest) {
 
 async function told(service, title, due) {
   if (!config().release.tellNumber || !service) return {};
-  const sent = await service.notify(due === undefined ? text('releaseNumberUndated', { title }) : text('releaseNumber', { title, date: due })).catch(() => 'failed');
-  return sent === 'sent' ? { told: true } : { told: false, toldReason: sent === 'missing' ? 'The service has no /api/notices yet.' : 'The service did not take the notice.' };
+  return toldOwner(service, due === undefined ? text('releaseNumberUndated', { title }) : text('releaseNumber', { title, date: due }));
 }
 
 async function create({ root, service }, [title, ...rest]) {

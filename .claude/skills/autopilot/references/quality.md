@@ -1,6 +1,6 @@
 # Quality gates of the autopilot
 
-Read this when you design the tests of an issue, triage a finding or a QA bug, decide whether a task is done, classify a conflict or a failing test after a rebase, or write a question for the owner. The format of the cases is in [docs/workflow/test-cases.md](../../../../docs/workflow/test-cases.md).
+Read this when you design the tests of an issue, triage a finding or a QA bug, decide whether a task is done, classify a conflict or a failing test after a rebase, write a question for the owner, or hand over research or long work. The format of the cases is in [docs/workflow/test-cases.md](../../../../docs/workflow/test-cases.md).
 
 ## The baseline
 
@@ -41,6 +41,18 @@ A run of a heavy check that fails by its method, not by its tests, is recorded a
 - `requeued-red`: a full run was queued again while test files of the check's last red run were known red, whatever its own result. The rule: after a red run, rerun only the failed test files, one at a time and not exclusive, and queue the full run again only once they pass alone (with `checks N`, see [resources.md](resources.md)). The known red files are the `not ok N - <file>.test.mjs` lines of node:test and the matching failure lines of a second runner in the output of the last red run, kept in `red.json` beside `lessons.json` until the file passes alone or a full run passes; a runner that prints no such line records no red files and no lesson. A full run is one whose arguments name no literal test file: a glob such as `**/*.test.mjs` is a full run. A failed full run whose output names no file keeps the list as it is. The list is written through a temp file and a rename, and two runs ending together may lose one update, which the advisory list accepts.
 
 The classifier reads the output of the failed run, the last 64 KB of its stdout and of its stderr, which `resources run` keeps (see [resources.md](resources.md)). A lesson sends no message to the owner and writes no journal event. `node scripts/autopilot/heavy/lessons/lessons.mjs [--counts] [--json]` prints the lessons of the repository, and `node scripts/autopilot/heavy/catalogue/runs.mjs [--json]` prints the heavy runs with their folder, limit, priority and log.
+
+## What goes to a subagent
+
+You coordinate. Your context is sent again on every turn, so research and work that may take much time or context (many files, a long log, the history, the web) goes to a subagent, whether the run, the owner or a subagent raised the question. You keep the conclusion, not what was read to reach it.
+
+- **Research that changes nothing** (code, docs, the web, logs, the history) goes to `Explore`, on the research row of Model and effort in the skill; a plain search keeps its search row.
+- **A change to files** goes to the role of `.claude/agents/` whose folders hold them, as step 1 of One task says.
+- **What stays with you:** triage, the review of the light path, the steps of `skill.mjs`, decisions, the texts to the owner, and a lookup of a few calls whose place is known.
+
+A subagent starts no agent. One that needs research beyond its task hands the question back to you; you start the `Explore` agent and give its conclusion to the author with `SendMessage` or in the next brief, by Resume or fresh in the skill. Every brief tells the agent to hand such a question back.
+
+The brief of a research holds the question, what is already known, and the form and the length of the conclusion, and asks for each source as `file:line` or a link.
 
 ## Test design before `begin`
 
@@ -116,7 +128,7 @@ After the third round the step refuses with `capped: true`. Then commit what is 
 
 `ready` refuses, in this order, after "not open" and "conflicts": a worktree whose commit is not the head of the pull request, a head without the current `origin/main`, an unticked `- [ ]` item in the description, a unit or integration case with no test named by its ID, and failing checks. The refusal for failing checks marks a check that ran out of its time limit with `(timed out)` and carries `timedOut`, the names of those checks (`[]` when every failed check ended by itself); the limits are those of the baseline above.
 
-The owner merges the head of the pull request, so `ready` takes only a worktree whose commit (`git rev-parse HEAD`) is that head, on the first call, on a repeat that reuses the checks of an earlier call, with `--solo` and in the main folder of a chat alone. Only a card already posted for that very head, whose move on the board failed, is moved with no gate. The refusal names both commits, which of them is ahead and what to do: run `push N` (a chat alone in the main folder pushes the branch itself), bring the worktree forward with `git merge --ff-only`, or look at two commits of which neither is ahead of the other (an amend or a rebase that was not pushed, or a head rewritten elsewhere). After a push GitHub can show the old head for a few seconds: when it shows another head than `origin/<branch>` holds here, `ready` fetches, reads the pull request again up to 3 times, 5 s apart, and then refuses with the advice to call it again in a minute. Uncommitted changes are no such refusal: they keep the checks on this computer and no check is reused.
+The head of the pull request is what is merged, by the owner's press or by `merge`, so `ready` takes only a worktree whose commit (`git rev-parse HEAD`) is that head, on the first call, on a repeat that reuses the checks of an earlier call, with `--solo` and in the main folder of a chat alone. Only a card already posted for that very head, whose move on the board failed, is moved with no gate. The refusal names both commits, which of them is ahead and what to do: run `push N` (a chat alone in the main folder pushes the branch itself), bring the worktree forward with `git merge --ff-only`, or look at two commits of which neither is ahead of the other (an amend or a rebase that was not pushed, or a head rewritten elsewhere). After a push GitHub can show the old head for a few seconds: when it shows another head than `origin/<branch>` holds here, `ready` fetches, reads the pull request again up to 3 times, 5 s apart, and then refuses with the advice to call it again in a minute. Uncommitted changes are no such refusal: they keep the checks on this computer and no check is reused.
 
 ## After a rebase
 

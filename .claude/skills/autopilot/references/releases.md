@@ -8,6 +8,8 @@ Right after a release, plan the next one when there is an open task for it. With
 
 The Lead plans it alone and does not ask the owner to agree to the plan. It picks the theme, the list of tasks, about when the release comes, and leaves about a fifth of the time free for faults. It makes the milestone with `milestone --create <title> [--description <theme>] [--due YYYY-MM-DD]` and marks each task of the list with `milestone <issue> <title>`, so the owner sees on the board what goes into the nearest release. A task filed later that belongs to the release gets the milestone when it is filed.
 
+A release plan needs no agreement of the owner, while the plan of a feature does, before any of its work is merged without the owner's press: see [auto-merge.md](../../../../docs/workflow/autopilot/auto-merge.md).
+
 ## The number
 
 The Lead also chooses the number, by the project's rule for numbers, and uses it as the title of the milestone. `milestone --create` tells the owner the number and the date in the bot, unless `release.tellNumber` is false; a project whose owner does not want the notice sets it so. The answer holds `told: true`, or `told: false` with `toldReason` when the service did not take the notice: the milestone is made in both cases, so say it in the chat and go on.

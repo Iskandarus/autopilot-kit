@@ -1,6 +1,6 @@
 # Questions, answers and corrections
 
-Read this when `ask` or `answered` refuses or prints `"retry":true`, when a note of the owner arrives, and when the owner answers a question in the chat. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when `ask` or `answered` refuses or prints `"retry":true`, when a note of the owner arrives, when the owner answers a question in the chat, when the owner agrees the plan of a feature in the chat, when a plan goes to the bot to agree or `next` answers `plansAgreed` or `plansDeclined`, or `plan` answers a key its row does not explain. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## `ask N "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ... [--ru-title "<title in Russian>"]`
 
@@ -28,11 +28,47 @@ Closes the open question of issue N with the answer the owner gave in this chat,
 
 A refusal because the issue has no open question carries `lastAnswer: {question, answer, at}` when an answer of the chat closed one before: when that is the same word of the owner, a repeated call found it recorded and nothing is left to do.
 
+## `plan <parent> --agreed-in-chat`, `plan --task N`
+
+Run `plan <parent> --agreed-in-chat` only on the owner's own words in this chat that agree that plan, never on your own reading of a silence, a summary or an agent's words. A hosted session (`AUTOPILOT_HOST` set) has no owner in its chat and is refused. The parent holds a `## Plan` section with `### Implementation`, `### Limits`, `### Decisions` and `### Trade-offs`, and its tasks are its sub-issues, each with a `Role:` and a `Slug:` line and a `## Done when` section. The step posts one fixed comment on the parent, `Plan agreed: version <n>` with who agreed, when, the hash of the plan and one line per task with the hash of its Done when, and sends the plan to the bot, so the owner sees every agreement outside the session. Only an unedited comment of the signed-in account in exactly that form counts as an agreement.
+
+- `ok: true` with `plan`, `version`, `tasks` and `told`: the record is posted. `told: false` with `toldReason` says the bot was not told: say it in the chat; the same call again tells it and posts nothing.
+- `again: true`: the newest record already holds the plan as it reads now, so no comment was posted, and the notice went to the bot again; `told: false` with `toldReason` comes only when it did not.
+- `ok: false` with `reason`: nothing was posted or sent. The reason says why, such as a Plan section or a part of it missing or empty, a sub-issue with no or a malformed Role, Slug or Done when, no sub-issues at all, or a sub-issue of another repository.
+
+`plan <parent> --propose` sends the same plan to the owner to agree in the bot, the way for a hosted session: first the whole plan's text in notices, a plan past the limit of one notice in parts in order that each say which part of how many they are, then the plan card with each task's role, slug and Done when, under the parent's milestone or `none`. It answers `ok: true` with `plan`, `version` (the version of the service an Agree on this card stores, one past the newest agreed one) and `card`, and keeps in the run state the hash of the Plan it showed. `ok: false` with `reason` keeps nothing: a plan the service would refuse (over 20 tasks, a Done when empty or over 3,000 characters; nothing was sent, the reason names the field), a part of the text the bot did not take (no card was sent), the service does not take plans yet (agree the plan in the chat instead), the service refused a field the reason names, or the card was sent but the newest agreed version could not be read (a press on it records nothing). A changed plan is proposed again; the new card replaces the older one in the bot, and a press on an older card records nothing.
+
+Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; `plan <parent> --propose` again sends both.
+
+Known limit: a part of the plan's text is cut at a line break when one falls in its second half, otherwise at the limit, which can split a character written with two code units such as an emoji; the bot may then refuse that part, and no card goes out. A line break added to that line of the Plan puts it right.
+
+`next` carries out the press on that card. Agree posts the same record on the parent, once, with `By: the owner in the bot, version <n> of the service` and the hash of the Plan the card showed, so a Plan edited since leaves its tasks out with `planChanged`; it is listed in `plansAgreed` as `{plan, version, serviceVersion}`. An entry with `recorded: false` and `reason` posted nothing, as the press was not of the card proposed from this run state: propose the plan again. Not yet is listed in `plansDeclined` as `{plan}`: ask the owner what to change.
+
+Known limit: a record of the bot on the parent with the same version of the service counts as that press done, whatever it holds, so after a service whose versions start again (a restore from an old backup) a press can be answered as recorded with the record of another card; `plan --task` then refuses its tasks, and `plan <parent> --propose` again puts it right.
+
+`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
+
+- `noPlan`: no parent of this repository with an agreed record holds the task.
+- `notInPlan`: the newest agreed version does not list it: it was linked after the agreement or unlinked since.
+- `planChanged`: the parent's Plan section changed after the agreement.
+- `criteriaChanged`: the task's Done when changed; ticked boxes, line ends and trailing spaces do not count.
+- `taskChanged`: its `Role:` or `Slug:` line changed.
+
+A task out of the plan comes back into it only by the owner's new agreement: show the owner what changed and run `plan <parent> --agreed-in-chat` again on their words.
+
+Known limit: an unlink is read from the `parent_issue_removed` event of the task's timeline, whose shape is taken from the event of a link, as no real unlink has confirmed it yet; if GitHub words it otherwise, an unlinked task answers `noPlan` where `notInPlan` is meant, never a wrong `inPlan`.
+
+Known limit: inside a fenced block, a fence line with an info string (three backticks and `js`) is read as its end, so a heading in the rest of that block can end the Plan section or a Done when early.
+
+Known limit: a parent is read with its first 100 sub-issues; the record lists those, and a task past them answers `notInPlan`.
+
 ## A question of a task
 
 When the task needs a decision or a secret, or `round` refused: commit what is done and send it with `push N`, then `ask N "<what is done, what blocks, your recommendation>" "<option>" ...` with up to four options under 60 characters each, written as if the owner had forgotten the task: the background of the task, the source of the conflict, the essence of the decision and each option with the result of choosing it, the recommended one first and ending with `(recommended)`, no internal name left unexplained (see Questions for the owner in references/quality.md).
 
 Do not wait for the answer; the row comes back as to do once the owner answers.
+
+A wait for an action only the owner can take (trust a folder, sign in, give a code, take a token from BotFather) is such a question too: `ask N` with an option that says the action is done, so the card stands in Waiting for owner and the bot shows it. Blocked is only for a wait on another issue, named with `depend`, or on another project; a card in Blocked sends the owner nothing.
 
 When `ask` prints `"retry":true`, the question is on the issue, but it did not reach the bot or its card did not move: call the same `ask` again later, which repeats neither the comment nor the question.
 

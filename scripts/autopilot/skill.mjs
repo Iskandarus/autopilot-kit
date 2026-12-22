@@ -19,8 +19,11 @@
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
 //   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head>
+//   node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat | plan <parent> --propose | plan --task <issue>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
+//   node scripts/autopilot/skill.mjs merge <issue> <pr>
+//   node scripts/autopilot/skill.mjs automerge [resume]
 //   node scripts/autopilot/skill.mjs ask <issue> <question> [option ...] [--ru-question <text> --ru-option <text> ... --ru-title <text>] [--decisions-read]
 //   node scripts/autopilot/skill.mjs ask --new <title> <question> [option ...] [the same flags]
 //   node scripts/autopilot/skill.mjs answered <issue> "<the owner's words in the chat>"
@@ -59,6 +62,9 @@ import { checksStep } from './checks/step.mjs';
 import { askStep } from './owner/ask.mjs';
 import { answeredStep } from './owner/questions/answer.mjs';
 import { verdictStep } from './owner/merge/verdict.mjs';
+import { mergeStep } from './owner/merge/step.mjs';
+import { automergeStep } from './red-main/automerge.mjs';
+import { planStep } from './owner/plan/step.mjs';
 import { readyStep } from './owner/ready.mjs';
 import { waitStep } from './owner/wait.mjs';
 import { raiseToNormal } from './process-tree/priority.mjs';
@@ -83,7 +89,7 @@ import { cleanStep } from './parallel/clean/step.mjs';
 import { reopenStep, testDoneStep } from './parallel/testing/done.mjs';
 import { testTakeStep } from './parallel/testing/take.mjs';
 import { cleanupStep } from './run/clear/cleanup.mjs';
-import { hostOfRun } from './run/launch.mjs';
+import { hostOfRun, relayOnlyRefusal } from './run/launch.mjs';
 import { recoverStep } from './run/in-flight/recover.mjs';
 import { stalledStep } from './run/in-flight/stalled.mjs';
 import { continueStep } from './run/continue.mjs';
@@ -129,7 +135,10 @@ export const steps = {
   push: async (context, args) => pushStep(context, args),
   checks: async (context, args) => checksStep(context, args),
   verdict: async (context, args) => verdictStep(context, args),
+  plan: async (context, args) => planStep(context, args),
   ready: async (context, args) => readyStep(context, args),
+  merge: async (context, args) => mergeStep(context, args),
+  automerge: async (context, args) => automergeStep(context, args),
   ask: async (context, args) => askStep(context, args),
   answered: async (context, args) => answeredStep(context, args),
   log: async (context, args) => logStep(context, args),
@@ -176,7 +185,7 @@ async function main() {
   try {
     const root = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']));
     openProject(root);
-    context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), host: hostOfRun() };
+    context = { root, stateDir: join(root, '.autopilot'), service: connect(settingsFromEnvironment()), host: hostOfRun(), relayOnly: relayOnlyRefusal() };
     if (!everyStep[step]) {
       print({ ok: false, reason: `Unknown step "${step}". Steps: ${Object.keys(everyStep).join(', ')}.` });
       process.exitCode = 2;

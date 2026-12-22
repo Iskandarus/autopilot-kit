@@ -9,6 +9,7 @@ import { lockedKit } from '../resources/machine/place.mjs';
 import { installLines } from '../resources/machine/placement.mjs';
 import { UndoFailed, applyPlan } from './apply.mjs';
 import { Refusal, git, refuse } from './git.mjs';
+import { handOver } from './hand-over/hand-over.mjs';
 import { isKitFileChanged, planInstall, planSameTag, planUpdate } from './plan.mjs';
 import { HOOKS_FOLDER, LOCK_FILE, plainHooks, readLock, remoteImage } from './project.mjs';
 import { checkNames, readTag } from './source.mjs';
@@ -87,8 +88,8 @@ export function failureLines(mode, error) {
   return [`kit: ${mode} failed and changed nothing: ${error.message}`];
 }
 
-/** Runs one kit command in `cwd` and answers its exit code with the lines it printed. */
-export function runKit(argv, cwd = process.cwd()) {
+/** Runs one kit command in `cwd` and answers its exit code with the lines it printed; `executable` starts the installer of a tag it hands over to. */
+export function runKit(argv, cwd = process.cwd(), { executable } = {}) {
   let command;
   try {
     command = parse(argv);
@@ -97,6 +98,7 @@ export function runKit(argv, cwd = process.cwd()) {
     throw error;
   }
   let staging = null;
+  let planner = [];
   try {
     const folder = resolve(cwd, command.project ?? '.');
     if (!existsSync(folder) || !statSync(folder).isDirectory()) refuse(`the project folder ${folder} does not exist`);
@@ -115,13 +117,16 @@ export function runKit(argv, cwd = process.cwd()) {
       return { code: 0, out: [`already at ${command.ref}`, ...plan.notes, ...machineLines(command.ref, () => lockedKit(root, lock))], err: hookLines(root, Object.keys(lock.files)) };
     }
     const fetched = readTag(source, command.ref, staging);
+    const handed = handOver({ mode: command.mode, source, tag: command.ref, root, fetched, staging, executable });
+    if (handed.answer) return handed.answer;
+    planner = handed.line ? [handed.line] : [];
     const plan = (command.mode === 'install' ? planInstall : planUpdate)(root, { source, tag: command.ref, fetched, lock });
     const image = remoteImage(root);
     applyPlan(root, plan, backups);
     const placed = machineLines(command.ref, () => new Map([...fetched.kit].map(([path, entry]) => [path, entry.bytes])));
-    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report, image), ...plan.notes, ...placed], err: hookLines(root, [...fetched.kit.keys()]) };
+    return { code: 0, out: [...summary(command.mode, lock, command.ref, plan.report, image), ...plan.notes, ...placed, ...planner], err: hookLines(root, [...fetched.kit.keys()]) };
   } catch (error) {
-    return { code: 1, out: [], err: failureLines(command.mode, error) };
+    return { code: 1, out: planner, err: failureLines(command.mode, error) };
   } finally {
     if (staging) rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
   }
