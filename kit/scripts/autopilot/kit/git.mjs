@@ -29,4 +29,20 @@ export function mustGit(args, options) {
   return result.stdout;
 }
 
+const OBJECT = /^[0-9a-f]+ ([a-z]+) (\d+)$/;
+
+/** The blobs in the answer of `git cat-file --batch`, one per name asked, null where git holds no blob. */
+export function batchedBlobs(stdout) {
+  const blobs = [];
+  for (let at = 0; at < stdout.length; ) {
+    const end = stdout.indexOf(0x0a, at);
+    const [, type, size] = OBJECT.exec(String(stdout.subarray(at, end))) ?? [];
+    const start = end + 1;
+    const content = type ? stdout.subarray(start, start + Number(size)) : null;
+    blobs.push(type === 'blob' ? content : null);
+    at = content ? start + content.length + 1 : start;
+  }
+  return blobs;
+}
+
 export const lines = (buffer, separator = '\n') => String(buffer).split(separator).filter(Boolean);
