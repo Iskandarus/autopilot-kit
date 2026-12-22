@@ -2,12 +2,12 @@
 
 import { compareReleases, parseRelease } from '../../newer-kit/release.mjs';
 import { Refusal, lines } from '../git.mjs';
-import { MANIFEST_FILE, readManifest, shippedAs } from '../manifest.mjs';
+import { MANIFEST_FILE, pathProblem, readManifest, shippedAs } from '../manifest.mjs';
 import { sameContent } from '../project.mjs';
 import { blobsAt, fetchTags, sha256, sourceGit } from '../source.mjs';
 
-const TAG_REF = /^([0-9a-f]+) refs\/tags\/(.+)$/;
-const LINE_BREAK = /[\r\n]/;
+const TAG_REF = /^([0-9a-f]+) refs\/tags\/(.+)$/s;
+const NOT_ASKED = /[\0\r\n]/;
 
 /** Releases from the newest to the oldest, then the tags that are none. */
 function newestFirst(a, b) {
@@ -15,17 +15,21 @@ function newestFirst(a, b) {
   return order ?? Number(parseRelease(b.name) !== null) - Number(parseRelease(a.name) !== null);
 }
 
+/** Whether git can be asked for paths under the root of a manifest: a folder below the top with a plain name, or the top itself. */
+const canAskUnder = (root) => root === '' || !(pathProblem(root.slice(0, -1)) || NOT_ASKED.test(root));
+
 function manifestIn(bytes) {
   if (!bytes) return null;
   try {
-    return readManifest(bytes);
+    const manifest = readManifest(bytes);
+    return canAskUnder(manifest.root) ? manifest : null;
   } catch (error) {
     if (error instanceof Refusal) return null;
     throw error;
   }
 }
 
-/** Every tag of the source that points to a commit with a valid manifest, newest first, as `{name, commit, manifest}`. */
+/** Every tag of the source that points to a commit with a valid manifest git can be asked by, newest first, as `{name, commit, manifest}`. */
 function kitTags(bare) {
   const listed = lines(sourceGit(['for-each-ref', '--format=%(objectname) %(refname)', 'refs/tags/'], { cwd: bare })).map((line) => TAG_REF.exec(line));
   const tags = listed.map(([, object, name]) => ({ name, commit: `${object}^{commit}` })).sort(newestFirst);
@@ -35,7 +39,7 @@ function kitTags(bare) {
 
 function shipsAsKitFile(manifest, path) {
   const { file, seed } = shippedAs(manifest, path);
-  return file && !seed && !LINE_BREAK.test(path);
+  return file && !seed && !NOT_ASKED.test(path);
 }
 
 function tagsThatShipped(bare, files) {
