@@ -1,4 +1,4 @@
-// The hand-over's world: a kit source at file:// built from the working tree with the tags h1, h0, h1-old, hs, hs-old, hn, hb, hm and hm2, and a project at h0 to copy.
+// The hand-over's world: a kit source at file:// built from the working tree with the tags h1, h0, h1-old, hs, hs-old, hs-plain, hn, hb, hm and hm2, and a project at h0 to copy.
 
 import { TEMP } from '../../support/temp.mjs';
 import assert from 'node:assert/strict';
@@ -86,6 +86,8 @@ function buildSource() {
   tagged(bare, 'h1-old', 'h1', { [kitPath(MARKER)]: null });
   tagged(bare, 'hs', 'h1', { [kitPath(INSTALLER)]: stub });
   tagged(bare, 'hs-old', 'h0', { [kitPath(INSTALLER)]: stub, [kitPath(MARKER)]: null });
+  const { options, ...plainContract } = JSON.parse(text('h1', kitPath(MARKER)));
+  tagged(bare, 'hs-plain', 'hs', { [kitPath(MARKER)]: blob(`${JSON.stringify(plainContract)}\n`) });
   tagged(bare, 'hn', 'h1', { [kitPath(INSTALLER)]: null });
   tagged(bare, 'hb', 'h1', { [kitPath(INSTALLER)]: blob("throw new Error('boom from hb');\n") });
   tagged(bare, 'hm2', 'hs');
