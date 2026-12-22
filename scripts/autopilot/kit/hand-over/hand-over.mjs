@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { refuse } from '../git.mjs';
+import { Refusal, refuse } from '../git.mjs';
 
 const MARKER = 'scripts/autopilot/kit/hand-over/contract.json';
 const INSTALLER = 'scripts/autopilot/kit/kit.mjs';
@@ -36,6 +36,16 @@ function planner(fetched, tag) {
   return { handOver: true };
 }
 
+/** The options the installer of the tag takes, by the contract it ships. */
+function optionsTaken(fetched) {
+  try {
+    const { options } = JSON.parse(String(fetched.kit.get(MARKER).bytes));
+    return Array.isArray(options) ? options : [];
+  } catch {
+    return [];
+  }
+}
+
 function writeInstaller(fetched, staging) {
   const copy = join(staging, 'installer');
   for (const [path, entry] of installerFiles(fetched)) {
@@ -48,12 +58,15 @@ function writeInstaller(fetched, staging) {
 }
 
 /** The answer of the tag's installer when it takes the command, else `{line}`, the planner line this installer ends its own answer with. */
-export function handOver({ mode, source, tag, root, fetched, staging, executable = process.execPath }) {
+export function handOver({ mode, source, tag, root, flags, fetched, staging, executable = process.execPath }) {
   const choice = planner(fetched, tag);
   if (existsSync(join(INSTALLER_ROOT, CONTRACT.handedOver)) && !choice.own) refuse(`the tag ${tag} of ${source} changed while it was handed over: run the command again`);
   if (!choice.handOver) return { line: choice.line };
+  const taken = optionsTaken(fetched);
+  const refused = flags.filter((flag) => !taken.includes(flag));
+  if (refused.length > 0) throw new Refusal(refused.map((flag) => `the installer of ${tag} does not take ${flag}: run the update without it`));
   const words = { '<mode>': mode, '<source>': source, '<tag>': tag, '<root>': root };
-  const args = CONTRACT.command.map((word) => words[word] ?? word);
+  const args = [...CONTRACT.command.map((word) => words[word] ?? word), ...flags];
   const child = spawnSync(executable, [writeInstaller(fetched, staging), ...args], { cwd: root, stdio: 'inherit', windowsHide: true });
   if (child.error && !child.pid) return { line: byThis(tag, `it could not be started (${child.error.message})`) };
   return { answer: { code: child.status ?? 1, out: [], err: [] } };

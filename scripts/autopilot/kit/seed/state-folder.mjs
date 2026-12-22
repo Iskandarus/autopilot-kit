@@ -1,9 +1,8 @@
 // The line of the project's .gitignore that keeps the kit's run state in .autopilot/ out of git: whether it is missing, and the write that adds it.
 
 import { git, lines } from '../git.mjs';
-import { ignoreRules, onDisk } from '../project.mjs';
+import { IGNORE_FILE, ignoreRules, onDisk } from '../project.mjs';
 
-const IGNORE_FILE = '.gitignore';
 const STATE_FOLDER = '.autopilot/';
 const PROBE = `${STATE_FOLDER}kit-probe`;
 const NO_MATCH = 1;

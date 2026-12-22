@@ -7,7 +7,7 @@ export const MANIFEST_FILE = 'autopilot-kit.json';
 
 const KEYS = ['root', 'files', 'exclude', 'seeds'];
 const NEVER_INSTALLED = /\.test\.mjs$/;
-const REGULAR_MODES = ['100644', '100755'];
+export const REGULAR_MODES = ['100644', '100755'];
 const GIT_FOLDER = /^(\.git[. ]*|git~\d+)$/i;
 
 /** Why `path` cannot be a file of the project, or null when it can. */
@@ -43,6 +43,12 @@ export function readManifest(bytes) {
 
 const matchesAny = (list, path) => list.some((pattern) => matchesPattern(pattern, path));
 
+/** Whether the manifest makes `path` of the project a kit file and whether it makes it a seed. */
+export function shippedAs(manifest, path) {
+  if (path === MANIFEST_FILE || matchesAny(manifest.exclude, path)) return { file: false, seed: false };
+  return { file: matchesAny(manifest.files, path) && !NEVER_INSTALLED.test(path), seed: matchesAny(manifest.seeds, path) };
+}
+
 /** Sorts the source's entries into the kit files and the seeds, each keyed by its path in the project. */
 export function classify(manifest, entries) {
   const kit = new Map();
@@ -58,9 +64,8 @@ export function classify(manifest, entries) {
     const path = entry.path.slice(manifest.root.length);
     const unsafe = pathProblem(path);
     if (unsafe) problem(`the source holds ${entry.path}, which ${unsafe}`, 'kit-path-unsafe');
-    if (unsafe || path === MANIFEST_FILE || matchesAny(manifest.exclude, path)) continue;
-    const seed = matchesAny(manifest.seeds, path);
-    const file = matchesAny(manifest.files, path) && !NEVER_INSTALLED.test(path);
+    if (unsafe) continue;
+    const { file, seed } = shippedAs(manifest, path);
     if (seed && file) problem(`${MANIFEST_FILE}: ${path} is both a kit file and a seed`, 'manifest-invalid');
     else if ((seed || file) && !REGULAR_MODES.includes(entry.mode)) problem(`the kit ships ${path} as ${entry.mode === '120000' ? 'a symlink' : `mode ${entry.mode}`}, not as a regular file`, 'kit-file-not-regular');
     else if (seed) seeds.set(path, entry);

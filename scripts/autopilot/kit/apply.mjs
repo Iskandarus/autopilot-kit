@@ -3,6 +3,7 @@
 import * as nodeFs from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { Refusal } from './git.mjs';
+import { linkCause } from './in-way/refusal.mjs';
 
 /** A failed change whose undo steps did not all succeed, so the project is not as it was. */
 export class UndoFailed extends Error {
@@ -27,9 +28,8 @@ function removeFolder(fs, folder) {
 }
 
 function refuseChanged(fs, target, { path, planned }) {
-  if (planned === undefined) return;
   const bytes = fs.existsSync(target) ? fs.readFileSync(target) : null;
-  const same = bytes === null || planned === null ? bytes === planned : bytes.equals(planned);
+  const same = bytes && planned ? bytes.equals(planned) : bytes === planned;
   if (!same) throw new Error(`${path} changed while the kit ran: run the command again`);
 }
 
@@ -44,7 +44,7 @@ function writeOne(fs, root, { path, bytes, executable, planned }, backup, undo) 
   const staged = `${target}.kit-${process.pid}.tmp`;
   try {
     fs.writeFileSync(staged, bytes, { mode: executable ? 0o755 : 0o644 });
-    refuseChanged(fs, target, { path, planned });
+    if (planned !== undefined) refuseChanged(fs, target, { path, planned });
     fs.renameSync(staged, target);
   } catch (error) {
     fs.rmSync(staged, { force: true });
@@ -53,9 +53,11 @@ function writeOne(fs, root, { path, bytes, executable, planned }, backup, undo) 
   undo.push(existed ? { name: `put back ${path}`, run: () => fs.copyFileSync(backup, target) } : { name: `remove ${path}`, run: () => fs.unlinkSync(target) });
 }
 
-function removeOne(fs, root, path, backup, undo) {
+/** Removes one file of the plan, only while the disk still holds `planned`, the bytes the plan read. */
+function removeOne(fs, root, { path, planned }, backup, undo) {
   const target = join(root, path);
-  fs.copyFileSync(target, backup);
+  if (fs.existsSync(target)) fs.copyFileSync(target, backup);
+  refuseChanged(fs, target, { path, planned });
   fs.unlinkSync(target);
   undo.push({
     name: `put back ${path}`,
@@ -73,7 +75,8 @@ function pruneEmpty(fs, root, folder) {
   }
 }
 
-function symlinkOnTheWay(fs, root, path) {
+/** The first part of `path` that is a symlink in `root`, or null. */
+export function symlinkOnTheWay(fs, root, path) {
   const segments = path.split('/');
   for (let count = 1; count <= segments.length; count += 1) {
     const reached = segments.slice(0, count).join('/');
@@ -86,22 +89,23 @@ function symlinkOnTheWay(fs, root, path) {
   return null;
 }
 
-function refuseSymlinks(fs, root, plan) {
+function refuseSymlinks(fs, root, paths) {
   const problems = [];
-  for (const path of [...plan.writes.map((item) => item.path), ...plan.removes]) {
+  for (const path of paths) {
     const link = symlinkOnTheWay(fs, root, path);
-    if (link) problems.push(`${path} lies behind the symlink ${link} in the project`);
+    if (link) problems.push(linkCause(path, link));
   }
   if (problems.length > 0) throw new Refusal(problems);
 }
 
 /** Applies `plan` to `root`, keeping the files it replaces in `backups` until it is done; `fs` is replaced only by tests. */
 export function applyPlan(root, plan, backups, fs = nodeFs) {
-  refuseSymlinks(fs, root, plan);
+  const { writes, removes } = plan;
+  refuseSymlinks(fs, root, [...writes, ...removes].map(({ path }) => path));
   const undo = [];
   try {
-    plan.writes.forEach((item, index) => writeOne(fs, root, item, join(backups, `write-${index}`), undo));
-    plan.removes.forEach((path, index) => removeOne(fs, root, path, join(backups, `remove-${index}`), undo));
+    writes.forEach((item, index) => writeOne(fs, root, item, join(backups, `write-${index}`), undo));
+    removes.forEach((item, index) => removeOne(fs, root, item, join(backups, `remove-${index}`), undo));
   } catch (error) {
     const failed = [];
     for (const step of undo.reverse()) {
@@ -113,7 +117,7 @@ export function applyPlan(root, plan, backups, fs = nodeFs) {
     }
     throw failed.length > 0 ? new UndoFailed(error, failed) : error;
   }
-  for (const path of plan.removes) {
+  for (const { path } of removes) {
     try {
       pruneEmpty(fs, root, dirname(join(root, path)));
     } catch {}

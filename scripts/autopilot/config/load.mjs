@@ -8,7 +8,7 @@ import { cleanSection } from './clean.mjs';
 import { formSection } from './form.mjs';
 import { remoteSection } from '../checks/remote/section.mjs';
 import { DEVICE_KINDS, KIND, TESTER_GROUPS, unknownKindReason } from './devices/lists.mjs';
-import { ROLE_KEYS, autoMerge, handoffTokens, liftedBans, releaseSection, roleRules, secretFiles, securityPaths, tasks, testers } from './rules.mjs';
+import { ROLE_KEYS, autoMerge, handoffTokens, liftedBans, releaseSection, roleRules, secretFiles, securityPaths, tasks, testers, uxSection } from './rules.mjs';
 
 export { CONFIG_FILE, ConfigError, ConfigMissing };
 
@@ -175,7 +175,7 @@ function refuseRelayName(raw) {
   if (raw?.relayName !== undefined) refuse('relayName', 'is the old name of sessionName: rename it to sessionName');
 }
 
-const TOP = ['repository', 'sessionName', 'project', 'service', 'secretVariables', 'handoffTokens', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans', 'autoMerge', 'release'];
+const TOP = ['repository', 'sessionName', 'project', 'service', 'secretVariables', 'handoffTokens', 'roles', 'agents', 'testers', 'securityPaths', 'secretFiles', 'decisionFiles', 'hooksPath', 'checks', 'dependencies', 'testCases', 'deviceCheck', 'worktrees', 'qa', 'clean', 'form', 'remote', 'tasks', 'liftedBans', 'autoMerge', 'release', 'ux'];
 
 export function validConfig(raw) {
   refuseRelayName(raw);
@@ -205,6 +205,7 @@ export function validConfig(raw) {
     liftedBans: liftedBans(raw.liftedBans),
     autoMerge: autoMerge(raw.autoMerge),
     release: releaseSection(raw.release),
+    ux: uxSection(raw.ux),
     secretFiles: secretFiles(raw.secretFiles),
     decisionFiles: decisionFiles(raw.decisionFiles),
     hooksPath: raw.hooksPath === undefined ? null : folder(raw.hooksPath, 'hooksPath'),
