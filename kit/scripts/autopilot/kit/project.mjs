@@ -18,6 +18,7 @@ const COMMIT = /^[0-9a-f]{40,64}$/;
 /** The folder of the git hooks the kit ships. */
 export const HOOKS_FOLDER = '.githooks';
 
+const COMPARED = 'H ';
 const OWNER_EXECUTES = 0o100;
 const SETTING_UNSET = 1;
 const MERGED_EXECUTABLE = /^100755 [0-9a-f]+ 0\t/;
@@ -83,13 +84,21 @@ export function lockBytes({ source, tag, commit, files }) {
   return Buffer.from(`${JSON.stringify({ source, tag, commit, files: sorted }, null, 2)}\n`);
 }
 
+function underAFile(root, path) {
+  for (let at = dirname(path); at !== '.'; at = dirname(at)) {
+    const above = statSync(join(root, at), { throwIfNoEntry: false });
+    if (above) return !above.isDirectory();
+  }
+  return false;
+}
+
 /** What is at `path`: `{kind: 'absent'}`, `{kind: 'file', bytes}` or `{kind: 'other'}` for a folder or a path under a file. */
 export function onDisk(root, path) {
   const file = join(root, path);
   try {
     if (!statSync(file).isFile()) return { kind: 'other' };
   } catch (error) {
-    return { kind: error.code === 'ENOENT' ? 'absent' : 'other' };
+    return { kind: error.code === 'ENOENT' && !underAFile(root, path) ? 'absent' : 'other' };
   }
   return { kind: 'file', bytes: readFileSync(file) };
 }
@@ -97,12 +106,12 @@ export function onDisk(root, path) {
 /** Whether `bytes` are the content of `hash`, also when a checkout turned its line ends into CRLF. */
 export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(bytes.toString('latin1').replace(/\r\n/g, '\n'), 'latin1')) === hash);
 
-/** The paths git holds unchanged in the project, or an empty set when it is not a repository. */
+/** The paths git holds unchanged in the project, without those it was told not to compare with the disk, or an empty set when it is not a repository. */
 export function committedClean(root) {
-  const tracked = git(['ls-files', '-z'], { cwd: root });
+  const tracked = git(['ls-files', '-v', '-z'], { cwd: root });
   const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all'], { cwd: root });
   if (!tracked.ok || !status.ok) return new Set();
-  const clean = new Set(lines(tracked.stdout, '\0'));
+  const clean = new Set(lines(tracked.stdout, '\0').filter((entry) => entry.startsWith(COMPARED)).map((entry) => entry.slice(COMPARED.length)));
   const entries = lines(status.stdout, '\0');
   for (let index = 0; index < entries.length; index += 1) {
     const entry = entries[index];
