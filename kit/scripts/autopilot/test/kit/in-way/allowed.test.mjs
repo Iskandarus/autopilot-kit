@@ -1,8 +1,10 @@
 import '../../support/temp.mjs';
 import assert from 'node:assert/strict';
+import * as nodeFs from 'node:fs';
 import { appendFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runKit } from '../../../kit/kit.mjs';
 import { sandboxConfig, writeFiles } from '../../config/support.mjs';
 import { KIT_V1, KIT_V2, PROJECT_FILES, commitAll, hashes, kit, kitSource, lockOf, porcelain, read, run, sampleProject, tagCrafted } from '../support.mjs';
 import { GATES, HEADER, NEXT, OLD, SKILL, WAYS, alreadyThereCause, covered, documentOf, edit, editedCause, installedProject, linesOf, removedCause, runUnchanged } from './fixture.mjs';
@@ -133,6 +135,31 @@ test('at the tag already installed a removed kit file git ignores is refused and
   assert.equal(allowed.code, 1);
   assert.deepEqual(linesOf(allowed.stderr), [HEADER, `- ${cause}`]);
 });
+
+const answered = [
+  { name: 'an update that went through', args: ['update', '--ref', 'v2', '--json'], code: 0, result: 'updated', lockedAt: 'v2' },
+  { name: 'a refused update', args: ['update', '--ref', 'v3', '--json'], code: 1, result: 'refused', lockedAt: 'v1' },
+];
+
+for (const { name, args, code, result, lockedAt } of answered) {
+  test(`${name} keeps its answer when its temp folder cannot be removed, and stderr names the folder`, () => {
+    const root = installedProject(source);
+    const left = [];
+    const rmSyncBusy = (folder) => {
+      left.push(folder);
+      throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    };
+
+    const answer = runKit(args, root, { fs: { ...nodeFs, rmSync: rmSyncBusy } });
+    for (const folder of left) rmSync(folder, { recursive: true });
+
+    assert.equal(answer.code, code);
+    assert.equal(JSON.parse(answer.out[0]).result, result);
+    assert.equal(lockOf(root).tag, lockedAt);
+    assert.equal(left.length, 1);
+    assert.equal(answer.err.at(-1), `the temp folder ${left[0]} could not be removed (EBUSY): remove it by hand`);
+  });
+}
 
 const dropped = [
   { name: 'edited and committed', arrange: (root) => edit(root, OLD), entry: covered(OLD, 'edited', 'removed') },

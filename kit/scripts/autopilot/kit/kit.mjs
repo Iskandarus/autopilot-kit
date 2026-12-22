@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Installs the autopilot kit into a project from a tag of its source, or updates it to another tag, keeping a lock of every kit file it wrote.
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import * as nodeFs from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -103,8 +104,18 @@ function carryOut(command, { cwd, executable, fs, seen, makeStaging }) {
   return { result: 'updated', lines: [...summary(mode, lock, tag, plan.report, image), ...replacedLines(replaced), ...plan.notes, ...placed, ...seen.lines], replaced, err: hookLines(root, [...fetched.kit.keys()]) };
 }
 
-/** Runs one kit command in `cwd` and answers its exit code with the lines it printed; `executable` starts the installer of a tag it hands over to, and `fs` writes the project, replaced only by tests. */
-export function runKit(argv, cwd = process.cwd(), { executable, fs } = {}) {
+/** Removes the temp folder of a run and answers the line that names it when it stays. */
+function removalLines(fs, staging) {
+  try {
+    if (staging) fs.rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
+    return [];
+  } catch (error) {
+    return [`the temp folder ${staging} could not be removed (${error.code ?? error.message}): remove it by hand`];
+  }
+}
+
+/** Runs one kit command in `cwd` and answers its exit code with the lines it printed; `executable` starts the installer of a tag it hands over to, and `fs` writes the project and removes the temp folder, replaced only by tests. */
+export function runKit(argv, cwd = process.cwd(), { executable, fs = nodeFs } = {}) {
   let command;
   try {
     command = parse(argv);
@@ -115,14 +126,16 @@ export function runKit(argv, cwd = process.cwd(), { executable, fs } = {}) {
   const printed = ({ lines, ...answer }) => (command.flags.includes('--json') ? [documentLine({ ...answer, from: seen.from, to: command.ref, lines })] : lines);
   let staging = null;
   const makeStaging = () => (staging = mkdtempSync(join(tmpdir(), 'autopilot-kit-')));
-  try {
-    const { handed, err, ...answer } = carryOut(command, { cwd, executable, fs, seen, makeStaging });
-    return handed ?? { code: 0, out: printed(answer), err };
-  } catch (error) {
-    return { code: 1, out: printed({ ...stopped(error), lines: seen.lines }), err: failureLines(command.mode, error) };
-  } finally {
-    if (staging) rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
-  }
+  const answered = () => {
+    try {
+      const { handed, err, ...answer } = carryOut(command, { cwd, executable, fs, seen, makeStaging });
+      return handed ?? { code: 0, out: printed(answer), err };
+    } catch (error) {
+      return { code: 1, out: printed({ ...stopped(error), lines: seen.lines }), err: failureLines(command.mode, error) };
+    }
+  };
+  const { code, out, err } = answered();
+  return { code, out, err: [...err, ...removalLines(fs, staging)] };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
