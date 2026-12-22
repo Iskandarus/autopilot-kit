@@ -13,6 +13,7 @@ import { documentLine, stopped } from './command/answer.mjs';
 import { parse, usageLines } from './command/arguments.mjs';
 import { Refusal, git, refuse } from './git.mjs';
 import { handOver } from './hand-over/hand-over.mjs';
+import { heldInIndex } from './in-way/respelled.mjs';
 import { isKitFileChanged, replacedLines } from './in-way/refusal.mjs';
 import { comparedWithTags } from './in-way/shipped.mjs';
 import { planInstall, planSameTag, planUpdate } from './plan.mjs';
@@ -55,6 +56,14 @@ function hookLines(root, paths) {
   if (plain.length === 0) return [];
   const words = plain.map(shellWord).join(' ');
   return [`not executable in git, so a clone on Linux or macOS skips them: ${plain.join(', ')}; before the next commit run in the project's root: ${fromDisk ? `chmod +x ${words} && ` : ''}git add --chmod=+x -- ${words}`];
+}
+
+/** The line that gives the `git mv` of every file renamed only by letter case, which git does not record by itself on a disk that ignores the case. */
+function renameLines(root, renamed) {
+  const held = heldInIndex(root, renamed);
+  if (held.length === 0) return [];
+  const commands = held.map(({ from, to }) => `git mv ${shellWord(from)} ${shellWord(to)}`).join(' && ');
+  return [`renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: ${held.map(({ to }) => to).join(', ')}; before the next commit run in the project's root: ${commands}`];
 }
 
 function summary(mode, lock, tag, report, image) {
@@ -111,7 +120,7 @@ function carryOut(command, { cwd, executable, fs, seen, makeStaging }) {
   applyPlan(root, plan, backups, fs);
   const replaced = plan.replaced ?? [];
   const placed = machineLines(tag, () => new Map([...fetched.kit].map(([path, entry]) => [path, entry.bytes])));
-  return { result: 'updated', lines: [...summary(mode, lock, tag, plan.report, image), ...replacedLines(replaced), ...plan.notes, ...placed, ...seen.lines], replaced, err: hookLines(root, [...fetched.kit.keys()]) };
+  return { result: 'updated', lines: [...summary(mode, lock, tag, plan.report, image), ...replacedLines(replaced), ...plan.notes, ...placed, ...seen.lines], replaced, err: [...renameLines(root, plan.renamed ?? []), ...hookLines(root, [...fetched.kit.keys()])] };
 }
 
 /** Removes the temp folder of a run and answers the line that names it when it stays. */

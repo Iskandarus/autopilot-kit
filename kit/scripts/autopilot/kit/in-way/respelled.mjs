@@ -1,6 +1,7 @@
 // The kit files a tag renames only by the case of their letters, on a disk where the old and the new name are one file.
 
 import { join } from 'node:path';
+import { git, lines } from '../git.mjs';
 
 export const folded = (path) => path.normalize('NFD').toUpperCase().toLowerCase();
 
@@ -20,4 +21,11 @@ export function caseRenames(root, { dropped, added, fs }) {
   const oldNames = new Map(dropped.map((path) => [folded(path), path]));
   const pairs = added.map((to) => ({ from: oldNames.get(folded(to)), to }));
   return pairs.filter(({ from, to }) => from && isOneFile(fs, root, from, to));
+}
+
+/** The renames of `renamed` whose old name git holds in its index. */
+export function heldInIndex(root, renamed) {
+  if (renamed.length === 0) return [];
+  const tracked = new Set(lines(git(['ls-files', '-z'], { cwd: root }).stdout, '\0'));
+  return renamed.filter(({ from }) => tracked.has(from));
 }

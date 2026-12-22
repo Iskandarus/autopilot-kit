@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { KIT_V1, commitAll, lockOf, read, snapshot } from '../support.mjs';
+import { KIT_V1, commitAll, lockOf, read, run, snapshot } from '../support.mjs';
 import { OLD, SKILL, covered, edit, installedProject } from '../in-way/fixture.mjs';
 import { foldingDisk, keepingDisk } from './disks.mjs';
-import { NEW_OLD, NEW_SKILL, OLD_7, SKILL_7, sourceRenaming, update } from './fixture.mjs';
+import { NEW_OLD, NEW_SKILL, OLD_7, SKILL_7, TAG, sourceRenaming, update } from './fixture.mjs';
 
 const sameSkill = sourceRenaming({ [NEW_SKILL]: KIT_V1[SKILL] });
 const changedSkill = sourceRenaming({ [NEW_SKILL]: SKILL_7 });
@@ -100,4 +100,29 @@ test('TC-update-case-rename-05 on a disk that keeps letter case a file of the pr
   assert.ok(err.includes(`- ${NEW_SKILL} is new in the kit and already a file of the project`), err.join('\n'));
   assert.equal(disk.readFileSync(join(root, NEW_SKILL), 'utf8'), OWN_TEXT);
   assert.equal(disk.readFileSync(join(root, SKILL), 'utf8'), KIT_V1[SKILL]);
+});
+
+const gitMoves = (err) => err.filter((line) => line.includes('git mv'));
+
+test('TC-update-case-rename-06 an update gives the git mv of a file renamed only by letter case, and none on a disk that keeps the case', () => {
+  const [folding, keeping] = [installedProject(sameSkill), installedProject(sameSkill)];
+
+  const respelled = update(folding, foldingDisk(folding));
+  const apart = update(keeping, keepingDisk(keeping, NEW_SKILL));
+
+  assert.equal(respelled.code, 0, respelled.err.join('\n'));
+  assert.deepEqual(gitMoves(respelled.err), [`renamed only by letter case, while git keeps the old name, so a clone on Linux gets that one: ${NEW_SKILL}; before the next commit run in the project's root: git mv ${SKILL} ${NEW_SKILL}`]);
+  assert.equal(apart.code, 0, apart.err.join('\n'));
+  assert.deepEqual(gitMoves(apart.err), []);
+});
+
+test('an update gives no git mv for a file renamed only by letter case that git does not hold', () => {
+  const root = installedProject(sameSkill);
+  run(['rm', '-q', '--cached', SKILL], root);
+
+  const { code, err } = update(root, foldingDisk(root));
+
+  assert.equal(code, 0, err.join('\n'));
+  assert.equal(lockOf(root).tag, TAG);
+  assert.deepEqual(gitMoves(err), []);
 });
