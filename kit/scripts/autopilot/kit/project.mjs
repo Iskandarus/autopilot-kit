@@ -5,9 +5,12 @@ import { dirname, join } from 'node:path';
 import { CONFIG_FILE, ConfigError, loadConfig } from '../config/load.mjs';
 import { git, lines, refuse } from './git.mjs';
 import { pathProblem } from './manifest.mjs';
+import { MCP_FILE } from './seed/mcp.mjs';
 import { sha256 } from './source.mjs';
 
 export const LOCK_FILE = 'autopilot-kit.lock.json';
+
+export const IGNORE_FILE = '.gitignore';
 
 /** The record of the files the autopilot creator wrote, each with its hash; the record and every file it lists are the project's. */
 export const TEAM_RECORD = '.claude/autopilot-team.lock.json';
@@ -38,8 +41,8 @@ export const AGENTS_FOLDER = '.claude/agents/';
 /** The one agent file the kit ships: the read-only agent its read-only skills fork into. */
 export const KIT_AGENT = `${AGENTS_FOLDER}autopilot-read-only.md`;
 
-/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, the lock, and the files the configuration names. */
-export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', AGENTS_FOLDER, LOCK_FILE, ...configuredFiles(root)];
+/** The patterns of the files a kit never writes: the configuration, the agents, CLAUDE.md, .mcp.json, .gitignore, the lock, and the files the configuration names. */
+export const ownedPatterns = (root) => [CONFIG_FILE, 'CLAUDE.md', AGENTS_FOLDER, MCP_FILE, IGNORE_FILE, LOCK_FILE, ...configuredFiles(root)];
 
 /** The image of the remote section of the project's configuration, or null when it has none. */
 export function remoteImage(root) {
