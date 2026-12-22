@@ -1,5 +1,6 @@
 import { ISSUE, SKILL_FILE, UI_FILE, uxWorld } from './support.mjs';
 import assert from 'node:assert/strict';
+import { rmSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { DOC, docChange } from '../../owner/merge/step/support.mjs';
 
@@ -48,6 +49,33 @@ for (const { name, options } of PROJECTS) {
 
     assert.equal(ready.ok, true, ready.reason);
     assert.deepEqual(Object.keys(ready).filter((key) => !['ok', 'url', 'row'].includes(key)), []);
+    assertNoTrace();
+  });
+}
+
+test('TC-ux-report-gate-05 a change outside the UI paths passes test-done as before when its worktree is gone', async () => {
+  world = await uxWorld({ testers: ['desktop'], files: { [DOC]: docChange() } });
+  world.inTest('desktop');
+  world.take('desktop');
+  rmSync(world.worktree, { recursive: true, force: true });
+
+  const done = await world.done('desktop', 'pass');
+
+  assert.equal(done.ok, true, done.reason);
+  assert.equal(done.next, 'ready');
+  assertNoTrace();
+});
+
+for (const { name, options } of PROJECTS) {
+  test(`TC-ux-report-gate-05 ${name} keeps its pass with no report when it is queued again`, async () => {
+    world = await uxWorld({ testers: ['desktop'], ...options });
+    world.inTest('desktop');
+    await world.done('desktop', 'pass');
+
+    const queued = await world.queue('Desktop');
+
+    assert.equal(queued.ok, true, queued.reason);
+    assert.equal(queued.next, 'ready');
     assertNoTrace();
   });
 }
