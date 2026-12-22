@@ -1,6 +1,6 @@
 # Quality gates of the autopilot
 
-Read this when you design the tests of an issue, triage a finding or a QA bug, decide whether a task is done, classify a conflict or a failing test after a rebase, or write a question for the owner. The format of the cases is in [docs/workflow/test-cases.md](../../../../docs/workflow/test-cases.md).
+Read this when you design the tests of an issue, triage a finding or a QA bug, decide whether a task is done, classify a conflict or a failing test after a rebase, write a question for the owner, or hand over research or long work. The format of the cases is in [docs/workflow/test-cases.md](../../../../docs/workflow/test-cases.md).
 
 ## The baseline
 
@@ -41,6 +41,18 @@ A run of a heavy check that fails by its method, not by its tests, is recorded a
 - `requeued-red`: a full run was queued again while test files of the check's last red run were known red, whatever its own result. The rule: after a red run, rerun only the failed test files, one at a time and not exclusive, and queue the full run again only once they pass alone (with `checks N`, see [resources.md](resources.md)). The known red files are the `not ok N - <file>.test.mjs` lines of node:test and the matching failure lines of a second runner in the output of the last red run, kept in `red.json` beside `lessons.json` until the file passes alone or a full run passes; a runner that prints no such line records no red files and no lesson. A full run is one whose arguments name no literal test file: a glob such as `**/*.test.mjs` is a full run. A failed full run whose output names no file keeps the list as it is. The list is written through a temp file and a rename, and two runs ending together may lose one update, which the advisory list accepts.
 
 The classifier reads the output of the failed run, the last 64 KB of its stdout and of its stderr, which `resources run` keeps (see [resources.md](resources.md)). A lesson sends no message to the owner and writes no journal event. `node scripts/autopilot/heavy/lessons/lessons.mjs [--counts] [--json]` prints the lessons of the repository, and `node scripts/autopilot/heavy/catalogue/runs.mjs [--json]` prints the heavy runs with their folder, limit, priority and log.
+
+## What goes to a subagent
+
+You coordinate. Your context is sent again on every turn, so research and work that may take much time or context (many files, a long log, the history, the web) goes to a subagent, whether the run, the owner or a subagent raised the question. You keep the conclusion, not what was read to reach it.
+
+- **Research that changes nothing** (code, docs, the web, logs, the history) goes to `Explore`, on the research row of Model and effort in the skill; a plain search keeps its search row.
+- **A change to files** goes to the role of `.claude/agents/` whose folders hold them, as step 1 of One task says.
+- **What stays with you:** triage, the review of the light path, the steps of `skill.mjs`, decisions, the texts to the owner, and a lookup of a few calls whose place is known.
+
+A subagent starts no agent. One that needs research beyond its task hands the question back to you; you start the `Explore` agent and give its conclusion to the author with `SendMessage` or in the next brief, by Resume or fresh in the skill.
+
+The brief of a research holds the question, what is already known, and the form and the length of the conclusion, and asks for each source as `file:line` or a link.
 
 ## Test design before `begin`
 
