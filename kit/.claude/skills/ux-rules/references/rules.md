@@ -68,4 +68,4 @@ Why: what a person typed exists nowhere else. Losing it once costs their time, a
 
 Bad: a person writes a long comment, the session has expired, the press on "Send" opens the sign-in page, and after signing in the field is empty.
 
-Check: fill the view with text and choices, then in turn: submit into a failure, go back and return, switch to another view or tab and return, let the session expire, reload or restart the app, change the size of the view. The input is still there, or, where keeping it would be wrong (a password, a card number), only that field is empty and the rest stays.
+Check: fill the view with text and choices, then in turn: submit into a failure, go back and return, switch to another view or tab and return, let the session expire, reload or restart the app, change the size of the view. The input is still there. A view that cannot keep it over leaving, a reload or a restart asks before the person leaves, and that passes too; losing it with no question fails. Where keeping a field would be wrong (a password, a card number), only that field is empty and the rest stays.
