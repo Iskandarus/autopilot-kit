@@ -117,7 +117,7 @@ test('TC-update-case-rename-06 an update gives the git mv of a file renamed only
   assert.deepEqual(gitMoves(apart.err), []);
 });
 
-test('TC-update-case-rename-07 an update that renames two files only by letter case gives both git mv in one line every shell can run', () => {
+test('TC-update-case-rename-07 an update that renames two files only by letter case gives both git mv in one line PowerShell and bash can run', () => {
   const root = installedProject(both);
 
   const { code, err } = update(root, foldingDisk(root));
