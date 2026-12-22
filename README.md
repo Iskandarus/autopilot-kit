@@ -50,11 +50,59 @@ The update to the first tag that carries the `.autopilot/` line is carried out b
 
 An update prints the line about hooks that are not executable, described under Install, also for a hook it did not change. The update to the first tag that carries this line is carried out by the older `kit.mjs`, which prints none, so run `node scripts/autopilot/kit/kit.mjs update --ref <tag>` once more at the same tag: it names the hooks and the command `git add --chmod=+x -- <paths>` that makes them executable. Run that command and commit.
 
-An update refuses, and changes nothing, when a kit file was edited or removed in the project: a kit file belongs to the kit, and a change to it goes into this repository. The refusal ends with a line naming the two ways out: a kit task, made in this repository the same for every project and reaching the project with a tag; or the project's task, which moves the behaviour into the project's own files and puts the kit file back as the kit ships it. The kit ships this rule to every project as the kit file `.claude/rules/autopilot-kit.md`, which Claude Code loads for the session and every subagent of the project, except a subagent started with `omitClaudeMd`. A project sees the new refusal line only once it runs a tag that carries it.
+### What an update replaces
+
+A kit file belongs to the kit, and a change to it goes into this repository. So an update refuses, and changes nothing, when a kit file was edited or removed in the project, or when the project already has a file with other content at the path of a file new in the kit. The refusal ends with a line naming the two ways out: a kit task, made in this repository the same for every project and reaching the project with a tag; or the project's task, which moves the behaviour into the project's own files and puts the kit file back as the kit ships it. The kit ships this rule to every project as the kit file `.claude/rules/autopilot-kit.md`, which Claude Code loads for the session and every subagent of the project, except a subagent started with `omitClaudeMd`. A project sees the new refusal line only once it runs a tag that carries it.
+
+The user may allow the update to replace such files, with `update --ref <tag> --allow-replace`. Only the user gives this permission: an agent shows the user the files the update named and adds the option after the user's yes to them, never by itself. The permission covers files of the kit, never a file the project owns:
+
+| In the way | With `--allow-replace` |
+|---|---|
+| a kit file edited in the project | replaced, or removed when the new tag drops it |
+| a kit file removed in the project | put back |
+| a file of the project at the path of a file new in the kit | replaced |
+| a file the project owns that the tag ships | refused |
+| a file with changes git does not hold | refused: commit them first, then run the update again |
+| a folder or a symlink at the path | refused |
+| a kit file that git ignores in the project | refused |
+
+One refused file refuses the whole update, and nothing is changed. An update that goes through names each file it replaced, put back or removed. At the tag already installed, `--allow-replace` brings the edited and removed kit files back to that tag.
 
 An install or an update also refuses, before it writes anything, a kit file that git ignores in the project: the project's `.gitignore` must keep every kit file, `.claude/rules/autopilot-kit.md` and the agent file `.claude/agents/autopilot-read-only.md` included, and `git check-ignore -v <path>` names the rule that ignores it.
 
-An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/` (except the kit's agent file `.claude/agents/autopilot-read-only.md`), the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists.
+An install or an update also refuses a tag that ships a file the project owns: `autopilot.config.json`, `CLAUDE.md`, `.claude/agents/` (except the kit's agent file `.claude/agents/autopilot-read-only.md`), the files the configuration names, the record `.claude/autopilot-team.lock.json` of a team built by the [team creator](https://github.com/Iskandarus/team-creator), or any path that record lists. The paths are compared in any case of the letters.
+
+### An update run by a program
+
+`--json` is an option of `update` for a program that runs it: stdout is then exactly one JSON document, on one line, at exit code 0 and 1, and stderr keeps the text. It is not a dry run: with nothing in the way the update is carried out. The exit codes are the same with and without it: 0 done, 1 refused or failed, 2 usage. Stdout with no JSON, as after a usage error or a crash, is a failure. `install` takes neither `--json` nor `--allow-replace` and exits 2 over them.
+
+```json
+{"format":1,"result":"refused","from":"v1","to":"v2","canReplace":true,"inTheWay":[{"path":"scripts/autopilot/gates.mjs","kind":"edited","blockedBy":null,"outcome":"replaced"}],"replaced":[],"reasons":["scripts/autopilot/gates.mjs of the kit was edited in the project: its hash differs from the lock"],"notCompared":null,"lines":[]}
+```
+
+| Field | Holds |
+|---|---|
+| `format` | 1 |
+| `result` | `updated`; `already` (the tag was installed, also when files were put back, which `replaced` then names); `refused`; `failed` (nothing changed); `half-done` (the undo failed too) |
+| `from`, `to` | the installed tag, null when it was not read, and the target tag |
+| `canReplace` | true when files are in the way, the permission covers every one and there is no other cause to refuse |
+| `inTheWay` | on a refusal, one `{path, kind, blockedBy, outcome}` for each file in the way |
+| `replaced` | on success, one `{path, kind, outcome, because, shippedIn}` for each file in the way that was replaced, put back or removed |
+| `reasons` | why the update stopped |
+| `lines` | what stdout holds without `--json` |
+| `notCompared` | null |
+
+| Value of | Is one of |
+|---|---|
+| `kind` | `edited`, `removed`, `already-there` (a file of the project at the path of a file new in the kit), `project-owned`, which wins over the others |
+| `blockedBy` | null when the permission covers the file, else the first that holds of `project-owned`, `not-a-file`, `symlink`, `uncommitted` |
+| `outcome` | what the permission does: `replaced`, `put-back`, `removed`, `none` (already gone and dropped by the tag, or left to the project); null when blocked |
+| `because` | `allowed` |
+| `shippedIn` | null |
+
+A field or a value is renamed or removed only in a major release.
+
+An installed kit of v16.3 or older answers either option with exit code 2 and `unknown or empty option <option>`, so a program that updates projects runs the installer of the target tag, unpacked as above, which works from every installed version. A target tag from v16.1 to v16.3 does not take the options: an installed kit that hands over to it refuses with `the installer of <tag> does not take <option>: run the update without it`, and its unpacked installer exits 2.
 
 ## What a tag ships
 
@@ -102,7 +150,7 @@ A `Refusal` that `readTag`, `readManifest` and `classify` of `kit/scripts/autopi
 | `kit-path-unsafe` | a path of the source is absolute, has an empty, `.` or `..` part, or lies inside the git folder | `classify` |
 | `kit-file-not-regular` | a kit file or seed is a symlink, a gitlink or any mode but a regular file | `classify` |
 
-The codes are part of the kit's interface: a code is renamed or removed only in a major release, and a new one may come in a minor release. The refusals of a project's own files, from the install and update steps, carry no code.
+The codes are part of the kit's interface: a code is renamed or removed only in a major release, and a new one may come in a minor release. The refusals of a project's own files, from the install and update steps, carry no code: for the files in the way of an update, `update --json` names each one with its `kind` and `blockedBy`, described under [An update run by a program](#an-update-run-by-a-program).
 
 ## Tests and form check
 
