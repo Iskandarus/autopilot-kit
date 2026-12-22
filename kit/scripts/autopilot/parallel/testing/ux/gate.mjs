@@ -1,18 +1,11 @@
 // The gate of ready for a change of the UI: a UX report of its current change by whoever may give one, with no fail in any, and how many rules they left unchecked.
 
-import { config } from '../../../config/active.mjs';
-import { matchesPattern } from '../../../config/patterns.mjs';
 import { text } from '../../../service/texts.mjs';
-import { hasTesters } from '../../fields/test-on.mjs';
+import { hasTesters, testOnOptions } from '../../fields/test-on.mjs';
 import { patchIdOf } from '../verdicts.mjs';
+import { uiPathOf } from './paths.mjs';
 import { REVIEWER, readReports } from './record.mjs';
 import { FAIL, NOT_CHECKED } from './report.mjs';
-
-/** The first of `paths` that is a path of the UI, or null when none is or the project has no section ux. */
-export function uiPathOf(paths) {
-  const patterns = config().ux?.paths ?? [];
-  return paths.find((path) => patterns.some((pattern) => matchesPattern(pattern, path))) ?? null;
-}
 
 const idsOf = (reports) => [...new Set(Object.values(reports).flatMap(({ rules }) => Object.keys(rules)))];
 
@@ -35,14 +28,14 @@ function countingReports(reports, byTesters) {
 }
 
 const wayIn = (number, pull, byTesters) => (byTesters
-  ? `send it to the testers with status ${number} readytest --test-on <group> and give the report with test-done <group> ${number} pass --ux-report <file>`
+  ? `send it to the testers with status ${number} readytest --test-on <${testOnOptions().join('|')}> and give the report with test-done <group> ${number} pass --ux-report <file>`
   : `give one with verdict ${pull.number} pass <head> --ux-report <file>`);
 
-/** What the UX reports say of `pull` of issue `number`, whose head the worktree `path` holds: `{}` for a change outside the UI, the `refusal`, or `{ux}`; with `solo` the reviewer's report counts in a team with testers too. */
-export function uxGate(root, path, pull, number, { solo }) {
+/** What the UX reports say of `pull` of issue `number`, its patch id taken in the main folder `root` as `verdict` takes it: `{}` for a change outside the UI, the `refusal`, or `{ux}`; with `solo` the reviewer's report counts in a team with testers too. */
+export function uxGate(root, pull, number, { solo }) {
   const touched = uiPathOf(pull.paths);
   if (!touched) return {};
-  const patchId = patchIdOf(path, pull.head);
+  const patchId = patchIdOf(root, pull.head);
   if (!patchId) return { refusal: `The change of pull request #${pull.number} touches the UI (${touched}) and has no patch id, so no UX report can be found for it: its diff against origin/main is empty or cannot be read. Fix it, then call ready again.` };
   const reports = readReports(root, patchId);
   const failed = failsOf(reports);

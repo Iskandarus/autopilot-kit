@@ -1,6 +1,6 @@
 import { ISSUE, PR, UI_FILE, WAYS, notCheckedBy, report, uxWorld } from './support.mjs';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 
@@ -100,12 +100,26 @@ test('a passed test-done of a UI change with no report is refused and a failed o
   assert.equal(world.events('qa').length, 1);
 });
 
-test('a passed test-done is refused when the worktree of the task is gone, since its change cannot be read', async () => {
+test('with the worktree of the task gone, a passed test-done of a UI change asks for its report and takes it', async () => {
   world = await uxWorld({ testers: ['desktop'] });
   world.inTest('desktop');
+  world.take('desktop');
   rmSync(world.worktree, { recursive: true, force: true });
 
-  await assertNothing(() => world.done('desktop', 'pass'), 'cannot be read');
+  await assertNothing(() => world.done('desktop', 'pass'), `touches the UI (${UI_FILE})`);
+  const answer = await world.done('desktop', 'pass', report());
+
+  assert.equal(answer.ok, true, answer.reason);
+  assert.equal(world.stored().length, 1);
+});
+
+test('a passed test-done is refused with the next step when neither the worktree nor the main folder can show the change', async () => {
+  world = await uxWorld({ testers: ['desktop'] });
+  world.inTest('desktop');
+  world.take('desktop', 'f'.repeat(40));
+  rmSync(world.worktree, { recursive: true, force: true });
+
+  await assertNothing(() => world.done('desktop', 'pass'), ['cannot be read', 'git fetch origin', `status ${ISSUE} readytest`]);
 });
 
 for (const [name, args] of [['a mistyped option', ['fail', '--ux-reprot', 'report.txt']], ['a word too many', ['pass', 'now']]]) {
@@ -115,6 +129,29 @@ for (const [name, args] of [['a mistyped option', ['fail', '--ux-reprot', 'repor
 
     await assertNothing(() => world.call('test-done', 'desktop', ISSUE, ...args), '[--ux-report <file>]');
   });
+}
+
+const BROKEN = [['cut short', '{'], ['of another shape', '{"reports":[]}'], ['with a rule of no state', '{"reports":{"mobile":{"rules":{"UX-03":{}}}}}']];
+
+for (const { way, options, prepare, give } of WAYS) {
+  for (const [name, content] of BROKEN) {
+    test(`a record ${name} is not written over by ${way}, which names it and records nothing`, async () => {
+      world = await uxWorld(options);
+      prepare(world);
+      await give(world, 'fail', report({ 'UX-03': 'fail' }));
+      prepare(world);
+      const path = world.storedPath();
+      writeFileSync(path, content);
+      const before = world.traces();
+
+      const answer = await give(world, 'pass', report());
+
+      assert.equal(answer.ok, false, 'the record was written over');
+      assert.ok(answer.reason.includes(path), answer.reason);
+      assert.equal(readFileSync(path, 'utf8'), content);
+      assert.deepEqual(world.traces(), before);
+    });
+  }
 }
 
 test('CRLF, a BOM, blank lines and notes after pass and fail are read', async () => {

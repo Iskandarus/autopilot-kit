@@ -3,8 +3,8 @@
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { patchIdOf } from '../../parallel/testing/verdicts.mjs';
-import { givenReport, keptAnswer, splitReport } from '../../parallel/testing/ux/given.mjs';
-import { REVIEWER, keepReport } from '../../parallel/testing/ux/record.mjs';
+import { keptAnswer, splitReport, takeReport } from '../../parallel/testing/ux/given.mjs';
+import { REVIEWER } from '../../parallel/testing/ux/record.mjs';
 import { fetchOrigin } from './review.mjs';
 
 const USAGE = 'Usage: verdict <pr> pass|fail <head> [--ux-report <file>]';
@@ -21,9 +21,8 @@ export async function verdictStep(context, args) {
   if (failure) return { ok: false, reason: `origin could not be fetched, so the patch of ${head} cannot be taken: ${failure}` };
   const patch = patchIdOf(context.root, head);
   if (!patch) return { ok: false, reason: `The change of pull request ${number} at ${head} has no patch id: fetch the head, or the diff against origin/main is empty.` };
-  const { report, refusal } = file === null ? {} : givenReport(context.root, file, { result, head, patchId: patch });
+  const { report, refusal } = file === null ? {} : takeReport(context.root, REVIEWER, file, { result, head, patchId: patch });
   if (refusal) return { ok: false, reason: refusal };
-  if (report) keepReport(context.root, REVIEWER, report);
   try {
     restWrite(context.root, 'POST', issuePath(number, '/comments'), { body: verdictComment({ result, head, patch }) });
     return { ok: true, head, patch, ...(report ? keptAnswer(REVIEWER, report) : {}) };

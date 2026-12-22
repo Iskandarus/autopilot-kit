@@ -67,7 +67,7 @@ function passPullGates(root, number, pull, { solo }) {
   if (unticked.length > 0) return { refusal: `The pull request description has unticked items: ${unticked.join('; ')}. Do them or tick them, then call ready again.` };
   const noCases = casesRefusal(path, issueBody(root, number), number);
   if (noCases) return { refusal: noCases };
-  const { refusal, ux } = uxGate(root, path, pull, number, { solo });
+  const { refusal, ux } = uxGate(root, pull, number, { solo });
   return refusal ? { refusal } : { pull, path, ...withUx({ ux }) };
 }
 

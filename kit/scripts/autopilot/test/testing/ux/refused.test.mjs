@@ -13,7 +13,7 @@ afterEach(async () => {
 
 const TOUCHES = `The change of pull request #${PR} touches the UI (${UI_FILE}) and has no UX report for its current change:`;
 const BY_VERDICT = `${TOUCHES} give one with verdict ${PR} pass <head> --ux-report <file>, then call ready again.`;
-const BY_TESTERS = `${TOUCHES} send it to the testers with status ${ISSUE} readytest --test-on <group> and give the report with test-done <group> ${ISSUE} pass --ux-report <file>, then call ready again.`;
+const BY_TESTERS = `${TOUCHES} send it to the testers with status ${ISSUE} readytest --test-on <Desktop|Mobile|Both> and give the report with test-done <group> ${ISSUE} pass --ux-report <file>, then call ready again.`;
 
 async function assertRefused(run, reason) {
   const status = world.github.board.get(ISSUE);

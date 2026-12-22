@@ -11,8 +11,7 @@ import { currentJournal, writeTaskLines } from '../../run/journal.mjs';
 import { roundStep } from '../../shift/rounds.mjs';
 import { readCardWith, setCard, toReview } from './cards.mjs';
 import { agentOf, groupsOfAgent, qaGroups, shownTestOn, testOnOf, without } from './groups.mjs';
-import { givenReport, keptAnswer, reportNeeded, splitReport } from './ux/given.mjs';
-import { keepReport } from './ux/record.mjs';
+import { keptAnswer, reportNeeded, splitReport, takeReport } from './ux/given.mjs';
 import { allEvents, failedSinceReopen, latestTake, patchIdOf, standingOf, taskOf } from './verdicts.mjs';
 
 const RESULTS = ['pass', 'fail'];
@@ -59,10 +58,10 @@ async function moveOn(context, issue, { remaining, result, standing, task }) {
   return (await toReview(context, issue, task)).done;
 }
 
-/** The UX report a verdict comes with as `{report}`, `{}` when it has none and needs none, or the `refusal`. */
-function reportOf(task, file, verdict) {
-  if (file !== null) return givenReport(task?.worktree, file, verdict);
-  const refusal = verdict.result === 'pass' ? reportNeeded(task?.worktree, verdict.issue, verdict.head) : null;
+/** The UX report a verdict comes with as `{report}`, kept by the patch id its head has in the main folder, `{}` when it has none and needs none, or the `refusal`. */
+function reportOf(root, file, { issue, group, result, head }) {
+  if (file !== null) return takeReport(root, group, file, { result, head, patchId: patchIdOf(root, head) });
+  const refusal = result === 'pass' ? reportNeeded(root, issue, head) : null;
   return refusal ? { refusal } : {};
 }
 
@@ -81,9 +80,8 @@ export async function testDoneStep(context, args) {
   const task = taskOf(root, issue);
   const head = latestTake(events, issue, group)?.head ?? task?.head ?? null;
   const verdict = { issue, group, result, head, patchId: task && head ? patchIdOf(task.worktree, head) : null };
-  const { report, refusal: noReport } = reportOf(task, file, verdict);
+  const { report, refusal: noReport } = reportOf(root, file, verdict);
   if (noReport) return { ok: false, reason: noReport };
-  if (report) keepReport(root, group, report);
   const standing = standingOf(root, issue, { testOn: card.testOn, events: [...events, { ...verdict, event: 'qa' }] });
   logEvent(root, 'qa', { ...verdict, left: standing.left });
   noteStanding(root, issue, standing, head);

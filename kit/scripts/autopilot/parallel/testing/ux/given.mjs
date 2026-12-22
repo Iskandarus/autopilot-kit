@@ -2,15 +2,13 @@
 
 import { readFileSync } from 'node:fs';
 import { config } from '../../../config/active.mjs';
-import { run } from '../../../shell.mjs';
-import { changedPathsArgs, diffEnvironment, pathsOf } from '../../../task-diff/args.mjs';
-import { summaryOf, uiPathOf } from './gate.mjs';
+import { summaryOf } from './gate.mjs';
+import { uiPathAt } from './paths.mjs';
+import { NOTHING, keepReport } from './record.mjs';
 import { FAIL, parseReport } from './report.mjs';
 import { rulesAt } from './rules.mjs';
 
 const OPTION = '--ux-report';
-
-export const NOTHING = 'Nothing is recorded.';
 
 const refusal = (reason) => ({ refusal: `${reason} ${NOTHING}` });
 
@@ -25,8 +23,8 @@ export function splitReport(args) {
   return config().ux ? { file, rest } : refusal(`${OPTION} is not used here: autopilot.config.json has no section ux.`);
 }
 
-/** The report in `file` for the change `patchId` at `head` as `{report}`, or the `refusal`; `folder` is a checkout of the repository. */
-export function givenReport(folder, file, { result, head, patchId }) {
+/** The report in `file` for the change `patchId` at `head` as `{report}`, or the `refusal`. */
+function givenReport(root, file, { result, head, patchId }) {
   if (!patchId) return refusal('The change the UX report is for has no patch id: its commit cannot be read, or its diff against origin/main is empty.');
   let text;
   try {
@@ -34,7 +32,7 @@ export function givenReport(folder, file, { result, head, patchId }) {
   } catch (error) {
     return refusal(`The UX report ${file} is not readable: ${error.code ?? error.message}.`);
   }
-  const { ids, noRulesFile, refusal: noRules } = rulesAt(folder, head);
+  const { ids, noRulesFile, refusal: noRules } = rulesAt(root, head);
   if (noRules) return refusal(noRules);
   const { rules, faults } = parseReport(text, ids);
   if (faults) return refusal(`The UX report ${file} is not complete: ${faults.join('; ')}.`);
@@ -43,14 +41,19 @@ export function givenReport(folder, file, { result, head, patchId }) {
   return { report: { patchId, head, rules, noRulesFile } };
 }
 
+/** Checks the report in `file` and keeps it as the one of `source` on the change `patchId` at `head`: `{report}`, or the `refusal` with nothing kept. */
+export function takeReport(root, source, file, verdict) {
+  const given = givenReport(root, file, verdict);
+  const { refusal: notKept } = given.report ? keepReport(root, source, given.report) : {};
+  return notKept ? { refusal: notKept } : given;
+}
+
 /** What a step answers beside its own keys once the report of `source` is kept. */
 export const keptAnswer = (source, { rules, noRulesFile }) => ({ ux: summaryOf({ [source]: { rules } }), ...(noRulesFile ? { noRulesFile } : {}) });
 
-/** Why a tester's pass of `issue` at `head` in `folder` needs a report, or null when its change is outside the UI paths or the project has no section ux. */
-export function reportNeeded(folder, issue, head) {
-  if (!config().ux) return null;
-  const listed = folder && head ? run('git', changedPathsArgs(`refs/remotes/origin/main...${head}`), { cwd: folder, env: diffEnvironment() }) : { ok: false };
-  if (!listed.ok) return `The change of issue ${issue} cannot be read in a worktree of its own, so whether its pass needs a UX report cannot be told. ${NOTHING}`;
-  const path = uiPathOf(pathsOf(listed.stdout));
+/** Why a tester's pass of `issue` at `head` needs a report, or null when its change is outside the UI paths or the project has no section ux. */
+export function reportNeeded(root, issue, head) {
+  const { path, unread } = uiPathAt(root, head);
+  if (unread) return `The change of issue ${issue} cannot be read in the main folder, so whether its pass needs a UX report cannot be told: run git fetch origin there and call test-done again, or queue the card with status ${issue} readytest for a tester to take it anew. ${NOTHING}`;
   return path && `Issue ${issue} touches the UI (${path}), so a pass needs its UX report: add ${OPTION} <file>. ${NOTHING}`;
 }

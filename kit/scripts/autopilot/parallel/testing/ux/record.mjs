@@ -9,6 +9,8 @@ import { FAIL, NOT_CHECKED, PASS, isReason } from './report.mjs';
 
 export const REVIEWER = 'reviewer';
 
+export const NOTHING = 'Nothing is recorded.';
+
 const SOURCES = [...TESTER_GROUPS, REVIEWER];
 
 const recordPath = (root, patchId) => join(runFolder(root), 'ux', `${patchId}.json`);
@@ -20,16 +22,18 @@ const isRule = (rule) => isObject(rule) && ([PASS, FAIL].includes(rule.state) ||
 const isReport = ([source, report]) => SOURCES.includes(source) && isObject(report) && isObject(report.rules)
   && Object.keys(report.rules).length > 0 && Object.values(report.rules).every(isRule);
 
-/** The reports on the change `patchId` by who gave them, each `{head, at, rules}`; none when there is no record or it does not have the shape of one. */
-export function readReports(root, patchId) {
-  let record;
+/** The reports in the record `path`, none when there is no such file, or null when it cannot be read or does not have the shape of a record. */
+function reportsIn(path) {
   try {
-    record = JSON.parse(readFileSync(recordPath(root, patchId), 'utf8'));
-  } catch {
-    return {};
+    const record = JSON.parse(readFileSync(path, 'utf8'));
+    return isObject(record) && isObject(record.reports) && Object.entries(record.reports).every(isReport) ? record.reports : null;
+  } catch (error) {
+    return error.code === 'ENOENT' ? {} : null;
   }
-  return isObject(record) && isObject(record.reports) && Object.entries(record.reports).every(isReport) ? record.reports : {};
 }
+
+/** The reports on the change `patchId` by who gave them, each `{head, at, rules}`; none when there is no record that can be read. */
+export const readReports = (root, patchId) => reportsIn(recordPath(root, patchId)) ?? {};
 
 function write(path, record) {
   const temporary = `${path}.${process.pid}.tmp`;
@@ -42,14 +46,17 @@ function write(path, record) {
   }
 }
 
-/** Keeps the report of `source` on the change `patchId` in place of its older one, under a lock, so two reports given at once are both kept. */
+/** Keeps the report of `source` on the change `patchId` in place of its older one, under a lock, so two reports given at once are both kept: `{}`, or the `refusal` when the record there cannot be read. */
 export function keepReport(root, source, { patchId, head, rules }) {
   const path = recordPath(root, patchId);
   mkdirSync(join(path, '..'), { recursive: true });
   const lock = `${path}.lock`;
   const nonce = takeLock(lock);
   try {
-    write(path, { patchId, reports: { ...readReports(root, patchId), [source]: { head, at: new Date().toISOString(), rules } } });
+    const reports = reportsIn(path);
+    if (!reports) return { refusal: `The UX reports of this change in ${path} cannot be read, and a new one would write over what the others say: restore the file, or remove it and give every report of this change again. ${NOTHING}` };
+    write(path, { patchId, reports: { ...reports, [source]: { head, at: new Date().toISOString(), rules } } });
+    return {};
   } finally {
     dropLock(lock, nonce);
   }
