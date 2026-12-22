@@ -22,7 +22,7 @@ Build the states and the transitions, not only the screen with data.
 - Keep room for what arrives late, so nothing moves: a placeholder of the final size, a fixed place for a message, new items added where the person is not looking or announced with a button that shows them.
 - While an action runs, show it at once and refuse a second start.
 - Give the view one main action. Write each error text to say what happened and what to do, where the project keeps its texts.
-- Keep what was typed through every failure and every way out and back. Make each removing or overwriting action undoable; what cannot be taken back (a sent message, a payment, a purge) asks for a confirmation that names what is lost.
+- Keep what was typed through every failure and every way out and back; a view that cannot keep it over leaving, a reload or a restart asks before the person leaves. Make each removing or overwriting action undoable; what cannot be taken back (a sent message, a payment, a purge) asks for a confirmation that names what is lost.
 - Then bring up each state in the running app, not only in a test, and look at it.
 
 ## Reviewer
@@ -34,7 +34,7 @@ Read the diff for the states and transitions it leaves out. You find these by wh
 - Each action that waits: what shows meanwhile, can it start twice, what happens when it fails halfway?
 - Each element that appears after the first draw: what does it push?
 - Each caught error: does a text reach the person, or only a log? Does the text say what to do?
-- Each place a person types: what clears the value (a re-render, a reload of data, leaving the view, a failed submit that resets the form)?
+- Each place a person types: what clears the value (a re-render, a reload of data, leaving the view, a failed submit that resets the form)? A view that asks before the person leaves passes.
 - Each delete, overwrite or bulk change: how is it taken back? What cannot be taken back (a sent message, a payment, a purge) asks for a confirmation that names what is lost.
 - How many controls of each view are styled as the main one?
 

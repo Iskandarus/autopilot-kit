@@ -41,7 +41,7 @@ Then scroll to the last item with `await tester.scrollUntilVisible(find.text(las
 
 ## UX-03
 
-Pump with the late data still open, take `final before = tester.getRect(find.byKey(targetKey));`, complete the `Completer`, `await tester.pumpAndSettle()`, and `expect(tester.getRect(find.byKey(targetKey)), before)`. In a list, scroll down first (`await tester.drag(find.byType(Scrollable), const Offset(0, -500))`), take the rect of an item in view, then deliver new items: it stays.
+Pump with the late data still open, take `final before = tester.getRect(find.byKey(targetKey));`, complete the `Completer`, `await tester.pumpAndSettle()`, and `expect(tester.getRect(find.byKey(targetKey)), before)`. In a list, scroll down first (`await tester.drag(find.byType(Scrollable), const Offset(0, -500))`, then `await tester.pumpAndSettle()`), take the rect of an item in view, then deliver new items: it stays.
 
 For the keyboard, focus the field and then give the view the inset a keyboard takes, in physical pixels:
 
