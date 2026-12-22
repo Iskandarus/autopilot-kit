@@ -108,6 +108,15 @@ test('a passed test-done is refused when the worktree of the task is gone, since
   await assertNothing(() => world.done('desktop', 'pass'), 'cannot be read');
 });
 
+for (const [name, args] of [['a mistyped option', ['fail', '--ux-reprot', 'report.txt']], ['a word too many', ['pass', 'now']]]) {
+  test(`test-done with ${name} is refused with the usage and nothing is recorded`, async () => {
+    world = await uxWorld({ testers: ['desktop'], ux: null });
+    world.inTest('desktop');
+
+    await assertNothing(() => world.call('test-done', 'desktop', ISSUE, ...args), '[--ux-report <file>]');
+  });
+}
+
 test('CRLF, a BOM, blank lines and notes after pass and fail are read', async () => {
   world = await uxWorld();
   const content = `\uFEFF${report({ 'UX-01': 'pass: the list and its editor' }).replaceAll('\n', '\r\n\r\n')}`;

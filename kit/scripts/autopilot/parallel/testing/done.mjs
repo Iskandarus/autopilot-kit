@@ -67,9 +67,9 @@ function reportOf(task, file, verdict) {
 }
 
 export async function testDoneStep(context, args) {
-  const { file, rest: [group, number, result] = [], refusal: badOption } = splitReport(args);
+  const { file, rest: [group, number, result, ...extra] = [], refusal: badOption } = splitReport(args);
   if (badOption) return { ok: false, reason: badOption };
-  if (!qaGroups().includes(group) || !/^[1-9]\d*$/.test(number ?? '') || !RESULTS.includes(result)) return { ok: false, reason: usage() };
+  if (!qaGroups().includes(group) || !/^[1-9]\d*$/.test(number ?? '') || !RESULTS.includes(result) || extra.length > 0) return { ok: false, reason: usage() };
   const { root } = context;
   const issue = Number(number);
   const { card, reason } = readCard(root, issue);
