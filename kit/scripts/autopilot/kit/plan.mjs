@@ -49,7 +49,7 @@ function seedMcp(root, plan, problems) {
 export function planInstall(root, target) {
   const { fetched } = target;
   const problems = shippedOwned(fetched.kit, ownership(root)).map(ownedCause);
-  const isHeld = heldByGit(root);
+  const isHeld = heldByGit(root, [...fetched.kit.keys()]);
   const plan = { writes: [], removes: [], notes: [], report: { written: [], replaced: [], seeded: [], kept: [] } };
   for (const [path, entry] of fetched.kit) {
     const disk = onDisk(root, path);

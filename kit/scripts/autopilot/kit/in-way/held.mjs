@@ -1,10 +1,13 @@
 // What git can give back of the project: the paths it holds unchanged, and whether the commit returns the bytes read at a path.
 
+import { randomUUID } from 'node:crypto';
 import { git, lines } from '../git.mjs';
+import { lineEndsAside } from '../project.mjs';
 
 const COMPARED = 'H ';
 const PATH_AT = 3;
 const MOVED = /^.?[RC]/;
+const REGULAR_FILE = /^100(?:644|755) blob ([0-9a-f]+)\t([^\r\n]+)$/;
 
 /** The paths `git status --porcelain=v1 -z` names in its answer, a renamed or copied file with both of its names. */
 export function changedPaths(stdout) {
@@ -27,15 +30,29 @@ function committedClean(root) {
   return clean;
 }
 
-const lineEndsAside = (bytes) => bytes.toString('latin1').replaceAll('\r\n', '\n');
-
-function commitGivesBack(root, path, bytes) {
-  const committed = git(['cat-file', '--filters', `HEAD:./${path}`], { cwd: root });
-  return committed.ok && lineEndsAside(committed.stdout) === lineEndsAside(bytes);
+/** What a checkout of the commit writes at each of `paths`, as text to compare; the random mark parts the files, since git names their sizes before its filters. */
+function checkedOut(root, paths) {
+  const entries = lines(git(['ls-tree', '-r', '-z', 'HEAD'], { cwd: root }).stdout, '\0').map((entry) => REGULAR_FILE.exec(entry)).filter((entry) => entry && paths.has(entry[2]));
+  const mark = `${randomUUID()}\n`;
+  const answer = git(['cat-file', '--filters', `--batch=${mark.trimEnd()}`], { cwd: root, input: entries.map(([, object, path]) => `${object} ${path}\n`).join('') });
+  const files = answer.stdout.toString('latin1').split(mark).slice(1);
+  if (!answer.ok || files.length !== entries.length) return new Map();
+  return new Map(entries.map(([, , path], index) => [path, lineEndsAside(Buffer.from(files[index].slice(0, -1), 'latin1'))]));
 }
 
-/** Whether git can give back `bytes` read at `path` of `root`, line ends aside: the path is clean and a checkout of the commit returns them. */
-export function heldByGit(root) {
+/** Answers whether git can give back `bytes` read at a path of `root`: the path is clean and a checkout of the commit returns them. The first question asks git for all of `paths` at once. */
+export function heldByGit(root, paths = []) {
   let clean;
-  return (path, bytes) => (clean ??= committedClean(root)).has(path) && commitGivesBack(root, path, bytes);
+  const asked = new Set();
+  const given = new Map();
+  const ask = (path) => {
+    const wanted = [path, ...paths].filter((each) => clean.has(each) && !asked.has(each));
+    for (const each of wanted) asked.add(each);
+    for (const [each, text] of checkedOut(root, new Set(wanted))) given.set(each, text);
+  };
+  return (path, bytes) => {
+    clean ??= committedClean(root);
+    if (clean.has(path) && !asked.has(path)) ask(path);
+    return given.get(path) === lineEndsAside(bytes);
+  };
 }

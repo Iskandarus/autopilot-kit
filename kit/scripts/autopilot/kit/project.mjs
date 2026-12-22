@@ -105,8 +105,14 @@ export function onDisk(root, path) {
   return { kind: 'file', bytes: readFileSync(file) };
 }
 
-/** Whether `bytes` are the content of `hash`, also when a checkout turned its line ends into CRLF. */
-export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(bytes.toString('latin1').replace(/\r\n/g, '\n'), 'latin1')) === hash);
+/** The bytes as text to compare, CRLF read as LF unless they hold a NUL, one character a byte. */
+export function lineEndsAside(bytes) {
+  const text = bytes.toString('latin1');
+  return text.includes('\0') ? text : text.replaceAll('\r\n', '\n');
+}
+
+/** Whether `bytes` are the content of `hash`, also when a checkout turned the line ends of a text into CRLF. */
+export const sameContent = (bytes, hash) => sha256(bytes) === hash || (bytes.includes('\r\n') && sha256(Buffer.from(lineEndsAside(bytes), 'latin1')) === hash);
 
 /** The rules in the answer of `git check-ignore --verbose -z`, each with the path it decides. */
 export function ignoreRules(stdout) {

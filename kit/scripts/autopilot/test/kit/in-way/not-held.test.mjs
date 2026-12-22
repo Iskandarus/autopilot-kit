@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { sameContent } from '../../../kit/project.mjs';
 import { writeFiles } from '../../config/support.mjs';
-import { KIT_V1, commitAll, kit, kitSource, read, run } from '../support.mjs';
+import { KIT_V1, commitAll, kit, kitSource, read, run, sha256 } from '../support.mjs';
 import { GATES, NEXT, SKILL, blocked, covered, documentOf, edit, editWithTheOldTime, installedProject, linesOf, runUnchanged, statusIsClean, uncommittedCause } from './fixture.mjs';
 
 const source = kitSource();
@@ -138,6 +139,27 @@ test('an uncommitted edit refuses an allowed run at the tag already installed', 
 
   assert.equal(result.code, 1);
   assert.deepEqual(documentOf(result).inTheWay, [blocked(GATES, 'edited', 'uncommitted'), SKILL_COVERED]);
+});
+
+test('TC-update-replaces-shipped-04 a committed file with a NUL whose CRLF git gives back as LF refuses an allowed update', () => {
+  const root = installedProject(source, { '.gitattributes': '*.mjs text eol=lf\n' });
+  writeFiles(root, { [NEXT]: 'export const next = "\0";\r\n' });
+  commitAll(root, 'a file with a NUL and a CRLF');
+  statusIsClean(root);
+
+  const result = runUnchanged(root, allowed);
+
+  assert.equal(result.code, 1);
+  assert.deepEqual(documentOf(result).inTheWay, [blocked(NEXT, 'already-there', 'uncommitted')]);
+});
+
+test('a file with a NUL whose CRLF a tag shipped as LF is not taken for the text of the tag', () => {
+  const lf = Buffer.from('a\0\nb\n');
+  const crlf = Buffer.from('a\0\r\nb\r\n');
+
+  assert.equal(sameContent(crlf, sha256(lf)), false);
+  assert.equal(sameContent(lf, sha256(lf)), true);
+  assert.equal(sameContent(Buffer.from('a\r\nb\r\n'), sha256('a\nb\n')), true);
 });
 
 function checkedOutWithCrlf(root) {
