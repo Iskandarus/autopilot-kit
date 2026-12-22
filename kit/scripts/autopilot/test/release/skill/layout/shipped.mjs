@@ -4,10 +4,19 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
 const MANIFEST_PATH = join(KIT_FOLDER, '..', 'autopilot-kit.json');
-const LINK = /\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g;
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const FENCE = /^ {0,3}(```|~~~)/;
+const CODE_SPAN = /(`+).*?\1/g;
+const DEFINITION = /^ {0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))/;
+const MARKUP = /<(?:a|img|link|source|iframe)\b[^>]*?\s(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 
-const literalPrefix = (pattern) => pattern.split('/').filter((segment) => segment !== '' && !segment.includes('*')).join('/');
+/** An inline link `[text](target)`: group 1 the target in angle brackets, group 2 the bare target; a title is allowed. */
+export const INLINE_LINK = /\]\((?:<([^>\n]+)>|([^\s<>)]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
+
+/** The target a match of INLINE_LINK names, without its fragment. */
+export const targetOf = (match) => (match[1] ?? match[2]).split('#')[0];
+
+const firstDefined = (match, groups) => groups.map((group) => match[group]).find((value) => value !== undefined);
 
 function walk(path, found) {
   if (!existsSync(join(KIT_FOLDER, path))) return;
@@ -33,18 +42,41 @@ export function installed() {
   return { shipped, texts };
 }
 
-const held = (target, shipped) => !target.startsWith('..') && (shipped.has(target) || [...shipped].some((path) => path.startsWith(`${target}/`)));
+const literalPrefix = (pattern) => pattern.split('/').filter((segment) => segment !== '' && !segment.includes('*')).join('/');
 
-/** One line per relative link of the texts that no kit file, seed or folder of them holds in a project. */
+/** The link targets of a text with their lines, outside fenced code and code spans. */
+function linksIn(text) {
+  let fenced = false;
+  return text.split('\n').flatMap((raw, index) => {
+    if (FENCE.test(raw)) {
+      fenced = !fenced;
+      return [];
+    }
+    if (fenced) return [];
+    const line = raw.replace(CODE_SPAN, ' ');
+    const inline = [...line.matchAll(INLINE_LINK)].map((match) => targetOf(match));
+    const markup = [...line.matchAll(MARKUP)].map((match) => firstDefined(match, [1, 2, 3]));
+    const definition = DEFINITION.exec(line);
+    const targets = [...inline, ...markup, ...(definition ? [firstDefined(definition, [1, 2])] : [])];
+    return targets.map((target) => ({ line: index + 1, target: target.split('#')[0] })).filter(({ target }) => target !== '');
+  });
+}
+
+const held = (target, shipped) => {
+  if (target.startsWith('..')) return false;
+  if (target === '.') return shipped.size > 0;
+  return shipped.has(target) || [...shipped].some((path) => path.startsWith(`${target}/`));
+};
+
+/** One line per relative or absolute link of the texts that no kit file, seed or folder of them holds in a project. */
 export function unheldLinks(texts, shipped) {
   return texts.flatMap(({ path, text }) =>
-    text.split('\n').flatMap((line, index) =>
-      [...line.matchAll(LINK)]
-        .map(([, target]) => target)
-        .filter((target) => !SCHEME.test(target))
-        .map((target) => ({ path, line: index + 1, target: posix.normalize(posix.join(posix.dirname(path), target)) }))
-        .filter(({ target }) => !held(target, shipped))
-        .map((link) => `${link.path}:${link.line} links ${link.target}, which the kit does not install`),
-    ),
+    linksIn(text).flatMap(({ line, target }) => {
+      if (SCHEME.test(target)) return [];
+      const where = `${path}:${line}`;
+      if (target.startsWith('/')) return [`${where} links ${target}, an absolute path no project has`];
+      const resolved = posix.normalize(posix.join(posix.dirname(path), target)).replace(/\/+$/, '');
+      return held(resolved, shipped) ? [] : [`${where} links ${resolved}, which the kit does not install`];
+    }),
   );
 }
