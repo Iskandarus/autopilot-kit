@@ -79,3 +79,11 @@ for (const { name, file, content } of MOVES) {
     assert.deepEqual(review(), KEPT);
   });
 }
+
+test('TC-verdict-sees-whitespace-06 a pass does not count for a head with another byte that is not valid UTF-8', async () => {
+  await pass(push('names.txt', Buffer.from([0xe0, 0x0a])));
+
+  push('names.txt', Buffer.from([0xe1, 0x0a]));
+
+  assert.deepEqual(review(), LOST);
+});

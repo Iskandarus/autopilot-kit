@@ -26,11 +26,11 @@ const sinceReopen = (events) => events.slice(events.findLastIndex((event) => eve
 
 const isVerdict = (event) => event.event === 'qa' && qaGroups().includes(event.group) && ['pass', 'fail'].includes(event.result);
 
-/** The id of the change at `head`, taken from its diff with the whitespace; null when it cannot be read or is empty. */
+/** The id of the change at `head`, taken from the bytes of its diff with their whitespace; null when it cannot be read or is empty. */
 export function patchIdOf(folder, head) {
-  const diff = run('git', patchTextArgs(`refs/remotes/origin/main...${head}`), { cwd: folder, env: diffEnvironment() });
+  const diff = run('git', patchTextArgs(`refs/remotes/origin/main...${head}`), { cwd: folder, env: diffEnvironment(), encoding: 'latin1' });
   if (!diff.ok || diff.stdout.trim() === '') return null;
-  const id = run('git', ['patch-id', '--verbatim'], { cwd: folder, input: diff.stdout });
+  const id = run('git', ['patch-id', '--verbatim'], { cwd: folder, input: Buffer.from(diff.stdout, 'latin1') });
   return id.ok ? id.stdout.trim().split(/\s+/)[0] || null : null;
 }
 
