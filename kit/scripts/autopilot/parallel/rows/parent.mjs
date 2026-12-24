@@ -13,7 +13,9 @@ export function doneWhenBullets(body) {
   return (end ? rest.slice(0, end.index) : rest).split('\n').filter((line) => BULLET.test(line));
 }
 
-export function isPlainParent(body, openChildren) {
+export function namesOnlySubissues(body) {
   const bullets = doneWhenBullets(body);
-  return openChildren.length > 0 && bullets.length === 1 && NAMES_SUBISSUES.test(bullets[0]);
+  return bullets.length === 1 && NAMES_SUBISSUES.test(bullets[0]);
 }
+
+export const isPlainParent = (body, openChildren) => openChildren.length > 0 && namesOnlySubissues(body);

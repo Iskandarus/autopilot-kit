@@ -36,7 +36,7 @@ function depthOf(folder, path) {
 const wantsReviewer = ({ review }) => review === REVIEWER;
 
 /** The role with the longest folder that holds `path`, one whose review is reviewer before another at the same folder, or null. */
-function roleOf(roles, path) {
+export function roleOf(roles, path) {
   const owners = Object.entries(roles)
     .map(([name, { folders, review }]) => ({ name, review, depth: Math.max(...folders.map((folder) => depthOf(folder, path))) }))
     .filter(({ depth }) => depth >= 0);

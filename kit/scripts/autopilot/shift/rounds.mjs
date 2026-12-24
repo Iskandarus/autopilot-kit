@@ -9,6 +9,7 @@ export const ROUND_CAP = 3;
 export const REVERT_ROUND = 'revert';
 
 const OWNER_ACTS = new Set(['answered', 'sent_back']);
+const ROUND_USED_BY = new Set(['begin', 'test_queue']);
 const USAGE = `Name the task and the kind of the round: round <issue> <${ROUND_KINDS.join('|')}>.`;
 
 const ofIssue = (events, issue) => events.filter((event) => String(event.issue) === String(issue));
@@ -21,13 +22,23 @@ function ownerActedSinceLastRound(events, issue) {
   return own.slice(last + 1).some((event) => OWNER_ACTS.has(event.event));
 }
 
+/** Whether the cap holds the next round of `issue`: it has had three or more and the owner has not acted since the last. */
+export const capHolds = (events, issue) => roundsOf(events, issue).length >= ROUND_CAP && !ownerActedSinceLastRound(events, issue);
+
+/** Whether the last round of `issue` is still to be used: since it was recorded the task was neither begun nor queued for the testers. */
+export function roundUnused(events, issue) {
+  const own = ofIssue(events, issue);
+  const last = own.findLastIndex((event) => event.event === 'round');
+  return last !== -1 && !own.slice(last + 1).some((event) => ROUND_USED_BY.has(event.event));
+}
+
 export function roundStep({ root }, [issue, kind]) {
   if (!/^[1-9]\d*$/.test(issue ?? '') || !ROUND_KINDS.includes(kind)) return { ok: false, reason: USAGE };
   const journal = currentJournal(root);
   if (!journal) return { ok: false, reason: 'There is no run journal: run start first.' };
   const { events } = readEvents(eventsPathOf(journal));
   const kinds = roundsOf(events, issue).map((event) => event.kind);
-  if (kinds.length >= ROUND_CAP && !ownerActedSinceLastRound(events, issue)) {
+  if (capHolds(events, issue)) {
     return {
       ok: false,
       capped: true,

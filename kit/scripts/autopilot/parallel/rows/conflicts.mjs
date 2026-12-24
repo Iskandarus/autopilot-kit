@@ -7,15 +7,23 @@ import { bodyFromRead } from './read.mjs';
 const SECTION = /^##\s+Files \/ modules\s*$/im;
 const NEXT_HEADING = /^##\s/m;
 const CODE_SPAN = /`([^`\s]+)`/g;
+const ROOT_FILE = /^[\w.-]*\.\w+$/;
 
-export function filesOf(body) {
+const isInFolder = (token) => token.includes('/');
+
+function namedIn(body) {
   const start = SECTION.exec(body ?? '');
   if (!start) return null;
   const rest = body.slice(start.index + start[0].length);
   const end = NEXT_HEADING.exec(rest);
   const section = end ? rest.slice(0, end.index) : rest;
-  return [...section.matchAll(CODE_SPAN)].map((match) => match[1]).filter((token) => token.includes('/'));
+  return [...section.matchAll(CODE_SPAN)].map((match) => match[1]);
 }
+
+export const filesOf = (body) => namedIn(body)?.filter(isInFolder) ?? null;
+
+/** Every path of the Files / modules section once, a file at the root of the project too, or null without the section. */
+export const allFilesOf = (body) => (namedIn(body) === null ? null : [...new Set(namedIn(body).filter((token) => isInFolder(token) || ROOT_FILE.test(token)))]);
 
 function shared(first, second) {
   if (first === second) return first;
@@ -24,7 +32,8 @@ function shared(first, second) {
   return null;
 }
 
-function overlapsOf(files, flight) {
+/** The tasks of `flight`, each `{issue, files}`, that share a path with `files`, with the shared paths. */
+export function overlapsOf(files, flight) {
   const result = [];
   for (const { issue, files: theirs } of flight) {
     const common = [...new Set(files.flatMap((mine) => theirs.map((other) => shared(mine, other)).filter(Boolean)))];
@@ -33,15 +42,18 @@ function overlapsOf(files, flight) {
   return result;
 }
 
-export function openBlockers(root, number) {
+/** Every recorded blocker of the issue as `{number, open}`, a closed one too, or null when they cannot be read. */
+export function readBlockers(root, number) {
   const found = run('gh', ['api', `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`], { cwd: root });
   if (!found.ok) return null;
   try {
-    return JSON.parse(found.stdout).filter((blocker) => blocker.state === 'open').map((blocker) => blocker.number);
+    return JSON.parse(found.stdout).map((blocker) => ({ number: blocker.number, open: blocker.state === 'open' }));
   } catch {
     return null;
   }
 }
+
+export const openBlockers = (root, number) => readBlockers(root, number)?.filter(({ open }) => open).map((blocker) => blocker.number) ?? null;
 
 function bodyOf(root, number, read) {
   const known = bodyFromRead(read, number);
