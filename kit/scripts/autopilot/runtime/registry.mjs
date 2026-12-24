@@ -5,6 +5,7 @@
 // `planLimits()`: `{known: true, at, windows}`, saved at `at` ms, `windows` holding `{used, resetsAt}` by `5h` and `7d`, `used` in percent and `resetsAt` in epoch seconds; or `{known: false, reason}`.
 // `usage({mainFolder, sessions, folder})`, `folder` naming where the runtime keeps them when the caller knows: `{known: true, leads, subagents, missing, times(session)}`, or `{known: false}` as a whole.
 // `sessionFiles(mainFolder, session, {home, temp})`: the `{base, target}` folders of a session that may be removed, empty when it keeps none.
+// `tiers`: `{model, effort}` by each tier of tiers.mjs, what an agent of that tier is started with.
 
 import { claudeCode } from './claude-code/runtime.mjs';
 

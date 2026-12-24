@@ -2,7 +2,8 @@
 
 import { GROUP, KIND } from './devices/lists.mjs';
 import { flag, folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
-import { DEFAULT_RUNTIME, runtimes } from '../runtime/registry.mjs';
+import { DEFAULT_RUNTIME, runtimeOf, runtimes } from '../runtime/registry.mjs';
+import { TIERS } from '../runtime/tiers.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MODELS = ['haiku', 'sonnet', 'opus'];
@@ -21,12 +22,16 @@ export function handoffTokens(value) {
   return value;
 }
 
-export const ROLE_KEYS = ['model', 'review'];
+export const ROLE_KEYS = ['model', 'tier', 'review'];
 
-export const roleRules = (role, field) => ({
-  model: oneOf(role.model, `${field}.model`, MODELS, 'sonnet'),
-  review: oneOf(role.review, `${field}.review`, REVIEWS, 'reviewer'),
-});
+/** The `model` of a role, or the `tier` it writes in its place, and its `review`. */
+export function roleRules(role, field) {
+  if (role.model !== undefined && role.tier !== undefined) refuse(field, 'names both model and tier: keep one');
+  return {
+    ...(role.tier === undefined ? { model: oneOf(role.model, `${field}.model`, MODELS, 'sonnet') } : { tier: oneOf(role.tier, `${field}.tier`, TIERS) }),
+    review: oneOf(role.review, `${field}.review`, REVIEWS, 'reviewer'),
+  };
+}
 
 export function testers(value = {}, agents, roleNames, deviceKind) {
   const owners = new Map();
@@ -115,9 +120,11 @@ export function uxSection(value) {
   return { paths: list(value.paths, 'ux.paths', pattern), ...Object.fromEntries(files) };
 }
 
-/** What `start` prints for the skill: the roles with their folders, model and review, the testers, the security paths and the secret files. */
-export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets }) => ({
-  roles: Object.fromEntries(Object.entries(roles).map(([name, { folders, model, review }]) => [name, { folders, model, review }])),
+const printedRole = ({ folders, model, tier, review }, { tiers }) => (tier === undefined ? { folders, model, review } : { folders, model: tiers[tier].model, tier, review });
+
+/** What `start` prints for the skill: the roles with their folders, model, written tier and review, the testers, the security paths and the secret files. */
+export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets, runtime }) => ({
+  roles: Object.fromEntries(Object.entries(roles).map(([name, role]) => [name, printedRole(role, runtimeOf({ runtime }))])),
   testers: groups,
   securityPaths: security,
   secretFiles: secrets,
