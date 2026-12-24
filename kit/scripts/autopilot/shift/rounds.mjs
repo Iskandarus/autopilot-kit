@@ -9,7 +9,9 @@ export const ROUND_CAP = 3;
 export const REVERT_ROUND = 'revert';
 
 const OWNER_ACTS = new Set(['answered', 'sent_back']);
-const ROUND_USED_BY = new Set(['begin', 'test_queue']);
+const USED_WHEN_RECORDED = new Set(['review', 'fixer']);
+const USES_A_ROUND = ['begin', 'test_queue', 'reopen'];
+const USES_A_CONFLICT_ROUND = [...USES_A_ROUND, 'checks', 'ready'];
 const USAGE = `Name the task and the kind of the round: round <issue> <${ROUND_KINDS.join('|')}>.`;
 
 const ofIssue = (events, issue) => events.filter((event) => String(event.issue) === String(issue));
@@ -25,11 +27,13 @@ function ownerActedSinceLastRound(events, issue) {
 /** Whether the cap holds the next round of `issue`: it has had three or more and the owner has not acted since the last. */
 export const capHolds = (events, issue) => roundsOf(events, issue).length >= ROUND_CAP && !ownerActedSinceLastRound(events, issue);
 
-/** Whether the last round of `issue` is still to be used: since it was recorded the task was neither begun nor queued for the testers. */
+/** Whether the last round of `issue` is still to be used: a `review` or `fixer` round is used when it is recorded, another once an event after it shows the work on it began or ended. */
 export function roundUnused(events, issue) {
   const own = ofIssue(events, issue);
   const last = own.findLastIndex((event) => event.event === 'round');
-  return last !== -1 && !own.slice(last + 1).some((event) => ROUND_USED_BY.has(event.event));
+  if (last === -1 || USED_WHEN_RECORDED.has(own[last].kind)) return false;
+  const uses = own[last].kind === 'conflict' ? USES_A_CONFLICT_ROUND : USES_A_ROUND;
+  return !own.slice(last + 1).some((event) => uses.includes(event.event));
 }
 
 export function roundStep({ root }, [issue, kind]) {

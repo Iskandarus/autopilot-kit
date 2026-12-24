@@ -34,3 +34,32 @@ test('two rounds, both used, and a begin of another task leave the row free', as
   assert.equal((await actionAfter(used)).name, 'begin');
   assert.equal((await actionAfter([...THREE_ROUNDS, at(6, 'begin', { issue: 8001 })])).name, 'begin');
 });
+
+const SPENT_ORDERS = [
+  ['TC-next-action-08 review, review, fixer and nothing after', [round(2, 'review'), round(3, 'review'), round(4, 'fixer')]],
+  ['TC-next-action-08 review, review, fixer and then a reopen', [round(2, 'review'), round(3, 'review'), round(4, 'fixer'), at(5, 'reopen', { issue })]],
+  ['TC-next-action-08 review, fixer, qa and then a reopen that answered capped', [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, 'test_take', { issue, group: 'desktop' }), at(6, 'qa', { issue, result: 'fail' }), at(7, 'reopen', { issue })]],
+  ['review, review, fixer and then the checks', [round(2, 'review'), round(3, 'review'), round(4, 'fixer'), at(5, 'checks', { issue, result: 'pass' })]],
+  ['review, qa and a review as the last', [round(2, 'review'), round(3, 'qa'), round(4, 'review')]],
+  ['a conflict round and then the checks', [round(2, 'review'), round(3, 'fixer'), round(4, 'conflict'), at(5, 'checks', { issue, result: 'pass' })]],
+  ['a conflict round and then ready', [round(2, 'review'), round(3, 'fixer'), round(4, 'conflict'), at(5, 'ready', { issue })]],
+  ['a conflict round and then a begin', [round(2, 'review'), round(3, 'fixer'), round(4, 'conflict'), at(5, 'begin', { issue })]],
+];
+
+for (const [name, events] of SPENT_ORDERS) {
+  test(`a used third round asks the owner: ${name}`.replace(/^(.*: )(TC-\S+) /, '$2 $1'), async () => {
+    assert.deepEqual(await actionAfter(events), SPENT);
+  });
+}
+
+const UNUSED_ORDERS = [
+  ['a conflict round test-take recorded', [round(2, 'review'), round(3, 'fixer'), round(4, 'conflict')]],
+  ['a qa round and then only checks', [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, 'checks', { issue, result: 'pass' })]],
+  ['an owner round after the owner acted', [...THREE_ROUNDS, BEGUN, at(7, 'answered', { issue }), round(8, 'owner')]],
+];
+
+for (const [name, events] of UNUSED_ORDERS) {
+  test(`a last round still to be used is begun: ${name}`, async () => {
+    assert.equal((await actionAfter(events)).name, 'begin');
+  });
+}
