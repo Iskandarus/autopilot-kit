@@ -1,5 +1,5 @@
-// A real check with one child, run under the real supervisor with a hook around its stand-in process list, so the check exits at a chosen moment of that list,
-// and the two limits such a check is ended at.
+// A real check with one child, run under the real supervisor with a hook that holds the supervisor until both are up and lets the check exit at a chosen moment of the stand-in process list,
+// until Windows itself lists it no more and outside the time the list is given, and the two limits such a check is ended at.
 
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { runOne, runOneAsync } from '../../../checks/run.mjs';
 import { readCheckFile } from '../../../process-tree/end.mjs';
 import { runEndingTree, runEndingTreeAsync } from '../../../process-tree/run.mjs';
 import { TEMP } from '../../support/temp.mjs';
-import { standInList } from './stand-in-list.mjs';
+import { FOLDER, standInList } from './stand-in-list.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('../../../process-tree/supervise.mjs', import.meta.url));
 
@@ -33,8 +33,14 @@ import { existsSync, renameSync, writeFileSync } from 'node:fs';
 const options = process.argv[2] === 'detached' ? { stdio: 'inherit', detached: true } : { stdio: 'ignore' };
 const child = spawn(process.execPath, ['-e', ${JSON.stringify(CHILD)}], { ...options, windowsHide: true });
 child.unref();
-writeFileSync('pids.part', JSON.stringify({ check: process.pid, child: child.pid }));
-renameSync('pids.part', 'pids.json');
+let gone = false;
+child.on('exit', () => { gone = true; });
+const starting = setInterval(() => {
+  if (!gone && !existsSync(\`\${process.env.${FOLDER}}/\${child.pid}.live\`)) return;
+  clearInterval(starting);
+  writeFileSync('pids.part', JSON.stringify({ check: process.pid, child: child.pid }));
+  renameSync('pids.part', 'pids.json');
+}, 10);
 setInterval(() => { if (existsSync('go')) process.exit(0); }, 10);
 setTimeout(() => process.exit(1), ${LIFE_MS});
 `;
@@ -45,18 +51,32 @@ import { syncBuiltinESMExports } from 'node:module';
 const real = childProcess.execFileSync;
 const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+function listed(pid) {
+  const { status, stdout, stderr, error } = childProcess.spawnSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'], { windowsHide: true });
+  if (status !== 0) throw new Error('tasklist failed: ' + (error?.message ?? stderr));
+  return String(stdout).includes('"' + pid + '"');
+}
+const realSpawn = childProcess.spawn;
+childProcess.spawn = (...rest) => {
+  const check = realSpawn(...rest);
+  while (!existsSync('pids.json') && alive(check.pid)) pause();
+  return check;
+};
 const exits = ${JSON.stringify(exits)};
 let lists = 0;
 function letExit() {
+  const { now } = Date;
+  const asked = now();
   const { check } = JSON.parse(readFileSync('pids.json', 'utf8'));
   writeFileSync('go', '');
-  while (alive(check)) pause();
+  while (listed(check)) pause();
+  const waited = now() - asked;
+  Date.now = () => now() - waited;
 }
 childProcess.execFileSync = (command, ...rest) => {
   if (command !== 'powershell') return real(command, ...rest);
   lists += 1;
   appendFileSync('lists', 'x');
-  while (!existsSync('pids.json')) pause();
   if (lists === 1 && exits === 'before the list') letExit();
   const out = real(command, ...rest);
   if (lists === 1 && exits === 'after the list') letExit();
