@@ -30,7 +30,8 @@ for (const line of ODD_AGENTS) {
   });
 }
 
-const ODD_HEADINGS = ['### #8002', '### Task 8002', '#### 8002', '## 8002', ' ### 8002 Pause', '### Pause (#8002)'];
+const HASH = '#';
+const ODD_HEADINGS = [`### ${HASH}8002`, '### Task 8002', '#### 8002', '## 8002', ' ### 8002 Pause', `### Pause (${HASH}8002)`];
 
 for (const line of ODD_HEADINGS) {
   test(`the heading "${line}" under State gives the Lead the row it names`, async () => {
@@ -42,7 +43,7 @@ for (const line of ODD_HEADINGS) {
 }
 
 test('a heading whose date holds the number of a row and one under This session name no row', async () => {
-  const state = ['### Notes of 2026-12-24 08:02', '', '## This session', '', '### #8001', '- agent: a1 | core'];
+  const state = ['### Notes of 2026-12-24 08:02', '', '## This session', '', `### ${HASH}8001`, '- agent: a1 | core'];
   assert.deepEqual(Object.values(await actionsWith({ state })).map(({ name }) => name), ['begin', 'begin']);
 });
 
