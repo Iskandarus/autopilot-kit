@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { journalOnly } from '../../../analyze/read/bookkeeping.mjs';
+import { journalOnly } from '../../../runtime/claude-code/transcripts/bookkeeping.mjs';
 
 const JOURNAL = '.git/autopilot/run-2026-10-18-1753.md';
 const bash = (command) => ({ name: 'Bash', input: { command } });

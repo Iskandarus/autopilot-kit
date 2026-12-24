@@ -18,6 +18,9 @@ export function projectsFolder(mainFolder, home = homedir()) {
   return findFolder(join(home, '.claude', 'projects'), projectName(mainFolder));
 }
 
+/** The folder the transcripts of the project are read from, named as Claude Code names it even before it exists. */
+export const transcriptsFolder = (mainFolder, home = homedir()) => projectsFolder(mainFolder, home) ?? join(home, '.claude', 'projects', projectName(mainFolder));
+
 export function tempFolder(mainFolder, temp = tmpdir()) {
   return findFolder(join(temp, 'claude'), projectName(mainFolder));
 }

@@ -1,4 +1,4 @@
-// Joins the journal, the events and the transcripts into the metrics of a run: tokens, API-equivalent cost and limit shares per task, role and model, the Lead's wake-ups and requests spent only on the journal, the questions to the owner, the general-purpose agents and the context of every agent.
+// Joins the journal, the events and the transcripts into the metrics of a run, or gives those of the events alone when the usage is unknown: tokens, API-equivalent cost and limit shares per task, role and model, the Lead's wake-ups and requests spent only on the journal, the questions to the owner, the general-purpose agents and the context of every agent.
 
 import { limitSamples, limitUse } from './limits.mjs';
 import { computeSessions } from './sessions/sessions.mjs';
@@ -13,6 +13,11 @@ const GENERAL_PURPOSE = 'general-purpose';
 const COST_DIGITS = 1e6;
 const RATIO_DIGITS = 1e3;
 const sum = (values) => values.reduce((total, value) => total + value, 0);
+const USAGE_COLUMNS = ['runShare', 'leadModel', 'leadShare5h', 'leadShare7d', 'journalRequests', 'leadContext'];
+const distinctIssues = (events, name) => new Set(events.filter((event) => event.event === name).map((event) => String(event.issue)));
+const asksOf = (events) => events.filter((event) => event.event === 'ask');
+const repeatedOf = (asks) => asks.filter((event) => (event.decisions ?? []).length > 0)
+  .map((event) => ({ task: String(event.issue), question: event.question ?? '', decisions: event.decisions }));
 
 export function tokensOf(messages) {
   const tokens = {
@@ -66,6 +71,29 @@ function wakeUpsOf(leads, assigned) {
   return { byTask, other };
 }
 
+/** The metrics the events give by themselves, for a run whose usage the runtime does not know: no token, cost or share. */
+export function computeEventMetrics({ run, events, skippedLines = 0 }) {
+  const issues = new Set(events.filter((event) => event.issue !== undefined).map((event) => String(event.issue)));
+  const rounds = Object.fromEntries([...issues].map((key) => [key, { rounds: roundsOf(events, key).length }]));
+  const sessions = computeSessions({ events, leads: [], subagents: [], tasks: rounds, prices: {} })
+    .map((row) => Object.fromEntries(Object.entries(row).filter(([name]) => !USAGE_COLUMNS.includes(name))));
+  const limits = limitUse(events);
+  const asks = asksOf(events);
+  return {
+    usageUnknown: true,
+    run,
+    handed: distinctIssues(events, 'ready').size,
+    merged: distinctIssues(events, 'merged').size,
+    limit5h: limits['5h'],
+    limit7d: limits['7d'],
+    limitSamples: limitSamples(events),
+    questions: asks.length,
+    repeatedQuestions: repeatedOf(asks),
+    sessions,
+    skippedLines,
+  };
+}
+
 export function computeMetrics({ run, tasks, events, sources, leads, subagents, prices, skippedLines = 0 }) {
   const lead = { role: 'lead', messages: leads.flatMap((transcript) => transcript.messages) };
   const assigned = attribute(subagents, { tasks, events, sources });
@@ -80,17 +108,15 @@ export function computeMetrics({ run, tasks, events, sources, leads, subagents, 
   const byRole = groupsBy([lead, ...assigned], prices, (entry) => entry.role);
   const byModel = groupsBy(everyMessage.map((message) => ({ messages: [message] })), prices, (entry) => entry.messages[0].model);
   const leadGroup = byRole.get('lead');
-  const distinct = (name) => new Set(events.filter((event) => event.event === name).map((event) => String(event.issue)));
   const entries = (map) => Object.fromEntries([...map].map(([key, group]) => [key, share(group)]));
-  const asks = events.filter((event) => event.event === 'ask');
+  const asks = asksOf(events);
   const taskMetrics = Object.fromEntries(taskKeys.map((key) => {
     const own = assigned.filter((agent) => agent.task === key);
     const group = byTask.get(key) ?? groupOf([], prices);
     const questions = asks.filter((event) => String(event.issue) === key).length;
     return [key, { ...share(group), rounds: roundsOf(events, key).length, questions, agents: own.length, wakeUps: wakeUps.byTask.get(key) ?? 0, ...outcomeOf(events, key, own.length) }];
   }));
-  const repeatedQuestions = asks.filter((event) => (event.decisions ?? []).length > 0)
-    .map((event) => ({ task: String(event.issue), question: event.question ?? '', decisions: event.decisions }));
+  const repeatedQuestions = repeatedOf(asks);
   const generalAgents = assigned.filter((agent) => agent.role === GENERAL_PURPOSE)
     .map((agent) => ({ agent, group: groupOf(agent.messages, prices) }))
     .sort((a, b) => b.group.weight - a.group.weight)
@@ -101,8 +127,8 @@ export function computeMetrics({ run, tasks, events, sources, leads, subagents, 
 
   return {
     run,
-    handed: distinct('ready').size,
-    merged: distinct('merged').size,
+    handed: distinctIssues(events, 'ready').size,
+    merged: distinctIssues(events, 'merged').size,
     limit5h: limits['5h'],
     limit7d: limits['7d'],
     limitSamples: limitSamples(events),

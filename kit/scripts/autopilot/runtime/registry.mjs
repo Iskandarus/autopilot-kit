@@ -3,6 +3,7 @@
 // What it has looked for and not found differs from what it cannot know:
 // `lastActivity(mainFolder, sessions, agent)`: `{known: true, at}`, the time in ms a subagent of those sessions last did something, null when it left nothing; or `{known: false}`.
 // `planLimits()`: `{known: true, at, windows}`, saved at `at` ms, `windows` holding `{used, resetsAt}` by `5h` and `7d`, `used` in percent and `resetsAt` in epoch seconds; or `{known: false, reason}`.
+// `usage({mainFolder, sessions, folder})`, `folder` naming where the runtime keeps them when the caller knows: `{known: true, leads, subagents, missing, times(session)}`, or `{known: false}` as a whole.
 // `sessionFiles(mainFolder, session, {home, temp})`: the `{base, target}` folders of a session that may be removed, empty when it keeps none.
 
 import { claudeCode } from './claude-code/runtime.mjs';
