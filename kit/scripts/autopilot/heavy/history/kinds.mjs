@@ -138,8 +138,8 @@ function endWords({ times: { hereMs, cloudMs } }, queues) {
 
 const weighed = (record, { waits, queues }) => `${startWords(record.entry)}; ${cloudWords(record.entry)}; ${waitWords(waits)}${endWords(record, queues)}`;
 
-/** Why the run is refused when the limit decided though both times are known and the sooner end may point here. */
-const limitWords = ({ times: { hereMs, cloudMs }, choice }, limitMs) => (choice.by === 'limit' && hereMs !== null && cloudMs !== null ? `; the run usually takes the limit of this computer (${roundedMinutes(limitMs)} min) or more` : '');
+/** Why the run is refused when the limit decided, whatever the sooner end or start points at. */
+const limitWords = ({ choice }, limitMs) => (choice.by === 'limit' ? `; the run usually takes the limit of this computer (${roundedMinutes(limitMs)} min) or more` : '');
 
 /** The refusal of a run here that the record sends to the cloud, with what the `look` at both queues saw and both ways on. */
 export const toCloudText = (record, look, limitMs) => `${weighed(record, look)}${limitWords(record, limitMs)}. Run it in the cloud with run cloud, or keep it here with --why "<reason>", which keeps the kind here for 14 days`;

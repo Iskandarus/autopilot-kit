@@ -292,3 +292,13 @@ test('a run the limit sends to the cloud, where it would end later, says that th
   assert.equal(code, 2, err.join('\n'));
   assert.deepEqual(err, [`resources run: the last 3 runs of "${FLUTTER}" here took 5 min; in the cloud the last 3 took 5 min; now a place is expected in 0 min here and in 600 min in the cloud; an end is expected in 5 min here and in 605 min in the cloud; the run usually takes the limit of this computer (5 min) or more. Run it in the cloud with run cloud, or keep it here with --why "<reason>", which keeps the kind here for 14 days`]);
 });
+
+test('a run the limit sends to the cloud, which has no run of the kind yet, says that the limit decided', async () => {
+  const world = worldWith(passed(3, 5 * MINUTE));
+  busy(world, { cloud: 600 });
+
+  const { code, err } = await here(world, RUN);
+
+  assert.equal(code, 2, err.join('\n'));
+  assert.deepEqual(err, [`resources run: the last 3 runs of "${FLUTTER}" here took 5 min; in the cloud it has no run yet; now a place is expected in 0 min here and in 600 min in the cloud; the run usually takes the limit of this computer (5 min) or more. Run it in the cloud with run cloud, or keep it here with --why "<reason>", which keeps the kind here for 14 days`]);
+});
