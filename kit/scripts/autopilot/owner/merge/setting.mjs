@@ -1,5 +1,6 @@
-// The setting of merges without the owner's press, the owner paths, the roles and the test case folders as committed on origin/main, never as a branch has them, and whether that origin/main is the one the remote has.
+// The setting of merges without the owner's press, the owner paths, the roles and the test case folders as committed on origin/main, never as a branch has them, whether the verdict of a review is required, and whether that origin/main is the one the remote has.
 
+import { config } from '../../config/active.mjs';
 import { CONFIG_FILE } from '../../config/fields.mjs';
 import { validConfig } from '../../config/load.mjs';
 import { AUTO_MERGE_OFF } from '../../config/rules.mjs';
@@ -25,7 +26,8 @@ function mergedHas(root, file) {
   return listed.ok ? listed.stdout.trim() !== '' : null;
 }
 
-function mergedConfig(root) {
+/** The configuration on origin/main, or null when it is missing, not JSON or refused. */
+export function mergedConfig(root) {
   try {
     const text = merged(root, CONFIG_FILE);
     return text === null ? null : validConfig(JSON.parse(text));
@@ -51,15 +53,24 @@ function mergedLockFiles(root) {
 /** The `autoMerge` section of the configuration on origin/main; off when that configuration is missing or refused. */
 export const mergedAutoMerge = (root) => mergedConfig(root)?.autoMerge ?? off();
 
-/** Whether the configuration on origin/main names an `autoMerge` section, on or off. */
-export function mergedNamesAutoMerge(root) {
+/** The configuration on origin/main as written there, also when it is refused; null when it is no JSON object. */
+function mergedRaw(root) {
   try {
     const raw = JSON.parse(merged(root, CONFIG_FILE) ?? 'null');
-    return raw !== null && typeof raw === 'object' && Object.hasOwn(raw, 'autoMerge');
+    return typeof raw === 'object' ? raw : null;
   } catch {
-    return false;
+    return null;
   }
 }
+
+/** Whether the configuration on origin/main names an `autoMerge` section, on or off. */
+export function mergedNamesAutoMerge(root) {
+  const raw = mergedRaw(root);
+  return raw !== null && Object.hasOwn(raw, 'autoMerge');
+}
+
+/** Whether `ready` requires the verdict of a review: `flow.review` is true in the loaded configuration or in the one on origin/main, so a branch cannot turn it off. */
+export const reviewRequired = (root) => config().flow.review || mergedRaw(root)?.flow?.review === true;
 
 /** The roles of the configuration on origin/main, or null when it cannot be read. */
 export const mergedRoles = (root) => mergedConfig(root)?.roles ?? null;
