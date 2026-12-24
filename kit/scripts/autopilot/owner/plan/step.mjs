@@ -1,16 +1,18 @@
-// The step `plan`: `plan <parent> --agreed-in-chat` records the owner's agreement given in the chat on the parent and tells the owner in the bot, `plan <parent> --propose` sends the plan to the owner to agree in the bot, and `plan --task N` says whether task N is inside the newest agreed version.
+// The step `plan`: `plan <parent> --agreed-in-chat` records the owner's agreement given in the chat on the parent and tells the owner in the bot, `plan <parent> --propose --ru-file <file>` sends the plan in Russian to the owner to agree in the bot, and `plan --task N` says whether task N is inside the newest agreed version.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { toldOwner } from '../../service/api.mjs';
 import { text } from '../../service/texts.mjs';
-import { proposePlan } from './card.mjs';
+import { proposePlan, tooManyTasks } from './card.mjs';
 import { agreedAt, agreementsOf, agreesWith, recordText } from './record.mjs';
+import { russianOf } from './russian.mjs';
 import { snapshotOf } from './snapshot.mjs';
 import { taskInPlan } from './task.mjs';
 
-const USAGE = 'Usage: plan <parent> --agreed-in-chat, plan <parent> --propose, or plan --task <issue>.';
+const USAGE = 'Usage: plan <parent> --agreed-in-chat, plan <parent> --propose --ru-file <file>, or plan --task <issue>.';
 const NUMBER = /^[1-9]\d{0,8}$/;
+const RU_FILE = '--ru-file';
 export const NOTICE_PLAN_LIMIT = 3500;
 
 const refusal = (reason) => ({ ok: false, reason });
@@ -59,17 +61,32 @@ async function agreedInChat(context, number) {
   return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(await toldOwner(context.service, agreementNotice(snapshot, version))) };
 }
 
-async function propose(context, number) {
+async function propose(context, number, file) {
   const snapshot = snapshotOf(context.root, number);
-  return snapshot.reason ? refusal(snapshot.reason) : proposePlan(context, snapshot, proposalNotices(snapshot));
+  const unfit = snapshot.reason ?? tooManyTasks(snapshot);
+  if (unfit) return refusal(unfit);
+  const russian = russianOf(snapshot, file);
+  return russian.reason ? { ok: false, ...russian } : proposePlan(context, russian, proposalNotices(russian));
+}
+
+/** `{words, file}`: `args` without `--ru-file <file>` and its file, null when it is not given, or null when the flag has no value or comes twice. */
+function splitRuFile(args) {
+  const at = args.indexOf(RU_FILE);
+  if (at === -1) return { words: args, file: null };
+  const file = args[at + 1] ?? '';
+  const words = args.toSpliced(at, 2);
+  return file.trim() === '' || file.startsWith('--') || words.includes(RU_FILE) ? null : { words, file };
 }
 
 export async function planStep(context, args) {
   try {
-    if (args[0] === '--task') return args.length === 2 && NUMBER.test(args[1]) ? taskInPlan(context.root, Number(args[1])) : refusal(USAGE);
-    const [number, flag, ...rest] = args;
+    const split = splitRuFile(args);
+    if (!split || (split.file !== null && split.words[1] !== '--propose')) return refusal(USAGE);
+    const { words, file } = split;
+    if (words[0] === '--task') return words.length === 2 && NUMBER.test(words[1]) ? taskInPlan(context.root, Number(words[1])) : refusal(USAGE);
+    const [number, flag, ...rest] = words;
     if (!NUMBER.test(number ?? '') || rest.length > 0) return refusal(USAGE);
-    if (flag === '--propose') return await propose(context, Number(number));
+    if (flag === '--propose') return await propose(context, Number(number), file);
     return flag === '--agreed-in-chat' ? await agreedInChat(context, Number(number)) : refusal(USAGE);
   } catch (error) {
     return refusal(reasonOf(error));

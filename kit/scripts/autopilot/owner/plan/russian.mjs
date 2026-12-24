@@ -1,0 +1,103 @@
+// The Russian text of a plan for the bot: the file of `plan <parent> --propose --ru-file <file>` checked against the plan as it reads on GitHub, and the notices' and the card's texts made of it.
+
+import { readFileSync } from 'node:fs';
+import { text } from '../../service/texts.mjs';
+import { CARD_REFUSED } from './card.mjs';
+import { PLAN_PARTS } from './sections.mjs';
+
+const TITLE_LIMIT = 100;
+const DONE_WHEN_LIMIT = 3000;
+const CYRILLIC = /\p{Script=Cyrillic}/u;
+const LINE_BREAKS = /[\n-\r\x1c-\x1e\x85\u2028\u2029]+/g;
+const PART_KEYS = { Implementation: 'planPartImplementation', Limits: 'planPartLimits', Decisions: 'planPartDecisions', 'Trade-offs': 'planPartTradeOffs' };
+
+const entryOf = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
+
+const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
+
+const isRussian = (value) => typeof value === 'string' && CYRILLIC.test(value);
+
+const lengthOf = (value) => [...value].length;
+
+const oneLine = (value) => value.trim().replace(LINE_BREAKS, ' ');
+
+function readGiven(file) {
+  let bytes;
+  try {
+    bytes = readFileSync(file);
+  } catch (error) {
+    return { reason: `The file ${file} of --ru-file is not readable: ${error.code ?? error.message}.` };
+  }
+  try {
+    return { given: entryOf(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))) };
+  } catch {
+    return { reason: `The file ${file} of --ru-file is not JSON, so nothing was sent.` };
+  }
+}
+
+/** The paths `given` leaves out of what the plan of `tasks` needs, in the order of the file. */
+function gapsOf({ tasks }, given) {
+  const plan = entryOf(given.plan);
+  const fields = [
+    ['title', isRussian(given.title)],
+    ['plan.hash', isFilled(plan.hash)],
+    ...PLAN_PARTS.map((part) => [`plan.${part}`, isRussian(plan[part])]),
+    ...tasks.map(({ number }) => number).sort((a, b) => a - b).flatMap((number) => {
+      const task = entryOf(entryOf(given.tasks)[number]);
+      return [[`tasks.${number}.hash`, isFilled(task.hash)], [`tasks.${number}.title`, isRussian(task.title)], [`tasks.${number}.doneWhen`, isRussian(task.doneWhen)]];
+    }),
+  ];
+  return fields.filter(([, present]) => !present).map(([path]) => path);
+}
+
+function extraReason({ number, tasks }, given) {
+  const extra = Object.keys(given.tasks).filter((key) => !tasks.some((task) => String(task.number) === key)).map((key) => `tasks.${key}`);
+  if (extra.length === 0) return null;
+  return `The Russian text holds ${extra.join(', ')}, which ${extra.length === 1 ? 'is not a task' : 'are not tasks'} of plan ${number}, so nothing was sent.`;
+}
+
+function staleReason({ plan, tasks }, given) {
+  const changed = tasks.filter(({ number, hash }) => given.tasks[number].hash.trim() !== hash).map(({ number }) => number).sort((a, b) => a - b);
+  const stale = [...(given.plan.hash.trim() === plan.hash ? [] : ['plan']), ...changed.map((number) => `tasks.${number}`)];
+  if (stale.length === 0) return null;
+  return `The Russian text was made for another version of ${stale.join(', ')}, so nothing was sent: translate the changed text again and take its hash from source.`;
+}
+
+function lengthReason(tasks) {
+  for (const [index, { number, title, doneWhen }] of tasks.entries()) {
+    if (lengthOf(title) > TITLE_LIMIT) return `${CARD_REFUSED}tasks[${index}].title: the Russian title of ${number} has ${lengthOf(title)} characters, and a card shows ${TITLE_LIMIT}.`;
+    if (lengthOf(doneWhen) > DONE_WHEN_LIMIT) return `${CARD_REFUSED}tasks[${index}].doneWhen: the title and Done when of ${number} in Russian have ${lengthOf(doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
+  }
+  return null;
+}
+
+function translated(snapshot, given) {
+  const tasks = snapshot.tasks.map((task) => {
+    const title = oneLine(given.tasks[task.number].title);
+    return { ...task, title, doneWhen: `${title}\n${given.tasks[task.number].doneWhen.trim()}` };
+  });
+  const parts = PLAN_PARTS.map((part) => `${text(PART_KEYS[part])}\n\n${given.plan[part].trim()}`);
+  const listed = tasks.map(({ number, role, slug, doneWhen }) => `#${number} ${role}/${slug}: ${doneWhen}`);
+  return { ...snapshot, title: oneLine(given.title), plan: { ...snapshot.plan, text: [...parts, ...listed].join('\n\n') }, tasks };
+}
+
+function checked(snapshot, file) {
+  if (file === null) return { reason: `Plan ${snapshot.number} goes to the bot in Russian, so nothing was sent: give its text with --ru-file <file>. Missing: ${gapsOf(snapshot, {}).join(', ')}.` };
+  const { reason: unread, given } = readGiven(file);
+  if (unread) return { reason: unread };
+  const gaps = gapsOf(snapshot, given);
+  if (gaps.length > 0) return { reason: `The Russian text of plan ${snapshot.number} is not complete, so nothing was sent. Missing: ${gaps.join(', ')}.` };
+  const unfit = extraReason(snapshot, given) ?? staleReason(snapshot, given);
+  if (unfit) return { reason: unfit };
+  const russian = translated(snapshot, given);
+  const tooLong = lengthReason(russian.tasks);
+  return tooLong ? { reason: tooLong } : russian;
+}
+
+const sourceOf = ({ plan, tasks }) => ({ plan: plan.hash, tasks: Object.fromEntries(tasks.map(({ number, hash }) => [number, hash])) });
+
+/** `snapshot` with the texts of the Russian `file` for the bot and the hashes of the English ones, or `{reason, source}` when the file does not fit it; a null `file` was not given. */
+export function russianOf(snapshot, file) {
+  const russian = checked(snapshot, file);
+  return russian.reason ? { reason: russian.reason, source: sourceOf(snapshot) } : russian;
+}

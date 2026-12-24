@@ -30,7 +30,7 @@ function serviceWith(overrides) {
 
 async function proposedWithEditedPlan() {
   world = await cardWorld();
-  assert.equal((await world.plan(String(PARENT), '--propose')).ok, true);
+  assert.equal((await world.propose()).ok, true);
   const edited = planText({ ...PLAN_PARTS, Limits: PLAN_PARTS.Limits.replace('60', 'sixty') });
   world.github.issues[PARENT].body = parentBody(edited);
   return edited;
@@ -44,7 +44,7 @@ test('a press on an older card that takes the version a newer card answered whil
     return answer;
   } }));
 
-  const proposed = await world.plan(String(PARENT), '--propose');
+  const proposed = await world.propose();
   restore();
   const older = await world.next();
   world.agree(2);
@@ -59,7 +59,7 @@ test('a press on an older card that takes the version a newer card answered whil
 test('the card is bound to one past the newest agreed version, read after the service answered the card', async () => {
   world = await cardWorld();
 
-  await world.plan(String(PARENT), '--propose');
+  await world.propose();
 
   assert.deepEqual(serviceCalls().slice(-2), ['POST /api/plans', 'GET /api/plans/500']);
   assert.equal(world.kept()[PARENT].version, 1);
@@ -69,7 +69,7 @@ test('a card sent when the service did not say which version it agreed last keep
   await proposedWithEditedPlan();
   serviceWith((service) => ({ readPlan: (plan, version) => (version === undefined ? Promise.reject(Object.assign(new Error('GET /api/plans/500 answered 500: down'), { status: 500 })) : service.readPlan(plan, version)) }));
 
-  const answer = await world.plan(String(PARENT), '--propose');
+  const answer = await world.propose();
   world.agree(1);
   const press = await world.next();
 
@@ -83,7 +83,7 @@ test('a propose whose card the service did not take forgets the card kept before
   await proposedWithEditedPlan();
   world.service.state.planAnswers.push([502, { detail: 'Telegram did not take the plan: refused by the test' }]);
 
-  const answer = await world.plan(String(PARENT), '--propose');
+  const answer = await world.propose();
   world.agree(1);
   const press = await world.next();
 

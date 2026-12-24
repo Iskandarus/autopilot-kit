@@ -25,7 +25,7 @@ const recordOf = (plan) => [
 
 async function proposed() {
   world = await cardWorld();
-  assert.equal((await world.plan(String(PARENT), '--propose')).version, 1);
+  assert.equal((await world.propose()).version, 1);
 }
 
 test('TC-plan-agreement-card-02 next takes plan_agreed into one record by the owner in the bot with the hash kept at the propose, acknowledges it, and the task is in the plan', async () => {
