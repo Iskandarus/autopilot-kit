@@ -1,23 +1,13 @@
-// Removes the subagent transcripts, tool results and task outputs of one session; refuses any link from the base folder itself down to what it removes, and skips files in use.
+// Removes the files the runtime keeps of one session and lets go of; refuses any link from the base folder itself down to what it removes, and skips files in use.
 
 import { lstatSync, readdirSync, realpathSync, rmdirSync, unlinkSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
-import { PLAIN_ID, projectsFolder, tempFolder } from '../../analyze/read/folders.mjs';
+import { join, relative, sep } from 'node:path';
+import { PLAIN_ID } from '../../analyze/read/folders.mjs';
+import { runtime } from '../../runtime/active.mjs';
 
 export const IN_USE = new Set(['EBUSY', 'EPERM', 'EACCES']);
 const onWindows = process.platform === 'win32';
 const samePath = (one, other) => (onWindows ? one.toLowerCase() === other.toLowerCase() : one === other);
-
-export function sessionTargets(mainFolder, session, { home = homedir(), temp = tmpdir() } = {}) {
-  const projects = projectsFolder(mainFolder, home);
-  const tasks = tempFolder(mainFolder, temp);
-  return [
-    projects && { base: dirname(projects), target: join(projects, session, 'subagents') },
-    projects && { base: dirname(projects), target: join(projects, session, 'tool-results') },
-    tasks && { base: dirname(tasks), target: join(tasks, session, 'tasks') },
-  ].filter(Boolean);
-}
 
 export function linkOnTheWay(base, target) {
   const parts = relative(base, target).split(sep);
@@ -59,7 +49,7 @@ export function clearSession(mainFolder, session, { unlink = unlinkSync, home, t
   const removed = [];
   const refused = [];
   const busy = [];
-  for (const { base, target } of sessionTargets(mainFolder, session, { home, temp })) {
+  for (const { base, target } of runtime().sessionFiles(mainFolder, session, { home, temp })) {
     const { missing, link } = linkOnTheWay(base, target);
     if (missing) continue;
     if (link) {
