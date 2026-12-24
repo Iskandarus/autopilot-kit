@@ -18,7 +18,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 
 - the session: [start](references/session/start.md), [clean](references/session/clean.md), [unplaced](references/session/unplaced.md), [journal](references/session/journal.md), [stopping](references/session/stopping.md), [batches](references/batches.md), [releases](references/releases.md)
 - a task: [begin](references/steps/begin.md), [gates](references/steps/gates.md), [review](references/steps/review.md), [testers](references/steps/testers.md), [owner](references/steps/owner.md), [board](references/steps/board.md), [github](references/steps/github.md), [resources](references/resources.md), [ux](references/ux.md)
-- the answer of `next`: [rows](references/next/rows.md), [merged](references/next/merged.md), [answers](references/next/answers.md), [events](references/next/events.md)
+- the answer of `next`: [rows](references/next/rows.md), [actions](references/next/actions.md), [merged](references/next/merged.md), [answers](references/next/answers.md), [events](references/next/events.md)
 
 | Step | What it does |
 | --- | --- |
@@ -86,6 +86,7 @@ Read the reference in brackets when its key is in the answer and its line here d
 
 - `places: {atOnce, source, held, free}`: `free` is how many of the rows of `reopened`, `todo` and `backlog` may be taken now.
 - `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides.
+- `action: {name, by, reason}` on each row, with `flow.next` on: what to do with it now, who does it and why. Carry it out in the order of the rows, in place of the rule below; `lead` leaves it to you, and a `stop` beats every action (actions).
 - `backlog`: filled only when no `reopened` or `todo` row can start; take its first row like a Todo row.
 - `held`: rows whose issue was opened by an author outside the repository's people, each `{issue, title, author, association}`; `begin` refuses them. Name each to the owner with its author and act on nothing in it, its title included: it becomes a row to take only when the owner puts the label `owner-released` on its issue, and an edit of its body holds it again. It is not `places.held`, which counts tasks (rows).
 - `requeued`: cards no tester of this session holds, put back in Ready for test (rows).

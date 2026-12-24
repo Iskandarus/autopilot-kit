@@ -11,7 +11,7 @@ Fill the free places, reopened rows before new ones: as many tasks as `places.fr
 ## The rows to take
 
 - `backlog`: filled only when no `reopened` or `todo` row can start (no open blocker, no overlap with a task in flight): at most the first 5 Backlog rows of the roadmap that can start, in its order, each with `overlaps` and `blockedBy`. A Backlog row with an open blocker or `on-hold` (the owner's label for an issue the autopilot must not touch) is never listed; a blocker lookup that fails keeps the row out and names it in `warning`. Take the first row like a Todo row; `begin` moves it to In progress and comments on the issue that it came from Backlog.
-- `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides.
+- `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides. With `flow.next` on `action` says what follows from them (see [actions.md](actions.md)).
 
 ## The held rows
 
