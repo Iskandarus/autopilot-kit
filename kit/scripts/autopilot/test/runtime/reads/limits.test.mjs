@@ -80,3 +80,13 @@ test('TC-runtime-agents-usage-05 a saved file 31 minutes old is unknown to start
   assert.ok(started.warnings.includes('Plan limits unknown, so they are not checked: The limits are older than 30 minutes.'));
   assert.equal(eventNames(started.journal).includes('limits'), true);
 });
+
+test('a limits file that holds null leaves the log of a handoff without a limits event, not failed', async () => {
+  const started = await steps.start(context);
+  writeFileSync(LIMITS, 'null');
+
+  const logged = await steps.log(context, ['handoff', JSON.stringify({ reason: 'batch' })]);
+
+  assert.equal(logged.ok, true);
+  assert.equal(eventNames(started.journal).includes('limits'), false);
+});

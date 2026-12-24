@@ -16,14 +16,16 @@ export function saveLimits(rateLimits) {
 export function planLimits() {
   const file = limitsFile();
   if (!existsSync(file)) return unknown('No limits yet: the status line command is not set or has not run.');
+  let saved;
   try {
-    const { at, rateLimits } = JSON.parse(readFileSync(file, 'utf8'));
-    const windows = Object.entries(WINDOWS).flatMap(([key, label]) => {
-      const window = rateLimits?.[key];
-      return window ? [[label, { used: window.used_percentage, resetsAt: window.resets_at }]] : [];
-    });
-    return { known: true, at, windows: Object.fromEntries(windows) };
+    saved = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
     return unknown('The limits file is not readable.');
   }
+  const { at, rateLimits } = saved;
+  const windows = Object.entries(WINDOWS).flatMap(([key, label]) => {
+    const window = rateLimits?.[key];
+    return window ? [[label, { used: window.used_percentage, resetsAt: window.resets_at }]] : [];
+  });
+  return { known: true, at, windows: Object.fromEntries(windows) };
 }

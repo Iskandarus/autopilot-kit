@@ -2,11 +2,19 @@
 
 import { runtime } from '../runtime/active.mjs';
 
+function windowsNow() {
+  try {
+    const saved = runtime().planLimits();
+    return saved.known ? saved.windows : {};
+  } catch {
+    return {};
+  }
+}
+
 export function limitsData() {
-  const saved = runtime().planLimits();
   const used = {};
   const resets = {};
-  for (const [label, window] of Object.entries(saved.known ? saved.windows : {})) {
+  for (const [label, window] of Object.entries(windowsNow())) {
     if (typeof window.used !== 'number' || typeof window.resetsAt !== 'number' || window.resetsAt * 1000 <= Date.now()) continue;
     used[label] = window.used;
     resets[label] = window.resetsAt;
