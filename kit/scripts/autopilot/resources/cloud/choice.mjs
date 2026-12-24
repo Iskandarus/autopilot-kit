@@ -39,8 +39,8 @@ function standingOf(entries, now, request) {
 }
 
 /** How the queue of the cloud of `size` stands for one more run of it, with the vCPU its holders take, the strictest capacity among them and it, and whether a session holds the whole of it or waits for it. */
-function cloudStanding(entries, now, size, asIn = (asked) => asked) {
-  const request = asIn(cloudRequest(size, {}));
+function cloudStanding(entries, now, size, asIn = (asked) => asked, fields = {}) {
+  const request = asIn(cloudRequest(size, fields));
   const there = entries.filter((entry) => entry.resource === request.resource);
   const held = there.filter(holding);
   return {
@@ -67,7 +67,7 @@ export function lookNow(queue, remote, project, here = HERE_REQUEST) {
     if (!remote) return { waits, queues: null };
     const cloud = cloudOf(remote, project);
     if (!cloud) return { waits: { ...waits, cloud: null }, queues: null };
-    const there = cloudStanding(entries, now, cloud.size, asIn);
+    const there = cloudStanding(entries, now, cloud.size, asIn, { holder: here.holder });
     const refused = standingRefusal(finishedRuns(queue.dir, queue.now), cloud.size.machine, now);
     return { waits: { ...waits, cloud: minutesOf(there.waitMs) }, queues: refused ? null : { here: mine, cloud: there } };
   } catch {

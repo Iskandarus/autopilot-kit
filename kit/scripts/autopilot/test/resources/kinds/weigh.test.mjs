@@ -5,7 +5,7 @@ import { kindsOf } from '../../../heavy/history/kinds.mjs';
 import { lookNow } from '../../../resources/cloud/choice.mjs';
 import { openQueue } from '../../../resources/queue.mjs';
 import { fakeAws, restoreRunner } from '../../checks/remote/support.mjs';
-import { AWS, cloudPlace } from '../cloud/support.mjs';
+import { AWS, CLOUD, cloudPlace } from '../cloud/support.mjs';
 import { runCloud } from '../in-cloud/support.mjs';
 import { children, placeLines, runHere } from '../local-limit/support.mjs';
 import { breakable, request } from '../support.mjs';
@@ -255,4 +255,18 @@ test('a run inside a held whole place is not told to wait for the place it runs 
   assert.equal(code, 0, err.join('\n'));
   assert.deepEqual(err, [RECORD]);
   assert.equal(kids.started.length, 1);
+});
+
+test('a session that holds a place of the cloud is weighed past the whole place that waits there, as its join is', async () => {
+  const world = kindsWorld();
+  seed(world, passed(3, 2 * MINUTE));
+  const queue = queueOf(world);
+  queue.enqueue(cloudPlace('session-a', { minutes: 40, runnerPid: process.pid }));
+  queue.enqueue({ resource: CLOUD, machine: AWS, whole: true, holder: 'another', minutes: 40 });
+  busy(world, { here: 20 });
+
+  const { code, err } = await here(world, RUN);
+
+  assert.equal(code, 2, err.join('\n'));
+  assert.ok(err[0].includes('20 min here and in 0 min in the cloud'), err[0]);
 });
