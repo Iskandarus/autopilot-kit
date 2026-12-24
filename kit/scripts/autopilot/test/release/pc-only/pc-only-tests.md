@@ -20,6 +20,7 @@ The tests that skip on a platform, without a `.git` or without a live variable, 
 | `kit/scripts/autopilot/test/process-tree/tree-names.test.mjs` | `TC-exit-while-listed-02` | off Windows | only on Windows is the process list read while the check can exit |
 | `kit/scripts/autopilot/test/resources/run/launch.test.mjs` | `a batch file on Windows in a folder with a space` | off Windows | batch files run only on Windows |
 | `kit/scripts/autopilot/test/resources/run/launch.test.mjs` | `a batch file named without its extension` | off Windows | batch files run only on Windows |
+| `kit/scripts/autopilot/test/resources/unsent/refused.test.mjs` | `is refused in the cloud and stays here with the mark` | off Windows | a case-sensitive file system has no other spelling of a file |
 | `kit/scripts/autopilot/test/steps/ready/reuse/guards.test.mjs` | `TC-reuse-green-checks-01` | off Windows | only Windows paths ignore case |
 | `kit/scripts/autopilot/test/support/temp-root/temp-casing.test.mjs` | `TC-temp-casing-02` | off Windows | a case-sensitive file system has no other spelling of a folder |
 | `kit/scripts/autopilot/test/temp/gate.test.mjs` | `a temp folder a process still holds fails the node test check` | off Windows | only Windows refuses to remove a folder a process works in |
