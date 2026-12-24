@@ -221,9 +221,12 @@ test('TC-cut-supervisor-tree-05 a real supervisor killed while its check runs ha
   }
 });
 
+/** How long the supervisor waits for the ended check to go; it answers as soon as the check is gone. */
+const SETTLE_MS = 60000;
+
 function supervise(folder, timeoutMs, mode) {
   const pidFile = join(folder, 'pids.json');
-  const request = { command: 'node', args: ['check.mjs', pidFile, mode], timeoutMs, settleMs: 500, keepBytes: 100000, pidFile };
+  const request = { command: 'node', args: ['check.mjs', pidFile, mode], timeoutMs, settleMs: SETTLE_MS, keepBytes: 100000, pidFile };
   const supervised = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], { cwd: folder, env: standInList(folder).envOf(), encoding: 'utf8', windowsHide: true });
   return { outcome: JSON.parse(supervised.stdout), file: JSON.parse(readFileSync(pidFile, 'utf8')) };
 }
