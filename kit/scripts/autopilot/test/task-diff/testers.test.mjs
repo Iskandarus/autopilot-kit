@@ -7,7 +7,7 @@ import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
 import { advanceMain, at, commitIn, gitIn, headOf, testerRepos, writeEvents } from '../testing/support.mjs';
-import { CHANGED, FILE, MOVES, ON_MAIN } from './carry.mjs';
+import { CHANGED, FILE, MOVES, ON_MAIN, oldPatchId } from './carry.mjs';
 
 const ISSUE = 7552;
 
@@ -69,3 +69,15 @@ for (const { name, file, content } of MOVES) {
     assert.deepEqual(passed(), ['desktop']);
   });
 }
+
+test('TC-verdict-sees-whitespace-04 a desktop pass with the older patch id counts for its own head and not after a rebase', async () => {
+  await arrange(FILE, CHANGED);
+  const head = headOf(repos, ISSUE);
+  writeEvents(repos, { ts: at('11'), event: 'qa', issue: ISSUE, group: 'desktop', result: 'pass', head, patchId: oldPatchId(worktree(), head) });
+  assert.deepEqual(passed(), ['desktop']);
+
+  advanceMain(repos, MOVES[0].file, MOVES[0].content);
+  rebase();
+
+  assert.deepEqual(passed(), []);
+});

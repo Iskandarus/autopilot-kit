@@ -1,4 +1,4 @@
-// The testers' verdicts of a task as the run journals hold them. A verdict counts after the latest reopen, while the task's own diff (origin/main...head) keeps the patch id it had; with no worktree to compare, every verdict since the reopen counts, and when the worktree is there but its patch id cannot be read, none does. In a project with the section ux a pass of a UI change covers its group only with that group's UX report of the change.
+// The testers' verdicts of a task as the run journals hold them. A verdict counts after the latest reopen, for the head it names and while the task's own diff (origin/main...head) keeps the patch id it had; with no worktree to compare, every verdict since the reopen counts, and when the worktree is there but its patch id cannot be read, none does. In a project with the section ux a pass of a UI change covers its group only with that group's UX report of the change.
 
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -60,7 +60,7 @@ export function verdictsOf(root, issue, { events = allEvents(root), task = taskO
   const current = currentPatchOf(root, issue, task);
   const latest = new Map();
   for (const event of sinceReopen(ofIssue(events, issue)).filter(isVerdict)) latest.set(event.group, event);
-  const counts = (event) => current === ANY_PATCH || (current !== null && ((event.patchId ?? patchIdOf(task.worktree, event.head)) === current));
+  const counts = (event) => current === ANY_PATCH || (current !== null && (event.head === task.head || (event.patchId ?? patchIdOf(task.worktree, event.head)) === current));
   const holding = [...latest.values()].filter(counts);
   const groupsWith = (result) => qaGroups().filter((group) => holding.some((event) => event.group === group && event.result === result));
   return { passed: groupsWith('pass'), failed: groupsWith('fail') };

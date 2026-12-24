@@ -2,10 +2,11 @@ import { DIFFERS, PR, BRANCH, pullRequest } from '../owner/merge/support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { reviewOf } from '../../owner/merge/review.mjs';
+import { verdictComment } from '../../owner/merge/verdict.mjs';
 import { replaceRunner } from '../../shell.mjs';
 import { steps } from '../../skill.mjs';
 import { gitIn } from '../clean/support.mjs';
-import { CHANGED, FILE, MOVES, ON_MAIN } from './carry.mjs';
+import { CHANGED, FILE, MOVES, ON_MAIN, oldPatchId } from './carry.mjs';
 
 const KEPT = { reviewed: true, verdict: 'pass', reason: null };
 const LOST = { reviewed: false, verdict: 'pass', reason: DIFFERS };
@@ -79,6 +80,17 @@ for (const { name, file, content } of MOVES) {
     assert.deepEqual(review(), KEPT);
   });
 }
+
+test('TC-verdict-sees-whitespace-04 a review pass with the older patch id counts for its own head and not after a rebase', () => {
+  const head = changeLongFile();
+  it.say(verdictComment({ result: 'pass', head, patch: oldPatchId(it.repos.root, head) }));
+  assert.deepEqual(review(), KEPT);
+
+  moveMain(MOVES[0].file, MOVES[0].content);
+  rebase();
+
+  assert.deepEqual(review(), LOST);
+});
 
 test('TC-verdict-sees-whitespace-06 a pass does not count for a head with another byte that is not valid UTF-8', async () => {
   await pass(push('names.txt', Buffer.from([0xe0, 0x0a])));

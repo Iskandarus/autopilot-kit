@@ -1,4 +1,6 @@
-// The change and the moves of main that the tests of a kept or a lost pass share.
+// The change and the moves of main that the tests of a kept or a lost pass share, and the patch id older kits recorded.
+
+import { execFileSync } from 'node:child_process';
 
 export const FILE = 'long.txt';
 
@@ -14,3 +16,9 @@ export const MOVES = [
   { name: '5 lines added above the change in the same file', file: FILE, content: textOf(['a', 'b', 'c', 'd', 'e', ...LINES]) },
   { name: 'a line 10 lines above the change indented', file: FILE, content: textOf(LINES.with(10, '  line 10')) },
 ];
+
+/** The id of the change at `head` that kits before `--verbatim` recorded. */
+export function oldPatchId(folder, head) {
+  const input = execFileSync('git', ['diff', `refs/remotes/origin/main...${head}`], { cwd: folder });
+  return execFileSync('git', ['patch-id', '--stable'], { cwd: folder, input, encoding: 'utf8' }).split(' ')[0];
+}
