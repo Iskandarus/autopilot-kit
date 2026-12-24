@@ -66,7 +66,7 @@ The step answers `ok: true` with `plan`, `version` (the version of the service a
 
 Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; the same call again sends both.
 
-Known limit: a part of the plan's text is cut at a line break when one falls in its second half, otherwise at the limit, which can split a character written with two code units such as an emoji; the bot may then refuse that part, and no card goes out. A line break added to that line of the Russian text puts it right.
+Known limit: a question or a summary near 3,000 characters with some 50 code spans or more, and a plan card of 20 tasks with long titles, can lose its end in the bot; the whole text is on the issue, on the pull request or in the notices before the card. Shorten the text and send it again.
 
 Known limit: a heading indented by spaces or underlined with `---`, and a line that opens and closes a fence of three backticks by itself, are read as text of the section they stand in, though GitHub shows them otherwise, so a fifth heading written so is not refused, and what follows such a fence goes under the same hash. Start each heading with `#` in the first column and write a one-line command in single backticks.
 
