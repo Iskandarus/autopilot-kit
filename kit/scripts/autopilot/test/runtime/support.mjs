@@ -6,6 +6,7 @@ export const VARIABLE = 'CLAUDE_CODE_SESSION_ID';
 export const FAKE = 'fake';
 export const FAKE_SESSION = 'F1';
 export const FAKE_VARIABLE = 'FAKE_SESSION_ID';
+export const NO_LIMITS = 'this runtime does not report plan limits';
 
 const inherited = process.env[VARIABLE];
 
@@ -18,7 +19,7 @@ export function sessionIs(id) {
 export const restoreSession = () => sessionIs(inherited);
 
 /** Puts the runtime `fake` into the registry and answers the sessions its context was asked for. */
-export function addFake({ session = FAKE_SESSION, context = 42 } = {}) {
+export function addFake({ session = FAKE_SESSION, context = 42, ...reads } = {}) {
   const asked = [];
   runtimes.set(FAKE, {
     sessionVariable: FAKE_VARIABLE,
@@ -27,6 +28,11 @@ export function addFake({ session = FAKE_SESSION, context = 42 } = {}) {
       asked.push(id);
       return { context };
     },
+    lastActivity: () => ({ known: false }),
+    planLimits: () => ({ known: false, reason: NO_LIMITS }),
+    usage: () => ({ known: false }),
+    sessionFiles: () => [],
+    ...reads,
   });
   return asked;
 }

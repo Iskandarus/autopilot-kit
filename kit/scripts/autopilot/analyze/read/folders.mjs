@@ -3,6 +3,6 @@
 import { dirname } from 'node:path';
 import { runFolder } from '../../run/journal.mjs';
 
-export { PLAIN_ID, projectName, projectsFolder, tempFolder } from '../../runtime/claude-code/folders.mjs';
+export { PLAIN_ID, projectName, projectsFolder } from '../../runtime/claude-code/folders.mjs';
 
 export const mainFolderOf = (root) => dirname(dirname(runFolder(root)));

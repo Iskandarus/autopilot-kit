@@ -2,30 +2,24 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config, openProject } from '../config/active.mjs';
 import { ConfigError } from '../config/load.mjs';
 import { connect, settingsFromEnvironment } from '../service/api.mjs';
 import { historyPathOf } from '../run/rotate.mjs';
-import { projectName, projectsFolder } from './read/folders.mjs';
+import { runtime } from '../runtime/active.mjs';
+import { mainFolderOfJournal } from '../runtime/paths.mjs';
 import { parseJournal, readEvents } from './read/journal.mjs';
 import { parseSources } from './read/sources.mjs';
 import { keep, readKept, withLive } from './read/kept.mjs';
-import { computeMetrics } from './metrics.mjs';
+import { computeEventMetrics, computeMetrics } from './metrics.mjs';
 import { DEFAULT_PRICES, loadPrices } from './prices.mjs';
 import { attribute } from './attribute/attribute.mjs';
 import { markdownReport } from './report.mjs';
 import { sendSession } from './session-data/send.mjs';
-import { readSubagents, readTranscript } from './read/transcripts.mjs';
 
 const USAGE = 'Usage: analyze.mjs [journal path] [--send] [--prices <file>] [--projects <folder>] [--session <id>] [--started-at <iso>]';
-
-export function projectFolder(journalPath, home = homedir()) {
-  const main = dirname(dirname(dirname(resolve(journalPath))));
-  return projectsFolder(main, home) ?? join(home, '.claude', 'projects', projectName(main));
-}
 
 export function newestJournal(commonDir) {
   const folder = join(commonDir, 'autopilot');
@@ -57,18 +51,16 @@ function options(argv) {
   };
 }
 
-function transcriptsOf(events, folder, kept) {
-  const leads = [];
-  const subagents = [];
-  const missing = [];
-  for (const session of new Set(events.filter((event) => event.event === 'session_start' && event.session).map((event) => event.session))) {
-    const file = join(folder, `${session}.jsonl`);
-    if (existsSync(file)) leads.push({ ...readTranscript(file), session });
-    else missing.push(session);
-    kept[session] = withLive(kept, session, readSubagents(join(folder, session)));
-    subagents.push(...kept[session].map((agent) => ({ ...agent, session })));
-  }
-  return { leads, subagents, missing };
+const startedSessions = (events) => [...new Set(events.filter((event) => event.event === 'session_start' && event.session).map((event) => event.session))];
+
+function withKept(subagents, sessions, stem) {
+  const kept = readKept(stem);
+  const all = sessions.flatMap((session) => {
+    kept[session] = withLive(kept, session, subagents.filter((agent) => agent.session === session).map(({ session: owner, ...agent }) => agent));
+    return kept[session].map((agent) => ({ ...agent, session }));
+  });
+  keep(stem, kept);
+  return all;
 }
 
 export function measure(journalPath, { prices = DEFAULT_PRICES, projects } = {}) {
@@ -79,16 +71,20 @@ export function measure(journalPath, { prices = DEFAULT_PRICES, projects } = {})
   const journal = parseJournal([current, past].join('\n'));
   const sources = parseSources([past, current].join('\n'));
   const { events, skippedLines: skippedEvents } = readEvents(`${stem}.events.jsonl`);
-  const kept = readKept(stem);
-  const folder = projects ?? projectFolder(journalPath);
-  const { leads, subagents, missing } = transcriptsOf(events, folder, kept);
-  keep(stem, kept);
-  const skippedLines = skippedEvents + [...leads, ...subagents].reduce((total, transcript) => total + transcript.skippedLines, 0);
   const run = basename(stem).match(/^run-(\d{4}-\d{2}-\d{2})/)?.[1] ?? basename(stem);
+  const sessions = startedSessions(events);
+  const used = runtime().usage({ mainFolder: mainFolderOfJournal(journalPath), sessions, folder: projects });
+  if (!used.known) {
+    const metrics = computeEventMetrics({ run, events, skippedLines: skippedEvents });
+    return { stem, events, metrics, work: { leads: [], agents: [], prices: {} }, times: () => [] };
+  }
+  const { leads, missing, times } = used;
+  const subagents = withKept(used.subagents, sessions, stem);
+  const skippedLines = skippedEvents + [...leads, ...subagents].reduce((total, transcript) => total + transcript.skippedLines, 0);
   const priced = loadPrices(prices);
   const computed = computeMetrics({ run, tasks: journal.tasks, events, sources, leads, subagents, prices: priced, skippedLines });
   const agents = attribute(subagents, { tasks: journal.tasks, events, sources });
-  return { stem, events, folder, metrics: { ...computed, missingSessions: missing }, work: { leads, agents, prices: priced } };
+  return { stem, events, times, metrics: { ...computed, missingSessions: missing }, work: { leads, agents, prices: priced } };
 }
 
 export function render({ stem, metrics }) {
