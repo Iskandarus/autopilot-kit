@@ -81,3 +81,15 @@ test('TC-kit-skill-reads-config-03 a configuration with none of the new fields g
   assert.deepEqual(config.securityPaths, []);
   assert.deepEqual(config.secretFiles, []);
 });
+
+for (const entry of ['.', './', './.', './/']) {
+  test(`TC-secret-pattern-folders-05 the secretFiles entry "${entry}" is refused with its field and index named`, () => {
+    const message = refusal(changed((raw) => { raw.secretFiles = ['api/.env', entry]; }));
+    assert.equal(message, 'autopilot.config.json: secretFiles[1] names no file or folder.');
+  });
+}
+
+test('TC-secret-pattern-folders-05 an entry with a "." segment beside a name loads', () => {
+  const config = loaded(changed((raw) => { raw.secretFiles = ['./.env', 'keys/.']; }));
+  assert.deepEqual(config.secretFiles, ['./.env', 'keys/.']);
+});
