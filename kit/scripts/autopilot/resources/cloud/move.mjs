@@ -7,7 +7,7 @@ import { ConfigMissing, loadConfig } from '../../config/load.mjs';
 import { catalogue } from '../../heavy/catalogue/entries.mjs';
 import { consultHere } from '../../heavy/history/consult.mjs';
 import { runQueued } from '../run.mjs';
-import { waitsNow } from './choice.mjs';
+import { lookNow } from './choice.mjs';
 import { LIMIT_MINUTES, NotForCloud, cloudVerdict, headOf, insideOf, projectNameOf, refuseCommand, repositoryOf } from './run.mjs';
 import { worktreeTree } from './snapshot.mjs';
 
@@ -75,7 +75,7 @@ export async function runWithLimit(spec, extra, run, cloud = {}) {
   const err = extra.err ?? ((text) => process.stderr.write(`${text}\n`));
   const project = spec.place.resource !== 'cpu' || keptHere(run) ? null : projectOf(run, err);
   if (!project || endsBeforeLimit(spec, project)) return runQueued(spec, extra);
-  const asked = consultHere({ root: project.root, check: run.check, queue: extra.queue, limitMs: project.limitMs, waits: () => waitsNow(extra.queue, project.config.remote, projectNameOf(project.config)) }, err);
+  const asked = consultHere({ root: project.root, check: run.check, queue: extra.queue, limitMs: project.limitMs, look: () => lookNow(extra.queue, project.config.remote, projectNameOf(project.config), spec.place) }, err);
   if (asked.code !== undefined) return asked.code;
   if (asked.stay) return runQueued(spec, extra);
   let start = null;

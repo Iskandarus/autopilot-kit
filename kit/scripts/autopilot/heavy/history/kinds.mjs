@@ -1,6 +1,7 @@
 // The record of the kinds of free runs of a repository: where the last ones ran, how long they took, which the limit here stopped, and where the next one should go; all of it worked out from the finished lines.
 
 import { isCloud } from '../../resources/cloud/rules.mjs';
+import { soonerPlace } from './sooner.mjs';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -61,21 +62,36 @@ function hereOnlyOf(here, cloud, now) {
   return answered ? null : { why: why.why, at: why.at };
 }
 
-function entryOf(kind, lines, { limitMs, now }) {
+/** One kind as `{ entry, times }`: what is shown of it and its median times here and in the cloud in ms, null where no run counts. */
+function recordOf(kind, lines, { limitMs, now }) {
   const here = lines.filter((line) => !inCloud(line));
   const cloud = lines.filter(inCloud);
   const counted = hereOf(here, limitMs);
-  const hereOnly = hereOnlyOf(here, cloud, now);
   const there = cloudOf(cloud);
-  const propose = !hereOnly && counted && limitMs !== null && counted.medianMs >= limitMs ? 'cloud' : 'here';
-  return { kind, here: counted && withoutMs(counted), cloud: there && withoutMs(there), hereOnly, propose };
+  return {
+    entry: { kind, here: counted && withoutMs(counted), cloud: there && withoutMs(there), hereOnly: hereOnlyOf(here, cloud, now) },
+    times: { hereMs: counted?.medianMs ?? null, cloudMs: there?.medianMs ?? null },
+  };
 }
 
-/** Every kind of the finished `lines` of one repository in the last 14 days, by kind, as `{ kind, here, cloud, hereOnly, propose }`; `limitMs` is today's limit here, null when there is none. */
-export function kindsOf(lines, { limitMs = null, now = Date.now() } = {}) {
+/** Every kind of the finished `lines` of one repository in the last 14 days, by kind, as records. */
+export function recordsOf(lines, { limitMs = null, now = Date.now() } = {}) {
   const recent = lines.filter((line) => typeof line.kind === 'string' && Number.isFinite(timeOf(line)) && now - timeOf(line) <= WINDOW_MS);
   const kinds = [...new Set(recent.map((line) => line.kind))].sort();
-  return kinds.map((kind) => entryOf(kind, recent.filter((line) => line.kind === kind), { limitMs, now }));
+  return kinds.map((kind) => recordOf(kind, recent.filter((line) => line.kind === kind), { limitMs, now }));
+}
+
+/** Where the next run of the record goes as `{ to, by, aheadMs }` under `limitMs` and the standings `queues` `{ here, cloud }`; with no `queues` the limit alone sends it to the cloud. */
+export function choiceOf({ entry, times }, { limitMs = null, queues = null }) {
+  const stays = { to: 'here', by: null, aheadMs: 0 };
+  if (entry.hereOnly || limitMs === null) return stays;
+  if (queues) return soonerPlace({ ...queues, times, limitMs });
+  return times.hereMs !== null && times.hereMs >= limitMs ? { to: 'cloud', by: 'limit', aheadMs: Infinity } : stays;
+}
+
+/** Every kind of the finished `lines` of one repository in the last 14 days, by kind, as `{ kind, here, cloud, hereOnly, propose }`; `limitMs` is today's limit here, null when there is none, and `queues` the standings of now, null when they are not weighed. */
+export function kindsOf(lines, { limitMs = null, now = Date.now(), queues = null } = {}) {
+  return recordsOf(lines, { limitMs, now }).map((record) => ({ ...record.entry, propose: choiceOf(record, { limitMs, queues }).to }));
 }
 
 /** The age of the time `at` at `now` in words. */
@@ -112,8 +128,24 @@ function waitWords(waits) {
   return `now a place is expected in ${here} min here${cloud === undefined ? '' : there}`;
 }
 
-/** The refusal of a run here that the record sends to the cloud, with the `waits` in both queues and both ways on. */
-export const toCloudText = (entry, waits) => `${hereWords(entry)}; ${cloudWords(entry)}; ${waitWords(waits)}. Run it in the cloud with run cloud, or keep it here with --why "<reason>"`;
+const startWords = (entry) => (entry.here ? hereWords(entry) : `"${entry.kind}" has no counted run here yet`);
+
+/** When a run that joins now is expected to end in each place, empty unless both queues were weighed and both times are known. */
+function endWords({ times: { hereMs, cloudMs } }, queues) {
+  if (!queues || hereMs === null || cloudMs === null) return '';
+  return `; an end is expected in ${roundedMinutes(queues.here.waitMs + hereMs)} min here and in ${roundedMinutes(queues.cloud.waitMs + cloudMs)} min in the cloud`;
+}
+
+const weighed = (record, { waits, queues }) => `${startWords(record.entry)}; ${cloudWords(record.entry)}; ${waitWords(waits)}${endWords(record, queues)}`;
+
+/** Why the run is refused when the limit decided, whatever the sooner end or start points at. */
+const limitWords = ({ choice }, limitMs) => (choice.by === 'limit' ? `; the run usually takes the limit of this computer (${roundedMinutes(limitMs)} min) or more` : '');
+
+/** The refusal of a run here that the record sends to the cloud, with what the `look` at both queues saw and both ways on. */
+export const toCloudText = (record, look, limitMs) => `${weighed(record, look)}${limitWords(record, limitMs)}. Run it in the cloud with run cloud, or keep it here with --why "<reason>", which keeps the kind here for 14 days`;
+
+/** The refusal of a run in the cloud that is expected to end sooner here, with what the `look` at both queues saw and both ways on. */
+export const soonerHereText = (record, look) => `${weighed(record, look)}. Run it here with run cpu, or send it to the cloud with --why "<reason>"`;
 
 /** The refusal of a run in the cloud of a kind recorded as here only, with the `waits` in both queues and both ways on. */
 export const toHereText = (entry, now, waits) => `"${entry.kind}" is recorded as here only: ${entry.hereOnly.why} (${ageOf(entry.hereOnly.at, now)} ago); ${waitWords(waits)}. Run it here with run cpu, or send it to the cloud with --why "<reason>"`;

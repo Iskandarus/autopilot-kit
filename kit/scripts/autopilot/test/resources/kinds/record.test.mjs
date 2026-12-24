@@ -22,7 +22,7 @@ test('TC-record-of-kinds-01 kinds --json prints one object a kind of this reposi
 
   assert.deepEqual(entries, [
     { kind: FLUTTER, here: { runs: 2, medianMinutes: 5, overLimit: 2 }, cloud: { runs: 2, medianMinutes: 3.5 }, hereOnly: null, propose: 'cloud' },
-    { kind: NODE, here: { runs: 1, medianMinutes: 2, overLimit: 0 }, cloud: null, hereOnly: null, propose: 'here' },
+    { kind: NODE, here: { runs: 1, medianMinutes: 2, overLimit: 0 }, cloud: null, hereOnly: null, propose: 'cloud' },
   ]);
 });
 
