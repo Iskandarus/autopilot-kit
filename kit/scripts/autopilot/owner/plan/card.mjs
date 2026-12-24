@@ -1,8 +1,8 @@
 // The plan card in the bot: `plan <parent> --propose --ru-file <file>` sends the whole text of the plan in Russian in notices and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
-import { toldOwner } from '../../service/api.mjs';
 import { openState, updateState } from '../../service/state.mjs';
+import { sendInOrder } from './notices/send.mjs';
 import { agreedAt, agreementsOf, recordText } from './record.mjs';
 import { hashOf } from './sections.mjs';
 
@@ -57,14 +57,10 @@ async function versionOfCard(service, plan) {
   }
 }
 
-const partName = (index, parts) => (parts === 1 ? "The plan's text" : `Part ${index + 1} of ${parts} of the plan's text`);
-
 /** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, and `shown`, that of its text on the card. */
 export async function proposePlan(context, snapshot, notices) {
-  for (const [index, notice] of notices.entries()) {
-    const { told, toldReason } = await toldOwner(context.service, notice);
-    if (!told) return { ok: false, reason: `${partName(index, notices.length)} did not reach the bot, so no card was sent: ${toldReason}` };
-  }
+  const { told, toldReason, missed } = await sendInOrder(context.service, notices);
+  if (!told) return { ok: false, reason: `${missed}, so no card was sent: ${toldReason}` };
   const tasks = snapshot.tasks.map(({ number, role, slug, doneWhen }) => ({ issue: number, role, slug, doneWhen }));
   forgetProposal(context, snapshot.number);
   let posted;
