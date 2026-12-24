@@ -61,7 +61,13 @@ export function tasks(value = {}) {
   return { atOnce: value.atOnce === undefined ? DEFAULT_AT_ONCE : whole(value.atOnce, 'tasks.atOnce') };
 }
 
-export const secretFiles = (value = []) => list(value, 'secretFiles', folder, { empty: true });
+function secretEntry(value, field) {
+  folder(value, field);
+  if (value.split('/').every((segment) => segment === '' || segment === '.')) refuse(field, 'names no file or folder');
+  return value;
+}
+
+export const secretFiles = (value = []) => list(value, 'secretFiles', secretEntry, { empty: true });
 
 /** The bans of the kit's settings a project may lift, each with the deny entries it takes out. */
 export const LIFTABLE = Object.freeze({ 'gh api': Object.freeze(['Bash(gh api *)']) });
