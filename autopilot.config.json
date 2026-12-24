@@ -138,6 +138,7 @@
           "kit/scripts/autopilot/test/process-tree/refused.test.mjs",
           "kit/scripts/autopilot/test/process-tree/tree-names.test.mjs",
           "kit/scripts/autopilot/test/resources/run/launch.test.mjs",
+          "kit/scripts/autopilot/test/resources/unsent/refused.test.mjs",
           "kit/scripts/autopilot/test/steps/ready/reuse/guards.test.mjs",
           "kit/scripts/autopilot/test/support/temp-root/temp-casing.test.mjs",
           "kit/scripts/autopilot/test/temp/gate.test.mjs",

@@ -62,7 +62,7 @@ function hereOnlyOf(here, cloud, now) {
   return answered ? null : { why: why.why, at: why.at };
 }
 
-/** One kind as `{ entry, times }`: what is shown of it and its median times here and in the cloud in ms, null where no run counts. */
+/** One kind as `{ entry, times, unsent }`: what is shown of it, its median times here and in the cloud in ms, null where no run counts, and whether its newest run here is one the cloud cannot take. */
 function recordOf(kind, lines, { limitMs, now }) {
   const here = lines.filter((line) => !inCloud(line));
   const cloud = lines.filter(inCloud);
@@ -71,6 +71,7 @@ function recordOf(kind, lines, { limitMs, now }) {
   return {
     entry: { kind, here: counted && withoutMs(counted), cloud: there && withoutMs(there), hereOnly: hereOnlyOf(here, cloud, now) },
     times: { hereMs: counted?.medianMs ?? null, cloudMs: there?.medianMs ?? null },
+    unsent: here.at(-1)?.unsent === true,
   };
 }
 
@@ -91,7 +92,7 @@ export function choiceOf({ entry, times }, { limitMs = null, queues = null }) {
 
 /** Every kind of the finished `lines` of one repository in the last 14 days, by kind, as `{ kind, here, cloud, hereOnly, propose }`; `limitMs` is today's limit here, null when there is none, and `queues` the standings of now, null when they are not weighed. */
 export function kindsOf(lines, { limitMs = null, now = Date.now(), queues = null } = {}) {
-  return recordsOf(lines, { limitMs, now }).map((record) => ({ ...record.entry, propose: choiceOf(record, { limitMs, queues }).to }));
+  return recordsOf(lines, { limitMs, now }).map((record) => ({ ...record.entry, propose: record.unsent ? 'here' : choiceOf(record, { limitMs, queues }).to }));
 }
 
 /** The age of the time `at` at `now` in words. */

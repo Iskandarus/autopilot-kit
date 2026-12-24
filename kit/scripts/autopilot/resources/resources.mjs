@@ -25,6 +25,7 @@ import { runWithLimit } from './cloud/move.mjs';
 import { lookNow } from './cloud/choice.mjs';
 import { CLOUD_RUN, NotForCloud, projectNameOf, repositoryOf, runInCloud } from './cloud/run.mjs';
 import { UsageError, kindOf, number, placeOf } from './command/place.mjs';
+import { unsentFile } from './command/unsent.mjs';
 import { kindName } from './kinds.mjs';
 import { openHistory } from './history/history.mjs';
 import { filtered, printed, rowsOf } from './history/print.mjs';
@@ -136,6 +137,12 @@ function cloudProject(folder) {
   }
 }
 
+/** The word of a run of `words` in `folder` whose file the project's cloud is not sent, as `unsentFile` answers it; null for a project that sends nothing there. */
+const unsentOf = (words, folder) => unsentFile(words, folder, () => {
+  const config = cloudProject(folder);
+  return config && { root: repositoryOf(folder).root, secretFiles: config.secretFiles };
+});
+
 /** Prints the kinds of runs of the repository of `folder`, those whose kind holds `part` when given, with the wait in each queue now: in JSON as `wait` of each, only while there is one. */
 function printKinds({ kind: part, json }, queue, folder, out) {
   const now = queue.now();
@@ -191,16 +198,17 @@ async function dispatch(command, options, queue, { env, out, err, signal, launch
       const named = namedFrom(options, deps, env, opened);
       const place = placeOf(kept.options(options, named.name), resource, env, command);
       const { history, lessons } = storesOf(deps, named.cwd, env, opened);
-      const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, why, kept, now: queue.now });
       const run = { folder: resolve(deps.cwd ?? process.cwd(), named.cwd), words: [named.command, ...named.args], check: named.check, marks: named.marks, options, minutes };
+      run.unsent = unsentOf(run.words, run.folder);
+      const { lines, onEnd } = runHooks({ check: named.check, history, lessons, limitMs: named.limitMs, why, unsent: Boolean(run.unsent), kept, now: queue.now });
       return runWithLimit({ place, command: named.command, args: named.args, belowNormal: named.belowNormal, cwd: named.cwd, limitMs: named.limitMs, ownTemp: wantsOwnTemp(options, named.check), lines, onEnd }, extra, run, cloud);
     }
     if (!options.tail?.length) throw new UsageError('run takes the command after --');
     const [program, ...args] = options.tail;
     const check = seenCheck(program, args, { cwd: folder, root: rootOf(folder), given: options.kind, kept });
     const { history, lessons } = storesOf(deps, folder, env, opened);
-    const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), why, kept, now: queue.now });
-    const run = { folder, words: options.tail, check, options, minutes };
+    const run = { folder, words: options.tail, check, options, minutes, unsent: unsentOf(options.tail, folder) };
+    const { lines, onEnd } = runHooks({ check, history, lessons, short: Boolean(options.short), why, unsent: Boolean(run.unsent), kept, now: queue.now });
     return runWithLimit({ place: placeOf(kept.options(options, kept.command(options.tail)), resource, env, command), command: program, args, belowNormal: Boolean(options['below-normal']), cwd: options.cwd, ownTemp: wantsOwnTemp(options, check), lines, onEnd }, extra, run, cloud);
   }
   if (command === 'history') {

@@ -31,9 +31,12 @@ function takeOutSecrets(root, secretFiles, env) {
 
 const PATHSPEC_READINGS = ['GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
 
+/** The environment of this process with git's own reading of a pathspec. */
+export const ownPathspecs = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !PATHSPEC_READINGS.includes(name.toUpperCase())));
+
 /** The environment of git on the copy of the index at `index`: no optional lock and git's own reading of a pathspec. */
 const snapshotEnv = (index) => ({
-  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !PATHSPEC_READINGS.includes(name.toUpperCase()))),
+  ...ownPathspecs(),
   GIT_INDEX_FILE: index,
   GIT_OPTIONAL_LOCKS: '0',
 });
