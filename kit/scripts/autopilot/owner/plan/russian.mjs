@@ -1,4 +1,4 @@
-// The Russian text of a plan for the bot: the file of `plan <parent> --propose --ru-file <file>` checked against the plan as it reads on GitHub, and the notices' and the card's texts made of it.
+// The Russian text of a plan for the bot: the file of `--ru-file <file>` checked against the plan as it reads on GitHub, and the notices' and the card's texts made of it; the limits of the card hold only for the text of a card.
 
 import { readFileSync } from 'node:fs';
 import { text } from '../../service/texts.mjs';
@@ -71,8 +71,11 @@ function staleReason({ plan, tasks }, given) {
   return `The Russian text was made for another version of ${stale.join(', ')}, so nothing was sent: translate the changed text again and take its hash from source.`;
 }
 
-function lengthReason({ number: plan, title: planTitle, tasks }) {
-  if (lengthOf(planTitle) > PARENT_TITLE_LIMIT) return `The Russian title of plan ${plan} has ${lengthOf(planTitle)} characters, and a notice takes ${PARENT_TITLE_LIMIT}, so nothing was sent.`;
+function longTitleReason({ number, title }) {
+  return lengthOf(title) > PARENT_TITLE_LIMIT ? `The Russian title of plan ${number} has ${lengthOf(title)} characters, and a notice takes ${PARENT_TITLE_LIMIT}, so nothing was sent.` : null;
+}
+
+function cardReason({ tasks }) {
   for (const [index, { number, title, doneWhen }] of tasks.entries()) {
     if (lengthOf(title) > TITLE_LIMIT) return `${CARD_REFUSED}tasks[${index}].title: the Russian title of ${number} has ${lengthOf(title)} characters, and a card shows ${TITLE_LIMIT}.`;
     if (lengthOf(doneWhen) > DONE_WHEN_LIMIT) return `${CARD_REFUSED}tasks[${index}].doneWhen: the title and Done when of ${number} in Russian have ${lengthOf(doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
@@ -99,8 +102,8 @@ function checked(snapshot, file) {
   const unfit = extraReason(snapshot, given) ?? staleReason(snapshot, given);
   if (unfit) return { reason: unfit };
   const russian = translated(snapshot, given);
-  const tooLong = lengthReason(russian);
-  return tooLong ? { reason: tooLong } : russian;
+  const reason = longTitleReason(russian);
+  return reason ? { reason } : russian;
 }
 
 const sourceOf = ({ plan, tasks }) => ({ plan: plan.hash, tasks: Object.fromEntries(tasks.map(({ number, hash }) => [number, hash])) });
@@ -109,4 +112,11 @@ const sourceOf = ({ plan, tasks }) => ({ plan: plan.hash, tasks: Object.fromEntr
 export function russianOf(snapshot, file) {
   const russian = checked(snapshot, file);
   return russian.reason ? { reason: russian.reason, source: sourceOf(snapshot) } : russian;
+}
+
+/** The answer of `russianOf`, refused as well over a text past the limits of a card. */
+export function russianForCard(snapshot, file) {
+  const russian = russianOf(snapshot, file);
+  const reason = russian.reason ? null : cardReason(russian);
+  return reason ? { reason, source: sourceOf(snapshot) } : russian;
 }

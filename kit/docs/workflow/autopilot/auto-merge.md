@@ -16,7 +16,7 @@ A task's branch is `<role>/<slug>` from its two lines. The agreement hashes the 
 
 Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version.
 
-- In the chat: `plan <parent> --agreed-in-chat`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step tells the owner in the bot, so every agreement is seen outside the session.
+- In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session.
 - In the bot: `plan <parent> --propose --ru-file <file>` sends the whole plan in Russian, each task's title and Done when with it, and a card with each task's role, slug and title; the file holds the translation and the hashes of the English texts it was made from. The owner's Agree posts the record over the English texts, and `next` lists it in `plansAgreed`. Not yet comes back in `plansDeclined`.
 
 `plan --task N` says whether task N is in the newest agreed version. The details of both steps, their refusals and their known limits are in [owner.md](../../../.claude/skills/autopilot/references/steps/owner.md).

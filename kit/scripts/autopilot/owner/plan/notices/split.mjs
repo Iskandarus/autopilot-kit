@@ -2,7 +2,7 @@
 
 import { MOST_LOST, NOTICE_LIMIT, escapedLength, fitsNotice, noticeLength } from './measure.mjs';
 
-export const PART_LIMIT = 3500;
+const PART_LIMIT = 3500;
 const NO_ROOM = 'The head of a notice leaves no room for its text, so nothing was sent.';
 
 /** The end of the longest start of `rest` within the limit of a part that could fit after `head` if it held no code. */

@@ -47,6 +47,7 @@
   "releaseNumber": "Следующий выпуск: {title}, срок {date}.",
   "releaseNumberUndated": "Следующий выпуск: {title}, срок пока не назван.",
   "planAgreedInChat": "{link}\nПлан согласован в чате: {title}. Версия {version}, задач: {tasks}.\n\n{plan}",
+  "planAgreedInChatPart": "{link}\nПлан согласован в чате: {title}. Версия {version}, задач: {tasks}. Часть {part} из {parts}.\n\n{plan}",
   "planPartImplementation": "Реализация:",
   "planPartLimits": "Ограничения:",
   "planPartDecisions": "Решения:",

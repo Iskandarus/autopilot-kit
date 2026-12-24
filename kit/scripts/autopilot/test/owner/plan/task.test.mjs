@@ -1,5 +1,6 @@
 process.env.TZ = 'Asia/Tashkent';
 import { D1, PARENT, PLAN_PARTS, parentBody, planText, planWorld, taskBody } from './support.mjs';
+import { agreeInChat } from './chat/support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 
@@ -7,7 +8,7 @@ let world;
 
 beforeEach(async () => {
   world = await planWorld();
-  assert.equal((await world.plan(String(PARENT), '--agreed-in-chat')).version, 1);
+  assert.equal((await agreeInChat(world.plan)).version, 1);
 });
 
 afterEach(async () => {
@@ -82,6 +83,6 @@ test('a task whose Done when section is gone, and a parent whose Plan section is
 
 test('plan --task takes one issue number', async () => {
   for (const args of [['--task'], ['--task', 'x'], ['--task', '501', '502'], ['501'], ['501', '--agreed'], []]) {
-    assert.deepEqual(await world.plan(...args), { ok: false, reason: 'Usage: plan <parent> --agreed-in-chat, plan <parent> --propose --ru-file <file>, or plan --task <issue>.' }, args.join(' '));
+    assert.deepEqual(await world.plan(...args), { ok: false, reason: 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, or plan --task <issue>.' }, args.join(' '));
   }
 });

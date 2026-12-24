@@ -18,6 +18,7 @@ import { fakeGitHub, pullUrl } from '../../../support/fake-github.mjs';
 import { fakeService } from '../../../support/fake-service.mjs';
 import { sandboxConfig } from '../../../config/support.mjs';
 import { D1, D2, PARENT, parentBody, taskBody } from '../../plan/support.mjs';
+import { agreeInChat } from '../../plan/chat/support.mjs';
 
 export const ISSUE = 501;
 export const PR = 412;
@@ -142,7 +143,7 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
   logEvent(repos.root, 'begin', { issue: ISSUE, branch, worktree: repos.worktree }, journal);
   const call = (step, ...args) => steps[step](context, args.map(String));
   const unwraps = [];
-  if (agreed) await call('plan', PARENT, '--agreed-in-chat');
+  if (agreed) await agreeInChat((...args) => call('plan', ...args));
   if (reviewed) await call('verdict', PR, 'pass', repos.head);
   return {
     ...repos,
