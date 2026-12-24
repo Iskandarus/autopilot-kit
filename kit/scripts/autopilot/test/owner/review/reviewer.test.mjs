@@ -83,20 +83,22 @@ test('TC-review-by-code-02 a configuration on origin/main that is not JSON gives
   assert.deepEqual(await world.reviewer(), answered('reviewer', 'strong', 'autopilot.config.json on origin/main cannot be read'));
 });
 
+const role = (folders, review) => ({ folders, description: 'A role', review });
+
 const STRICT = [
   { name: 'a security path in another letter case', config: { securityPaths: [{ name: 'the doors', paths: ['DOCS/Gate/'] }] }, files: { 'docs/gate/a.md': 'one' }, by: 'reviewer', tier: 'strong', reason: 'docs/gate/a.md is a security path (the doors)' },
   { name: 'a path Windows may read as another one', files: { 'docs/gate~1.md': 'one' }, by: 'reviewer', tier: 'strong', reason: 'docs/gate~1.md is a security path (a path not in the plain form git prints)' },
+  { name: 'the folder of a role in another letter case', config: { roles: { docs: role(['docs/'], 'lead'), api: role(['Docs/API/'], 'reviewer') } }, files: { 'docs/api/a.md': 'one' }, by: 'reviewer', tier: 'main', reason: 'docs/api/a.md belongs to the role api, whose review is reviewer' },
+  { name: 'a UI path in another letter case', config: { ux: { paths: ['Docs/**/*.CSS'] } }, files: { 'docs/ui/a.css': 'one' }, by: 'reviewer', tier: 'main', reason: 'docs/ui/a.css is a UI path and the team has no testers' },
 ];
 
 for (const { name, config, files, by, tier, reason } of STRICT) {
-  test(`reviewer gives ${name} to the reviewer on strong`, async () => {
+  test(`reviewer gives ${name} to the reviewer on ${tier}`, async () => {
     world = await reviewWorld({ config, files });
 
     assert.deepEqual(await world.reviewer(), answered(by, tier, reason));
   });
 }
-
-const role = (folders, review) => ({ folders, description: 'A role', review });
 
 test('the role with the longest folder decides, however its folder is written', async () => {
   world = await reviewWorld({ config: { roles: { all: role(['./'], 'reviewer'), docs: role(['docs/'], 'lead'), api: role(['./docs/api'], 'reviewer') } }, files: { [NEW_DOC]: 'one' } });

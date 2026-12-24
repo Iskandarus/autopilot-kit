@@ -28,8 +28,8 @@ Takes the branch and the worktree of the task, fetches `origin`, reads the diff 
 | --- | --- | --- |
 | The configuration on `origin/main`, or the change itself, cannot be read | `reviewer` | `strong` |
 | A path of `securityPaths`, in any letter case, or a path git does not print in its plain form | `reviewer` | `strong` |
-| A path whose role, the one with the longest folder that holds it, has `review` `reviewer` | `reviewer` | `main` |
-| A path of `ux.paths` in a team without `testers` | `reviewer` | `main` |
+| A path whose role, the one with the longest folder that holds it in any letter case, has `review` `reviewer` | `reviewer` | `main` |
+| A path of `ux.paths`, in any letter case, in a team without `testers` | `reviewer` | `main` |
 | A binary file | `reviewer` | `main` |
 | Over 60 added plus deleted lines | `reviewer` | `main` |
 | Anything else | `lead` | `null` |

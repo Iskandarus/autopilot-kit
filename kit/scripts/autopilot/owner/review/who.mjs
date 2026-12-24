@@ -11,6 +11,8 @@ const LIGHT_PATH_LINES = 60;
 const MAIN = 'main';
 const STRONG = 'strong';
 
+const lower = (text) => text.toLowerCase();
+
 const reviewer = (tier, reason) => ({ by: REVIEWER, tier, reason });
 
 /** The answer `rule` gives for the first of the changed files it holds for, or null. */
@@ -24,10 +26,10 @@ function securityRule({ securityPaths }, change) {
   });
 }
 
-/** The depth of a role's folder that holds `path`, 0 for the root of the project, or -1 when it does not hold it. */
+/** The depth of a role's folder that holds `path` in any letter case, 0 for the root of the project, or -1 when it does not hold it. */
 function depthOf(folder, path) {
-  const names = namedSegments(folder);
-  const held = path.split('/');
+  const names = namedSegments(lower(folder));
+  const held = lower(path).split('/');
   return names.every((name, at) => name === held[at]) ? names.length : -1;
 }
 
@@ -50,7 +52,7 @@ function roleRule({ roles }, change) {
 
 function uxRule({ ux, testers }, change) {
   if (!ux || Object.keys(testers).length > 0) return null;
-  return firstOf(change, ({ path }) => (ux.paths.some((pattern) => matchesPattern(pattern, path)) ? reviewer(MAIN, `${path} is a UI path and the team has no testers`) : null));
+  return firstOf(change, ({ path }) => (ux.paths.some((pattern) => matchesPattern(lower(pattern), lower(path))) ? reviewer(MAIN, `${path} is a UI path and the team has no testers`) : null));
 }
 
 const binaryRule = (config, change) => firstOf(change, ({ path, lines }) => (lines === null ? reviewer(MAIN, `${path} is a binary file, whose lines cannot be counted`) : null));
