@@ -258,7 +258,7 @@ Every brief names the decisions folder of the main folder by its absolute path (
 
 ### A mark that was not kept
 
-A step that could not write its mark answers `stateNotKept: "<reason>"` beside its result, and the result holds: say it in the chat in one line and act on the rest of the answer. Repeat `ready` or `ask` only on `retry: true`, and not once `next` has brought the owner's press on it, or the owner gets the same card or question twice. What each step loses and what to do is in [references/quality.md](references/quality.md).
+A step that could not write its mark answers `stateNotKept: "<reason>"` beside its result, and the result holds: say it in the chat in one line and act on the rest of the answer. Repeat `ready` or `ask` only on `retry: true`, or after fixing what a reason that asks for another call names, and not once `next` has brought the owner's press on it, or the owner gets the same card or question twice. What each step loses and what to do is in [references/quality.md](references/quality.md).
 
 ## Corrections
 

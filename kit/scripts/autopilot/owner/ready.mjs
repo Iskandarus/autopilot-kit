@@ -20,12 +20,22 @@ import { retryBeforePost } from './before-post.mjs';
 import { splitFlags, splitWord } from './flags.mjs';
 import { dropApproval, readyDecision } from './merge/step.mjs';
 import { runHeavy } from './heavy.mjs';
+import { cardOverLimits } from './questions/limits.mjs';
+import { causeOf, isRefusal } from './questions/refused.mjs';
 import { reviewLostAnswer, reviewRefusal } from './review/gate.mjs';
 
 function flagsRefusal({ words, flags }) {
   if (flags.ruQuestion !== null || flags.ruOptions.length > 0 || flags.decisionsRead) return 'ready takes only --ru-title, --solo, --here and --cloud; --ru-question, --ru-option and --decisions-read belong to ask.';
   if (flags.solo && (words.length > 0 || flags.ruTitle !== null)) return 'ready --solo takes no summary and no --ru-title: it sends nothing to the bot. Give the owner the link in the chat.';
   return null;
+}
+
+const summaryOf = ({ words }) => words.join(' ');
+
+/** Why the service would take no card with the texts ready was given, each over its limit named; null when both fit. */
+function lengthRefusal(split) {
+  const over = cardOverLimits({ summary: summaryOf(split), ruTitle: split.flags.ruTitle });
+  return over.length > 0 ? `Too long for the service: ${over.join('; ')}. No check ran and nothing went to the owner. Call ready again with this fixed.` : null;
 }
 
 const withRemote = (remote) => (remote ? { remote } : {});
@@ -147,6 +157,9 @@ async function soloHandOver(context, number, posted, { pull, reused, remote, ...
 /** Posts the card naming the `checked` head, marks it and logs its event: `{headMoved}` or `{failed}` when it was not posted or `checked` is no card head, else the `stateNotKept` of the mark. */
 async function postCard({ root, service, stateDir, stateLock }, number, pr, posted, { words, flags, line }, { reused, ux, checked }) {
   if (!CARD_HEAD.test(checked ?? '')) return { failed: { ok: false, reason: `The checks passed, but GitHub shows ${checked} as the head of pull request #${pr}, which is not a 40-character lowercase commit, so nothing went to the owner and the card is not marked sent: tell the owner.` } };
+  const summary = [summaryOf({ words }), uxLine(ux), line].filter(Boolean).join('\n');
+  const [over] = cardOverLimits({ summary, ruTitle: flags.ruTitle }, 'the summary with the lines ready adds to it');
+  if (over) return { failed: { ok: false, reason: `The checks passed on ${short(checked)}, but the card is too long for the service: ${over}. Nothing went to the owner and the card is not marked sent: shorten the summary and call ready again.` } };
   let issue;
   try {
     issue = issueView(root, number);
@@ -159,9 +172,10 @@ async function postCard({ root, service, stateDir, stateLock }, number, pr, post
   const reviewLost = reviewLostAnswer(root, { number: Number(pr), head: checked }, 'ready');
   if (reviewLost) return { failed: reviewLost };
   try {
-    await service.postCard({ issue: Number(number), pr: Number(pr), title: flags.ruTitle ?? issue.title, summary: [words.join(' '), uxLine(ux), line].filter(Boolean).join('\n'), url: issue.url, head: checked });
+    await service.postCard({ issue: Number(number), pr: Number(pr), title: flags.ruTitle ?? issue.title, summary, url: issue.url, head: checked });
   } catch (error) {
     if (headRefused(error)) return { failed: { ok: false, reason: `The checks passed on ${short(checked)}, but the service refused the head of the card: ${error.message}. Nothing went to the owner and the card is not marked sent: tell the owner.` } };
+    if (isRefusal(error)) return { failed: { ok: false, reason: `The checks passed on ${short(checked)}, but the service refused the card: ${causeOf(error)}. The same card is refused again, so nothing went to the owner and the card is not marked sent: fix what it names and call ready again.` } };
     return { failed: { ok: false, retry: true, reason: `The checks passed, but the service did not take the card: ${error.message}. Call ready again once it answers.` } };
   }
   const kept = keep(() => markPosted(stateDir, posted, withReused(reused), stateLock));
@@ -192,7 +206,7 @@ async function ready(context, args) {
   if (error) return { ok: false, reason: error };
   const split = splitFlags(rest);
   if (split.error) return { ok: false, reason: split.error };
-  const flagged = flagsRefusal(split);
+  const flagged = flagsRefusal(split) ?? lengthRefusal(split);
   if (flagged) return { ok: false, reason: flagged };
   const undropped = dropApproval(context, number, pr, split.flags);
   if (undropped) return undropped;
