@@ -271,6 +271,18 @@ test('a session that holds a place of the cloud is weighed past the whole place 
   assert.ok(err[0].includes('20 min here and in 0 min in the cloud'), err[0]);
 });
 
+test('run cloud by a session that holds a place of the cloud is weighed past the whole place that waits there', async () => {
+  const world = worldWith(TWO_IN_BOTH, (raw) => { raw.remote.vcpuAtOnce = 24; });
+  const queue = queueOf(world);
+  queue.enqueue(cloudPlace('session-a', { minutes: 40, runnerPid: process.pid }));
+  queue.enqueue({ resource: CLOUD, machine: AWS, whole: true, holder: 'another', minutes: 40 });
+  fakeAws({ clock: world.clock });
+
+  const sent = await cloud(world, RUN);
+
+  assert.equal(sent.code, 0, sent.stderr.join('\n'));
+});
+
 test('a run the limit sends to the cloud, where it would end later, says that the limit decided', async () => {
   const world = worldWith([...passed(3, 5 * MINUTE), ...inCloud(3, 5 * MINUTE)]);
   busy(world, { cloud: 600 });
