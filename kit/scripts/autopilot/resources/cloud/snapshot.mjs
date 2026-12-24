@@ -16,8 +16,8 @@ function git(root, args, env) {
 /** An entry of `secretFiles` read without its "." and empty segments, "." when nothing is left. */
 const plainEntry = (entry) => entry.split('/').filter((segment) => segment !== '' && segment !== '.').join('/') || '.';
 
-/** The pathspecs of `secretFiles` with `magic` from the root of the worktree in any letter case: each entry as a path and as a pattern whose "*" crosses "/". */
-const secretSpecs = (secretFiles, magic) => secretFiles.map(plainEntry).flatMap((entry) => [`:(top,literal,icase${magic})${entry}`, `:(top,icase${magic})${entry}`]);
+/** The pathspecs of `secretFiles` from the root of the worktree in any letter case: each entry as a path and as a pattern whose "*" crosses "/". */
+const secretSpecs = (secretFiles) => secretFiles.map(plainEntry).flatMap((entry) => [`:(top,literal,icase)${entry}`, `:(top,icase)${entry}`]);
 
 const PATHSPEC_READINGS = ['GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
 
@@ -36,8 +36,8 @@ export function worktreeTree(root, secretFiles = []) {
     const index = join(temp, 'index');
     if (existsSync(real)) copyFileSync(real, index);
     const env = snapshotEnv(index);
-    git(root, ['add', '--all', '--', '.', ...secretSpecs(secretFiles, ',exclude')], env);
-    if (secretFiles.length > 0) git(root, ['rm', '--cached', '--sparse', '-r', '-f', '-q', '--ignore-unmatch', '--', ...secretSpecs(secretFiles, '')], env);
+    git(root, ['add', '--all', '--', '.'], env);
+    if (secretFiles.length > 0) git(root, ['rm', '--cached', '--sparse', '-r', '-f', '-q', '--ignore-unmatch', '--', ...secretSpecs(secretFiles)], env);
     return git(root, ['write-tree'], env);
   } finally {
     rmSync(temp, { recursive: true, force: true, maxRetries: 3 });

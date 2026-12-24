@@ -1,6 +1,6 @@
 import '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { fakeAws, git, restoreRunner, untar } from '../../checks/remote/support.mjs';
@@ -145,4 +145,71 @@ test('TC-run-in-the-cloud-05 a pattern entry keeps its files in folders out when
   } finally {
     delete process.env.GIT_GLOB_PATHSPECS;
   }
+});
+
+/** The repository of the ignored cases: `.gitignore` lists `build/` and `ignored`, and `files` are written over the world's. */
+function ignoredWorld(ignored, files, secretFiles = SECRET_FILES) {
+  const folders = secretWorld(secretFiles);
+  writeFiles(folders.root, { '.gitignore': ['build/', ...ignored, ''].join('\n'), ...files });
+  return folders;
+}
+
+/** The paths of the upload whose text is that of a secret file. */
+const leakedIn = (files) => [...files].filter(([, text]) => text.includes('not-for-the-cloud')).map(([path]) => path);
+
+test('TC-cloud-secret-snapshot-01 ignored secret files on disk, as begin leaves them, do not go and the run reaches the cloud', async () => {
+  const { root, api } = ignoredWorld(['.env', 'app/dart_defines.json'], SECRETS);
+
+  const files = await uploadOf(root, api);
+
+  assert.ok(files.has('api/new_test.py'));
+  assert.deepEqual(secretsIn(files), []);
+  assert.deepEqual(leakedIn(files), []);
+  for (const [path, text] of Object.entries(SECRETS)) assert.equal(readFileSync(join(root, path), 'utf8'), text);
+});
+
+const TRACKED_THOUGH_IGNORED = {
+  'staged with git add -f and never committed': () => {},
+  'committed': (root) => git(root, 'commit', '-q', '-m', 'secret'),
+  'committed and then changed on disk': (root) => {
+    git(root, 'commit', '-q', '-m', 'secret');
+    writeFiles(root, { 'app/dart_defines.json': '{"KEY":"not-for-the-cloud, changed"}' });
+  },
+};
+
+for (const [state, leave] of Object.entries(TRACKED_THOUGH_IGNORED)) {
+  test(`TC-cloud-secret-snapshot-02 beside an ignored secret file, one git tracks although ignored does not go: ${state}`, async () => {
+    const { root, api } = ignoredWorld(['.env', 'app/dart_defines.json'], SECRETS);
+    git(root, 'add', '-f', 'app/dart_defines.json');
+    leave(root);
+
+    const files = await uploadOf(root, api);
+
+    assert.deepEqual(secretsIn(files), []);
+    assert.deepEqual(leakedIn(files), []);
+    assert.equal(git(root, 'show', ':app/dart_defines.json'), SECRETS['app/dart_defines.json']);
+    if (state !== 'staged with git add -f and never committed') assert.equal(git(root, 'show', 'HEAD:app/dart_defines.json'), SECRETS['app/dart_defines.json']);
+  });
+}
+
+test('TC-cloud-secret-snapshot-03 ignored files that match a pattern, a folder or another letter case do not go', async () => {
+  const names = ['k.pem', 'deep/er/x.PEM', 'keys/a.txt', '.ENV'];
+  const { root, api } = ignoredWorld(names, {}, ['*.pem', 'keys', '.env']);
+  rmSync(join(root, '.env'));
+  writeFiles(root, Object.fromEntries(names.map((name) => [name, 'not-for-the-cloud'])));
+
+  const files = await uploadOf(root, api);
+
+  assert.deepEqual(names.filter((name) => files.has(name)), []);
+  assert.deepEqual(leakedIn(files), []);
+  assert.ok(files.has('api/new_test.py'));
+});
+
+test('TC-cloud-secret-snapshot-04 an ignored secret file, one git does not ignore and an entry with no file: none goes', async () => {
+  const { root, api } = ignoredWorld(['.env'], SECRETS, [...SECRET_FILES, 'certs/client.p12']);
+
+  const files = await uploadOf(root, api);
+
+  assert.deepEqual(secretsIn(files), []);
+  assert.deepEqual(leakedIn(files), []);
 });
