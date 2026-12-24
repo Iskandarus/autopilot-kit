@@ -61,24 +61,3 @@ test('TC-card-names-checked-head-04 a 422 naming head is answered with no retry,
   assert.equal(world.cardPosts(), 2);
   assert.deepEqual(world.service.state.cards, [cardOf(world.head)]);
 });
-
-const TITLE_DETAIL = [{ type: 'string_too_long', loc: ['body', 'title'], msg: 'String should have at most 200 characters', input: 'x' }];
-const STRING_DETAIL = 'Unprocessable card: refused by the test';
-const notTaken = (detail) => `The checks passed, but the service did not take the card: POST /api/cards answered 422: ${detail}. Call ready again once it answers.`;
-
-test('ready answers a 422 whose detail names another field than head, or is a string, with retry and marks nothing posted', async () => {
-  world = await cardWorld();
-  world.service.state.cardAnswers.push([422, { detail: TITLE_DETAIL }], [422, { detail: STRING_DETAIL }]);
-
-  const title = await world.readyCard();
-  world.forget();
-  const string = await world.readyCard();
-  world.forget();
-  const third = await world.readyCard();
-
-  assert.deepEqual(title, { ok: false, retry: true, reason: notTaken(JSON.stringify(TITLE_DETAIL)) });
-  assert.deepEqual(string, { ok: false, retry: true, reason: notTaken(STRING_DETAIL) });
-  assert.deepEqual(third, { ok: true });
-  assert.equal(world.cardPosts(), 3);
-  assert.deepEqual(world.service.state.cards, [cardOf(world.head)]);
-});

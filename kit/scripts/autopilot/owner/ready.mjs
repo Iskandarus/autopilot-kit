@@ -20,6 +20,7 @@ import { retryBeforePost } from './before-post.mjs';
 import { splitFlags, splitWord } from './flags.mjs';
 import { dropApproval, readyDecision } from './merge/step.mjs';
 import { runHeavy } from './heavy.mjs';
+import { causeOf, isRefusal } from './questions/refused.mjs';
 import { reviewLostAnswer, reviewRefusal } from './review/gate.mjs';
 
 function flagsRefusal({ words, flags }) {
@@ -162,6 +163,7 @@ async function postCard({ root, service, stateDir, stateLock }, number, pr, post
     await service.postCard({ issue: Number(number), pr: Number(pr), title: flags.ruTitle ?? issue.title, summary: [words.join(' '), uxLine(ux), line].filter(Boolean).join('\n'), url: issue.url, head: checked });
   } catch (error) {
     if (headRefused(error)) return { failed: { ok: false, reason: `The checks passed on ${short(checked)}, but the service refused the head of the card: ${error.message}. Nothing went to the owner and the card is not marked sent: tell the owner.` } };
+    if (isRefusal(error)) return { failed: { ok: false, reason: `The checks passed on ${short(checked)}, but the service refused the card: ${causeOf(error)}. The same card is refused again, so nothing went to the owner and the card is not marked sent: fix what it names and call ready again.` } };
     return { failed: { ok: false, retry: true, reason: `The checks passed, but the service did not take the card: ${error.message}. Call ready again once it answers.` } };
   }
   const kept = keep(() => markPosted(stateDir, posted, withReused(reused), stateLock));
