@@ -1,15 +1,13 @@
-import { TEMP } from '../support/temp.mjs';
+import '../support/temp.mjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runOne, runOneAsync } from '../../checks/run.mjs';
 import { alive } from '../../process-tree/end.mjs';
 import { endedLine, endNamingTree, LIST_BOUND_MS } from '../../process-tree/names.mjs';
 import { runEndingTree, runEndingTreeAsync } from '../../process-tree/run.mjs';
-import { snapshot } from '../../process-tree/table/processes.mjs';
 import { waitUntilGone } from '../temp/grandchild.mjs';
-import { realCheck } from './exits/real-check.mjs';
+import { ENDED, LIMITS, linesStarting, LOCAL_LIMIT_MS, realCheck } from './exits/real-check.mjs';
 
 const waits = { kill: () => {}, now: () => 0, sleep: () => {}, probe: () => false };
 const processes = [{ pid: 4242, name: 'dart.exe' }, { pid: 4300, name: 'flutter_tester.exe' }];
@@ -109,41 +107,25 @@ test('TC-tree-list-under-load-02 a listing that never answers within the bound s
   assert.deepEqual(killed, [10]);
 });
 
-const GRANDCHILD = "import { spawn } from 'node:child_process'; import { renameSync, writeFileSync } from 'node:fs'; const g = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); writeFileSync('pids.part', JSON.stringify([process.pid, g.pid])); renameSync('pids.part', 'pids.json'); setInterval(() => {}, 1000);";
-
 test('TC-tree-names-04 TC-tree-list-under-load-03 a real check that outlives its limit has both its processes named and gone', { skip: process.platform !== 'win32' }, async () => {
-  const folder = mkdtempSync(join(TEMP, 'tree-names-'));
-  writeFileSync(join(folder, 'check.mjs'), GRANDCHILD);
+  const real = realCheck({ exits: 'never' });
+  try {
+    const limit = new AbortController();
+    real.untilUp().then(() => limit.abort());
+    const result = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, ...real.waits });
 
-  const result = await runEndingTreeAsync('node', ['check.mjs'], { cwd: folder, timeoutMs: 1000 });
-
-  assert.equal(result.timedOut, true);
-  assert.ok(existsSync(join(folder, 'pids.json')), 'the check started its grandchild');
-  const pids = JSON.parse(readFileSync(join(folder, 'pids.json'), 'utf8'));
-  for (const pid of pids) {
-    assert.match(result.stderr, new RegExp(`\\(${pid}\\)`));
-    assert.equal(alive(pid), false);
+    assert.equal(result.timedOut, true);
+    for (const pid of Object.values(real.pids())) {
+      assert.match(result.stderr, new RegExp(`\\(${pid}\\)`));
+      assert.equal(alive(pid), false);
+    }
+  } finally {
+    real.endAll();
   }
 });
 
 const onWindows = process.platform === 'win32';
-const ENDED = 'the tree of the check was ended on its time limit: ';
-const endedLines = (text) => text.split('\n').filter((line) => line.startsWith(ENDED));
-const LOCAL_LIMIT_MS = 5 * 60 * 1000;
-
-const LIMITS = {
-  'its own limit': {
-    outcome: '=> held timed out after',
-    run: async (real, check, log, runs) => runOne({ ...check, timeoutMs: 600 }, log, { runner: (command, args, options) => runs(runEndingTree(command, args, options, { launch: real.launch })) }),
-  },
-  'the limit of a run on this computer': {
-    outcome: '=> held passed the limit of a run on this computer of 5 min, no verdict',
-    run: (real, check, log, runs) => runOneAsync({ ...check, timeoutMs: 3 * LOCAL_LIMIT_MS }, log, {
-      runner: async (command, args, options) => runs(await runEndingTreeAsync(command, args, options, { launch: real.launchAsync })),
-      here: { ms: LOCAL_LIMIT_MS, minutes: 5, sleep: (ms, signal) => real.untilUp(signal), staysAs: () => null },
-    }),
-  },
-};
+const endedLines = (text) => linesStarting(text, ENDED);
 
 for (const [limit, { outcome, run }] of Object.entries(LIMITS)) {
   test(`TC-exit-while-listed-01 a check that exits with 0 before the process list is read at ${limit} has its detached child ended and named`, { skip: !onWindows }, async () => {
@@ -174,7 +156,7 @@ for (const [limit, { outcome, run }] of Object.entries(LIMITS)) {
 test('TC-exit-while-listed-02 a check that exits after the process list is read and before its tree is ended has its detached child ended and named once', { skip: !onWindows }, () => {
   const real = realCheck({ exits: 'after the list', detached: true });
   try {
-    const answer = runEndingTree('node', real.args, { cwd: real.folder, timeoutMs: 600 }, { launch: real.launch });
+    const answer = runEndingTree('node', real.args, { cwd: real.folder, timeoutMs: 600 }, { launch: real.launch, ...real.waits });
     const childLived = alive(real.pids().child);
 
     assert.equal(answer.timedOut, true);
@@ -192,12 +174,12 @@ test('TC-exit-while-listed-05 a real check still running at its limit is gone wi
   let listsOfTheRunner = 0;
   const take = (options) => {
     listsOfTheRunner += 1;
-    return snapshot(options);
+    return real.waits.take(options);
   };
   try {
     const limit = new AbortController();
     real.untilUp().then(() => limit.abort());
-    const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, take });
+    const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, ...real.waits, take });
 
     assert.deepEqual([answer.status, answer.timedOut], [null, true]);
     const { check, child } = real.pids();
@@ -218,7 +200,7 @@ test('TC-end-by-identity-05 a real check whose first end is refused is ended aga
   let listsOfTheRunner = 0;
   const take = (options) => {
     listsOfTheRunner += 1;
-    return snapshot(options);
+    return real.waits.take(options);
   };
   const kill = (pid) => endsOfTheRunner.push(pid);
   const end = (targets) => {
@@ -228,7 +210,7 @@ test('TC-end-by-identity-05 a real check whose first end is refused is ended aga
   try {
     const limit = new AbortController();
     real.untilUp().then(() => limit.abort());
-    const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, take, kill, end });
+    const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, ...real.waits, take, kill, end });
 
     assert.equal(real.ends(), 2, 'the supervisor ended the tree twice');
     assert.deepEqual(endsOfTheRunner, []);

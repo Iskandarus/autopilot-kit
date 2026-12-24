@@ -133,6 +133,7 @@
           "kit/scripts/autopilot/test/clean/ledger/guard.test.mjs",
           "kit/scripts/autopilot/test/clean/ledger/nest.test.mjs",
           "kit/scripts/autopilot/test/process-tree/arguments.test.mjs",
+          "kit/scripts/autopilot/test/process-tree/exits/never-listed.test.mjs",
           "kit/scripts/autopilot/test/process-tree/refused.test.mjs",
           "kit/scripts/autopilot/test/process-tree/tree-names.test.mjs",
           "kit/scripts/autopilot/test/resources/run/launch.test.mjs",
