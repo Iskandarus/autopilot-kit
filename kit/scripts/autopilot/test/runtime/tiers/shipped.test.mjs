@@ -27,13 +27,15 @@ test('TC-role-tier-06 the table of the skill names each tier with its model and 
 
   for (const tier of TIERS) {
     const { model, effort } = claudeCode.tiers[tier];
-    assert.ok(skill.includes(`| Author or \`test-designer\` | \`${tier}\` | \`${model}\` | \`${effort}\` |`), tier);
+    assert.ok(skill.includes(`| Author or \`test-designer\`, tier \`${tier}\` | \`${model}\` | \`${effort}\` |`), tier);
+    assert.match(skill, new RegExp(`A row's tier follows its model:[^.]*\`${model}\` (is )?\`${tier}\``), tier);
   }
   assert.deepEqual(claudeCode.tiers, { light: { model: 'haiku', effort: 'low' }, main: { model: 'sonnet', effort: 'medium' }, strong: { model: 'opus', effort: 'high' } });
-  const rows = skill.slice(skill.indexOf('| Agent | Tier |'), skill.indexOf('### The light path')).split('\n').filter((line) => line.startsWith('| ')).slice(2);
+  const rows = skill.slice(skill.indexOf('| Agent | Model | Effort |'), skill.indexOf('### The light path')).split('\n').filter((line) => line.startsWith('| ')).slice(2);
+  assert.ok(rows.length > TIERS.length);
   for (const row of rows) {
-    const [, , tier, model, effort] = row.split('|').map((cell) => cell.trim().replaceAll('`', ''));
-    assert.deepEqual({ model, effort }, claudeCode.tiers[tier], row);
+    const [, , model, effort] = row.split('|').map((cell) => cell.trim().replaceAll('`', ''));
+    assert.ok(Object.values(claudeCode.tiers).some((tier) => tier.model === model && tier.effort === effort), row);
   }
   assert.ok(Buffer.byteLength(readFileSync(fileURLToPath(new URL(SKILL, KIT)))) <= 49152);
 });
