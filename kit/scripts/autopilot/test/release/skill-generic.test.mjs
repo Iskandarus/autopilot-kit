@@ -71,7 +71,7 @@ test('TC-skill-references-06 the scan reads the files of next and steps and the 
   assert.deepEqual(MOVED_FILES.map((path) => path.slice(REFERENCES.length + 1)).sort(), [
     'next/answers.md', 'next/events.md', 'next/merged.md', 'next/rows.md',
     'session/clean.md', 'session/journal.md', 'session/start.md', 'session/stopping.md',
-    'steps/begin.md', 'steps/board.md', 'steps/gates.md', 'steps/github.md', 'steps/owner.md', 'steps/testers.md',
+    'steps/begin.md', 'steps/board.md', 'steps/gates.md', 'steps/github.md', 'steps/owner.md', 'steps/review.md', 'steps/testers.md',
   ]);
   assert.deepEqual(scan(KIT_FOLDER), []);
   assert.deepEqual(scan(plantedCopy(`${REFERENCES}/steps/gates.md`, 'flutter analyze')), ['.claude/skills/autopilot/references/steps/gates.md: flutter']);

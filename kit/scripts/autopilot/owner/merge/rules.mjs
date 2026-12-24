@@ -10,7 +10,7 @@ import { openQuestion } from '../../service/state/questions.mjs';
 import { text } from '../../service/texts.mjs';
 import { ROUND_CAP, roundsOf } from '../../shift/rounds.mjs';
 import { run } from '../../shell.mjs';
-import { changedLinesArgs, diffEnvironment } from '../../task-diff/args.mjs';
+import { changeOf } from '../../task-diff/change.mjs';
 import { namesOf } from '../plan/sections.mjs';
 import { taskInPlan } from '../plan/task.mjs';
 import { ownerPathsChanged } from './paths.mjs';
@@ -110,16 +110,6 @@ function casesRule({ root }, { pull }) {
   const atHead = caseIds(root, pull.head, folders);
   const removed = [...caseIds(root, MERGED_REF, folders)].filter((id) => !atHead.has(id)).sort();
   return removed.length === 0 ? null : refusal('caseRemoved', `the cases ${removed.join(', ')} are in the tests of origin/main but not at the head`, 'sessionMergeCaseRemoved', { ids: removed.join(', ') });
-}
-
-/** Each path the change of `head` touches with its added and deleted lines, null for a binary file; throws when git cannot read it. */
-function changeOf(root, head) {
-  const listed = run('git', changedLinesArgs(`${MERGED_REF}...${head}`), { cwd: root, env: diffEnvironment() });
-  if (!listed.ok) throw new Error(`The change of ${head} cannot be read here: ${listed.stderr.trim()}. Fetch it and call again.`);
-  return listed.stdout.split('\0').filter(Boolean).map((record) => {
-    const [added, deleted, ...path] = record.split('\t');
-    return { path: path.join('\t'), lines: added === '-' ? null : Number(added) + Number(deleted) };
-  });
 }
 
 const RULES = [branchRule, planRule, ownerPathRule, roleRule, sizeRule, questionRule, roundsRule, reviewRule, casesRule];

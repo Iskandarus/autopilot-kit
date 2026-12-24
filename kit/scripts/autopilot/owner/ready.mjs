@@ -20,6 +20,7 @@ import { retryBeforePost } from './before-post.mjs';
 import { splitFlags, splitWord } from './flags.mjs';
 import { dropApproval, readyDecision } from './merge/step.mjs';
 import { runHeavy } from './heavy.mjs';
+import { reviewLostAnswer, reviewRefusal } from './review/gate.mjs';
 
 function flagsRefusal({ words, flags }) {
   if (flags.ruQuestion !== null || flags.ruOptions.length > 0 || flags.decisionsRead) return 'ready takes only --ru-title, --solo, --here and --cloud; --ru-question, --ru-option and --decisions-read belong to ask.';
@@ -31,7 +32,7 @@ const withRemote = (remote) => (remote ? { remote } : {});
 
 const withOverLimit = ({ overLocalLimit }) => (overLocalLimit ? { overLocalLimit } : {});
 
-const refused = ({ refusal, timedOut, remote }) => ({ ok: false, reason: refusal, ...(timedOut ? { timedOut } : {}), ...withRemote(remote) });
+const refused = ({ refusal, retry, timedOut, remote }) => ({ ok: false, ...(retry ? { retry } : {}), reason: refusal, ...(timedOut ? { timedOut } : {}), ...withRemote(remote) });
 
 const withNotKept = ({ stateNotKept }) => (stateNotKept ? { stateNotKept } : {});
 
@@ -68,7 +69,8 @@ function passPullGates(root, number, pull, { solo }) {
   const noCases = casesRefusal(path, issueBody(root, number), number);
   if (noCases) return { refusal: noCases };
   const { refusal, ux } = uxGate(root, pull, number, { solo });
-  return refusal ? { refusal } : { pull, path, ...withUx({ ux }) };
+  if (refusal) return { refusal };
+  return reviewRefusal(root, pull, solo ? 'ready --solo' : 'ready') ?? { pull, path, ...withUx({ ux }) };
 }
 
 function passCheapGates({ root, queue }, number, pr, { solo, word }) {
@@ -134,8 +136,8 @@ function headMovedAnswer(root, pr, checked, again) {
 }
 
 async function soloHandOver(context, number, posted, { pull, reused, remote, ...gated }) {
-  const headMoved = headMovedAnswer(context.root, pull.number, pull.head, 'ready --solo');
-  if (headMoved) return headMoved;
+  const lost = headMovedAnswer(context.root, pull.number, pull.head, 'ready --solo') ?? reviewLostAnswer(context.root, pull, 'ready --solo');
+  if (lost) return lost;
   const moved = await moveTask(context, number, 'owner');
   if (!moved.board) return { ok: false, retry: true, reason: 'The checks passed, but the card did not move to Waiting for owner. Call ready --solo again.' };
   const cleared = keep(() => clearPosted(context.stateDir, posted, context.stateLock));
@@ -154,6 +156,8 @@ async function postCard({ root, service, stateDir, stateLock }, number, pr, post
   proveWritable(stateDir, stateLock);
   const headMoved = headMovedAnswer(root, pr, checked, 'ready');
   if (headMoved) return headMoved.retry ? { failed: headMoved } : { headMoved };
+  const reviewLost = reviewLostAnswer(root, { number: Number(pr), head: checked }, 'ready');
+  if (reviewLost) return { failed: reviewLost };
   try {
     await service.postCard({ issue: Number(number), pr: Number(pr), title: flags.ruTitle ?? issue.title, summary: [words.join(' '), uxLine(ux), line].filter(Boolean).join('\n'), url: issue.url, head: checked });
   } catch (error) {

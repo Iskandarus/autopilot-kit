@@ -14,6 +14,7 @@ const RULES = [
   ['next/events.md', 'Run `next` again before you start a task'],
   ['steps/begin.md', 'is refused with its path and left as it is'],
   ['steps/gates.md', 'Never wrap `ready` in `resources run`'],
+  ['steps/review.md', 'Never post that verdict without the review'],
   ['steps/owner.md', 'do not repeat an option of the old question in the new one'],
   ['steps/github.md', 'No step closes a milestone'],
   ['steps/testers.md', 'A rebase that keeps the diff keeps the verdicts'],

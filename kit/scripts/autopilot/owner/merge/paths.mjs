@@ -23,6 +23,8 @@ function hooksRule(hooksPath) {
   return folder === '' ? { group: FLOOR, entry: hooksPath, matches: () => true } : entryRule(FLOOR, `${folder}/`);
 }
 
+const securityRules = (securityPaths) => securityPaths.flatMap(({ name, paths }) => paths.map((entry) => entryRule(name, entry)));
+
 /** The rules of owner paths, in the order a path is named by: the floor, each security path group, then the project's own. */
 function rules({ securityPaths = [], hooksPath = null, autoMerge }, lockFiles) {
   const locked = new Set(lockFiles.map(lower));
@@ -30,7 +32,7 @@ function rules({ securityPaths = [], hooksPath = null, autoMerge }, lockFiles) {
     ...FLOOR_ENTRIES.map((entry) => entryRule(FLOOR, entry)),
     { group: FLOOR, entry: LOCK_FILE, matches: (path) => locked.has(path) },
     hooksRule(hooksPath),
-    ...securityPaths.flatMap(({ name, paths }) => paths.map((entry) => entryRule(name, entry))),
+    ...securityRules(securityPaths),
     ...(autoMerge?.ownerPaths ?? []).map((entry) => entryRule(OWN_PATHS, entry)),
   ];
 }
@@ -43,6 +45,12 @@ export function ownerPaths(config, lockFiles = []) {
     const rule = all.find(({ matches }) => matches(lower(path)));
     return rule ? { group: rule.group, entry: rule.entry } : null;
   };
+}
+
+/** The matcher of `securityPaths`: a path gives the name of its group, one not in the plain form of git its fault, or null when it is no security path. */
+export function securityPathOf(securityPaths) {
+  const all = securityRules(securityPaths);
+  return (path) => (isPlainPath(path) ? all.find(({ matches }) => matches(lower(path)))?.group ?? null : NOT_PLAIN);
 }
 
 /** The owner paths among changed files, each `{path, from}` for a rename or a plain path; both names of a rename count. */

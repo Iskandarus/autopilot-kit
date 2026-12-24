@@ -20,7 +20,7 @@ import { checksConfigHash, logHeader, sha256, writeRecord } from './record.mjs';
 const USAGE = 'checks <issue> [--here "<why>" | --cloud "<why>"]';
 
 /** The task begun for `issue` as `{task}`, null when there is none, or `{unread}` when the state that may hold it could not be read. */
-function taskOf({ root, stateDir, stateLock }, issue) {
+export function taskOf({ root, stateDir, stateLock }, issue) {
   const begun = begunTask(root, issue);
   if (begun || !stateDir) return { task: begun };
   const { value: alone, unread } = tryRead(() => mainFolderTask(stateDir, stateLock));

@@ -110,6 +110,12 @@ export function releaseSection(value = {}) {
   };
 }
 
+/** The optional `flow`, the switches of what the code decides in the flow of a task, each off unless set: `review`, the review verdict `ready` requires. */
+export function flowSection(value = {}) {
+  object(value, 'flow', ['review']);
+  return { review: value.review === undefined ? false : flag(value.review, 'flow.review') };
+}
+
 const UX_FILES = Object.freeze({ profile: 'docs/ux/profile.md', rules: 'docs/ux/rules.md', platform: 'docs/ux/platform.md' });
 
 function projectFile(value, field) {
