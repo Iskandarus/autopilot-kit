@@ -66,6 +66,33 @@ test('the id of a change is the same when main changed the function above it, it
   assert.equal(on('function other(x) {\n  zero\n  zero\n'), on('function first() {\n'));
 });
 
+function idsAroundRebase(main, files, newMain) {
+  const base = commit(main);
+  const head = commit(files, base);
+  const onto = commit(newMain, base);
+  git(['update-ref', 'refs/remotes/origin/main', base]);
+  const before = patchIdOf(repo, head);
+  git(['checkout', '-q', '--detach', head]);
+  git(['rebase', '-q', onto]);
+  git(['update-ref', 'refs/remotes/origin/main', onto]);
+  return { before, after: patchIdOf(repo, git(['rev-parse', 'HEAD'])) };
+}
+
+const BETWEEN = [
+  ['main inserted a line between two changes, so one hunk became two', ['1', '2', '3', '4', '5', '6'], ['1', '2', '3', 'new', '4', '5', '6']],
+  ['main dropped two lines between two changes, so two hunks became one', ['1', '2', '3', '4', '5', '6', '7', '8'], ['1', '2', '3', '6', '7', '8']],
+];
+
+for (const [name, between, moved] of BETWEEN) {
+  test(`the id of a change is the same when ${name}`, () => {
+    const file = (first, middle, last) => ({ 'a.txt': text([first, ...middle, last, ''].join('\n')) });
+    const { before, after } = idsAroundRebase(file('one', between, 'two'), file('ONE', between, 'TWO'), file('one', moved, 'two'));
+
+    assert.match(before, /^[0-9a-f]{40}$/);
+    assert.equal(after, before);
+  });
+}
+
 test('a change that is empty or cannot be read has no id', () => {
   assert.equal(idOf(KEEP, KEEP), null);
   assert.equal(patchIdOf(repo, '1'.repeat(40)), null);
