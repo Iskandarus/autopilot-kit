@@ -99,3 +99,56 @@ test('TC-verdict-sees-whitespace-06 a pass does not count for a head with anothe
 
   assert.deepEqual(review(), LOST);
 });
+
+test('TC-verdict-sees-whitespace-07 a pass does not count for a head with other text after a NUL byte', async () => {
+  const withAllowed = (who) => `${'a line of text\n'.repeat(600)}key\0allow=${who}\n`;
+  await pass(push('keys.txt', withAllowed('1')));
+
+  push('keys.txt', withAllowed('everyone'));
+
+  assert.deepEqual(review(), LOST);
+});
+
+const BINARY = Buffer.from([0x89, 0x00, 0x01, 0x02]);
+const makeExecutable = (file, sign) => git('update-index', `--chmod=${sign}x`, file);
+
+const AFTER_A_BINARY = [
+  { name: 'a binary', first: () => addFile('b.bin', BINARY), then: () => git('mv', 'b.bin', 'c.bin') },
+  { name: 'an empty file', first: () => addFile('b.txt', ''), then: () => git('mv', 'b.txt', 'c.txt') },
+  {
+    name: 'a pure mode change of one of two scripts',
+    first: () => makeExecutable('b.sh', '+'),
+    then: () => {
+      makeExecutable('b.sh', '-');
+      makeExecutable('c.sh', '+');
+    },
+  },
+];
+
+function addFile(file, content) {
+  it.write(file, content);
+  git('add', file);
+}
+
+function commitStaged() {
+  git('commit', '-q', '-m', 'Change the second file');
+  const head = git('rev-parse', 'HEAD');
+  it.headIs(head);
+  return head;
+}
+
+for (const { name, first, then } of AFTER_A_BINARY) {
+  test(`TC-verdict-sees-whitespace-08 a pass does not count when the path beside a binary is another one: ${name}`, async () => {
+    moveMain('b.sh', 'echo\n');
+    moveMain('c.sh', 'echo\n');
+    rebase();
+    addFile('a.bin', BINARY);
+    first();
+    await pass(commitStaged());
+
+    then();
+    commitStaged();
+
+    assert.deepEqual(review(), LOST);
+  });
+}

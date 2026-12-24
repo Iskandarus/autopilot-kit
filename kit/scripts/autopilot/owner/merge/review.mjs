@@ -1,4 +1,4 @@
-// What the review verdicts on a pull request say about its change now: the newest verdict of the signed-in account counts, and a pass only for the head and the patch id it names.
+// What the review verdicts on a pull request say about its change now: the newest verdict of the signed-in account counts, and a pass only for the head or the patch id it names.
 
 import { issuePath, restPages, restRead } from '../../gh-rest/rest.mjs';
 import { pullRead } from '../../gh-rest/pulls.mjs';

@@ -20,7 +20,7 @@ commit('one\n\ntwo\n\nthree\n');
 git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 commit('one\n\nchanged\n\nthree\n');
 
-for (const [name, settings] of settingsIn(mkdtempSync(join(TEMP, 'patch-id-')))) {
+for (const [name, settings] of settingsIn(mkdtempSync(join(TEMP, 'patch-settings-')))) {
   test(`TC-verdict-sees-whitespace-05 the patch id of a change beside empty lines is the same with ${name}`, () => {
     const plain = patchIdOf(root, 'HEAD');
     assert.match(plain, /^[0-9a-f]{40}$/);

@@ -17,7 +17,7 @@ export const MOVES = [
   { name: 'a line 10 lines above the change indented', file: FILE, content: textOf(LINES.with(10, '  line 10')) },
 ];
 
-/** The id of the change at `head` that kits before `--verbatim` recorded. */
+/** The id of the change at `head` that older kits recorded. */
 export function oldPatchId(folder, head) {
   const input = execFileSync('git', ['diff', `refs/remotes/origin/main...${head}`], { cwd: folder });
   return execFileSync('git', ['patch-id', '--stable'], { cwd: folder, input, encoding: 'utf8' }).split(' ')[0];

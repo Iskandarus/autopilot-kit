@@ -10,7 +10,7 @@ export const changedPathsArgs = (range) => ['diff', '--name-only', '-z', ...FIXE
 /** The arguments listing the lines added and deleted in each path a range changed, NUL separated, a moved file as both its paths. */
 export const changedLinesArgs = (range) => ['diff', '--numstat', '-z', ...FIXED, range];
 
-/** The arguments printing the text of a range's diff, fixed for `git patch-id`. */
+/** The arguments printing the text of a range's diff, fixed for the id of the change. */
 export const patchTextArgs = (range) => [
   ...PATCH_SETTINGS.flatMap((setting) => ['-c', setting]),
   'diff', ...FIXED, '-U3', '--inter-hunk-context=0', '--diff-algorithm=default', '--indent-heuristic', '--full-index', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/', range,
