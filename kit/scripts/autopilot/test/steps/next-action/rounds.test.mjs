@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const issue = 8009;
-const round = (minute, kind) => at(minute, 'round', { issue, kind });
+const round = (minute, kind, by) => at(minute, 'round', { issue, kind, ...(by ? { by } : {}) });
 const THREE_ROUNDS = [at(1, 'begin', { issue }), round(2, 'review'), round(3, 'fixer'), at(4, 'reopen', { issue }), round(5, 'qa')];
 const BEGUN = at(6, 'begin', { issue });
 const SPENT = { name: 'ask', by: 'lead', reason: 'it has had 3 rounds and the owner has not acted since the last' };
@@ -35,7 +35,19 @@ test('two rounds, both used, and a begin of another task leave the row free', as
   assert.equal((await actionAfter([...THREE_ROUNDS, at(6, 'begin', { issue: 8001 })])).name, 'begin');
 });
 
+const PUSH_CONFLICT = [at(1, 'begin', { issue }), round(2, 'review'), round(3, 'fixer'), round(10, 'conflict')];
+const TAKEN_BACK = [...PUSH_CONFLICT.slice(0, -1), at(4, 'test_queue', { issue, needs: ['desktop'] }), round(10, 'conflict', 'test-take')];
+const TESTED = [at(4, 'test_queue', { issue, needs: ['desktop'] }), at(5, 'test_take', { issue, group: 'desktop' }), at(6, 'qa', { issue, group: 'desktop', result: 'pass', left: [] })];
+const withTests = [...PUSH_CONFLICT.slice(0, -1), ...TESTED, PUSH_CONFLICT.at(-1)];
+
 const SPENT_ORDERS = [
+  ['a conflict round of push and nothing after', PUSH_CONFLICT],
+  ['a conflict round of push after the testers passed the task', withTests],
+  ['a conflict round of push on a task sent to the testers before', [...PUSH_CONFLICT.slice(0, -1), TESTED[0], PUSH_CONFLICT.at(-1)]],
+  ...['test_take', 'qa', 'review'].map((event) => [`a conflict round of push and then ${event}`, [...PUSH_CONFLICT, at(11, event, { issue })]]),
+  ...['test_take', 'qa', 'review', 'checks', 'ready', 'begin'].map((event) => [`a conflict round of test-take and then ${event}`, [...TAKEN_BACK, at(11, event, { issue })]]),
+  ...['test_take', 'qa', 'review', 'ready'].map((event) => [`a qa round and then ${event}`, [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, event, { issue })]]),
+  ['a round of a kind the kit does not write', [round(2, 'review'), round(3, 'fixer'), round(4, 'other')]],
   ['TC-next-action-08 review, review, fixer and nothing after', [round(2, 'review'), round(3, 'review'), round(4, 'fixer')]],
   ['TC-next-action-08 review, review, fixer and then a reopen', [round(2, 'review'), round(3, 'review'), round(4, 'fixer'), at(5, 'reopen', { issue })]],
   ['TC-next-action-08 review, fixer, qa and then a reopen that answered capped', [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, 'test_take', { issue, group: 'desktop' }), at(6, 'qa', { issue, result: 'fail' }), at(7, 'reopen', { issue })]],
@@ -52,8 +64,13 @@ for (const [name, events] of SPENT_ORDERS) {
   });
 }
 
+test('an owner round is used once the checks ran after it', async () => {
+  const events = [...THREE_ROUNDS, BEGUN, at(7, 'answered', { issue }), round(8, 'owner'), at(9, 'checks', { issue, result: 'pass' })];
+  assert.deepEqual(await actionAfter(events), { ...SPENT, reason: SPENT.reason.replace('3 rounds', '4 rounds') });
+});
+
 const UNUSED_ORDERS = [
-  ['a conflict round test-take recorded', [round(2, 'review'), round(3, 'fixer'), round(4, 'conflict')]],
+  ['a conflict round test-take recorded', TAKEN_BACK],
   ['a qa round and then only checks', [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, 'checks', { issue, result: 'pass' })]],
   ['an owner round after the owner acted', [...THREE_ROUNDS, BEGUN, at(7, 'answered', { issue }), round(8, 'owner')]],
 ];
