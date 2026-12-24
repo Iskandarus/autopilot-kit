@@ -48,10 +48,12 @@ With `flow.review` on, `ready`, with `--solo` and on a repeat too, refuses befor
 
 The verdict is read once more right before the card is posted, or the board card moved with `--solo`: a `fail` posted while the checks ran keeps the card back.
 
-`retry: true` at either read means only that the verdict could not be read: the signed-in account, the comments, `origin` or the patch of the change. The reason names which, no card goes out and no new verdict is asked for: call `ready` again, and post nothing. After the checks passed, that call runs none of them again. A configuration on `origin/main` that cannot be read is no such case: it makes the change one for the reviewer on `strong`, so a pass of yours is refused as too little.
+`retry: true` at either read means only that the verdict could not be read: the signed-in account, the comments, `origin`, the patch or the lines of the change, or, with `flow.review` off in the main folder, whether the configuration on `origin/main` has it on. The reason names which, no card goes out and no new verdict is asked for: call `ready` again, and post nothing. After the checks passed, that call runs none of them again. With `flow.review` on in the main folder a configuration on `origin/main` that cannot be read is no such case: it makes the change one for the reviewer on `strong`, so a pass of yours is refused as too little.
 
 Known limits:
 
 - The code cannot tell that a reviewer agent ran, nor on which tier: any agent of the same account can post a verdict.
 - A card already posted for a head runs no gate again; `ready` only finishes its move on the board.
 - A small change that turns `flow.review` off is on the light path itself; its card still goes to the owner.
+- An account GitHub refuses for good answers `retry: true` too, as does a configuration on `origin/main` that is not JSON: the same reason twice in a row goes to the owner with `ask`.
+- Of two folders of roles whose names differ in letter case alone, the rules of the deeper role hold for both.
