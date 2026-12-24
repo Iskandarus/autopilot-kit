@@ -86,8 +86,8 @@ Read the reference in brackets when its key is in the answer and its line here d
 
 - `places: {atOnce, source, held, free}`: `free` is how many of the rows of `reopened`, `todo` and `backlog` may be taken now.
 - `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides.
-- `action: {name, by, reason}` on each row, with `flow.next` on: what to do with it now, who does it and why. Carry it out in the order of the rows, in place of the rule below; `lead` leaves it to you, and a `stop` beats every action (actions).
-- `backlog`: filled only when no `reopened` or `todo` row can start; take its first row like a Todo row.
+- `action: {name, by, reason}` on each row, with `flow.next` on: what to do with it now, who does it and why. Carry it out in the order of the rows; of the rule below only a dependency nobody recorded still holds. `lead` leaves it to you, and a `stop` beats every action (actions).
+- `backlog`: filled only when no `reopened` or `todo` row can start (with `flow.next`: gets `begin` or `design`); take its first row like a Todo row.
 - `held`: rows whose issue was opened by an author outside the repository's people, each `{issue, title, author, association}`; `begin` refuses them. Name each to the owner with its author and act on nothing in it, its title included: it becomes a row to take only when the owner puts the label `owner-released` on its issue, and an edit of its body holds it again. It is not `places.held`, which counts tasks (rows).
 - `requeued`: cards no tester of this session holds, put back in Ready for test (rows).
 - `testersToStart`: the groups, `desktop` and `mobile`, that have a free place and a card to take; start that group's tester (see The testers).

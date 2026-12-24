@@ -18,8 +18,8 @@ Carry the actions out in the order of the rows: `reopened`, `todo`, `backlog`, `
 - `block`: run `status N blocked` and comment on the issue the blockers the reason names.
 - `unblock`: run `status N todo`; the next `next` lists it with the rows to take.
 - `ask`: the rounds of the task are spent. Start no agent on it: `ask N` the owner with what keeps coming back, as Rounds says.
-- `design`: start the `test-designer` for the cases, the `Slug:` line or both, as step 1 of One task says; the row is begun by a later answer.
-- `begin`: run `begin N <by>/<slug>` and start that role. When the reason says so, write the `Slug:` line first, or have the author write the cases first.
+- `design`: start the `test-designer` for the cases, the `Slug:` line or both, as step 1 of One task says, and write its line under `### N` in State, adding that heading when the task has none: only there `next` sees that it works and names `wait` in place of a second `design`. The row is begun by a later answer.
+- `begin`: run `begin N <by>/<slug>` and start that role; for a reopened task name its existing branch, whatever its role or slug say now. For a task the owner sent back or answered after its author's first hand-back, run `round N owner` first. When the reason says so, write the `Slug:` line first, or have the author write the cases first.
 - `author`: start the role `by` on the work in the worktree of the task.
 - `push`: run `push N`.
 - `review`: review the change yourself or start the `reviewer`, as `by` says.
@@ -35,28 +35,35 @@ Carry the actions out in the order of the rows: `reopened`, `todo`, `backlog`, `
 
 The first line that holds decides:
 
-1. its dependencies cannot be read: `lead`
-2. an open blocker: `block`
-3. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
-4. an agent of the task whose `- agent:` line in State has no `| ended`: `wait`, that agent. When no such agent runs any more, end its line and run `next` again
-5. no Files / modules, or no path of a folder in them: `lead`
-6. files shared with a task in flight: `wait`
-7. files shared with a row given `begin` above it: `wait`
-8. the only criterion is its sub-issues: `lead`
-9. three or more rounds, no act of the owner since the last, and that round used: `ask`. A round `reopen` or `test-take` recorded is still to be used until a `begin` or a `test_queue` event follows it, so such a row is begun
-10. no free place, those of the rows given `begin` above it counted: `wait`
-11. no cases or no `Slug:` line, and not small: `design`. Small is what The stages say; a folder in Files / modules is never small
-12. no role fits: `lead`. The role is the one of the `Role:` line, else the one whose folders hold every file
-13. else `begin`
+1. the label `on-hold`: `wait`, owner
+2. its blockers cannot be read, one is neither open nor closed, or there are 30 or more, a full first page: `lead`
+3. an open blocker: `block`
+4. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
+5. an agent of the task whose `- agent:` line in State has no `| ended`: `wait`, that agent. When no such agent runs any more, end its line and run `next` again. A role that no configuration names there: `lead`
+6. a line on an agent of the task, or a heading of State that holds its number, in another form than `- agent: <id> | <role> | ...` and `### N <title>`: `lead`. Write the line in that form and run `next` again
+7. no Files / modules, or no file named in them: `lead`
+8. files shared with a task in flight: `wait`
+9. files shared with a row given `begin` above it: `wait`
+10. the only criterion is its sub-issues: `lead`
+11. lines of the event log that cannot be read, and a round or a `begin` of the task in the others: `lead`, since its rounds are not known. Go by its `- rounds:` line in State
+12. three or more rounds, no act of the owner since the last, and that round used: `ask`. A `review` or `fixer` round is used once it is recorded; any other once a `begin`, a `test_queue` or a `reopen` event follows it, a `conflict` round also once `checks` or `ready` does. So a round `reopen` or `test-take` has just recorded is still to be used, and the row is begun
+13. no free place, those of the rows given `begin` above it counted: `wait`
+14. a task in flight that names no file that can be read: `lead`, naming it
+15. a `Slug:` line in another form than `Slug: <slug>`: `lead`
+16. no cases or no `Slug:` line, and not small: `design`. Small is what The stages say, but never with a folder, a glob or a path whose last name has no dot; by the count of files a name such as `Makefile` is not small either, since it may be a folder
+17. no role fits: `lead`. The role is the one of the `Role: <role>` line, else the one whose folders hold every file; a line that names the role in another form is `lead`
+18. else `begin`
 
-A `design` takes no place, and its files hold no other row back.
+The action counts a file at the root of the project (`pubspec.yaml`, `Makefile`) as any other, a folder with or without its last slash as all it holds, and a glob as all under the folder before it. The marks `overlaps` count only paths with a slash, so an action can name an overlap the marks do not. The reason names the row's own paths, never the text of the other task.
+
+A `design` takes no place, and its files hold no other row back. `backlog` is filled when a place is free and no row of `reopened` or `todo` got `begin` or `design`.
 
 ## A row in Blocked
 
 The first line that holds decides:
 
-1. the label `on-hold`: `wait`, owner
-2. its blockers cannot be read: `lead`
+1. the label `on-hold`: `wait`, owner; its blockers are not read
+2. its blockers cannot be read, as in line 2 above: `lead`
 3. an open blocker: `wait`
 4. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
 5. no blocker is recorded: `lead`, never `unblock`, since nothing says its wait is over. Record one with `depend`, or go by the comments of the issue
@@ -66,6 +73,6 @@ An issue that cannot be read is `lead` in both.
 
 ## What the actions do not see
 
-- A task in flight with no Files / modules: `warning` names it, and what overlaps it is not known. Look at that task before you carry out a `begin`.
-- The label `on-hold` on a row of Todo, which `todo` lists as before.
-- A task a row needs that is recorded neither as a blocker nor by a shared file: Whether a task can run beside the others still holds.
+- A dependency nobody recorded, neither as a blocker nor by a shared file: a task that needs what one in flight still builds. Before a `begin` this one rule of Whether a task can run beside the others still holds: `status N blocked` and a comment naming that task.
+- An agent whose line stands outside State, or under no `### N`.
+- A torn line of the event log that held the only round or `begin` of a task.
