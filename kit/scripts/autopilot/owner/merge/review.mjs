@@ -1,4 +1,4 @@
-// What the review verdicts on a pull request say about its change now: the newest verdict of the signed-in account counts, and a pass only for the patch id it names.
+// What the review verdicts on a pull request say about its change now: the newest verdict of the signed-in account counts, and a pass only for the head or the patch id it names.
 
 import { issuePath, restPages, restRead } from '../../gh-rest/rest.mjs';
 import { pullRead } from '../../gh-rest/pulls.mjs';
@@ -53,7 +53,8 @@ export function reviewOf(root, number) {
   if (found.verdict === 'fail') return unreviewed('the newest verdict is fail: fix it and review it again', { verdict: 'fail' });
   const failure = fetchOrigin(root);
   if (failure) return unreviewed(`origin could not be fetched: ${failure}`, { verdict: 'pass' });
-  const current = patchIdOf(root, pullRead(root, number).head);
+  const { head } = pullRead(root, number);
+  const current = patchIdOf(root, head);
   if (!current) return unreviewed('the patch of the change cannot be read: fetch the head', { verdict: 'pass' });
-  return current === found.patch ? { reviewed: true, verdict: 'pass', reason: null } : unreviewed(DIFFERS, { verdict: 'pass' });
+  return head === found.head || current === found.patch ? { reviewed: true, verdict: 'pass', reason: null } : unreviewed(DIFFERS, { verdict: 'pass' });
 }

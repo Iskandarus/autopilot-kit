@@ -28,6 +28,8 @@ export function settingsIn(folder) {
     ['core.bigFileThreshold=1', [['core.bigFileThreshold', '1']]],
     ['core.attributesFile with * -diff', [['core.attributesFile', noDiff.replace(/\\/g, '/')]]],
     ['diff.orderFile naming a missing file', [['diff.orderFile', 'no-such-order-file']]],
+    ['diff.suppressBlankEmpty=true', [['diff.suppressBlankEmpty', 'true']]],
+    ['core.autocrlf=true', [['core.autocrlf', 'true']]],
   ];
 }
 

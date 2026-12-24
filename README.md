@@ -54,6 +54,8 @@ When a tag renames a kit file only by letter case and the disk ignores the case 
 
 Known limit: when the tag also changes the content of such a file, an update killed after it wrote the file and before it wrote the lock is refused when it runs again; commit only that file, under the old name the refusal gives, and run the update again with `--allow-replace`.
 
+The first update to a kit that counts every byte of a change, its whitespace too, also changes what earlier verdicts cover: a review verdict or a tester's verdict given before it counts only for the very commit it names, and a UX report given before it is asked for again, so it is best to update with no pull request between its review and its merge.
+
 ### What an update replaces
 
 A kit file belongs to the kit, and a change to it goes into this repository. So an update refuses, and changes nothing, when a kit file was edited or removed in the project, or when the project already has a file with other content at the path of a file new in the kit. A refusal over an edited or removed kit file ends with a line naming the two ways out: a kit task, made in this repository the same for every project and reaching the project with a tag; or the project's task, which moves the behaviour into the project's own files and puts the kit file back as the kit ships it. The kit ships this rule to every project as the kit file `.claude/rules/autopilot-kit.md`, which Claude Code loads for the session and every subagent of the project, except a subagent started with `omitClaudeMd`. A project sees the new refusal line only once it runs a tag that carries it.

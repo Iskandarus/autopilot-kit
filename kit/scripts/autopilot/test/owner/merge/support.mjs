@@ -1,9 +1,9 @@
 // A real temporary repository with a bare origin and a pull request 412 on a branch, for the verdict step and the read of its comments.
 
 import '../../support/sandbox.mjs';
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { patchIdOf } from '../../../parallel/testing/verdicts.mjs';
 import { gitIn, makeRepo } from '../../clean/support.mjs';
 import { fakeGitHub } from '../../support/fake-github.mjs';
 
@@ -36,7 +36,7 @@ export function pullRequest() {
     headIs: (sha) => { github.pulls[PR].head = sha; },
     say: (body, more = {}) => github.comments.push({ issue: PR, body, text: body, ...more }),
     posted: () => github.comments.filter((comment) => comment.issue === PR),
-    patchOf: (head) => execFileSync('git', ['patch-id', '--stable'], { cwd: root, input: `${gitIn(root, 'diff', `refs/remotes/origin/main...${head}`)}\n`, encoding: 'utf8' }).split(/\s+/)[0],
+    patchOf: (head) => patchIdOf(root, head),
     advanceOrigin(sha) {
       gitIn(root, 'push', '-q', 'origin', `${sha}:refs/heads/side`);
       gitIn(origin, 'update-ref', 'refs/heads/main', sha);

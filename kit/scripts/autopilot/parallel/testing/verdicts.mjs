@@ -1,4 +1,4 @@
-// The testers' verdicts of a task as the run journals hold them. A verdict counts after the latest reopen, while the task's own diff (origin/main...head) keeps the patch id it had; with no worktree to compare, every verdict since the reopen counts, and when the worktree is there but its patch id cannot be read, none does. In a project with the section ux a pass of a UI change covers its group only with that group's UX report of the change.
+// The testers' verdicts of a task as the run journals hold them. A verdict counts after the latest reopen, for the head it names or while the task's own diff (origin/main...head) keeps the patch id it had; with no worktree to compare, every verdict since the reopen counts, and when the worktree is there but its patch id cannot be read, none does. In a project with the section ux a pass of a UI change covers its group only with that group's UX report of the change.
 
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { begunTask } from '../../push/task.mjs';
 import { runFolder } from '../../run/journal.mjs';
 import { run } from '../../shell.mjs';
 import { diffEnvironment, patchTextArgs } from '../../task-diff/args.mjs';
+import { patchHash } from '../../task-diff/patch-hash.mjs';
 import { groupsOfTestOn, qaGroups, without } from './groups.mjs';
 import { uiPathAt } from './ux/paths.mjs';
 import { readReports } from './ux/record.mjs';
@@ -26,11 +27,10 @@ const sinceReopen = (events) => events.slice(events.findLastIndex((event) => eve
 
 const isVerdict = (event) => event.event === 'qa' && qaGroups().includes(event.group) && ['pass', 'fail'].includes(event.result);
 
+/** The id of the change at `head`, taken from every byte of it; null when it cannot be read or is empty. */
 export function patchIdOf(folder, head) {
-  const diff = run('git', patchTextArgs(`refs/remotes/origin/main...${head}`), { cwd: folder, env: diffEnvironment() });
-  if (!diff.ok || diff.stdout.trim() === '') return null;
-  const id = run('git', ['patch-id', '--stable'], { cwd: folder, input: diff.stdout });
-  return id.ok ? id.stdout.trim().split(/\s+/)[0] || null : null;
+  const diff = run('git', patchTextArgs(`refs/remotes/origin/main...${head}`), { cwd: folder, env: diffEnvironment(), encoding: 'latin1' });
+  return diff.ok ? patchHash(diff.stdout) : null;
 }
 
 /** The task's branch, worktree and the head its worktree holds, or null when the journals name no worktree that is there. */
@@ -59,7 +59,7 @@ export function verdictsOf(root, issue, { events = allEvents(root), task = taskO
   const current = currentPatchOf(root, issue, task);
   const latest = new Map();
   for (const event of sinceReopen(ofIssue(events, issue)).filter(isVerdict)) latest.set(event.group, event);
-  const counts = (event) => current === ANY_PATCH || (current !== null && (event.patchId ?? patchIdOf(task.worktree, event.head)) === current);
+  const counts = (event) => current === ANY_PATCH || (current !== null && (event.head === task.head || (event.patchId ?? patchIdOf(task.worktree, event.head)) === current));
   const holding = [...latest.values()].filter(counts);
   const groupsWith = (result) => qaGroups().filter((group) => holding.some((event) => event.group === group && event.result === result));
   return { passed: groupsWith('pass'), failed: groupsWith('fail') };

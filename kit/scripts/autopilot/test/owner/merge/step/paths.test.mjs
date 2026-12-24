@@ -37,7 +37,7 @@ const EXAMPLES = [
   {
     name: 'a pass on another patch',
     options: { reviewed: false },
-    change: (world) => world.github.comments.push({ issue: PR, body: `Review verdict: pass\nHead: ${world.head}\nPatch: ${OTHER_PATCH}\nBy: reviewer` }),
+    change: (world) => world.github.comments.push({ issue: PR, body: `Review verdict: pass\nHead: ${'1'.repeat(40)}\nPatch: ${OTHER_PATCH}\nBy: reviewer` }),
     code: 'notReviewed',
     key: 'sessionMergeNotReviewed',
     reason: 'the change differs from the reviewed one: review it again',
