@@ -243,3 +243,16 @@ test('TC-kinds-weigh-waits-06 with a queue that cannot be read the limit alone p
   assert.equal(queues, null);
   assert.deepEqual(proposed, ['here', 'cloud']);
 });
+
+test('a run inside a held whole place is not told to wait for the place it runs in', async () => {
+  const world = worldWith(passed(3, 2 * MINUTE));
+  const whole = queueOf(world).enqueue(request('session-a', { minutes: 40, alone: true, whole: true }));
+  const kids = children(world.clock, [{ pid: 777, exitAt: MINUTE, code: 0 }]);
+  const env = { ...process.env, AUTOPILOT_RESOURCES_PLACE: whole.key };
+
+  const { code, err } = await runHere(RUN, { cwd: world.root, ...world, kids, deps: { env } });
+
+  assert.equal(code, 0, err.join('\n'));
+  assert.deepEqual(err, [RECORD]);
+  assert.equal(kids.started.length, 1);
+});
