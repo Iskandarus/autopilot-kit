@@ -1,10 +1,12 @@
 // The rows next answers with: the roadmap brought in step with the board, sorted by what can be taken, with the groups of testers to start.
 
+import { config } from '../../config/active.mjs';
 import { finishWaiting } from '../fields/board.mjs';
 import { endMergedOnGitHub } from '../finish/on-github.mjs';
 import { effectiveAtOnce } from '../places/at-once.mjs';
 import { syncRows } from '../tasks.mjs';
 import { testersOfNext } from '../testing/resume.mjs';
+import { nameActions } from './action/actions.mjs';
 import { markRows } from './conflicts.mjs';
 import { queue } from './queue.mjs';
 import { readRows } from './read.mjs';
@@ -31,7 +33,9 @@ async function listRows(context, boardWarnings, done, ended) {
   const { atOnce, source, warning: atOnceWarning } = effectiveAtOnce(context);
   const warnings = [...boardWarnings, lists.warning, authorWarning, ...markRows(context.root, lists, currentRead), atOnceWarning].filter(Boolean);
   const held = lists.inFlight.length;
-  return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places: { atOnce, source, held, free: Math.max(0, atOnce - held) }, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
+  const places = { atOnce, source, held, free: Math.max(0, atOnce - held) };
+  if (config().flow.next) nameActions(context, lists, { places, read: currentRead });
+  return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
 }
 
 /** The lists of rows, or `ok: false` with the `reason` and no list when any read or write on the way fails; both with the `valuesLeft` on disk and, in `merged` and `failed`, the tasks merged on GitHub. `done` is what the owner's events did about merges, `{merged, mergesLeft}`. */
