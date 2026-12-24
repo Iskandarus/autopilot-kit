@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { readCases } from '../../../parallel/cases.mjs';
+import { claudeCode } from '../../../runtime/claude-code/runtime.mjs';
+import { TIERS, taskTier } from '../../../runtime/tiers.mjs';
+
+const KIT = new URL('../../../../../', import.meta.url);
+const shipped = (path) => readFileSync(fileURLToPath(new URL(path, KIT)), 'utf8').replace(/\r\n/g, '\n');
+const SKILL = '.claude/skills/autopilot/SKILL.md';
+
+test('TC-role-tier-06 task.md and bug.md offer the three tiers, say that Suggested model is still read, and read as no suggestion', () => {
+  for (const path of ['.github/ISSUE_TEMPLATE/task.md', '.github/ISSUE_TEMPLATE/bug.md']) {
+    const text = shipped(path);
+    const section = text.slice(text.indexOf('## Suggested tier'));
+    assert.ok(text.includes('## Suggested tier'), path);
+    assert.ok(section.includes('<light|main|strong>'), path);
+    assert.match(section, /Suggested model is still read/, path);
+    assert.equal(taskTier({ body: text }), 'main', path);
+  }
+  assert.deepEqual(readCases(shipped('.github/ISSUE_TEMPLATE/task.md').replaceAll('<slug>', 'login')).cases, [{ id: 'TC-login-01', level: 'unit', struck: false }]);
+});
+
+test('TC-role-tier-06 the table of the skill names each tier with its model and effort, within its size', () => {
+  const skill = shipped(SKILL);
+
+  for (const tier of TIERS) {
+    const { model, effort } = claudeCode.tiers[tier];
+    assert.ok(skill.includes(`| Author or \`test-designer\` | \`${tier}\` | \`${model}\` | \`${effort}\` |`), tier);
+  }
+  assert.deepEqual(claudeCode.tiers, { light: { model: 'haiku', effort: 'low' }, main: { model: 'sonnet', effort: 'medium' }, strong: { model: 'opus', effort: 'high' } });
+  const rows = skill.slice(skill.indexOf('| Agent | Tier |'), skill.indexOf('### The light path')).split('\n').filter((line) => line.startsWith('| ')).slice(2);
+  for (const row of rows) {
+    const [, , tier, model, effort] = row.split('|').map((cell) => cell.trim().replaceAll('`', ''));
+    assert.deepEqual({ model, effort }, claudeCode.tiers[tier], row);
+  }
+  assert.ok(Buffer.byteLength(readFileSync(fileURLToPath(new URL(SKILL, KIT)))) <= 49152);
+});

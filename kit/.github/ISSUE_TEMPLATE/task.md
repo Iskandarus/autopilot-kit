@@ -40,6 +40,8 @@ Format and rules: docs/workflow/test-cases.md. Write `None (<reason>)` with a `V
 
 <None, or the issues that must merge first. Set them as GitHub issue dependencies and name them here too.>
 
-## Suggested model
+## Suggested tier
 
-**<Haiku|Sonnet|Opus>** (confidence: <High|Medium|Low>). <One-line reason.>
+**<light|main|strong>** (confidence: <High|Medium|Low>). <One-line reason.>
+
+The old line Suggested model is still read: Haiku, Sonnet and Opus as light, main and strong.

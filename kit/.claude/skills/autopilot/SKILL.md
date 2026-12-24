@@ -162,7 +162,7 @@ author -> Lead review (findings in the PR) -> Ready for test -> the testers
 | A change to a role whose `review` is `reviewer` | `test-designer`, or the author when small | `reviewer` | the testers its `Test on` names |
 | A change to a path of `securityPaths` | `test-designer` on opus, or the author when small | `reviewer` on opus | the testers its `Test on` names |
 
-A task is small when its issue's Suggested model is Haiku or its Files / modules name at most two files. A change past the light path (see Tokens) gets the `reviewer` whatever its kind. Why the stages are these is in `docs/workflow/autopilot.md`.
+A task is small when its issue suggests `light` (Suggested tier, else Suggested model Haiku) or its Files / modules name at most two files. A change past the light path (see Tokens) gets the `reviewer` whatever its kind. Why the stages are these is in `docs/workflow/autopilot.md`.
 
 A change that touches a path of `ux.paths` of `autopilot.config.json` also follows [references/ux.md](references/ux.md), which can change its review and its QA: the UX report and the learned rules.
 
@@ -216,21 +216,21 @@ Your context is sent again on every turn, so keep it small.
 
 An author is a role of `roles`. These rows are every agent the skill starts.
 
-| Agent | Model | Effort |
-| --- | --- | --- |
-| Author or `test-designer`, issue's Suggested model Haiku | `haiku` | `low` |
-| Author or `test-designer`, Sonnet, or no Suggested model | `sonnet` | `medium` |
-| Author or `test-designer`, Opus | `opus` | `high` |
-| `fixer` | `haiku` | `low` |
-| `reviewer` | `sonnet` | `medium` |
-| `reviewer`, change to a path of `securityPaths` | `opus` | `high` |
-| A tester of `testers` | `sonnet` | `medium` |
-| `Explore`, a broad search | `haiku` | `low` |
-| `Explore`, a very thorough sweep | `sonnet` | `medium` |
-| `Explore`, research | `sonnet` | `medium` |
-| `Explore`, placing the tasks `unplaced` lists | `sonnet` | `medium` |
+| Agent | Tier | Model | Effort |
+| --- | --- | --- | --- |
+| Author or `test-designer` | `light` | `haiku` | `low` |
+| Author or `test-designer` | `main` | `sonnet` | `medium` |
+| Author or `test-designer` | `strong` | `opus` | `high` |
+| `fixer` | `light` | `haiku` | `low` |
+| `reviewer` | `main` | `sonnet` | `medium` |
+| `reviewer`, change to a path of `securityPaths` | `strong` | `opus` | `high` |
+| A tester of `testers` | `main` | `sonnet` | `medium` |
+| `Explore`, a broad search | `light` | `haiku` | `low` |
+| `Explore`, a very thorough sweep | `main` | `sonnet` | `medium` |
+| `Explore`, research | `main` | `sonnet` | `medium` |
+| `Explore`, placing the tasks `unplaced` lists | `main` | `sonnet` | `medium` |
 
-A `test-designer` has no Suggested model yet: it runs on sonnet, and on opus for a path of `securityPaths`.
+The tier of an author or a `test-designer`: `strong` when a file of the task is on `securityPaths`; else the issue's Suggested tier, else its Suggested model (Haiku `light`, Sonnet `main`, Opus `strong`), else `main`; raised to the role's `tier`, when `start` prints a higher one.
 
 ### The light path
 
