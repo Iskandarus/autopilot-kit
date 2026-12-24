@@ -53,6 +53,8 @@ The test name carries the ID, so a script and a reader find the test of a case:
 
 Known limit: the search reads single lines, so a line that begins with `fn tc_spaces_03` inside a block comment or a string of several lines counts as the test of that case.
 
+Known limit: the search goes by the name alone, so a Rust test marked `#[ignore]`, or a `fn tc_spaces_03` with no `#[test]`, counts as the test of its case though `cargo test` does not run it.
+
 ## Changing a case
 
 - An agreed case changes only by the owner's decision, recorded as a comment on the issue. The author, the reviewer and any tester never edit, skip or loosen one.

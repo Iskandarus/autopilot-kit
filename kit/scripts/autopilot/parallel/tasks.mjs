@@ -30,7 +30,7 @@ function leftColumn(root, { card }) {
   }
 }
 
-/** Moves the card to the column of `step`, opening it unless `handed` is its opened card; an archived card is left as it is unless `unarchive` brings it back first; reads the issue for its `url` when the step gives none, null for one it could not read; answers `opened` for the writes that follow. */
+/** Moves the card to the column of `step`, opening it unless `handed` is its opened card; an archived card is left as it is unless `unarchive` brings it back first; reads the issue for its `url` unless the step gives it, null when the step could not read it; answers `opened` for the writes that follow. */
 export async function moveTask({ root, service }, number, step, handed, { unarchive = false, url = issueView(root, number).url } = {}) {
   const opened = handed ? { ...handed, url } : openCard(root, number, url, { archivedByRest: unarchive });
   const from = leftColumn(root, opened);

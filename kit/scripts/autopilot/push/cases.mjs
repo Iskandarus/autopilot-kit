@@ -2,6 +2,7 @@
 
 import { missingCases, readCases } from '../parallel/cases.mjs';
 import { issueRead } from '../parallel/issues.mjs';
+import { reasonOf } from '../parallel/card/write.mjs';
 
 /** The issue as `{url, cases}`, where `cases` holds `missingCases` when a test is missing or `casesUnread` when the issue could not be read; never throws. */
 export function pushedIssue(root, worktree, issue) {
@@ -10,6 +11,6 @@ export function pushedIssue(root, worktree, issue) {
     const missing = missingCases(worktree, readCases(body).cases);
     return { url, cases: missing.length > 0 ? { missingCases: missing } : {} };
   } catch (error) {
-    return { url: null, cases: { casesUnread: error.message } };
+    return { url: null, cases: { casesUnread: reasonOf(error) } };
   }
 }
