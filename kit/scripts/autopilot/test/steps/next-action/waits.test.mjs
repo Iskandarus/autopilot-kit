@@ -1,11 +1,10 @@
-import { plantQuestion, runNext, task } from './support.mjs';
+import { inProgress, plantQuestion, runNext, task } from './support.mjs';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 const X = { files: ['app/lib/x.dart'] };
-const inProgress = (number, parts) => ({ ...task(number, parts), status: 'In progress' });
 const AGENTS = (...lines) => ({ state: ['### 8001', '', ...lines.map((line) => `- agent: ${line}`)] });
 
 test('TC-next-action-02 an open blocker is named and the Lead blocks the row', async () => {
@@ -79,7 +78,7 @@ for (const [lines, name, by] of AT_WORK) {
 }
 
 const TO_LEAD = [
-  ['Files / modules with no path in a folder', { files: ['README.md'] }, 'its Files / modules name no path in a folder, so what it overlaps is not known'],
+  ['Files / modules that name no file', { files: ['PauseButton'] }, 'its Files / modules name no file, so what it overlaps is not known'],
   ['only its sub-issues as the criterion', { doneWhen: '- Every sub-issue is closed.' }, 'its only criterion names its sub-issues'],
 ];
 
@@ -94,7 +93,7 @@ test('dependencies and a journal that cannot be read give the Lead the row with 
   const dependencies = await runNext({ issues: { 8001: task(8001) }, failing: ['gh api repos/{owner}/{repo}/issues/8001/dependencies'] });
   const journal = await runNext({ issues: { 8001: task(8001) }, prepare: ({ model }) => writeFileSync(join(model.commonDir, 'autopilot', 'run-2026-12-01-0900.events.jsonl'), 'null\n{"event":"round","issue":8001}\n') });
 
-  assert.deepEqual(dependencies.actions[8001], { name: 'lead', by: 'lead', reason: 'the dependencies are not readable' });
+  assert.deepEqual(dependencies.actions[8001], { name: 'lead', by: 'lead', reason: 'the blockers are not readable' });
   assert.equal(journal.actions[8001].name, 'lead');
   assert.match(journal.actions[8001].reason, /^its state could not be read: /);
 });

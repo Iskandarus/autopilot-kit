@@ -35,14 +35,17 @@ export function bodyOf({ role = 'core', slug = 'pause', files = ['app/lib/a.dart
 /** An open issue whose body has these parts, by default with a file of its own. */
 export const task = (number, parts = {}, labels = []) => ({ state: 'OPEN', labels, body: bodyOf({ files: [`app/lib/f${number}.dart`], ...parts }) });
 
+export const inProgress = (number, parts) => ({ ...task(number, parts), status: 'In progress' });
+export const inBlocked = (number, labels) => ({ ...task(number, {}, labels), status: 'Blocked' });
+
 export const at = (minute, event, fields = {}) => ({ ts: `2026-12-01T09:${String(minute).padStart(2, '0')}:00.000Z`, event, ...fields });
 
-/** The run of the journal: its State lines and its events. */
+/** The run of the journal: its State lines and its events, one given as a string written as it is. */
 export function plantRun(model, { state = [], events = [] }) {
   const folder = join(model.commonDir, 'autopilot');
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `${RUN}.md`), ['Status: running', '# Autopilot run', '', '## Open items', '', '## State', '', ...state, '', '## This session', ''].join('\n'));
-  writeFileSync(join(folder, `${RUN}.events.jsonl`), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
+  writeFileSync(join(folder, `${RUN}.events.jsonl`), events.map((event) => `${typeof event === 'string' ? event : JSON.stringify(event)}\n`).join(''));
 }
 
 const question = (issue, extra = {}) => ({ issue, title: `Task ${issue}`, question: 'Which one?', options: ['A', 'B'], session: null, at: '2026-12-01T09:00:00.000Z', ...extra });
@@ -50,11 +53,11 @@ const question = (issue, extra = {}) => ({ issue, title: `Task ${issue}`, questi
 export const plantQuestion = (context, issue, extra) => updateState(context.stateDir, (data) => keepQuestion(data, question(issue, extra)), context.stateLock);
 
 /** Runs next over `issues`, `{number: {status, ...task}}` in roadmap order, and answers its result and the actions by issue. */
-export async function runNext({ issues, atOnce = 3, run = {}, prepare = () => {}, ...github }) {
+export async function runNext({ issues, atOnce = 3, run = {}, prepare = () => {}, flow = { review: false, next: true }, ...github }) {
   const numbers = Object.keys(issues).map(Number);
   const rows = numbers.map((issue) => ({ issue, title: `Task ${issue}`, status: 'todo' }));
   const board = Object.fromEntries(numbers.map((issue) => [issue, issues[issue].status ?? 'Todo']));
-  const previous = useConfig({ ...config(), roles: ROLES, tasks: { atOnce }, flow: { review: false, next: true } });
+  const previous = useConfig({ ...config(), roles: ROLES, tasks: { atOnce }, flow });
   const service = await fakeService({ rows });
   try {
     const model = fakeGitHub({ issues, board, ...github });

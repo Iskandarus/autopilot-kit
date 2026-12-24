@@ -6,8 +6,8 @@ import { endMergedOnGitHub } from '../finish/on-github.mjs';
 import { effectiveAtOnce } from '../places/at-once.mjs';
 import { syncRows } from '../tasks.mjs';
 import { testersOfNext } from '../testing/resume.mjs';
-import { nameActions } from './action/actions.mjs';
-import { markRows } from './conflicts.mjs';
+import { actionNamer } from './action/actions.mjs';
+import { blockersReader, markRows } from './conflicts.mjs';
 import { queue } from './queue.mjs';
 import { readRows } from './read.mjs';
 
@@ -31,10 +31,13 @@ async function listRows(context, boardWarnings, done, ended) {
   lists.removed = await endMergedOnGitHub(context, lists.removed, done, ended);
   await syncRows(context.service, changes, lists.removed);
   const { atOnce, source, warning: atOnceWarning } = effectiveAtOnce(context);
-  const warnings = [...boardWarnings, lists.warning, authorWarning, ...markRows(context.root, lists, currentRead), atOnceWarning].filter(Boolean);
   const held = lists.inFlight.length;
   const places = { atOnce, source, held, free: Math.max(0, atOnce - held) };
-  if (config().flow.next) nameActions(context, lists, { places, read: currentRead });
+  const reads = { read: currentRead, blockersOf: blockersReader(context.root) };
+  const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads }) : null;
+  const marked = markRows(context.root, lists, { ...reads, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
+  namer?.nameRest();
+  const warnings = [...boardWarnings, lists.warning, authorWarning, ...marked, atOnceWarning].filter(Boolean);
   return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
 }
 

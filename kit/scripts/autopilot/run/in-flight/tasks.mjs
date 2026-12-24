@@ -5,6 +5,12 @@ import { currentSession } from '../../runtime/active.mjs';
 import { eventsPathOf } from '../journal.mjs';
 import { STATE_HEADINGS } from '../sections.mjs';
 
+/** The agent an `- agent:` line of a task names, as `{id, role, ended}`, or null for another line. */
+export function agentOf(line) {
+  const agent = line.match(/^- agent:\s*([^|\s]+)\s*(?:\|\s*([^|]*?)\s*(?:\||$))?/);
+  return agent && { id: agent[1], role: agent[2] || 'unknown', ended: /\|\s*ended\s*$/.test(line) };
+}
+
 export function tasksInFlight(text) {
   const tasks = [];
   let task = null;
@@ -21,9 +27,9 @@ export function tasksInFlight(text) {
     if (/^## /.test(line)) task = null;
     if (!task) continue;
     const worktree = line.match(/^- worktree:\s*(.+?)\s*$/);
-    const agent = line.match(/^- agent:\s*([^|\s]+)\s*(?:\|\s*([^|]*?)\s*(?:\||$))?/);
+    const agent = agentOf(line);
     if (worktree) task.worktree = worktree[1].replace(/^`|`$/g, '');
-    if (agent) task.agents.push({ id: agent[1], role: agent[2] || 'unknown', ended: /\|\s*ended\s*$/.test(line) });
+    if (agent) task.agents.push(agent);
   }
   return tasks;
 }
