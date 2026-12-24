@@ -84,13 +84,13 @@ test('TC-review-by-code-02 a configuration on origin/main that is not JSON gives
 });
 
 const STRICT = [
-  { name: 'a security path in another letter case', files: { 'KIT/Gate/a.mjs': 'one' }, by: 'reviewer', tier: 'strong', reason: 'KIT/Gate/a.mjs is a security path (the gates)' },
+  { name: 'a security path in another letter case', config: { securityPaths: [{ name: 'the doors', paths: ['DOCS/Gate/'] }] }, files: { 'docs/gate/a.md': 'one' }, by: 'reviewer', tier: 'strong', reason: 'docs/gate/a.md is a security path (the doors)' },
   { name: 'a path Windows may read as another one', files: { 'docs/gate~1.md': 'one' }, by: 'reviewer', tier: 'strong', reason: 'docs/gate~1.md is a security path (a path not in the plain form git prints)' },
 ];
 
-for (const { name, files, by, tier, reason } of STRICT) {
+for (const { name, config, files, by, tier, reason } of STRICT) {
   test(`reviewer gives ${name} to the reviewer on strong`, async () => {
-    world = await reviewWorld({ files });
+    world = await reviewWorld({ config, files });
 
     assert.deepEqual(await world.reviewer(), answered(by, tier, reason));
   });
