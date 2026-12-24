@@ -17,6 +17,7 @@ reopen
 round
 push
 checks
+reviewer
 verdict
 plan
 ready

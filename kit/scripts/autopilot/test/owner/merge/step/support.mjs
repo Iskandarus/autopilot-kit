@@ -37,7 +37,7 @@ const testersOf = (groups) => ({
   testers: Object.fromEntries(groups.map((group) => [group, { agent: `qa-${group}`, description: `Checks on ${group}` }])),
 });
 
-const raw = ({ ux, testers = [] } = {}) => ({
+const raw = ({ ux, testers = [], config = {} } = {}) => ({
   ...sandboxConfig(),
   ...(testers.length > 0 ? testersOf(testers) : {}),
   ...(ux ? { ux } : {}),
@@ -45,6 +45,7 @@ const raw = ({ ux, testers = [] } = {}) => ({
   checks: { priority: 'normal', form: { name: 'check-repo-form', run: ['node', 'scripts/check-repo-form.mjs'] }, areas: [{ folder: 'app', paths: ['app/'], checks: [{ run: ['flutter', 'test'] }] }] },
   testCases: { folders: ['kit/scripts/'] },
   worktrees: { folder: '../example-wt' },
+  ...config,
 });
 
 const docLines = (count, word) => Array.from({ length: count }, (_, at) => `${word} ${at + 1}`);
@@ -120,9 +121,9 @@ function squashOnOrigin(worktree, head) {
   return squashed;
 }
 
-/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run; `autoMerge` null leaves the section out, `testers` names tester groups and `mainFiles` adds files to main. */
-export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {}, ux = null, testers = [], mainFiles = {} } = {}) {
-  const settings = { ux, testers };
+/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run; `autoMerge` null leaves the section out, `testers` names tester groups, `config` sets sections of the configuration and `mainFiles` adds files to main. */
+export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {}, ux = null, testers = [], config = {}, mainFiles = {} } = {}) {
+  const settings = { ux, testers, config };
   const previous = useConfig(validConfig(raw(settings)));
   const repos = repositories({ autoMerge, branch, files, mainFiles, settings });
   const service = await fakeService({ rows: [{ issue: ISSUE, title: 'X one', status: 'progress' }] });
