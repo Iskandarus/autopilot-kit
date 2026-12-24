@@ -30,10 +30,12 @@ const KEEP = { 'keep.txt': text('keep\n') };
 const BYTES = Buffer.from([0x89, 0x00, 0x01]);
 const OTHER_BYTES = Buffer.from([0x89, 0x00, 0x02]);
 const added = (path, file) => ({ main: KEEP, files: { ...KEEP, [path]: file } });
+const edited = (before, mode) => ({ main: { a: text(before, mode) }, files: { a: text('new\n', mode) } });
 
 const DIFFERENT = [
   ['a line like a hunk header', added('a.txt', text('@@ -1 +1 @@ one\n')), added('a.txt', text('@@ -2 +2 @@ two\n'))],
-  ['a line like an index line', added('a.txt', text('index 1111111..2222222\n--- a\n')), added('a.txt', text('index 3333333..4444444\n--- a\n'))],
+  ['a line like an index line before a removed line like a path', edited('index 1111111..2222222\n-- a\n'), edited('index 3333333..4444444\n-- a\n')],
+  ['the mode of a changed file', edited('a\n'), edited('a\n', '100755')],
   ['a line like a hunk header after a lone CR', added('a.txt', text('x\r@@ -1 +1 @@ one\n')), added('a.txt', text('x\r@@ -1 +1 @@ two\n'))],
   ['the path of a text file', added('a.txt', text('a\n')), added('b.txt', text('a\n'))],
   ['a path git quotes', added('a\tb', text('a\n')), added('a\tc', text('a\n'))],
