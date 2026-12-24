@@ -33,6 +33,15 @@ for (const { name, config } of OFF) {
   });
 }
 
+test('with it off here and no configuration on origin/main ready posts the card with no verdict', async () => {
+  world = await reviewWorld({ config: { flow: undefined } });
+  world.moveMain({ 'autopilot.config.json': null });
+  const head = world.rebase();
+
+  assert.deepEqual(await world.ready(), { ok: true });
+  assert.deepEqual(world.cards().map((card) => card.head), [head]);
+});
+
 test("TC-review-by-code-06 with it off a comment marked By: lead reads as before, a verdict that names no patch", async () => {
   world = await reviewWorld({ config: { flow: { review: false } }, autoMerge: ON });
   await world.verdict('pass');

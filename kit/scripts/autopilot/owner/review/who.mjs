@@ -66,16 +66,20 @@ function sizeRule(config, change) {
 
 const RULES = [securityRule, roleRule, uxRule, binaryRule, sizeRule];
 
-/** Who reviews the change of `head` against origin/main, fetched before: `{by, tier, reason}`, `tier` null for the Lead; the first rule that holds decides, and what cannot be read is reviewed on the strongest tier. */
-export function reviewerOf(root, head) {
+/** Who reviews the change of `head` against origin/main, fetched before: `{by, tier, reason}`, `tier` null for the Lead; the first rule that holds decides, a configuration that cannot be read is reviewed on the strongest tier, and a change that cannot be read throws. */
+export function readReviewer(root, head) {
   const config = mergedConfig(root);
   if (!config) return reviewer(STRONG, `${CONFIG_FILE} on origin/main cannot be read`);
-  let change;
+  const change = changeOf(root, head);
+  const strict = RULES.reduce((found, rule) => found ?? rule(config, change), null);
+  return strict ?? { by: LEAD, tier: null, reason: `${linesOf(change)} changed lines, no path the reviewer reviews and no security path` };
+}
+
+/** Who reviews the change of `head`, as `readReviewer` answers it, with a change that cannot be read for the reviewer on the strongest tier. */
+export function reviewerOf(root, head) {
   try {
-    change = changeOf(root, head);
+    return readReviewer(root, head);
   } catch {
     return reviewer(STRONG, `the change of ${head} cannot be read`);
   }
-  const strict = RULES.reduce((found, rule) => found ?? rule(config, change), null);
-  return strict ?? { by: LEAD, tier: null, reason: `${linesOf(change)} changed lines, no path the reviewer reviews and no security path` };
 }

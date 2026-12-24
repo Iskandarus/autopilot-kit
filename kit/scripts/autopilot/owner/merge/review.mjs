@@ -53,8 +53,8 @@ function isEmptyChange(root, head) {
   }
 }
 
-/** Whether the pull request's change is reviewed, at `at` or the head GitHub shows: `{reviewed, verdict, reason}`, the reason set when it is not, with `unread` when that could not be read; a pass of the Lead counts only when `leadMay()`, asked once origin is fetched, says so. */
-export function reviewOf(root, number, { at = null, leadMay = () => false } = {}) {
+/** Whether the pull request's change is reviewed, at `at` or the head GitHub shows: `{reviewed, verdict, reason}`, the reason set when it is not, with `unread` when that could not be read; a pass of the Lead counts only when `leadMay()`, given by a caller that requires the review and asked once origin is fetched, says so. */
+export function reviewOf(root, number, { at = null, leadMay = null } = {}) {
   let login;
   try {
     ({ login } = restRead(root, 'user'));
@@ -62,7 +62,7 @@ export function reviewOf(root, number, { at = null, leadMay = () => false } = {}
     return unread(`the signed-in account cannot be read, so no verdict can be trusted: ${reasonOf(error)}`);
   }
   if (!login) return unread('the signed-in account cannot be read, so no verdict can be trusted');
-  const found = newestVerdict(restPages(root, issuePath(number, '/comments')), login, reviewRequired(root) ? [REVIEWER, LEAD] : [REVIEWER]);
+  const found = newestVerdict(restPages(root, issuePath(number, '/comments')), login, leadMay || reviewRequired(root) ? [REVIEWER, LEAD] : [REVIEWER]);
   if (!found) return unreviewed('no review verdict on the pull request: review it');
   if (!found.patch) return unreviewed('the newest verdict names no patch: review it again', { verdict: found.verdict });
   if (found.verdict === 'fail') return unreviewed('the newest verdict is fail: fix it and review it again', { verdict: 'fail' });
@@ -72,6 +72,6 @@ export function reviewOf(root, number, { at = null, leadMay = () => false } = {}
   const current = patchIdOf(root, head);
   if (!current) return (isEmptyChange(root, head) ? unreviewed : unread)('the patch of the change cannot be read: fetch the head', { verdict: 'pass' });
   if (head !== found.head && current !== found.patch) return unreviewed(DIFFERS, { verdict: 'pass' });
-  if (found.by === LEAD && !leadMay()) return unreviewed(LEADS, { verdict: 'pass' });
+  if (found.by === LEAD && !leadMay?.()) return unreviewed(LEADS, { verdict: 'pass' });
   return { reviewed: true, verdict: 'pass', reason: null };
 }

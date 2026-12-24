@@ -72,6 +72,14 @@ export function mergedNamesAutoMerge(root) {
 /** Whether `ready` requires the verdict of a review: `flow.review` is true in the loaded configuration or in the one on origin/main, so a branch cannot turn it off. */
 export const reviewRequired = (root) => config().flow.review || mergedRaw(root)?.flow?.review === true;
 
+/** Whether `ready` requires the verdict, as `reviewRequired` answers it; throws when the answer hangs on a configuration on origin/main that is there and cannot be read. */
+export function readReviewRequired(root) {
+  if (config().flow.review) return true;
+  const raw = mergedRaw(root);
+  if (raw === null && mergedHas(root, CONFIG_FILE) !== false) throw new Error(`${CONFIG_FILE} on origin/main cannot be read, so whether it sets flow.review cannot be told`);
+  return raw?.flow?.review === true;
+}
+
 /** The roles of the configuration on origin/main, or null when it cannot be read. */
 export const mergedRoles = (root) => mergedConfig(root)?.roles ?? null;
 
