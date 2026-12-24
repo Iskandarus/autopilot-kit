@@ -218,9 +218,11 @@ An author is a role of `roles`. These rows are every agent the skill starts.
 
 | Agent | Model | Effort |
 | --- | --- | --- |
-| Author or `test-designer`, tier `light` | `haiku` | `low` |
-| Author or `test-designer`, tier `main` | `sonnet` | `medium` |
-| Author or `test-designer`, tier `strong` | `opus` | `high` |
+| Author, tier `light` | `haiku` | `low` |
+| Author, tier `main` | `sonnet` | `medium` |
+| Author, tier `strong` | `opus` | `high` |
+| `test-designer` | `sonnet` | `medium` |
+| `test-designer`, change to a path of `securityPaths` | `opus` | `high` |
 | `fixer` | `haiku` | `low` |
 | `reviewer` | `sonnet` | `medium` |
 | `reviewer`, change to a path of `securityPaths` | `opus` | `high` |
@@ -230,7 +232,7 @@ An author is a role of `roles`. These rows are every agent the skill starts.
 | `Explore`, research | `sonnet` | `medium` |
 | `Explore`, placing the tasks `unplaced` lists | `sonnet` | `medium` |
 
-A row's tier follows its model: `haiku` is `light`, `sonnet` `main`, `opus` `strong`. The tier of an author or a `test-designer`: `strong` when a file of the task is on `securityPaths`; else the issue's Suggested tier, else its Suggested model (Haiku `light`, Sonnet `main`, Opus `strong`), else `main`; raised to the role's `tier`, when `start` prints a higher one.
+A row's tier follows its model: `haiku` is `light`, `sonnet` `main`, `opus` `strong`. The tier of an author: `strong` when a file of the task is on `securityPaths`; else the issue's Suggested tier, else its Suggested model (Haiku `light`, Sonnet `main`, Opus `strong`), else `main`; raised to the role's `tier`, when `start` prints a higher one.
 
 ### The light path
 
