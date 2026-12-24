@@ -2,6 +2,7 @@
 
 import { providerOf } from '../../checks/remote/providers.mjs';
 import { wholeSection } from '../../checks/remote/account/entry.mjs';
+import { soonerPlace } from '../../heavy/history/sooner.mjs';
 import { isWhole } from '../kinds.mjs';
 import { admissible, expectedWait, holding } from '../rules.mjs';
 import { cloudRequest } from './place.mjs';
@@ -65,27 +66,24 @@ export function waitsNow(queue, remote, project) {
   }
 }
 
-/** The sooner start by the two queues as `{ to, reason }`, the cloud at a tie. */
-function soonerStart({ machine, cloud, here }) {
-  const room = `(${cloud.used} of ${cloud.capacity} vCPU)`;
-  if (cloud.free) return { to: 'cloud', reason: `${machine} has a free place ${room} and this computer is ${here.free ? 'free too' : 'busy'}` };
-  if (here.free) return { to: 'here', reason: `${machine} is ${cloud.whole ? 'held or waited for whole by one session' : `full ${room}`} and this computer is free` };
-  return { to: here.waitMs < cloud.waitMs ? 'here' : 'cloud', reason: `both are busy: a place is expected in ${minutesOf(cloud.waitMs)} min in ${machine} and in ${minutesOf(here.waitMs)} min on this computer` };
-}
-
-/** The sooner end by the two queues and the median times as `{ to, reason }`, the cloud at a tie. */
-function soonerEnd({ machine, cloud, here, times }) {
-  const cloudEnd = cloud.waitMs + times.cloudMs;
-  const hereEnd = here.waitMs + times.hereMs;
-  return { to: hereEnd < cloudEnd ? 'here' : 'cloud', reason: `an end is expected in ${minutesOf(cloudEnd)} min in ${machine} and in ${minutesOf(hereEnd)} min on this computer` };
-}
+/** Why the cloud or this computer is the sooner of the two, by what decided it. */
+const REASONS = {
+  limit: ({ limitMs }) => `it took ${minutesOf(limitMs)} min or more on this computer`,
+  end: ({ machine, cloud, here, times }) => `an end is expected in ${minutesOf(cloud.waitMs + times.cloudMs)} min in ${machine} and in ${minutesOf(here.waitMs + times.hereMs)} min on this computer`,
+  start: ({ machine, cloud, here }) => {
+    const room = `(${cloud.used} of ${cloud.capacity} vCPU)`;
+    if (cloud.free) return `${machine} has a free place ${room} and this computer is ${here.free ? 'free too' : 'busy'}`;
+    if (here.free) return `${machine} is ${cloud.whole ? 'held or waited for whole by one session' : `full ${room}`} and this computer is free`;
+    return `both are busy: a place is expected in ${minutesOf(cloud.waitMs)} min in ${machine} and in ${minutesOf(here.waitMs)} min on this computer`;
+  },
+};
 
 /** Where a run goes as `{ to, reason, told }`, `told` saying whether there was a choice to tell of: by the two standings and the median `times`, after the cloud for a run that takes `limitMs` or more here. */
-function byRecordAndQueues({ machine, size, times, limitMs, cloud, here }) {
-  const timed = times.hereMs !== null && times.cloudMs !== null;
-  const told = timed || size.capacity !== undefined || cloud.whole;
-  if (limitMs && times.hereMs !== null && times.hereMs >= limitMs) return { to: 'cloud', reason: `it took ${minutesOf(limitMs)} min or more on this computer`, told };
-  return { ...(timed ? soonerEnd : soonerStart)({ machine, cloud, here, times }), told };
+function byRecordAndQueues(seen) {
+  const { size, times, cloud } = seen;
+  const told = (times.hereMs !== null && times.cloudMs !== null) || size.capacity !== undefined || cloud.whole;
+  const { to, by } = soonerPlace(seen);
+  return { to, reason: REASONS[by](seen), told };
 }
 
 /** Where a run goes as `{ to, reason, told }` in the order of the rules: the word of the model, a refusal that stands, then the record and the queues as `entries` hold them at `now`. */
