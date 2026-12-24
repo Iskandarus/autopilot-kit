@@ -39,7 +39,7 @@ Both ways post the same record on the parent, `Plan agreed: version <n>`, with w
 | `tooLarge` | the added and deleted lines are at most `autoMerge.maxChangedLines`, and no file is binary |
 | `openQuestion` | no question of the task is open |
 | `rounds` | the task has had fewer than 3 rounds |
-| `notReviewed` | the head has a pass verdict on its patch |
+| `notReviewed` | the head has a pass verdict of the reviewer on its patch; one of the Lead (`By: lead`, with `flow.review` on) counts for the owner's card alone |
 | `caseRemoved` | every case ID the tests of `origin/main` name, in the test case folders of the configuration, is named at the head too |
 
 A rule that cannot be read answers `unread` (with `retry: true` for the pull request itself), and the revert of a merge has the shorter rules below.
