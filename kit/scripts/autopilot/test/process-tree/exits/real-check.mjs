@@ -64,14 +64,15 @@ childProcess.spawn = (...rest) => {
 };
 const exits = ${JSON.stringify(exits)};
 let lists = 0;
+const realNow = Date.now;
+let waited = 0;
+Date.now = () => realNow() - waited;
 function letExit() {
-  const { now } = Date;
-  const asked = now();
+  const asked = realNow();
   const { check } = JSON.parse(readFileSync('pids.json', 'utf8'));
   writeFileSync('go', '');
   while (listed(check)) pause();
-  const waited = now() - asked;
-  Date.now = () => now() - waited;
+  waited += realNow() - asked;
 }
 childProcess.execFileSync = (command, ...rest) => {
   if (command !== 'powershell') return real(command, ...rest);
