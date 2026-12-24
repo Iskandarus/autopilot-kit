@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { journalOnly } from './bookkeeping.mjs';
-import { usageContext } from './lead-context.mjs';
+import { usageContext } from '../../runtime/claude-code/context.mjs';
 
 const INTERRUPTED = '[Request interrupted';
 const SYNTHETIC_MODEL = '<synthetic>';

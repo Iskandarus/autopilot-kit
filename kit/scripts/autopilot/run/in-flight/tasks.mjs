@@ -1,6 +1,7 @@
 // Reads from a run journal the tasks in flight with their worktrees and agents, and the sessions of its events.
 
 import { readEvents } from '../../analyze/read/journal.mjs';
+import { currentSession } from '../../runtime/active.mjs';
 import { eventsPathOf } from '../journal.mjs';
 import { STATE_HEADINGS } from '../sections.mjs';
 
@@ -27,7 +28,7 @@ export function tasksInFlight(text) {
   return tasks;
 }
 
-export function sessionsOf(journal, current = process.env.CLAUDE_CODE_SESSION_ID) {
+export function sessionsOf(journal, current = currentSession()) {
   const { events } = readEvents(eventsPathOf(journal));
   const started = events.filter((event) => event.event === 'session_start' && event.session).map((event) => event.session);
   return [...new Set([...started, ...(current ? [current] : [])])];

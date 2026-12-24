@@ -2,6 +2,7 @@
 
 import { GROUP, KIND } from './devices/lists.mjs';
 import { flag, folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
+import { DEFAULT_RUNTIME, runtimes } from '../runtime/registry.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MODELS = ['haiku', 'sonnet', 'opus'];
@@ -121,3 +122,9 @@ export const projectBlock = ({ roles, testers: groups, securityPaths: security, 
   securityPaths: security,
   secretFiles: secrets,
 });
+
+/** The name of the runtime the sessions of the project run in, `claude-code` when the project names none. */
+export function runtimeField(value = DEFAULT_RUNTIME) {
+  if (!runtimes.has(value)) refuse('runtime', `must be ${[...runtimes.keys()].map((name) => `"${name}"`).join(' or ')}`);
+  return value;
+}

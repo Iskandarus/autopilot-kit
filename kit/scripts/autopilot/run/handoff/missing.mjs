@@ -1,6 +1,7 @@
 // Names the sessions that ended with the closing line but no handoff event, from the line a host wrote in the run journal.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { currentSession } from '../../runtime/active.mjs';
 import { readableEvents } from './handed.mjs';
 
 const MISSING_LINE = /^- host: session (\S+) ended with the closing line but without log handoff; the next session rotates its notes first$/gm;
@@ -19,7 +20,7 @@ export function handedOff(events, session) {
 
 const journalText = (journal) => (existsSync(journal) ? readFileSync(journal, 'utf8') : '');
 
-export function handoffMissing(journal, current = process.env.CLAUDE_CODE_SESSION_ID) {
+export function handoffMissing(journal, current = currentSession()) {
   const events = readableEvents(journal);
   const named = [...journalText(journal).matchAll(MISSING_LINE)].map((match) => match[1]);
   return [...new Set(named)].filter((session) => session !== current && handedOff(events, session) === false);

@@ -9,6 +9,7 @@ import { lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runtimeIn } from '../runtime/active.mjs';
 import { LedgerError, ledgerPath, readLedger, updateLedger } from './ledger.mjs';
 import { machineGuard } from './machine.mjs';
 import { buildRemoval, osFor, selectEntries, SYSTEMS } from './removal.mjs';
@@ -36,6 +37,8 @@ const integerFlag = (args, name) => {
   return value !== undefined && /^\d+$/.test(value) ? Number(value) : undefined;
 };
 
+const sessionIn = (env, deps) => runtimeIn(deps.cwd).sessionId(env);
+
 function add(file, target, args, env, deps) {
   const entry = {
     path: resolve(target),
@@ -48,7 +51,8 @@ function add(file, target, args, env, deps) {
     since: deps.now().toISOString(),
     state: 'in use',
   };
-  if (env.CLAUDE_CODE_SESSION_ID) entry.session = env.CLAUDE_CODE_SESSION_ID;
+  const session = sessionIn(env, deps);
+  if (session) entry.session = session;
   const pid = integerFlag(args, 'pid');
   if (pid !== undefined) entry.pid = pid;
   const task = integerFlag(args, 'task');
@@ -69,6 +73,7 @@ function leave(file, target, args, deps) {
 }
 
 function done(file, target, args, env, deps) {
+  const session = stat(target) ? sessionIn(env, deps) : null;
   return updateLedger(file, (entries) => {
     const entry = entries.find((e) => key(e.path) === key(target));
     if (!entry) return { result: { ok: true, unknown: true } };
@@ -76,7 +81,7 @@ function done(file, target, args, env, deps) {
     const held = Number.isInteger(entry.pid) && deps.alive(entry.pid);
     const reason = flagOf(args, 'reason') ?? (held ? `held by process ${entry.pid}` : STILL_THERE);
     const at = deps.now().toISOString();
-    const refused = refusedEntry(entry, { reason, at, by: env.CLAUDE_CODE_SESSION_ID || 'unknown' });
+    const refused = refusedEntry(entry, { reason, at, by: session || 'unknown' });
     return { entries: entries.map((e) => (e === entry ? refused : e)), result: { ok: false, left: entry.path, reason } };
   });
 }
