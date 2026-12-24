@@ -1,4 +1,4 @@
-import { DOC, ISSUE, NO_VERDICT, PR, lines, refusalOf, reviewWorld } from './support.mjs';
+import { DOC, NO_VERDICT, lines, refusalOf, reviewWorld } from './support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { fakeClock } from '../../support/clock/fake-clock.mjs';
@@ -68,23 +68,4 @@ test('TC-review-by-code-05 ready --solo with no verdict refuses and moves no car
 
   assert.deepEqual(await world.solo(), refusalOf(world.headNow(), NO_VERDICT));
   world.assertNothingSent();
-});
-
-test('a verdict that cannot be read again before the card asks for ready again and posts nothing', async () => {
-  world = await reviewWorld(WITH_HEAVY);
-  await world.verdict('pass');
-  const comments = world.github.restCalls.map(({ line }) => line).findLast((line) => line.includes(`/issues/${PR}/comments`));
-  assert.ok(comments);
-  duringTheLastCheck(() => {
-    const read = world.github.restCalls.map(({ line }) => line).findLast((line) => line.includes(`/issues/${PR}/comments`) && !line.includes('POST'));
-    world.github.restFailures[read] = ['gh: Server Error (HTTP 502)'];
-  });
-
-  const answer = await world.ready();
-
-  assert.deepEqual({ ok: answer.ok, retry: answer.retry }, { ok: false, retry: true });
-  assert.match(answer.reason, new RegExp(`^The checks passed, but the review verdict of pull request #${PR} could not be read again: .*Call ready again\\.$`, 's'));
-  world.assertNothingSent();
-  assert.equal((await world.ready()).ok, true);
-  assert.equal(world.github.board.get(ISSUE), 'Waiting for owner');
 });

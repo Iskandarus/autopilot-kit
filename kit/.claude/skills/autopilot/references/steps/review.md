@@ -46,7 +46,9 @@ Marks the verdict as yours (`By: lead`), where without the option it is the revi
 
 With `flow.review` on, `ready`, with `--solo` and on a repeat too, refuses before the checks when no pass verdict covers the current change, by whoever `reviewer N` names or by the reviewer. The refusal names what is missing, who reviews, why, and the `verdict` to post after the review. Never post that verdict without the review. Who must review is worked out anew each time, so a rule that came with `main` can make a pass of yours too little.
 
-The verdict is read once more right before the card is posted, or the board card moved with `--solo`: a `fail` posted while the checks ran keeps the card back. `retry: true` there means only that it could not be read: call `ready` again.
+The verdict is read once more right before the card is posted, or the board card moved with `--solo`: a `fail` posted while the checks ran keeps the card back.
+
+`retry: true` at either read means only that the verdict could not be read: the signed-in account, the comments, `origin` or the patch of the change. The reason names which, no card goes out and no new verdict is asked for: call `ready` again, and post nothing. After the checks passed, that call runs none of them again. A configuration on `origin/main` that cannot be read is no such case: it makes the change one for the reviewer on `strong`, so a pass of yours is refused as too little.
 
 Known limits:
 

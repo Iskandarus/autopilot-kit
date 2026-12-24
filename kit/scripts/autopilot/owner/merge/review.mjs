@@ -5,6 +5,7 @@ import { pullRead } from '../../gh-rest/pulls.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { patchIdOf } from '../../parallel/testing/verdicts.mjs';
 import { git } from '../../shell.mjs';
+import { changeOf } from '../../task-diff/change.mjs';
 import { reviewRequired } from './setting.mjs';
 
 const VERDICT = /^Review verdict: (pass|fail)\r?\nHead: ([0-9a-f]{40})\r?\nPatch: ([0-9a-f]{40})\r?\nBy: (reviewer|lead)$/;
@@ -16,6 +17,7 @@ export const LEAD = 'lead';
 export const REVIEWER = 'reviewer';
 
 const unreviewed = (reason, found = {}) => ({ reviewed: false, reason, ...found });
+const unread = (reason, found = {}) => unreviewed(reason, { ...found, unread: true });
 const edited = (comment) => !(Date.parse(comment.updated_at) <= Date.parse(comment.created_at));
 
 function claimOf(comment, marks) {
@@ -43,24 +45,32 @@ export function fetchOrigin(root) {
   }
 }
 
-/** Whether the pull request's change is reviewed, at `at` or the head GitHub shows: `{reviewed, verdict, reason}`, the reason set when it is not; a pass of the Lead counts only when `leadMay()`, asked once origin is fetched, says so. */
+function isEmptyChange(root, head) {
+  try {
+    return changeOf(root, head).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the pull request's change is reviewed, at `at` or the head GitHub shows: `{reviewed, verdict, reason}`, the reason set when it is not, with `unread` when that could not be read; a pass of the Lead counts only when `leadMay()`, asked once origin is fetched, says so. */
 export function reviewOf(root, number, { at = null, leadMay = () => false } = {}) {
   let login;
   try {
     ({ login } = restRead(root, 'user'));
   } catch (error) {
-    return unreviewed(`the signed-in account cannot be read, so no verdict can be trusted: ${reasonOf(error)}`);
+    return unread(`the signed-in account cannot be read, so no verdict can be trusted: ${reasonOf(error)}`);
   }
-  if (!login) return unreviewed('the signed-in account cannot be read, so no verdict can be trusted');
+  if (!login) return unread('the signed-in account cannot be read, so no verdict can be trusted');
   const found = newestVerdict(restPages(root, issuePath(number, '/comments')), login, reviewRequired(root) ? [REVIEWER, LEAD] : [REVIEWER]);
   if (!found) return unreviewed('no review verdict on the pull request: review it');
   if (!found.patch) return unreviewed('the newest verdict names no patch: review it again', { verdict: found.verdict });
   if (found.verdict === 'fail') return unreviewed('the newest verdict is fail: fix it and review it again', { verdict: 'fail' });
   const failure = fetchOrigin(root);
-  if (failure) return unreviewed(`origin could not be fetched: ${failure}`, { verdict: 'pass' });
+  if (failure) return unread(`origin could not be fetched: ${failure}`, { verdict: 'pass' });
   const head = at ?? pullRead(root, number).head;
   const current = patchIdOf(root, head);
-  if (!current) return unreviewed('the patch of the change cannot be read: fetch the head', { verdict: 'pass' });
+  if (!current) return (isEmptyChange(root, head) ? unreviewed : unread)('the patch of the change cannot be read: fetch the head', { verdict: 'pass' });
   if (head !== found.head && current !== found.patch) return unreviewed(DIFFERS, { verdict: 'pass' });
   if (found.by === LEAD && !leadMay()) return unreviewed(LEADS, { verdict: 'pass' });
   return { reviewed: true, verdict: 'pass', reason: null };

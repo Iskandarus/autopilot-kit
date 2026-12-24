@@ -32,7 +32,7 @@ const withRemote = (remote) => (remote ? { remote } : {});
 
 const withOverLimit = ({ overLocalLimit }) => (overLocalLimit ? { overLocalLimit } : {});
 
-const refused = ({ refusal, timedOut, remote }) => ({ ok: false, reason: refusal, ...(timedOut ? { timedOut } : {}), ...withRemote(remote) });
+const refused = ({ refusal, retry, timedOut, remote }) => ({ ok: false, ...(retry ? { retry } : {}), reason: refusal, ...(timedOut ? { timedOut } : {}), ...withRemote(remote) });
 
 const withNotKept = ({ stateNotKept }) => (stateNotKept ? { stateNotKept } : {});
 
@@ -70,8 +70,7 @@ function passPullGates(root, number, pull, { solo }) {
   if (noCases) return { refusal: noCases };
   const { refusal, ux } = uxGate(root, pull, number, { solo });
   if (refusal) return { refusal };
-  const unreviewed = reviewRefusal(root, pull);
-  return unreviewed ? { refusal: unreviewed } : { pull, path, ...withUx({ ux }) };
+  return reviewRefusal(root, pull, solo ? 'ready --solo' : 'ready') ?? { pull, path, ...withUx({ ux }) };
 }
 
 function passCheapGates({ root, queue }, number, pr, { solo, word }) {
