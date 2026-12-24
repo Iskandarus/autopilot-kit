@@ -207,3 +207,36 @@ test('TC-case-id-run-05 a longer ID that starts with a case ID in the run does n
 
   assert.deepEqual(missingCases('folder', cases), ['TC-b-02']);
 });
+
+const unitCase = (id) => ({ id, level: 'unit', struck: false });
+
+test('TC-rust-case-names-01 a Rust test named after its case ID is found in every form of its declaration', () => {
+  const forms = {
+    'TC-demo-01': '#[test]\nfn tc_demo_01_x() {}',
+    'TC-demo-02': '#[test]\nfn test_tc_demo_02_x() {}',
+    'TC-demo-03': '#[tokio::test]\nasync fn tc_demo_03_x() {}',
+    'TC-demo-04': '#[test]\npub fn tc_demo_04() {}',
+    'TC-demo-05': 'mod tests {\n    #[tokio::test]\n    pub async fn tc_demo_05_x() {}\n}',
+    'TC-demo-06': '#[test] fn tc_demo_06_x() {}',
+    'TC-demo-07': '#[test] #[ignore = "slow"] pub(crate) fn tc_demo_07_x() {}',
+  };
+  fakeGitHub({ testFiles: { 'app/test/demo.rs': Object.values(forms).join('\n') } });
+
+  for (const id of Object.keys(forms)) assert.deepEqual(missingCases('folder', [unitCase(id)]), [], id);
+});
+
+test('TC-rust-case-names-02 a longer number, a call, a comment, a string or a helper with the name of a case is not its Rust test', () => {
+  const lines = [
+    'fn tc_demo_010_x() {}',
+    'tc_demo_01_x();',
+    '// fn tc_demo_01_x()',
+    '/// fn tc_demo_01_x',
+    'let s = "fn tc_demo_01";',
+    'fn helper_tc_demo_01() {}',
+    '#[test] // [see] fn tc_demo_01_x()',
+  ];
+  for (const line of lines) {
+    fakeGitHub({ testFiles: { 'app/test/demo.rs': line } });
+    assert.deepEqual(missingCases('folder', [unitCase('TC-demo-01')]), ['TC-demo-01'], line);
+  }
+});

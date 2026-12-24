@@ -10,7 +10,7 @@ This file is a seed of the autopilot kit: the project owns it after the install 
 - The lead weighs the proposal and writes the slug, the cases, the files, the suggested model and the dependencies into the issue body before the work starts. Product questions go to the owner first.
 - The author implements every unit and integration case as a test named with its ID, and does not change a case.
 - A reviewer finds each case by its ID and checks that the assertions match the Then values.
-- `ready` asks for a test only of `unit` and `integration` cases, and refuses one that has no test with its ID in the name.
+- `ready` asks for a test only of `unit` and `integration` cases, and refuses one that has no test with its ID in the name. `push` names the same cases earlier, in `missingCases`, and never refuses for them.
 
 ## Format
 
@@ -49,6 +49,11 @@ The test name carries the ID, so a script and a reader find the test of a case:
 
 - JavaScript and Node: `test('TC-spaces-03 keeps the old name on a duplicate', ...)`, and `describe` the same way.
 - Python: `test_tc_spaces_03_keeps_the_old_name_on_a_duplicate`.
+- Rust: `fn tc_spaces_03_keeps_the_old_name_on_a_duplicate`, also with `test_` before `tc_`, with `pub` or `async`, and with its `#[test]` on the same line or the line above.
+
+Known limit: the search reads single lines, so a line that begins with `fn tc_spaces_03` inside a block comment or a string of several lines counts as the test of that case.
+
+Known limit: the search goes by the name alone, so a Rust test marked `#[ignore]`, or a `fn tc_spaces_03` with no `#[test]`, counts as the test of its case though `cargo test` does not run it.
 
 ## Changing a case
 

@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { moveTask } from '../parallel/tasks.mjs';
 import { fetchBranch, pushBranch, rebaseOnMain } from './branch.mjs';
+import { pushedIssue } from './cases.mjs';
 import { createPull, openPull } from './pull.mjs';
 import { begunTask, worktreeRefusal } from './task.mjs';
 
@@ -58,7 +59,8 @@ export async function pushStep(context, args) {
   const pull = pullOf(worktree, branch, open, fresh.text);
   if (pull.failed) return { ok: false, retry: true, rebased: rebase.rebased, pushed: push.pushed, reason: pull.failed };
   const done = { pr: pull.pr, url: pull.url, rebased: rebase.rebased, pushed: push.pushed, created: pull.created };
-  const moved = await moveTask(context, String(issue), 'review');
+  const { url, cases } = pushedIssue(context.root, worktree, issue);
+  const moved = await moveTask(context, String(issue), 'review', undefined, { url });
   if (!moved.board) return { ok: false, retry: true, ...done, reason: 'The branch is pushed and the pull request is open, but the card did not move to In review. Call push again.' };
-  return { ok: true, ...done };
+  return { ok: true, ...done, ...cases };
 }
