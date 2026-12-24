@@ -97,7 +97,8 @@
     "review": {
       "files": [".claude/skills/autopilot/references/quality.md: text Fix or known limit"],
       "commands": [
-        { "run": "node scripts/autopilot/skill.mjs round N <kind>", "held": "scripts/autopilot/skill.mjs: step round" }
+        { "run": "node scripts/autopilot/skill.mjs round N <kind>", "held": "scripts/autopilot/skill.mjs: step round" },
+        { "run": "node scripts/autopilot/skill.mjs reviewer N", "held": "scripts/autopilot/skill.mjs: step reviewer" }
       ]
     },
     "journal": {
