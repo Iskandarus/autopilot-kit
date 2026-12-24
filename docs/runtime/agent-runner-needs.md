@@ -12,7 +12,7 @@ Each need is told three ways: the need in plain words, how it is met today (with
 - **Worker**: an agent the Lead starts for one job, such as writing a change, reviewing it or testing it. A worker starts no agents.
 - **Session**: one life of the Lead, from its start to its end. **Run**: the whole piece of work, which can take many sessions one after another.
 - **Host**: a program of the project's own that starts the sessions of a run one by one without the owner. The kit holds none; [host.md](../../kit/docs/workflow/autopilot/host.md) says what one does.
-- **Owner**: the person the work is done for. The kit reaches the owner through its own service and a Telegram bot.
+- **Owner**: the person the work is done for. The kit reaches the owner through the autopilot service, a separate project, and its Telegram bot.
 
 A Lead and a worker follow one contract; a worker uses a smaller part of it. The last column of the table says which part.
 
@@ -34,7 +34,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 ## Three rules of the contract
 
 1. **The death of a Lead does not kill the work.** Workers finish what they do and their results are kept. A new Lead gets the list of agents by the id of the run. Today this does not hold: a worker is a subagent inside the Lead's session and dies with it. What survives is what the worker put on disk: commits, uncommitted files and its task notes. The next session starts fresh agents from those ([recover.mjs](../../kit/scripts/autopilot/run/in-flight/recover.mjs) shows what each worktree holds) and does not resume the old ones.
-2. **A cut differs from an end.** An agent that finished and an agent that was broken off must be told apart by an explicit outcome, not by a line in a text. Today a session is cut when its last text has no closing line (one line of JSON with the status), when it exits with a code other than 0, or when that line says agents still run.
+2. **A cut differs from an end.** An agent that finished and an agent that was broken off must be told apart by an explicit outcome, not by a line in a text. Today a session is cut when it ends with no closing line (one line of JSON with the status), when it exits with a code other than 0, or when that line says agents still run.
 3. **A question has one answer.** When a question is shown in two places, the first answer closes it in both, whether it came from the bot or from another screen. Today only the bot and the editor chat exist, and the rule is not met: a chat answer leaves the buttons in the bot, a later press is still posted on the issue, and the Lead is told both words and follows the newer one or asks again ([answer.mjs](../../kit/scripts/autopilot/owner/questions/answer.mjs)).
 
 ## 1. Launch
@@ -65,7 +65,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 
 **Need.** The Lead must sleep while it waits, because each of its turns costs money, and be woken when anything it waits for happens.
 
-**Today.** Claude Code wakes the Lead when an agent or a background command ends. The owner's actions reach it through a background `wait` command ([wait.mjs](../../kit/scripts/autopilot/owner/wait.mjs)), which polls the kit's service and ends on a new event. Those events are numbered by the service and stay until the step `next` acknowledges them ([events.mjs](../../kit/scripts/autopilot/service/events.mjs)). The ends of agents and commands are not numbered and are lost with the session. `wait` also ends on an immediate stop, not on the file of a graceful one. A headless session must be told to wait for its agents: by default `claude -p` stops background tasks some minutes after the Lead's last turn, so a host switches that ceiling off.
+**Today.** Claude Code wakes the Lead when an agent or a background command ends. The owner's actions reach it through a background `wait` command ([wait.mjs](../../kit/scripts/autopilot/owner/wait.mjs)), which polls the kit's service and ends on a new event, or when its window runs out (8 minutes by default), so the Lead is also woken with nothing new. Those events are numbered by the service and stay until the step `next` acknowledges them ([events.mjs](../../kit/scripts/autopilot/service/events.mjs)). The ends of agents and commands are not numbered and are lost with the session. `wait` also ends on an immediate stop, not on the file of a graceful one. A headless session must be told to wait for its agents: by default `claude -p` stops background tasks some minutes after the Lead's last turn, so a host switches that ceiling off.
 
 **The contract has to give.** Waiting for any event from number N on: an agent ended, a command ended, the owner answered, a stop came. Events are numbered and not lost when the connection breaks. The program does not end a Lead while its agents work. A worker uses the same waiting for the commands it runs in the background.
 
@@ -73,7 +73,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 
 **Need.** A long context makes every turn dearer, so the Lead ends its session once the context is large and lets a new one go on.
 
-**Today.** [lead-context.mjs](../../kit/scripts/autopilot/analyze/read/lead-context.mjs) reads the size of the last request from the Lead's transcript. The step `continue` ([continue.mjs](../../kit/scripts/autopilot/run/continue.mjs)) ends the session at the threshold: `handoffTokens` of the project's configuration, else `AUTOPILOT_HANDOFF_TOKENS`, else 150000 tokens. When the size cannot be read it counts tasks and stops after 5. A compaction also ends the starting of tasks, but the Lead has to notice it and log it itself; nothing tells the kit. The context of a worker is read for the resume rule of need 2.
+**Today.** [lead-context.mjs](../../kit/scripts/autopilot/analyze/read/lead-context.mjs) reads the size of the last request from the Lead's transcript. The step `continue` ([continue.mjs](../../kit/scripts/autopilot/run/continue.mjs)) stops the starting of tasks at the threshold, and the session ends once the tasks it began have ended; the threshold is `handoffTokens` of the project's configuration, else `AUTOPILOT_HANDOFF_TOKENS`, else 150000 tokens. When the size cannot be read it counts tasks and starts no more than 5. A compaction also ends the starting of tasks, but the Lead has to notice it and log it itself; nothing tells the kit. The context of a worker is read for the resume rule of need 2.
 
 **The contract has to give.** The size of an agent's context on request, and an event when the program shortened it.
 
@@ -81,7 +81,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 
 **Need.** Ask a person who is away, and go on when the answer comes.
 
-**Today.** This is the kit's own and does not depend on Claude Code: [ask.mjs](../../kit/scripts/autopilot/owner/ask.mjs) posts the question on the issue and to the bot, [next.mjs](../../kit/scripts/autopilot/entry/next.mjs) and [events.mjs](../../kit/scripts/autopilot/service/events.mjs) carry out what the owner pressed, and the step `answered` records an answer given in the editor chat ([answer.mjs](../../kit/scripts/autopilot/owner/questions/answer.mjs)). A worker asks nobody: it hands the question back to the Lead. A host learns that a session waits from its closing line and the events of the run, and waits for the owner by polling the service.
+**Today.** This is the kit's own and does not depend on Claude Code: [ask.mjs](../../kit/scripts/autopilot/owner/ask.mjs) posts the question on the issue and to the bot, [next.mjs](../../kit/scripts/autopilot/entry/next.mjs) and [events.mjs](../../kit/scripts/autopilot/service/events.mjs) carry out what the owner pressed, and the step `answered` records an answer given in the editor chat ([answer.mjs](../../kit/scripts/autopilot/owner/questions/answer.mjs)). A worker asks nobody: it hands the question back to the Lead. A session that waits for the owner stays alive on its background `wait`, and nothing tells a host so. After a session that ended with `nothing_left`, or with `stopped` for no reason of the host's own, the host waits for the owner by polling the service.
 
 **The contract has to give.** Nothing new: the channel stays with the kit. The program only needs to be told that the session waits for the owner, so that it neither takes the wait for a hang nor ends the run. Rule 3 binds any other place that shows a question.
 
@@ -89,7 +89,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 
 **Need.** The owner can end the work softly (finish what is begun, start nothing new) or at once, and can be sure it has ended.
 
-**Today.** The bot's `/stop` and `/stopnow`, or the stop marks `STOP` and `STOP_NOW` in the run state folder of the project. Steps put a `stop` field in their answers ([stop.mjs](../../kit/scripts/autopilot/entry/stop.mjs)), and the Lead obeys it by instruction: it stops its own agents, so an immediate stop waits until the Lead runs a step or its `wait` sees the mark. A host looks for a stop between sessions. The kit ends process trees only for the checks it starts itself ([end.mjs](../../kit/scripts/autopilot/process-tree/end.mjs)). No one confirms that agents have ended: the count of running agents in the closing line is the Lead's own word.
+**Today.** The bot's `/stop` and `/stopnow`, or the stop marks `STOP` and `STOP_NOW` in the run state folder of the project. Steps put a `stop` field in their answers ([stop.mjs](../../kit/scripts/autopilot/entry/stop.mjs)), and the Lead obeys it by instruction: on an immediate stop it stops its own agents, and on a graceful one it lets the begun tasks finish, so an immediate stop waits until the Lead runs a step or its `wait` sees the mark. A host looks for a stop between sessions. The kit ends process trees only for the checks it starts itself ([end.mjs](../../kit/scripts/autopilot/process-tree/end.mjs)). No one confirms that agents have ended: the count of running agents in the closing line is the Lead's own word.
 
 **The contract has to give.** Stopping one agent or a whole run with all their processes, and confirming it. An immediate stop works without the Lead.
 
@@ -97,7 +97,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 
 **Need.** Some actions must never happen, such as a merge without the owner, a push to the main branch or a command that names a secret, whatever an agent decides.
 
-**Today.** There are several layers, and none is complete. The deny list of [settings.json](../../kit/scripts/autopilot/settings.json) is given to the sessions of a host, built by [settings.mjs](../../kit/scripts/autopilot/host/settings.mjs), which refuses to start a session when a ban it needs would be lost; it matches the text of a command, so another form of the same command passes. An editor chat runs under the user's own settings instead. A role file limits the tools of its agent. The read-only agent of the kit has a `PreToolUse` hook that refuses writes ([guard.mjs](../../kit/scripts/autopilot/read-only/guard.mjs)). The git hook [pre-push](../../kit/.githooks/pre-push) refuses a push to the main branch. The step [untouched](../../kit/scripts/autopilot/untouched/step.mjs) finds afterwards that a read-only agent changed files. [host.md](../../kit/docs/workflow/autopilot/host.md) lists what gets through.
+**Today.** There are several layers, and none is complete. The deny list of [settings.json](../../kit/scripts/autopilot/settings.json) is given to the sessions of a host, built by [settings.mjs](../../kit/scripts/autopilot/host/settings.mjs), which refuses to start a session when a ban it needs would be lost; it matches the text of a command, so another form of the same command passes. The list also names the GitHub tools of external tool servers that write, and a host's session gets only the servers of the project's own file, or none ([mcp.mjs](../../kit/scripts/autopilot/host/mcp.mjs)). An editor chat runs under the user's own settings instead. A role file limits the tools of its agent. The read-only agent of the kit has a `PreToolUse` hook that refuses writes ([guard.mjs](../../kit/scripts/autopilot/read-only/guard.mjs)). The git hook [pre-push](../../kit/.githooks/pre-push) refuses a push to the main branch. The step [untouched](../../kit/scripts/autopilot/untouched/step.mjs) finds afterwards that a read-only agent changed files. [host.md](../../kit/docs/workflow/autopilot/host.md) lists what gets through.
 
 **The contract has to give.** Rights, the external services an agent may use included, are passed at the launch and held by code, for the agent and everything it starts. A program that cannot hold a ban that is required refuses to start.
 
@@ -113,7 +113,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 
 **Need.** See which agents run and which are stuck, to stop the stuck ones and to end a session cleanly.
 
-**Today.** [stalled.mjs](../../kit/scripts/autopilot/run/in-flight/stalled.mjs) takes the agents the Lead wrote into the journal and did not mark ended, and calls one stalled when its transcript has not changed for 30 minutes (or `AUTOPILOT_STALL_MINUTES`). An agent the Lead did not write down is not seen. A host takes a session that wrote nothing for 120 minutes for dead.
+**Today.** [stalled.mjs](../../kit/scripts/autopilot/run/in-flight/stalled.mjs) takes the agents the Lead wrote into the journal under a task and did not mark ended, and calls one stalled when its transcript has not changed for 30 minutes (or `AUTOPILOT_STALL_MINUTES`). An agent the Lead did not write down is not seen. A host takes a session that wrote nothing for 120 minutes for dead.
 
 **The contract has to give.** The list of the agents of a run with their state and the time of their last action, kept by the program and not by the Lead.
 
@@ -121,7 +121,7 @@ A Lead and a worker follow one contract; a worker uses a smaller part of it. The
 
 **Need.** Mark every record (a question, a temporary folder, an event) with who made it, so that it can be traced and cleared later.
 
-**Today.** Only the session has an id the scripts can read, `CLAUDE_CODE_SESSION_ID`, used by [start.mjs](../../kit/scripts/autopilot/entry/start.mjs), [ask.mjs](../../kit/scripts/autopilot/owner/ask.mjs), [continue.mjs](../../kit/scripts/autopilot/run/continue.mjs) and the leftovers ledger ([leftovers.mjs](../../kit/scripts/autopilot/leftovers/leftovers.mjs), [marks.mjs](../../kit/scripts/autopilot/leftovers/marks.mjs)). A run has no id: it is the name of its journal file ([journal.mjs](../../kit/scripts/autopilot/run/journal.mjs)). An agent gets no variable of its own. A host removes every `CLAUDE_CODE_*` variable it inherited before it starts a session.
+**Today.** Only the session has an id the scripts can read, `CLAUDE_CODE_SESSION_ID`, used among others by [start.mjs](../../kit/scripts/autopilot/entry/start.mjs), [ask.mjs](../../kit/scripts/autopilot/owner/ask.mjs), [continue.mjs](../../kit/scripts/autopilot/run/continue.mjs) and the leftovers ledger ([leftovers.mjs](../../kit/scripts/autopilot/leftovers/leftovers.mjs), [marks.mjs](../../kit/scripts/autopilot/leftovers/marks.mjs)). A run has no id: it is the name of its journal file ([journal.mjs](../../kit/scripts/autopilot/run/journal.mjs)). An agent gets no variable of its own. A host removes every `CLAUDE_CODE_*` variable it inherited before it starts a session.
 
 **The contract has to give.** The id of the run, the session and the agent in variables whose names belong to no one program.
 
