@@ -85,7 +85,7 @@ const SECRETS = [
 for (const [words, named] of SECRETS) {
   test(`TC-ignored-script-stays-here-05 ${words.join(' ')} is refused in the cloud and stays here with the mark`, async (t) => {
     const { root } = unsentWorld({ project: { secretFiles } });
-    if (!existsSync(join(root, named.replace(/^--env-file=/, '')))) return t.skip('the file system tells the letter cases apart');
+    if (named === 'KEYS/A.SH' && !existsSync(join(root, named))) return t.skip('the file system tells the letter cases apart');
     const fake = fakeAws();
     caught = checkIgnoreCalls();
     const { clock, dir } = fresh();
