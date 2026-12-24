@@ -16,8 +16,13 @@ function git(root, args, env) {
 /** An entry of `secretFiles` read without its "." and empty segments, "." when nothing is left. */
 const plainEntry = (entry) => entry.split('/').filter((segment) => segment !== '' && segment !== '.').join('/') || '.';
 
-/** The pathspecs of `secretFiles` from the root of the worktree in any letter case: each entry as a path and as a pattern whose "*" crosses "/". */
-const secretSpecs = (secretFiles) => secretFiles.map(plainEntry).flatMap((entry) => [`:(top,literal,icase)${entry}`, `:(top,icase)${entry}`]);
+/** The entry and, since git matches no upper case letter inside brackets under `icase`, its copy with ASCII letters in lower case. */
+const spellings = (entry) => [...new Set([entry, entry.replace(/[A-Z]/g, (letter) => letter.toLowerCase())])];
+
+const patternSpecs = (entry) => [`:(top,icase)${entry}`, `:(top,icase)${entry}/*`, `:(top,glob,icase)${entry}`, `:(top,glob,icase)${entry}/**`];
+
+/** The pathspecs of `secretFiles` from the root of the worktree in any letter case: each entry as a path, and as a pattern of files or folders in both of git's readings of "*". */
+const secretSpecs = (secretFiles) => secretFiles.map(plainEntry).flatMap((entry) => [`:(top,literal,icase)${entry}`, ...spellings(entry).flatMap(patternSpecs)]);
 
 const PATHSPEC_READINGS = ['GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
 
