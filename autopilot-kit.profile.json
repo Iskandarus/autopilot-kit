@@ -129,7 +129,7 @@
     {
       "name": "Feature plan agreed in the chat",
       "sentence": "Records on the parent issue the plan of a feature the owner agreed in the chat, and says whether a task is inside the newest agreed version.",
-      "run": "node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat",
+      "run": "node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat --ru-file <file>",
       "held": "scripts/autopilot/skill.mjs: step plan"
     },
     {
