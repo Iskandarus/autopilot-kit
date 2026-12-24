@@ -7,6 +7,7 @@ import { text } from '../../service/texts.mjs';
 import { proposePlan, tooManyTasks } from './card.mjs';
 import { agreedAt, agreementsOf, agreesWith, recordText } from './record.mjs';
 import { russianOf } from './russian.mjs';
+import { outsideReason } from './sections.mjs';
 import { snapshotOf } from './snapshot.mjs';
 import { taskInPlan } from './task.mjs';
 
@@ -63,7 +64,7 @@ async function agreedInChat(context, number) {
 
 async function propose(context, number, file) {
   const snapshot = snapshotOf(context.root, number);
-  const unfit = snapshot.reason ?? tooManyTasks(snapshot);
+  const unfit = snapshot.reason ?? tooManyTasks(snapshot) ?? outsideReason(number, snapshot.plan.text);
   if (unfit) return refusal(unfit);
   const russian = russianOf(snapshot, file);
   return russian.reason ? { ok: false, ...russian } : proposePlan(context, russian, proposalNotices(russian));

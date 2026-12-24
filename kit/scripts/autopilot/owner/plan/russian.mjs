@@ -50,10 +50,17 @@ function gapsOf({ tasks }, given) {
   return fields.filter(([, present]) => !present).map(([path]) => path);
 }
 
+function extraClause(number, group, keys, noun) {
+  if (keys.length === 0) return [];
+  return [`${keys.map((key) => `${group}.${key}`).join(', ')}, which ${keys.length === 1 ? `is not a ${noun}` : `are not ${noun}s`} of plan ${number}`];
+}
+
 function extraReason({ number, tasks }, given) {
-  const extra = Object.keys(given.tasks).filter((key) => !tasks.some((task) => String(task.number) === key)).map((key) => `tasks.${key}`);
-  if (extra.length === 0) return null;
-  return `The Russian text holds ${extra.join(', ')}, which ${extra.length === 1 ? 'is not a task' : 'are not tasks'} of plan ${number}, so nothing was sent.`;
+  const extra = [
+    ...extraClause(number, 'plan', Object.keys(given.plan).filter((key) => key !== 'hash' && !PLAN_PARTS.includes(key)), 'part'),
+    ...extraClause(number, 'tasks', Object.keys(given.tasks).filter((key) => !tasks.some((task) => String(task.number) === key)), 'task'),
+  ];
+  return extra.length === 0 ? null : `The Russian text holds ${extra.join(', and ')}, so nothing was sent.`;
 }
 
 function staleReason({ plan, tasks }, given) {
