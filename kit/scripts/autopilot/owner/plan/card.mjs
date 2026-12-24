@@ -39,7 +39,10 @@ const proposalOf = (context, plan) => {
   return isEntry(kept) ? kept : null;
 };
 
-const milestoneOf = ({ milestone }) => (milestone ?? '').trim().slice(0, MILESTONE_LIMIT).trim() || 'none';
+const milestoneOf = ({ milestone }) => {
+  const title = (milestone ?? '').trim().slice(0, MILESTONE_LIMIT).trim();
+  return title ? { milestone: title } : {};
+};
 
 /** The reason a card cannot hold as many `tasks` as the plan has, or null. */
 export const tooManyTasks = ({ tasks }) => (tasks.length > TASK_LIMIT ? `${CARD_REFUSED}tasks: the plan has ${tasks.length} tasks, and a card takes at most ${TASK_LIMIT}.` : null);
@@ -66,7 +69,7 @@ export async function proposePlan(context, snapshot, notices) {
   forgetProposal(context, snapshot.number);
   let posted;
   try {
-    posted = await context.service.postPlan({ plan: snapshot.number, milestone: milestoneOf(snapshot), tasks });
+    posted = await context.service.postPlan({ plan: snapshot.number, ...milestoneOf(snapshot), tasks });
   } catch (error) {
     if (error.status === 404) return { ok: false, reason: `The service does not take plans yet: agree the plan in the chat with plan ${snapshot.number} --agreed-in-chat.` };
     throw error;

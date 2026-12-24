@@ -94,7 +94,7 @@ export async function fakeService({ journal = [], rows = [], polledAt = new Date
   function postPlan(body) {
     const queued = state.planAnswers.shift();
     if (queued) return queued;
-    if (!(body.milestone?.length >= 1 && body.milestone.length <= 50)) return [422, { detail: 'milestone: String should have 1 to 50 characters' }];
+    if (body.milestone !== undefined && !(body.milestone?.length >= 1 && body.milestone.length <= 50)) return [422, { detail: 'milestone: String should have 1 to 50 characters' }];
     const long = body.tasks.findIndex((task) => task.doneWhen.length > DONE_WHEN_LIMIT);
     if (long !== -1) return [422, { detail: `tasks[${long}].doneWhen: String should have at most ${DONE_WHEN_LIMIT} characters` }];
     state.plans.push(body);
