@@ -39,14 +39,14 @@ The first line that holds decides:
 2. its blockers cannot be read, one is neither open nor closed, or there are 30 or more, a full first page: `lead`
 3. an open blocker: `block`
 4. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
-5. an agent of the task whose `- agent:` line in State has no `| ended`: `wait`, that agent. When no such agent runs any more, end its line and run `next` again. A role that no configuration names there: `lead`
-6. a line on an agent of the task, or a heading of State that holds its number, in another form than `- agent: <id> | <role> | ...` and `### N <title>`: `lead`. Write the line in that form and run `next` again
+5. an agent of the task whose `- agent:` line in State has no `| ended`: `wait`, that agent. When no such agent runs any more, end its line and run `next` again. A role that no configuration names there, or a run journal that is empty or has no `## State`: `lead`
+6. a line on an agent of the task, or a heading of State that holds its number, in another form than `- agent: <id> | <role> | ...` and `### N <title>`: `lead`, for every task of a heading that names several (`### 12 and 13`). Write the line in that form, one heading for each task, and run `next` again
 7. no Files / modules, or no file named in them: `lead`
 8. files shared with a task in flight: `wait`
 9. files shared with a row given `begin` above it: `wait`
 10. the only criterion is its sub-issues: `lead`
 11. lines of the event log that cannot be read, and a round or a `begin` of the task in the others: `lead`, since its rounds are not known. Go by its `- rounds:` line in State
-12. three or more rounds, no act of the owner since the last, and that round used: `ask`. A `review` or `fixer` round is used once it is recorded; any other once a `begin`, a `test_queue` or a `reopen` event follows it, a `conflict` round also once `checks` or `ready` does. So a round `reopen` or `test-take` has just recorded is still to be used, and the row is begun
+12. three or more rounds, no act of the owner since the last, and that round used: `ask`. A `review` or `fixer` round and a `conflict` round you recorded after `push` are worked in place, so they are used once recorded. A `qa` round, an `owner` round, the round of a revert and a `conflict` round of `test-take` (its event has `"by": "test-take"`, written with `flow.next` on) are used once a `begin`, `test_queue`, `test_take`, `qa`, `reopen`, `review` or `ready` event follows, all but the `qa` round also once `checks` does. So a round `reopen` or `test-take` has just recorded is still to be used, and the row is begun
 13. no free place, those of the rows given `begin` above it counted: `wait`
 14. a task in flight that names no file that can be read: `lead`, naming it
 15. a `Slug:` line in another form than `Slug: <slug>`: `lead`
@@ -54,7 +54,7 @@ The first line that holds decides:
 17. no role fits: `lead`. The role is the one of the `Role: <role>` line, else the one whose folders hold every file; a line that names the role in another form is `lead`
 18. else `begin`
 
-The action counts a file at the root of the project (`pubspec.yaml`, `Makefile`) as any other, a folder with or without its last slash as all it holds, and a glob as all under the folder before it. The marks `overlaps` count only paths with a slash, so an action can name an overlap the marks do not. The reason names the row's own paths, never the text of the other task.
+The action counts a file at the root of the project (`pubspec.yaml`, `Makefile`) as any other, a folder with or without its last slash as all it holds, and a glob or a `...` as all under the folder before it, so one at the root (`*.json`) as the whole project. A line number after a file (`lib/pause.js:12`) is left out. The marks `overlaps` count only paths with a slash, so an action can name an overlap the marks do not. The reason names the row's own paths, never the text of the other task.
 
 A `design` takes no place, and its files hold no other row back. `backlog` is filled when a place is free and no row of `reopened` or `todo` got `begin` or `design`.
 
@@ -74,5 +74,7 @@ An issue that cannot be read is `lead` in both.
 ## What the actions do not see
 
 - A dependency nobody recorded, neither as a blocker nor by a shared file: a task that needs what one in flight still builds. Before a `begin` this one rule of Whether a task can run beside the others still holds: `status N blocked` and a comment naming that task.
-- An agent whose line stands outside State, or under no `### N`.
+- An agent whose line stands outside State, or under no `### N`. Agent lines under a heading in another form (`### Task 12`) count for the task above them, which waits.
+- A second task named in the title of a heading (`### 12 Pause, 13 Resume`): only a list of numbers after `###` names several.
+- In Files / modules a root folder written as a bare word (`docs`), another root file with no dot in lower case (`gradlew`) than `makefile` and `dockerfile`, and a path outside backticks when another path beside it can be read.
 - A torn line of the event log that held the only round or `begin` of a task.
