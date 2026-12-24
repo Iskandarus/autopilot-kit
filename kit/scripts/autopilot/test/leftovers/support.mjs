@@ -23,8 +23,8 @@ const environment = (dir, extra) => {
   return env;
 };
 
-export function run(dir, args, extra = {}) {
-  const done = spawnSync(process.execPath, [COMMAND, ...args], { env: environment(dir, extra), encoding: 'utf8' });
+export function run(dir, args, extra = {}, cwd = undefined) {
+  const done = spawnSync(process.execPath, [COMMAND, ...args], { cwd, env: environment(dir, extra), encoding: 'utf8' });
   return { code: done.status, out: done.stdout.trim(), err: done.stderr };
 }
 

@@ -1,5 +1,6 @@
 import { baselineState } from '../baseline.mjs';
 import { cleanTree } from '../gates.mjs';
+import { sessionData } from '../owner/ask.mjs';
 import { questionsAtStart } from '../owner/questions/open.mjs';
 import { config } from '../config/active.mjs';
 import { ensureBoard } from '../parallel/fields/board.mjs';
@@ -65,7 +66,7 @@ export async function start(context) {
   const unasked = unaskedQuestions(journal);
   const ledger = markCutSessions(missing, { lock: context.ledgerLock });
   const before = sessionBefore(journal);
-  logEvent(root, 'session_start', process.env.CLAUDE_CODE_SESSION_ID ? { session: process.env.CLAUDE_CODE_SESSION_ID } : {}, journal);
+  logEvent(root, 'session_start', sessionData(), journal);
   logLimits(root, journal);
   const cleaning = cleanAfterSession(context, before);
   const ok = warnings.length === 0;
