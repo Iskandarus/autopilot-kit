@@ -26,10 +26,11 @@ const sinceReopen = (events) => events.slice(events.findLastIndex((event) => eve
 
 const isVerdict = (event) => event.event === 'qa' && qaGroups().includes(event.group) && ['pass', 'fail'].includes(event.result);
 
+/** The id of the change at `head`, taken from its diff with the whitespace; null when it cannot be read or is empty. */
 export function patchIdOf(folder, head) {
   const diff = run('git', patchTextArgs(`refs/remotes/origin/main...${head}`), { cwd: folder, env: diffEnvironment() });
   if (!diff.ok || diff.stdout.trim() === '') return null;
-  const id = run('git', ['patch-id', '--stable'], { cwd: folder, input: diff.stdout });
+  const id = run('git', ['patch-id', '--verbatim'], { cwd: folder, input: diff.stdout });
   return id.ok ? id.stdout.trim().split(/\s+/)[0] || null : null;
 }
 
@@ -59,7 +60,7 @@ export function verdictsOf(root, issue, { events = allEvents(root), task = taskO
   const current = currentPatchOf(root, issue, task);
   const latest = new Map();
   for (const event of sinceReopen(ofIssue(events, issue)).filter(isVerdict)) latest.set(event.group, event);
-  const counts = (event) => current === ANY_PATCH || (current !== null && (event.patchId ?? patchIdOf(task.worktree, event.head)) === current);
+  const counts = (event) => current === ANY_PATCH || (current !== null && ((event.patchId ?? patchIdOf(task.worktree, event.head)) === current));
   const holding = [...latest.values()].filter(counts);
   const groupsWith = (result) => qaGroups().filter((group) => holding.some((event) => event.group === group && event.result === result));
   return { passed: groupsWith('pass'), failed: groupsWith('fail') };

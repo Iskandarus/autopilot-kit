@@ -2,7 +2,7 @@
 
 const FIXED = ['--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-relative', '--ignore-submodules=none', '-O/dev/null'];
 
-const PATCH_SETTINGS = ['core.quotepath=false', 'core.bigfilethreshold=512m', 'core.attributesfile=/dev/null'];
+const PATCH_SETTINGS = ['core.quotepath=false', 'core.bigfilethreshold=512m', 'core.attributesfile=/dev/null', 'diff.suppressblankempty=false'];
 
 /** The arguments listing the paths a range changed, NUL separated, a moved file listed by both its paths. */
 export const changedPathsArgs = (range) => ['diff', '--name-only', '-z', ...FIXED, range];

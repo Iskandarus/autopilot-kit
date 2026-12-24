@@ -36,7 +36,7 @@ export function pullRequest() {
     headIs: (sha) => { github.pulls[PR].head = sha; },
     say: (body, more = {}) => github.comments.push({ issue: PR, body, text: body, ...more }),
     posted: () => github.comments.filter((comment) => comment.issue === PR),
-    patchOf: (head) => execFileSync('git', ['patch-id', '--stable'], { cwd: root, input: `${gitIn(root, 'diff', `refs/remotes/origin/main...${head}`)}\n`, encoding: 'utf8' }).split(/\s+/)[0],
+    patchOf: (head) => execFileSync('git', ['patch-id', '--verbatim'], { cwd: root, input: `${gitIn(root, 'diff', `refs/remotes/origin/main...${head}`)}\n`, encoding: 'utf8' }).split(/\s+/)[0],
     advanceOrigin(sha) {
       gitIn(root, 'push', '-q', 'origin', `${sha}:refs/heads/side`);
       gitIn(origin, 'update-ref', 'refs/heads/main', sha);

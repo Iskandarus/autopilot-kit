@@ -79,8 +79,8 @@ export function advanceMain(repos, file, text) {
   gitIn(repos.root, 'push', '-q', 'origin', 'main');
 }
 
-/** The patch id of the task's own diff at `head`, as `git diff origin/main...<head> | git patch-id --stable` gives it. */
+/** The patch id of the task's own diff at `head`, as `git diff origin/main...<head> | git patch-id --verbatim` gives it. */
 export function patchIdAt(repos, issue, head) {
   const diff = execFileSync('git', ['diff', `origin/main...${head}`], { cwd: repos.worktrees[issue], encoding: 'utf8' });
-  return execFileSync('git', ['patch-id', '--stable'], { cwd: repos.worktrees[issue], input: diff, encoding: 'utf8' }).trim().split(/\s+/)[0];
+  return execFileSync('git', ['patch-id', '--verbatim'], { cwd: repos.worktrees[issue], input: diff, encoding: 'utf8' }).trim().split(/\s+/)[0];
 }
