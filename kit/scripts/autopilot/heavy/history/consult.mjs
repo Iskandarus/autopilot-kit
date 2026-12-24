@@ -22,7 +22,7 @@ export function consultHere(run, err) {
   if (!record) return {};
   const { entry, choice, seen } = record;
   if (choice.to === 'cloud' && choice.aheadMs > SLACK_MS) {
-    err(`resources run: ${toCloudText(record, seen)}`);
+    err(`resources run: ${toCloudText(record, seen, run.limitMs)}`);
     return { code: REFUSED_CODE };
   }
   err(`resources run: ${recordLine(entry, { now: run.queue.now() })}`);
