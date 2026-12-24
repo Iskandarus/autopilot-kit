@@ -44,7 +44,7 @@ Every check runs, also after one that failed; a failed check answers `ok: false`
 
 Posts the review verdict on the pull request as a fixed comment (`Review verdict`, `Head`, `Patch`, `By` lines) for the head the reviewer read, with the patch id of that head against `origin/main`, fetched first.
 
-The newest verdict of the signed-in account counts, and only for the head it names or while the pull request's change has that patch id, so a plain rebase keeps it and any other change, one of whitespace alone too, needs a new review. The patch id is the one of `git patch-id --verbatim`; a verdict an older kit posted holds one of another kind, so it counts only for the head it names. Of the signed-in account's comments the four exact lines, unedited, are a verdict; verdict lines only, or any own comment edited after posting and newer than the newest unedited verdict, are a verdict with no patch, which needs a new review; any other comment is not a verdict.
+The newest verdict of the signed-in account counts, and only for the head it names or while the pull request's change has that patch id, so a plain rebase keeps it and any other change, one of whitespace alone too, needs a new review. The patch id is a hash the kit takes of every byte of the change, its paths and modes too; a verdict an older kit posted holds one of another kind, so it counts only for the head it names. Of the signed-in account's comments the four exact lines, unedited, are a verdict; verdict lines only, or any own comment edited after posting and newer than the newest unedited verdict, are a verdict with no patch, which needs a new review; any other comment is not a verdict.
 
 Any other result or head is refused with the usage, and a failed fetch is refused, each posting nothing.
 

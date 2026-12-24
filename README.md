@@ -8,7 +8,7 @@ A heavy check runs on this computer or in the cloud through a provider: AWS Farg
 
 ## Requirements
 
-- Node 22 or newer and git 2.39 or newer (the first with `git patch-id --verbatim`) on the PATH.
+- Node 22 or newer and git on the PATH.
 - A project that is a git repository, with its own `autopilot.config.json` at the root (the kit refuses to install without one that loads).
 - The GitHub CLI `gh`, signed in, for the steps that touch issues and the project board.
 
@@ -54,7 +54,7 @@ When a tag renames a kit file only by letter case and the disk ignores the case 
 
 Known limit: when the tag also changes the content of such a file, an update killed after it wrote the file and before it wrote the lock is refused when it runs again; commit only that file, under the old name the refusal gives, and run the update again with `--allow-replace`.
 
-The first update to a kit that takes the patch id of a change with `git patch-id --verbatim`, so that a change of whitespace counts, also changes what earlier verdicts cover: a review verdict or a tester's verdict given before it counts only for the very commit it names, and a UX report given before it is asked for again, so it is best to update with no pull request between its review and its merge.
+The first update to a kit that counts every byte of a change, its whitespace too, also changes what earlier verdicts cover: a review verdict or a tester's verdict given before it counts only for the very commit it names, and a UX report given before it is asked for again, so it is best to update with no pull request between its review and its merge.
 
 ### What an update replaces
 
