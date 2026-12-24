@@ -22,10 +22,13 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await run?.close();
-  useConfig(previous);
-  removeFake();
-  restoreSession();
+  try {
+    await run?.close();
+  } finally {
+    useConfig(previous);
+    removeFake();
+    restoreSession();
+  }
 });
 
 async function startWith(runtime) {
