@@ -9,7 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { visibleWindowCount } from '../../support/desktop/visible-windows.mjs';
 import { runEndingTree } from '../../../process-tree/run.mjs';
 import { endProcesses } from '../../../process-tree/table/processes.mjs';
-import { endGrandchild, grandchildPid, realSleep, waitForFile, waitUntilGone } from '../grandchild.mjs';
+import { standInList } from '../../process-tree/exits/stand-in-list.mjs';
+import { grandchildPid, realSleep, waitForFile, waitUntilGone } from '../grandchild.mjs';
 
 const SUPERVISOR = fileURLToPath(new URL('../../../process-tree/supervise.mjs', import.meta.url));
 
@@ -48,7 +49,7 @@ function fakeClock() {
 }
 
 function startTree(folder) {
-  const launched = spawnSync(process.execPath, ['-e', LAUNCHER], { cwd: folder, encoding: 'utf8', windowsHide: true });
+  const launched = spawnSync(process.execPath, ['-e', LAUNCHER], { cwd: folder, env: standInList(folder).envOf(), encoding: 'utf8', windowsHide: true });
   const ownerPid = Number(launched.stdout);
   waitForFile(join(folder, 'own.pid'), { ownerPid });
   waitForFile(join(folder, 'grandchild.pid'), { ownerPid });
@@ -75,12 +76,7 @@ function alive(pid) {
 }
 
 function endAll(folder) {
-  if (existsSync(join(folder, 'own.pid'))) {
-    try {
-      process.kill(checkPid(folder));
-    } catch {}
-  }
-  endGrandchild(folder);
+  standInList(folder).endAll();
 }
 
 function writePidFile(request, { pid, ...record }) {
@@ -88,7 +84,7 @@ function writePidFile(request, { pid, ...record }) {
 }
 
 function runWith(folder, launch, clock) {
-  return runEndingTree('node', ['check.mjs'], { cwd: folder, timeoutMs: 30000 }, { launch, ...clock.injected });
+  return runEndingTree('node', ['check.mjs'], { cwd: folder, timeoutMs: 30000 }, { launch, take: standInList(folder).take, ...clock.injected });
 }
 
 function assertGone(pid, name) {
@@ -212,7 +208,8 @@ test('TC-cut-supervisor-tree-05 a real supervisor killed while its check runs ha
   const hook = join(folder, 'hook.mjs');
   writeFileSync(hook, HOOK);
   try {
-    const answer = runEndingTree('node', ['check.mjs'], { cwd: folder, timeoutMs: 30000 }, {
+    const answer = runEndingTree('node', ['check.mjs'], { cwd: folder, env: standInList(folder).envOf(), timeoutMs: 30000 }, {
+      take: standInList(folder).take,
       launch: (request, options) => spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, SUPERVISOR, JSON.stringify(request)], options),
       ...fakeClock().injected,
     });
@@ -224,10 +221,13 @@ test('TC-cut-supervisor-tree-05 a real supervisor killed while its check runs ha
   }
 });
 
+/** How long the supervisor waits for the ended check to go; it answers as soon as the check is gone. */
+const SETTLE_MS = 60000;
+
 function supervise(folder, timeoutMs, mode) {
   const pidFile = join(folder, 'pids.json');
-  const request = { command: 'node', args: ['check.mjs', pidFile, mode], timeoutMs, settleMs: 500, keepBytes: 100000, pidFile };
-  const supervised = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], { cwd: folder, encoding: 'utf8', windowsHide: true });
+  const request = { command: 'node', args: ['check.mjs', pidFile, mode], timeoutMs, settleMs: SETTLE_MS, keepBytes: 100000, pidFile };
+  const supervised = spawnSync(process.execPath, [SUPERVISOR, JSON.stringify(request)], { cwd: folder, env: standInList(folder).envOf(), encoding: 'utf8', windowsHide: true });
   return { outcome: JSON.parse(supervised.stdout), file: JSON.parse(readFileSync(pidFile, 'utf8')) };
 }
 
