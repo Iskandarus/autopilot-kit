@@ -17,15 +17,15 @@ function suggested(body, { heading, words }) {
   return Object.hasOwn(words, word) ? words[word] : null;
 }
 
-const holds = (folder, { prefix, tree }) => prefix.startsWith(folder) || (tree && prefix !== '' && folder.startsWith(prefix));
+const liesIn = (folder, { prefix, tree }) => tree && prefix !== '' && folder.startsWith(prefix);
 
 /** True for a written file or folder that is on an entry, holds one, or cannot be placed in the project. */
 function onSecurityPath(file, entries) {
   const written = file.trim().replaceAll('\\', '/').toLowerCase();
   const path = namedSegments(written).join('/');
   if (!isPlainPath(path) || /^[a-z]:/.test(path)) return true;
-  const folder = written.endsWith('/') ? `${path}/` : null;
-  return entries.some((entry) => !entry || entry.covers(path) || (folder !== null && holds(folder, entry)));
+  const folder = `${path}/`;
+  return entries.some((entry) => !entry || entry.covers(path) || entry.prefix.startsWith(folder) || (written.endsWith('/') && liesIn(folder, entry)));
 }
 
 function touchesSecurity(files, securityPaths) {

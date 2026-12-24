@@ -12,7 +12,7 @@ The owner has started you and walked away. You are the Manager and the Lead of `
 
 ## The tools
 
-Every step is `node scripts/autopilot/skill.mjs <step> ...` from the main folder, with a Bash timeout of 10 minutes; `ready` alone runs with `run_in_background: true`, since it may wait for its turn on the processor. It prints one line of JSON. When the loop must stop, the line carries `"stop": "graceful"` or `"stop": "now"`; a low plan limit is never a reason to stop (see Stopping). `start` prints a `project` block with the roles (`folders`, `model`, `review`), the `testers`, the `securityPaths` and the `secretFiles` of `autopilot.config.json`; every rule below that names a role, a tester, a path, a model or a secret file means what that block holds.
+Every step is `node scripts/autopilot/skill.mjs <step> ...` from the main folder, with a Bash timeout of 10 minutes; `ready` alone runs with `run_in_background: true`, since it may wait for its turn on the processor. It prints one line of JSON. When the loop must stop, the line carries `"stop": "graceful"` or `"stop": "now"`; a low plan limit is never a reason to stop (see Stopping). `start` prints a `project` block with the roles (`folders`, `model`, `review`, and `tier` for a role that writes one), the `testers`, the `securityPaths` and the `secretFiles` of `autopilot.config.json`; every rule below that names a role, a tester, a path, a model or a secret file means what that block holds.
 
 A row gives the usage and what you need every time. The word in brackets at its end names the reference that holds the rest; read it when the answer carries a key or a refusal the row does not explain:
 

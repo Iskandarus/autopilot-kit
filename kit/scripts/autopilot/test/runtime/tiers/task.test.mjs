@@ -49,7 +49,7 @@ test('TC-role-tier-05 a body with Windows line ends, or no body, is read', () =>
 const onPaths = (file, paths = ['api/auth/']) => taskTier({ body: body({ tier: 'light' }), files: [file], securityPaths: [{ name: 'sign-in', paths }] });
 
 test('TC-role-tier-04 a file or folder written another way is still on the security path', () => {
-  for (const file of ['api/auth', 'api/auth/', 'api\\auth\\token.go', './api/auth/token.go', 'API/Auth/x', ' api/auth/token.go ', '/api/auth/x', 'api/', 'api\\', './']) {
+  for (const file of ['api/auth', 'api/auth/', 'api\\auth\\token.go', './api/auth/token.go', 'API/Auth/x', ' api/auth/token.go ', '/api/auth/x', 'api/', 'api', 'api\\', './']) {
     assert.equal(onPaths(file), 'strong', JSON.stringify(file));
   }
   for (const file of ['api/x/../auth/token.go', 'D:\\work\\api\\auth\\token.go', 'API~1/token.go']) {
@@ -61,7 +61,7 @@ test('TC-role-tier-04 a file or folder written another way is still on the secur
 });
 
 test('TC-role-tier-04 a name that only starts like a security path, or another folder, stays outside', () => {
-  for (const file of ['api/authx.go', 'api/authx/', 'api', 'web/', 'api/users.go', '']) {
+  for (const file of ['api/authx.go', 'api/authx/', 'ap', 'web/', 'api/users.go', '']) {
     assert.equal(onPaths(file), 'light', JSON.stringify(file));
   }
   assert.equal(onPaths('api/auth.go.bak', ['api/auth.go']), 'light');
