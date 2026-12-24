@@ -109,7 +109,7 @@ test('TC-tree-list-under-load-02 a listing that never answers within the bound s
 
 test('TC-tree-names-04 TC-tree-list-under-load-03 a real check that outlives its limit has both its processes named and gone', { skip: process.platform !== 'win32' }, async () => {
   const real = realCheck({ exits: 'never' });
-  try {
+  await real.watched(async () => {
     const limit = new AbortController();
     real.untilUp().then(() => limit.abort());
     const result = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, ...real.waits });
@@ -119,9 +119,7 @@ test('TC-tree-names-04 TC-tree-list-under-load-03 a real check that outlives its
       assert.match(result.stderr, new RegExp(`\\(${pid}\\)`));
       assert.equal(alive(pid), false);
     }
-  } finally {
-    real.endAll();
-  }
+  });
 });
 
 const onWindows = process.platform === 'win32';
@@ -131,7 +129,7 @@ for (const [limit, { outcome, run }] of Object.entries(LIMITS)) {
   test(`TC-exit-while-listed-01 a check that exits with 0 before the process list is read at ${limit} has its detached child ended and named`, { skip: !onWindows }, async () => {
     const real = realCheck({ exits: 'before the list', detached: true });
     const log = join(real.folder, 'checks.log');
-    try {
+    await real.watched(async () => {
       let answer;
       let childLived;
       await run(real, { name: 'held', command: 'node', args: real.args, cwd: real.folder }, log, (result) => {
@@ -147,15 +145,13 @@ for (const [limit, { outcome, run }] of Object.entries(LIMITS)) {
       assert.ok(lines[0].includes(`node.exe (${real.pids().child})`), lines[0]);
       assert.equal(lines[0].includes(`(${real.pids().check})`), false, lines[0]);
       assert.ok(text.includes(outcome), text);
-    } finally {
-      real.endAll();
-    }
+    });
   });
 }
 
-test('TC-exit-while-listed-02 a check that exits after the process list is read and before its tree is ended has its detached child ended and named once', { skip: !onWindows }, () => {
+test('TC-exit-while-listed-02 a check that exits after the process list is read and before its tree is ended has its detached child ended and named once', { skip: !onWindows }, async () => {
   const real = realCheck({ exits: 'after the list', detached: true });
-  try {
+  await real.watched(async () => {
     const answer = runEndingTree('node', real.args, { cwd: real.folder, timeoutMs: 600 }, { launch: real.launch, ...real.waits });
     const childLived = alive(real.pids().child);
 
@@ -164,9 +160,7 @@ test('TC-exit-while-listed-02 a check that exits after the process list is read 
     const lines = endedLines(answer.stderr);
     assert.equal(lines.length, 1, answer.stderr);
     assert.equal(lines[0].split(`node.exe (${real.pids().child})`).length, 2, lines[0]);
-  } finally {
-    real.endAll();
-  }
+  });
 });
 
 test('TC-exit-while-listed-05 a real check still running at its limit is gone with its child, and both are named from one process list on Windows and as the process group elsewhere', async () => {
@@ -176,7 +170,7 @@ test('TC-exit-while-listed-05 a real check still running at its limit is gone wi
     listsOfTheRunner += 1;
     return real.waits.take(options);
   };
-  try {
+  await real.watched(async () => {
     const limit = new AbortController();
     real.untilUp().then(() => limit.abort());
     const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, ...real.waits, take });
@@ -189,9 +183,7 @@ test('TC-exit-while-listed-05 a real check still running at its limit is gone wi
     if (onWindows) for (const pid of [check, child]) assert.match(lines[0], new RegExp(`\\S+ \\(${pid}\\)`));
     else assert.equal(lines[0], `${ENDED}process group ${check}`);
     assert.equal(real.lists() + listsOfTheRunner, onWindows ? 1 : 0);
-  } finally {
-    real.endAll();
-  }
+  });
 });
 
 test('TC-end-by-identity-05 a real check whose first end is refused is ended again with its child by its supervisor and never by the runner', async () => {
@@ -207,7 +199,7 @@ test('TC-end-by-identity-05 a real check whose first end is refused is ended aga
     endsOfTheRunner.push(...targets.map(({ pid }) => pid));
     return { ended: [] };
   };
-  try {
+  await real.watched(async () => {
     const limit = new AbortController();
     real.untilUp().then(() => limit.abort());
     const answer = await runEndingTreeAsync('node', real.args, { cwd: real.folder, timeoutMs: LOCAL_LIMIT_MS, over: limit.signal }, { launch: real.launchAsync, ...real.waits, take, kill, end });
@@ -218,7 +210,5 @@ test('TC-end-by-identity-05 a real check whose first end is refused is ended aga
     const { check, child } = real.pids();
     for (const pid of [check, child]) waitUntilGone(pid);
     assert.equal(real.lists() + listsOfTheRunner, onWindows ? 1 : 0);
-  } finally {
-    real.endAll();
-  }
+  });
 });

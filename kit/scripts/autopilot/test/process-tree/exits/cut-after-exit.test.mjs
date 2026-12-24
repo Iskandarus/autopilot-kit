@@ -28,7 +28,7 @@ async function cutAfterExit(real) {
 
 test('TC-stand-in-tree-list-04 a check that exited at its limit under a supervisor killed before it answers is timed out, and its detached child is ended and named', { skip: !onWindows }, async () => {
   const real = realCheck({ exits: 'before the list', detached: true });
-  try {
+  await real.watched(async () => {
     const { answered, child, check, text } = await cutAfterExit(real);
 
     assert.deepEqual(answered, [false, null, true, false]);
@@ -37,23 +37,19 @@ test('TC-stand-in-tree-list-04 a check that exited at its limit under a supervis
     assert.equal(lines.length, 1, text);
     assert.ok(lines[0].includes(`node.exe (${child})`), lines[0]);
     assert.equal(lines[0].includes(`(${check})`), false, lines[0]);
-  } finally {
-    real.endAll();
-  }
+  });
 });
 
 test('TC-stand-in-tree-list-04 a check that exited at its limit under a supervisor killed before it answers is timed out when the process list is refused, and what it left runs on', { skip: !onWindows }, async () => {
   const real = realCheck({ exits: 'before the list', detached: true, refusesLists: true });
-  try {
+  await real.watched(async () => {
     const { answered, text } = await cutAfterExit(real);
 
     assert.deepEqual(answered, [false, null, true, true]);
     assert.ok(text.includes('=> held timed out after'), text);
     assert.equal(linesStarting(text, UNLISTED).length, 1, text);
     assert.deepEqual(linesStarting(text, ENDED), []);
-  } finally {
-    real.endAll();
-  }
+  });
 });
 
 const CHECK = 4242;

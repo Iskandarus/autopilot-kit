@@ -2,10 +2,10 @@
 
 import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-import { FOLDER, holdLiveFile, REFUSED, recordStart, standInRows } from './stand-in-list.mjs';
+import { FOLDER, holdLiveFile, noteFate, REFUSED, recordStart, standInRows } from './stand-in-list.mjs';
 
 const folder = process.env[FOLDER];
-const { execFileSync, spawn } = childProcess;
+const { execFileSync, spawn, spawnSync } = childProcess;
 
 holdLiveFile(folder);
 
@@ -14,6 +14,12 @@ childProcess.spawn = (...rest) => {
   const child = spawn(...rest);
   if (child.pid) recordStart(folder, { pid: child.pid, ppid: process.pid, created });
   return child;
+};
+
+childProcess.spawnSync = (command, args, ...rest) => {
+  const result = spawnSync(command, args, ...rest);
+  if (command === 'taskkill') for (const pid of new Set(String(result.stdout).match(/\d+/g))) noteFate(folder, pid, `named by ${command} ${args.join(' ')}`);
+  return result;
 };
 
 const asListed = ({ pid, ppid, name, commandLine, created }) => ({ ProcessId: pid, ParentProcessId: ppid, Name: name, CommandLine: commandLine, Created: created });

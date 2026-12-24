@@ -140,7 +140,7 @@ export function realCheck({ exits, detached = false, refusesFirstEnd = false, re
   return {
     folder,
     args: ['check.mjs', ...(detached ? ['detached'] : [])],
-    pids: () => JSON.parse(readFileSync(join(folder, 'pids.json'), 'utf8')),
+    pids: () => standIn.pidsUp(JSON.parse(readFileSync(join(folder, 'pids.json'), 'utf8'))),
     lists: () => countOf('lists'),
     ends: () => countOf('ends'),
     waits: { take: standIn.take, ...slowClock },
@@ -159,7 +159,7 @@ export function realCheck({ exits, detached = false, refusesFirstEnd = false, re
     async untilUp(signal) {
       while (!isUp() && !signal?.aborted) await new Promise((resolve) => setTimeout(resolve, 20));
     },
-    endAll: standIn.endAll,
+    watched: standIn.watched,
   };
 }
 
