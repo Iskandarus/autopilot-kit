@@ -36,15 +36,43 @@ Run `plan <parent> --agreed-in-chat` only on the owner's own words in this chat 
 - `again: true`: the newest record already holds the plan as it reads now, so no comment was posted, and the notice went to the bot again; `told: false` with `toldReason` comes only when it did not.
 - `ok: false` with `reason`: nothing was posted or sent. The reason says why, such as a Plan section or a part of it missing or empty, a sub-issue with no or a malformed Role, Slug or Done when, no sub-issues at all, or a sub-issue of another repository.
 
-`plan <parent> --propose` sends the same plan to the owner to agree in the bot, the way for a hosted session: first the whole plan's text in notices, a plan past the limit of one notice in parts in order that each say which part of how many they are, then the plan card with each task's role, slug and Done when, under the parent's milestone or `none`. It answers `ok: true` with `plan`, `version` (the version of the service an Agree on this card stores, one past the newest agreed one) and `card`, and keeps in the run state the hash of the Plan it showed. `ok: false` with `reason` keeps nothing: a plan the service would refuse (over 20 tasks, a Done when empty or over 3,000 characters; nothing was sent, the reason names the field), a part of the text the bot did not take (no card was sent), the service does not take plans yet (agree the plan in the chat instead), the service refused a field the reason names, or the card was sent but the newest agreed version could not be read (a press on it records nothing). A changed plan is proposed again; the new card replaces the older one in the bot, and a press on an older card records nothing.
+`plan <parent> --propose --ru-file <file>` sends the same plan in Russian to the owner to agree in the bot, the way for a hosted session. First come the notices: the title of the parent in Russian at the head of each, the four parts of the plan, and every task with its number, role, slug, Russian title and whole Done when; a text past the limit of one notice goes in parts in order that each say which part of how many they are. Then comes the plan card, under the parent's milestone or `none`, with each task's role, slug and, as its Done when, the Russian title followed by the Russian Done when. The card has no field for the title of the parent and prints only the first line of each Done when, the title of the task, so the notices are where the owner reads the whole plan.
 
-Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; `plan <parent> --propose` again sends both.
+The file is JSON in UTF-8, written outside git (the session scratchpad) and never committed:
 
-Known limit: a part of the plan's text is cut at a line break when one falls in its second half, otherwise at the limit, which can split a character written with two code units such as an emoji; the bot may then refuse that part, and no card goes out. A line break added to that line of the Plan puts it right.
+```json
+{
+  "title": "<title of the parent in Russian>",
+  "plan": {
+    "hash": "<plan of source>",
+    "Implementation": "<text in Russian>",
+    "Limits": "<text in Russian>",
+    "Decisions": "<text in Russian>",
+    "Trade-offs": "<text in Russian>"
+  },
+  "tasks": {
+    "501": { "hash": "<501 of tasks of source>", "title": "<title of the task in Russian>", "doneWhen": "<Done when in Russian>" }
+  }
+}
+```
 
-`next` carries out the press on that card. Agree posts the same record on the parent, once, with `By: the owner in the bot, version <n> of the service` and the hash of the Plan the card showed, so a Plan edited since leaves its tasks out with `planChanged`; it is listed in `plansAgreed` as `{plan, version, serviceVersion}`. An entry with `recorded: false` and `reason` posted nothing, as the press was not of the card proposed from this run state: propose the plan again. Not yet is listed in `plansDeclined` as `{plan}`: ask the owner what to change.
+- `plan` holds `hash` and the four parts, `tasks` every task of the plan by its number, and neither any other key. Translate the whole text of each part and each Done when, leaving nothing out: the owner agrees what the Russian text says, and the record holds the hashes of the English one.
+- `hash` is the hash of the English text the translation was made from. Every refusal about the file carries `source`, `{"plan": "<hash>", "tasks": {"501": "<hash>"}}`, with the hashes of the plan as it reads now, so call the step once without `--ru-file` to get them. When the step says the text was made for another version, translate the changed text again first and only then take its new hash from `source`: a new hash over an old translation shows the owner a plan that is not the one recorded.
+- A task's title has at most 100 characters, and the title and the Done when of a task together, with the line break between them, at most 3,000.
+- A file that is not given, not readable, not JSON, not complete (a part missing, blank or with no Cyrillic letter), made for another version of the plan, too long or with a part or a task the plan does not hold is refused with the `reason` that names what is wrong; nothing was sent, and a card sent earlier stays valid.
+- The Plan section on the parent holds its four parts and nothing else: text before the first `###` heading, another `###` heading or a part named twice is refused before the file is read, because the hash would cover text the owner never saw. Move that text into a part; a `####` heading inside a part is fine.
 
-Known limit: a record of the bot on the parent with the same version of the service counts as that press done, whatever it holds, so after a service whose versions start again (a restore from an old backup) a press can be answered as recorded with the record of another card; `plan --task` then refuses its tasks, and `plan <parent> --propose` again puts it right.
+The step answers `ok: true` with `plan`, `version` (the version of the service an Agree on this card stores, one past the newest agreed one) and `card`, and keeps in the run state the hashes of the English Plan and Done when texts and of the text on the card. `ok: false` with `reason` keeps nothing new: a plan of over 20 tasks (nothing was sent), a part of the text the bot did not take (no card was sent), the service does not take plans yet (agree the plan in the chat instead), the service refused a field the reason names, or the card was sent but the newest agreed version could not be read (a press on it records nothing). A changed plan is proposed again; the new card replaces the older one in the bot, and a press on an older card records nothing.
+
+Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; the same call again sends both.
+
+Known limit: a part of the plan's text is cut at a line break when one falls in its second half, otherwise at the limit, which can split a character written with two code units such as an emoji; the bot may then refuse that part, and no card goes out. A line break added to that line of the Russian text puts it right.
+
+Known limit: a heading indented by spaces or underlined with `---`, and a line that opens and closes a fence of three backticks by itself, are read as text of the section they stand in, though GitHub shows them otherwise, so a fifth heading written so is not refused, and what follows such a fence goes under the same hash. Start each heading with `#` in the first column and write a one-line command in single backticks.
+
+`next` carries out the press on that card. Agree posts the same record on the parent, once, with `By: the owner in the bot, version <n> of the service` and the hashes of the English texts the proposal was made of, so a Plan edited since leaves its tasks out with `planChanged`; it is listed in `plansAgreed` as `{plan, version, serviceVersion}`. An entry with `recorded: false` and `reason` posted nothing, as the press was not of the card proposed from this run state: propose the plan again. Not yet is listed in `plansDeclined` as `{plan}`: ask the owner what to change.
+
+Known limit: a record of the bot on the parent with the same version of the service counts as that press done, whatever it holds, so after a service whose versions start again (a restore from an old backup) a press can be answered as recorded with the record of another card; `plan --task` then refuses its tasks, and `plan <parent> --propose --ru-file <file>` again puts it right.
 
 `plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
 

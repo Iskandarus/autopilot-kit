@@ -1,6 +1,5 @@
 process.env.TZ = 'Asia/Tashkent';
-import { cardWorld, planShown } from './support.mjs';
-import { PARENT, planText } from '../support.mjs';
+import { cardWorld, carriedText, planShown, russianText } from './support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
@@ -17,10 +16,10 @@ const serviceCalls = () => world.service.state.requests.filter((request) => requ
 
 test('a Plan past the limit of a notice reaches the bot whole, in parts in order that each name their place, before the card', async () => {
   world = await cardWorld();
-  const plan = planText();
-  assert.equal(plan.length, 7475);
+  const plan = carriedText(russianText(await world.source()));
+  assert.ok(plan.length > 2 * NOTICE_PLAN_LIMIT && plan.length < 3 * NOTICE_PLAN_LIMIT);
 
-  const answer = await world.plan(String(PARENT), '--propose');
+  const answer = await world.propose();
 
   assert.equal(answer.ok, true);
   const notices = world.notices();
@@ -32,13 +31,12 @@ test('a Plan past the limit of a notice reaches the bot whole, in parts in order
 
 test('a Plan within the limit goes in one notice that names no part', async () => {
   world = await cardWorld();
-  const plan = planText({ Implementation: '- One step.', Limits: '- None.', Decisions: '- None.', 'Trade-offs': '- None.' });
-  world.github.issues[PARENT].body = world.github.issues[PARENT].body.replace(planText(), plan);
+  const short = { plan: { Implementation: '- \u041e\u0434\u0438\u043d \u0448\u0430\u0433.' } };
 
-  assert.equal((await world.plan(String(PARENT), '--propose')).ok, true);
+  assert.equal((await world.propose(short)).ok, true);
 
   assert.equal(world.notices().length, 1);
-  assert.equal(planShown(world.notices()), plan);
+  assert.equal(planShown(world.notices()), carriedText(russianText(await world.source(), short)));
 });
 
 test('a part of the Plan the bot did not take sends no card and keeps nothing', async () => {
@@ -47,7 +45,7 @@ test('a part of the Plan the bot did not take sends no card and keeps nothing', 
   let sent = 0;
   world.context.service = { ...service, notify: (notice) => (++sent === 2 ? Promise.resolve('failed') : service.notify(notice)) };
 
-  const answer = await world.plan(String(PARENT), '--propose');
+  const answer = await world.propose();
 
   assert.deepEqual(answer, { ok: false, reason: "Part 2 of 3 of the plan's text did not reach the bot, so no card was sent: The service did not take the notice." });
   assert.deepEqual(serviceCalls(), ['POST /api/notices']);

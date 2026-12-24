@@ -47,6 +47,10 @@
   "releaseNumber": "Следующий выпуск: {title}, срок {date}.",
   "releaseNumberUndated": "Следующий выпуск: {title}, срок пока не назван.",
   "planAgreedInChat": "{link}\nПлан согласован в чате: {title}. Версия {version}, задач: {tasks}.\n\n{plan}",
+  "planPartImplementation": "Реализация:",
+  "planPartLimits": "Ограничения:",
+  "planPartDecisions": "Решения:",
+  "planPartTradeOffs": "Компромиссы:",
   "planProposedPart": "{link}\nПлан на согласование: {title}, задач: {tasks}. Часть {part} из {parts}, карточка с кнопками придёт после последней.\n\n{plan}",
   "planProposed": "{link}\nПлан на согласование: {title}, задач: {tasks}. Карточка с кнопками придёт следом.\n\n{plan}"
 }

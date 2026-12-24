@@ -61,6 +61,20 @@ export function planOf(number, body) {
   return { text: unixLines(sections[0]).trim(), hash: hashOf(sections[0]) };
 }
 
+/** The reason the Plan section `text` of `number` holds text outside its four parts, each part named once, or null. */
+export function outsideReason(number, text) {
+  const lines = linesOf(text);
+  const first = lines.findIndex(({ level }) => level === 3);
+  const titles = lines.filter(({ level }) => level === 3).map(({ title }) => title);
+  const outside = [
+    ...(lines.slice(0, first).some(({ line }) => line.trim() !== '') ? ['text before the first ### heading'] : []),
+    ...new Set(titles.filter((title) => !PLAN_PARTS.includes(title)).map((title) => `### ${title.slice(0, 60)}`)),
+    ...PLAN_PARTS.filter((part) => titles.indexOf(part) !== titles.lastIndexOf(part)).map((part) => `### ${part} more than once`),
+  ];
+  if (outside.length === 0) return null;
+  return `The plan of issue ${number} has text outside its four parts, so nothing was sent: ${outside.join(', ')}. Move it into a part, as the bot shows the owner only one text for each of ${PLAN_PARTS.join(', ')}.`;
+}
+
 function wordLine(number, body, name, form, noun) {
   const value = lineValue(body, name);
   if (value === null) return { reason: `Issue ${number} has no ${name} line` };
