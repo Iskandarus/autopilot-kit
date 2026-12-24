@@ -140,7 +140,7 @@ Every place names its machine: this computer by its host name, or the name its p
 
   Known limit: a file of `secretFiles` that git does not ignore, or tracks and finds changed, is read by that `git add`, so one git cannot add (another program holds it locked, `core.safecrlf` refuses its line ends, or it is untracked outside the cone of a sparse checkout) stops the snapshot: the run has no verdict and nothing is sent.
 
-  Known limit: another letter case of a letter outside ASCII is not matched.
+  Known limit: another letter case of a letter outside ASCII is not matched, nor is the same letter written as a base letter and a combining mark.
 
   Known limit: in a pattern `?` and `[...]` also match `/`, and a bracket with a letter outside ASCII matches every such letter, which only keeps more files on this computer.
 - **The configuration** is read at each call from the main folder of the repository `--cwd` is in, so the machine's copy of the command runs it too.
