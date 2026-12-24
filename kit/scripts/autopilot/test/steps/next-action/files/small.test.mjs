@@ -15,5 +15,8 @@ test('a folder or a glob is not small with Suggested model Haiku either, and a n
   const nameFor = async (files) => (await runNext({ issues: { 8001: task(8001, { cases: null, model: 'Haiku', files }) } })).actions[8001].name;
   assert.equal(await nameFor(['app/lib/']), 'design');
   assert.equal(await nameFor(['app/*.dart']), 'design');
+  assert.equal(await nameFor(['app/a.dart', '*.md']), 'design');
+  assert.equal(await nameFor(['app/a.dart', '{a,b}.md']), 'design');
+  assert.equal(await nameFor(['app/...']), 'design');
   assert.equal(await nameFor(['app/a.dart', 'PauseButton']), 'begin');
 });

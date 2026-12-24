@@ -4,13 +4,16 @@ import { namedSegments } from '../../../config/patterns.mjs';
 import { spansOf } from '../conflicts.mjs';
 
 const ROOT_FILE = /^[\w.-]*\.\w+$/;
-const BARE_FILE = /^(?:[A-Z][a-z]+file|[A-Z]{6,})$/;
+const ROOT_GLOB = /^(?=.*\*|.*\{[^}]*,|.*\?.*\.)(?:[\w.*?-]|\{[\w.*?,-]+\})+$/;
+const BARE_FILE = /^(?:(?:[A-Z][a-z]+|make|docker)file|[A-Z]{6,})$/;
 const ONE_FILE = /[^/]\.[^/.]+$/;
-const GLOB = /[*?{]/;
+const GLOB = /[*?{]|(?:^|\/)\.{3}(?:\/|$)/;
+const LINE_IN_FILE = /(?::\d+(?:[-:]\d+)*|#L\d+(?:-L?\d+)?)$/;
 
-const isPath = (span) => span.includes('/') || ROOT_FILE.test(span) || BARE_FILE.test(span);
+const mayHoldMany = (span) => span.includes('/') || ROOT_GLOB.test(span);
+const isPath = (span) => mayHoldMany(span) || ROOT_FILE.test(span) || BARE_FILE.test(span);
 
-const plainSpansOf = (body) => spansOf(body) && [...new Set(spansOf(body).map((span) => span.replaceAll('\\', '/')))];
+const plainSpansOf = (body) => spansOf(body) && [...new Set(spansOf(body).map((span) => span.replaceAll('\\', '/').replace(LINE_IN_FILE, '')))];
 
 /** Every path of the Files / modules section once, or null without the section. */
 export const pathsOf = (body) => plainSpansOf(body)?.filter(isPath) ?? null;
@@ -18,7 +21,7 @@ export const pathsOf = (body) => plainSpansOf(body)?.filter(isPath) ?? null;
 const isOneFile = (span) => ONE_FILE.test(span) && !GLOB.test(span);
 
 /** Whether the section names a path that may hold more than one file: a folder, a glob or a last segment with no dot. */
-export const namesTree = (body) => (plainSpansOf(body) ?? []).some((span) => span.includes('/') && !isOneFile(span));
+export const namesTree = (body) => (plainSpansOf(body) ?? []).some((span) => mayHoldMany(span) && !isOneFile(span));
 
 /** Whether the section names one file or more, at most `limit` and nothing else, a name with no dot included, since it may be a folder. */
 export function namesFewFiles(body, limit) {

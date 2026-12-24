@@ -33,6 +33,14 @@ const MEETING = [
   ['app/**/*.dart', 'app/lib/x.dart'],
   ['app/lib/x.dart', '**/*.dart'],
   ['app\\lib\\x.dart', 'app/lib/x.dart'],
+  ['app/lib/x.dart:12', 'app/lib/x.dart'],
+  ['app/lib/x.dart#L12-L20', 'app/lib/x.dart:3-9'],
+  ['app/...', 'app/lib/x.dart'],
+  ['app/.../x.dart', 'app/lib/x.dart'],
+  ['makefile', 'Makefile'],
+  ['Make*', 'Makefile'],
+  ['*.{js,json}', 'package.json'],
+  ['a?.json', 'ab.json'],
 ];
 
 for (const [mine, theirs] of MEETING) {
@@ -40,6 +48,22 @@ for (const [mine, theirs] of MEETING) {
     assert.equal((await nextWith([mine], [theirs])).actions[8001].name, 'wait');
   });
 }
+
+const ROOT_GLOBS = [
+  [['app/a.dart', '*.json'], ['package.json'], '*.json'],
+  [['package.json'], ['app/a.dart', '*.json'], 'package.json'],
+  [['app/a.dart', '{a,b}.json'], ['a.json'], '{a,b}.json'],
+];
+
+for (const [mine, theirs, met] of ROOT_GLOBS) {
+  test(`a glob at the root is looked at: ${mine.join(' and ')} beside ${theirs.join(' and ')} in flight`, async () => {
+    assert.deepEqual((await nextWith(mine, theirs)).actions[8001], { name: 'wait', by: null, reason: `shares ${met} with 8010, in flight` });
+  });
+}
+
+test('a type, a call or a set of names in code is no glob at the root', async () => {
+  for (const span of ['String?', 'next()', '{name}', 'PauseButton']) assert.equal((await nextWith(['app/a.dart', span], ['app/b.dart'])).actions[8001].name, 'begin', span);
+});
 
 test('two names of which one only starts like the other do not meet', async () => {
   assert.equal((await nextWith(['app/lib'], ['app/library/x.dart'])).actions[8001].name, 'begin');

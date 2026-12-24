@@ -43,6 +43,7 @@ test('a line in the form of the kit is read whatever other line names the Role, 
 test('TC-next-action-07 no Role line and the files app/a.dart and README.md gives the Lead the row and names README.md', async () => {
   assert.deepEqual(await actionOf({ role: null, files: ['app/a.dart', 'README.md'] }), { name: 'lead', by: 'lead', reason: 'no role fits: README.md is in the folders of no role' });
   assert.match((await actionOf({ role: null, files: ['app/a.dart', 'LICENSE'] })).reason, /LICENSE/);
+  assert.deepEqual(await actionOf({ role: null, files: ['app/a.dart', '*.md'] }), { name: 'lead', by: 'lead', reason: 'no role fits: *.md is in the folders of no role' });
 });
 
 test('TC-next-action-07 a task in flight with no Files / modules, or none that names a file, gives the Lead the row and names the task', async () => {
