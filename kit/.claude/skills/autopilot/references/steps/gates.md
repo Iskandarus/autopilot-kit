@@ -101,7 +101,7 @@ When every check passed but the pull request or, with `flow.review` on, its verd
 
 When the service refuses the card with a 422 that names its `head`, it answers `ok: false` with no `retry`, marks nothing sent and moves nothing: tell the owner, since a card without its head is never sent instead.
 
-When the service refuses the card with any other 4xx but 408 and 429, or the summary passes 3000 characters only with the lines `ready` adds to it (the UX rules not checked, the rule of a merge by the session), it answers `ok: false` with no `retry` too, marks nothing sent and moves nothing: the same card is refused again, so fix what the `reason` names, shorten the summary for the second, and call `ready` again. The checks that passed are kept as after a `retry: true`, so that call runs none of them again on the same head.
+When the service refuses the card with any other 4xx but 408 and 429, or the summary passes 3000 characters only with the lines `ready` adds to it (the UX rules not checked, the rule of a merge by the session), it answers `ok: false` with no `retry` too, marks nothing sent and moves nothing: the same card is refused again, so fix what the `reason` names, shorten the summary for the second, and call `ready` again. The checks that passed are kept as after a `retry: true`, so that call runs none of them again on the same head. When it names the token or the address (401, 404), no text of the card helps: tell the owner in the chat, and call the same `ready` again once that is put right.
 
 The summary and the title go only to the bot, which speaks Russian; GitHub keeps English.
 
@@ -131,7 +131,7 @@ After a rebase, a conflict or a newly failing test is classified (a bug of this 
 
 Then, on the clean worktree after the last commit and after `push N` (whose rebase changes the tree when `origin/main` moved), `checks N`, and `ready N <pr> "<summary in Russian>"` right after it, so `ready` reuses the checks that passed instead of running them a second time; the author runs `node scripts/autopilot/skill.mjs checks N` as its one full run before its hand-back, which `ready` reuses while the tree stays the same. `ready` sends the summary only to the bot and puts the card in Waiting for owner.
 
-If it prints `"ok":false`, back to step 1 with what it names; a head of the pull request that moved while the checks ran goes there too, since nobody reviewed or checked that commit (a push from another clone is first brought into the worktree with the `git merge --ff-only` the next `ready` names).
+If it prints `"ok":false`, back to step 1 with what it names (a card refused for its length or by the service needs no change of the branch: do what the `reason` says and call `ready` again); a head of the pull request that moved while the checks ran goes there too, since nobody reviewed or checked that commit (a push from another clone is first brought into the worktree with the `git merge --ff-only` the next `ready` names).
 
 With `"retry":true` the checks passed and only the pull request or its review verdict could not be read again, the service could not take the card now or the board did not move it to Waiting for owner (the answer names the card), so call `ready` again later: it runs no check again and posts the card only when none went out, so the owner gets no second Merge card. A review verdict that could not be read before the checks answers `retry` too, with nothing run yet (see [review.md](review.md)).
 
