@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { projectFolder } from '../../analyze/analyze.mjs';
+import { projectFolder } from '../../runtime/claude-code/folders.mjs';
 import { projectName } from '../../analyze/read/folders.mjs';
 import { analyzeRun } from './support.mjs';
 

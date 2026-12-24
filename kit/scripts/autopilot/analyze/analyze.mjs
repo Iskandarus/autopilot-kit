@@ -2,15 +2,14 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { config, openProject } from '../config/active.mjs';
 import { ConfigError } from '../config/load.mjs';
 import { connect, settingsFromEnvironment } from '../service/api.mjs';
 import { historyPathOf } from '../run/rotate.mjs';
 import { runtime } from '../runtime/active.mjs';
-import { transcriptsFolder } from '../runtime/claude-code/folders.mjs';
+import { mainFolderOfJournal } from '../runtime/paths.mjs';
 import { parseJournal, readEvents } from './read/journal.mjs';
 import { parseSources } from './read/sources.mjs';
 import { keep, readKept, withLive } from './read/kept.mjs';
@@ -21,10 +20,6 @@ import { markdownReport } from './report.mjs';
 import { sendSession } from './session-data/send.mjs';
 
 const USAGE = 'Usage: analyze.mjs [journal path] [--send] [--prices <file>] [--projects <folder>] [--session <id>] [--started-at <iso>]';
-
-const mainFolderOfJournal = (journalPath) => dirname(dirname(dirname(resolve(journalPath))));
-
-export const projectFolder = (journalPath, home = homedir()) => transcriptsFolder(mainFolderOfJournal(journalPath), home);
 
 export function newestJournal(commonDir) {
   const folder = join(commonDir, 'autopilot');
