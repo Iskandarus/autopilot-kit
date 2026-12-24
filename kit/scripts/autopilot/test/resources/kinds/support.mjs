@@ -20,11 +20,11 @@ export function kindsWorld(options) {
   return { ...made, clock, dir };
 }
 
-/** Writes the finished lines of `runs` in `dir`: each `{ kind, command, ago, result, ms, limitMs, why, cloud, repo }`, `ago` ms before the clock now, here unless `cloud`, in the repository at `root` unless `repo` names another. */
+/** Writes the finished lines of `runs` in `dir`: each `{ kind, command, ago, result, ms, limitMs, why, cloud, machine, noRoom, repo }`, `ago` ms before the clock now, here unless `cloud`, in the repository at `root` unless `repo` names another. */
 export function seed({ dir, root, clock }, runs) {
-  for (const { kind, command, ago = 0, result, ms, limitMs, why, cloud = false, repo = plainFolder(root) } of runs) {
-    const run = startRun(dir, { repo, kind, command, machine: cloud ? 'aws/eu-1' : hostname(), resource: cloud ? 'cloud:aws' : 'cpu' }, { now: () => clock.now() - ago });
-    run.finish({ result, ms, limitMs, why });
+  for (const { kind, command, ago = 0, result, ms, limitMs, why, cloud = false, machine = cloud ? 'aws/eu-1' : hostname(), noRoom, repo = plainFolder(root) } of runs) {
+    const run = startRun(dir, { repo, kind, command, machine, resource: cloud ? 'cloud:aws' : 'cpu' }, { now: () => clock.now() - ago });
+    run.finish({ result, ms, limitMs, why, noRoom });
   }
 }
 

@@ -16,7 +16,7 @@ import { seenCheck } from '../../heavy/run/record.mjs';
 import { run } from '../../shell.mjs';
 import { STOPPED_CODE, TIMEOUT_CODE } from '../run.mjs';
 import { keptWords } from '../secrets/words.mjs';
-import { waitsNow } from './choice.mjs';
+import { lookNow } from './choice.mjs';
 import { bringBack, namedOutputs, outputCollector } from './outputs.mjs';
 import { worktreeTree } from './snapshot.mjs';
 
@@ -169,7 +169,7 @@ export async function runInCloud({ options: given, minutes, words }, { queue, si
   const options = kept.options(given, kept.command(words));
   const check = seenCheck(program, args, { cwd: folder, root, given: options.kind, kept });
   const here = config.checks.localLimitMinutes;
-  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, waits: () => waitsNow(queue, config.remote, projectNameOf(config)) }, err);
+  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, look: () => lookNow(queue, config.remote, projectNameOf(config), { resource: 'cpu', exclusive: true, holder: options.holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed' }) }, err);
   if (asked.code !== undefined) return asked.code;
   const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
   const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, outputs, tree: () => worktreeTree(root, config.secretFiles) };

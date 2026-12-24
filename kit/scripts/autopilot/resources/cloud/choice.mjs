@@ -3,6 +3,7 @@
 import { providerOf } from '../../checks/remote/providers.mjs';
 import { wholeSection } from '../../checks/remote/account/entry.mjs';
 import { soonerPlace } from '../../heavy/history/sooner.mjs';
+import { finishedRuns } from '../history/runs.mjs';
 import { isWhole } from '../kinds.mjs';
 import { admissible, expectedWait, holding } from '../rules.mjs';
 import { cloudRequest } from './place.mjs';
@@ -38,8 +39,8 @@ function standingOf(entries, now, request) {
 }
 
 /** How the queue of the cloud of `size` stands for one more run of it, with the vCPU its holders take, the strictest capacity among them and it, and whether a session holds the whole of it or waits for it. */
-function cloudStanding(entries, now, size) {
-  const request = cloudRequest(size, {});
+function cloudStanding(entries, now, size, asIn = (asked) => asked) {
+  const request = asIn(cloudRequest(size, {}));
   const there = entries.filter((entry) => entry.resource === request.resource);
   const held = there.filter(holding);
   return {
@@ -52,19 +53,33 @@ function cloudStanding(entries, now, size) {
 
 const HERE_REQUEST = { resource: 'cpu', exclusive: true };
 
-/** In how many minutes `queue` lets in one more heavy run here and, with a `remote` section, one of `project` in its cloud, as `{ here, cloud? }`, `cloud` null when its entry cannot be read; null when the queue cannot be. */
-export function waitsNow(queue, remote, project) {
+/**
+ * One look at `queue` for one more run here, asked for with `here`, and with a `remote` section one of `project` in its cloud, as `{ waits, queues }`: `waits` in minutes `{ here, cloud? }`, `cloud` null when its entry cannot be read, and `queues` the standings `{ here, cloud }` to weigh.
+ * `waits` is null when the queue cannot be read, and `queues` also with no cloud to weigh or while its refusal for want of room stands.
+ */
+export function lookNow(queue, remote, project, here = HERE_REQUEST) {
   try {
     const entries = queue.evaluate();
     const now = queue.now();
-    const here = minutesOf(standingOf(entries, now, HERE_REQUEST).waitMs);
-    if (!remote) return { here };
+    const asIn = (request) => {
+      const within = queue.within(entries, request);
+      return within ? { ...request, within } : request;
+    };
+    const mine = standingOf(entries, now, asIn(here));
+    const waits = { here: minutesOf(mine.waitMs) };
+    if (!remote) return { waits, queues: null };
     const cloud = cloudOf(remote, project);
-    return { here, cloud: cloud && minutesOf(cloudStanding(entries, now, cloud.size).waitMs) };
+    if (!cloud) return { waits: { ...waits, cloud: null }, queues: null };
+    const there = cloudStanding(entries, now, cloud.size, asIn);
+    const refused = standingRefusal(finishedRuns(queue.dir, queue.now), cloud.size.machine, now);
+    return { waits: { ...waits, cloud: minutesOf(there.waitMs) }, queues: refused ? null : { here: mine, cloud: there } };
   } catch {
-    return null;
+    return { waits: null, queues: null };
   }
 }
+
+/** The `waits` of `lookNow`. */
+export const waitsNow = (queue, remote, project) => lookNow(queue, remote, project).waits;
 
 /** Why the cloud or this computer is the sooner of the two, by what decided it. */
 const REASONS = {

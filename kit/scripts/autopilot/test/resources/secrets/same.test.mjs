@@ -19,7 +19,7 @@ test('TC-secrets-in-the-queue-04 a command with the value is counted with the ea
   assert.equal(code, 0, err.join('\n'));
   assert.deepEqual(err, [`resources run: the last 2 runs of "${KIND}" here took 3 min`]);
   assert.deepEqual(await entriesOf({ cwd: world.api, ...world }), [
-    { kind: KIND, here: { runs: 3, medianMinutes: 3, overLimit: 0 }, cloud: null, hereOnly: null, propose: 'here' },
+    { kind: KIND, here: { runs: 3, medianMinutes: 3, overLimit: 0 }, cloud: null, hereOnly: null, propose: 'cloud' },
   ]);
 });
 
