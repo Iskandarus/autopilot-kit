@@ -40,11 +40,11 @@ export const inBlocked = (number, labels) => ({ ...task(number, {}, labels), sta
 
 export const at = (minute, event, fields = {}) => ({ ts: `2026-12-01T09:${String(minute).padStart(2, '0')}:00.000Z`, event, ...fields });
 
-/** The run of the journal: its State lines and its events, one given as a string written as it is. */
-export function plantRun(model, { state = [], events = [] }) {
+/** The run of the journal: its State lines under the `heading`, or its whole `text`, and its events, one given as a string written as it is. */
+export function plantRun(model, { state = [], events = [], heading = '## State', text = null }) {
   const folder = join(model.commonDir, 'autopilot');
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${RUN}.md`), ['Status: running', '# Autopilot run', '', '## Open items', '', '## State', '', ...state, '', '## This session', ''].join('\n'));
+  writeFileSync(join(folder, `${RUN}.md`), text ?? ['Status: running', '# Autopilot run', '', '## Open items', '', heading, '', ...state, '', '## This session', ''].join('\n'));
   writeFileSync(join(folder, `${RUN}.events.jsonl`), events.map((event) => `${typeof event === 'string' ? event : JSON.stringify(event)}\n`).join(''));
 }
 

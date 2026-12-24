@@ -19,7 +19,8 @@ test('two torn lines are counted, and a begin alone shows that the row was worke
   assert.match(actions[8001].reason, /^2 lines of /);
 });
 
-const ODD_AGENTS = ['  - agent: a1 | core | sonnet', '* agent: a1 | core', '- Agent: a1 | core', '- agent a1 | core | sonnet', '- **agent:** a1 | core', '- agent: | core'];
+const ODD_AGENTS = ['  - agent: a1 | core | sonnet', '* agent: a1 | core', '- Agent: a1 | core', '- agent a1 | core | sonnet', '- **agent:** a1 | core', '- agent: | core',
+  '1. agent: a1 | core | sonnet', '- 2 agents: a1 | core', '- agents: a1 | core | ended, a2 | docs', '- agents: a1 | core | ended, a2'];
 
 for (const line of ODD_AGENTS) {
   test(`TC-next-action-07 the agent line "${line}" gives the Lead its row with the line`, async () => {
@@ -45,6 +46,45 @@ for (const line of ODD_HEADINGS) {
 test('a heading whose date holds the number of a row and one under This session name no row', async () => {
   const state = ['### Notes of 2026-12-24 08:02', '', '## This session', '', `### ${HASH}8001`, '- agent: a1 | core'];
   assert.deepEqual(Object.values(await actionsWith({ state })).map(({ name }) => name), ['begin', 'begin']);
+});
+
+const SEVERAL = ['### 8002 and 8001', '### 8002, 8001', `### 8002, ${HASH}8001 and 8003 Pause`, '### 8002 / 8001', '### 8002 (8001)', '### 8002 8001'];
+
+for (const line of SEVERAL) {
+  test(`the heading "${line}" gives the Lead every task it names, whatever agent stands under it`, async () => {
+    const actions = await actionsWith({ state: [line, '', '- agent: a1 | core | sonnet'] });
+    for (const number of [8001, 8002]) {
+      isLead(actions[number]);
+      assert.ok(actions[number].reason.endsWith(line), actions[number].reason);
+    }
+  });
+}
+
+test('a heading of one task with a number or a date in its title names that task alone', async () => {
+  for (const title of ['Show 3 rows', '(2026-12-24 08:02)', 'Pause, 10 seconds', '404 page']) {
+    const actions = await actionsWith({ state: [`### 8002 ${title}`, '', '- agent: a1 | core | sonnet'] });
+    assert.deepEqual([actions[8001].name, actions[8002].name], ['begin', 'wait'], title);
+  }
+});
+
+const NO_STATE = ['## state', '## State:', '## State of the run', '### State', '##  State', ''];
+
+for (const heading of NO_STATE) {
+  test(`TC-next-action-07 a journal with "${heading}" in place of the State heading is not readable`, async () => {
+    const actions = await actionsWith({ heading, state: ['### 8001', '', '- agent: a1 | core | sonnet'] });
+    assert.deepEqual(Object.values(actions), Array(2).fill({ name: 'lead', by: 'lead', reason: 'the run journal is not readable' }));
+  });
+}
+
+test('an empty run journal is not readable, and one with the older heading of State is', async () => {
+  const empty = await actionsWith({ text: '' });
+  assert.deepEqual(empty[8001], { name: 'lead', by: 'lead', reason: 'the run journal is not readable' });
+  assert.equal((await actionsWith({ heading: '## Tasks in flight' }))[8001].name, 'begin');
+});
+
+test('an agent whose line goes on after ended with another field is at work', async () => {
+  const actions = await actionsWith({ state: ['### 8001', '- agent: a1 | core | ended | restarted 10:00'] });
+  assert.deepEqual(actions[8001], { name: 'wait', by: 'core', reason: 'an agent of the task is not ended in the run journal: a1' });
 });
 
 const ENDED = ['- agent: a1 | core | sonnet | 09:10 | 5000 | ended (9 lines, passed)', '- agent: a1 | core | ended: pass', '  - agent: a1 | core | ended'];
