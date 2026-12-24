@@ -1,7 +1,7 @@
 // The paths only the owner merges: the floor built into the kit, the security paths of the configuration and its autoMerge.ownerPaths.
 
 import { CONFIG_FILE } from '../../config/fields.mjs';
-import { matchesPattern, parsePattern } from '../../config/patterns.mjs';
+import { isPlainPath, namedSegments, strictEntry } from '../../config/patterns.mjs';
 import { HOOKS_FOLDER, LOCK_FILE } from '../../kit/project.mjs';
 
 export const FLOOR = 'the floor of the kit';
@@ -13,21 +13,9 @@ const FLOOR_ENTRIES = Object.freeze([CONFIG_FILE, LOCK_FILE, 'CLAUDE.md', '.clau
 
 const lower = (text) => text.toLowerCase();
 
-const plainSegment = (segment) => segment !== '' && segment === segment.trim() && !segment.endsWith('.') && !/~[0-9]/.test(segment);
-
-/** True for a path as git prints it unquoted: relative, with "/" between plain segments and no backslash, control character or NTFS short name. */
-const isPlainPath = (path) => typeof path === 'string' && !path.startsWith('"') && !/[\\\x00-\x1f\x7f]/.test(path) && path.split('/').every(plainSegment);
-
-const namedSegments = (text) => text.split('/').filter((segment) => segment !== '' && segment !== '.');
-
-/** The rule of an entry read without its "." and empty segments; one still not plain, or not a pattern, matches every path. */
+/** The rule of an entry read strictly; one that is no plain pattern matches every path. */
 function entryRule(group, entry) {
-  const plain = typeof entry === 'string' ? namedSegments(lower(entry)).join('/') : '';
-  const pattern = isPlainPath(plain) ? `${plain}${entry.endsWith('/') ? '/' : ''}` : null;
-  const parsed = pattern && parsePattern(pattern);
-  if (!parsed) return { group, entry, matches: () => true };
-  const folder = parsed.tree && parsed.prefix !== '' ? parsed.prefix.slice(0, -1) : null;
-  return { group, entry, matches: (path) => path === folder || matchesPattern(pattern, path) };
+  return { group, entry, matches: strictEntry(entry)?.covers ?? (() => true) };
 }
 
 function hooksRule(hooksPath) {
