@@ -14,6 +14,7 @@ The tests that skip on a platform, without a `.git` or without a live variable, 
 | `kit/scripts/autopilot/test/process-tree/arguments.test.mjs` | `TC-spawn-without-shell-04` | off Windows | cmd shims and DEP0190 concern Windows only |
 | `kit/scripts/autopilot/test/process-tree/arguments.test.mjs` | `a lone quote in one argument` | off Windows | cmd shims concern Windows only |
 | `kit/scripts/autopilot/test/process-tree/arguments.test.mjs` | `TC-spawn-without-shell-05` | off Windows | DEP0190 concerns Windows only |
+| `kit/scripts/autopilot/test/process-tree/exits/cut-after-exit.test.mjs` | `TC-stand-in-tree-list-04` | off Windows | only on Windows is the process list read while the check can exit |
 | `kit/scripts/autopilot/test/process-tree/exits/never-listed.test.mjs` | `TC-stand-in-tree-list-01` | off Windows | only on Windows is the process list read while the check can exit |
 | `kit/scripts/autopilot/test/process-tree/exits/never-listed.test.mjs` | `TC-stand-in-tree-list-02` | off Windows | only on Windows is the process list read while the check can exit |
 | `kit/scripts/autopilot/test/process-tree/exits/never-listed.test.mjs` | `TC-stand-in-tree-list-03` | off Windows | only on Windows is a tree ended after a process list is read |
