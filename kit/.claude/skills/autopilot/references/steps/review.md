@@ -55,5 +55,6 @@ Known limits:
 - The code cannot tell that a reviewer agent ran, nor on which tier: any agent of the same account can post a verdict.
 - A card already posted for a head runs no gate again; `ready` only finishes its move on the board.
 - A small change that turns `flow.review` off is on the light path itself; its card still goes to the owner.
-- An account GitHub refuses for good answers `retry: true` too, as does a configuration on `origin/main` that is not JSON: the same reason twice in a row goes to the owner with `ask`.
-- Of two folders of roles whose names differ in letter case alone, the rules of the deeper role hold for both.
+- An account GitHub refuses for good answers `retry: true` too, as does, with `flow.review` off in the main folder, a configuration on `origin/main` that is not JSON: the same reason twice in a row goes to the owner with `ask`.
+- Folders of roles that differ in letter case alone count as one: at the same depth the role whose `review` is `reviewer` holds for both, else the deeper one, so on a system that tells the cases apart a deeper role you review can take a path of the other folder.
+- With `flow.review` on, a configuration on `origin/main` that git fails to show for a moment makes a pass of yours read as too little, with no `retry`, though the change is yours to review: run `ready` again before you ask for a new review.
