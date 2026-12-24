@@ -1,7 +1,7 @@
-// Removes the files the runtime keeps of one session and lets go of; refuses any link from the base folder itself down to what it removes, and skips files in use.
+// Removes the files the runtime keeps of one session and lets go of; refuses what is not inside its base folder and any link from that folder itself down to what it removes, and skips files in use.
 
 import { lstatSync, readdirSync, realpathSync, rmdirSync, unlinkSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { PLAIN_ID } from '../../analyze/read/folders.mjs';
 import { runtime } from '../../runtime/active.mjs';
 
@@ -18,6 +18,11 @@ export function linkOnTheWay(base, target) {
     if (entry.isSymbolicLink() || !entry.isDirectory()) return { link: path(count) };
   }
   return samePath(realpathSync(target), join(realpathSync(base), ...parts)) ? {} : { link: target };
+}
+
+function strictlyInside(base, target) {
+  const path = relative(base, target);
+  return path !== '' && !path.startsWith('..') && !isAbsolute(path);
 }
 
 function removeTree(folder, unlink, busy) {
@@ -48,8 +53,13 @@ export function clearSession(mainFolder, session, { unlink = unlinkSync, home, t
   }
   const removed = [];
   const refused = [];
+  const outside = [];
   const busy = [];
   for (const { base, target } of runtime().sessionFiles(mainFolder, session, { home, temp })) {
+    if (!strictlyInside(base, target)) {
+      outside.push(target);
+      continue;
+    }
     const { missing, link } = linkOnTheWay(base, target);
     if (missing) continue;
     if (link) {
@@ -59,6 +69,10 @@ export function clearSession(mainFolder, session, { unlink = unlinkSync, home, t
     removeTree(target, unlink, busy);
     removed.push(target);
   }
-  if (refused.length > 0) return { ok: false, removed, busy, reason: `A link or not a plain folder on the way, left as it is: ${refused.join(', ')}.` };
+  const reasons = [
+    refused.length > 0 && `A link or not a plain folder on the way, left as it is: ${refused.join(', ')}.`,
+    outside.length > 0 && `Not inside its base folder, refused and left as it is: ${outside.join(', ')}.`,
+  ].filter(Boolean);
+  if (reasons.length > 0) return { ok: false, removed, busy, reason: reasons.join(' ') };
   return { ok: true, session, removed, busy };
 }

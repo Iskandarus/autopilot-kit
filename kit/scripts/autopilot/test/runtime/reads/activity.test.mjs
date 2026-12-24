@@ -1,6 +1,6 @@
 import { HOME, TEMP, mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { projectName } from '../../../analyze/read/folders.mjs';
@@ -80,4 +80,23 @@ test('clearing a session removes only the folders the runtime names', () => {
   addFake({ sessionFiles: () => [{ base: dirname(named), target: named }] });
   assert.deepEqual(clearSession(main, 'S1').removed, [named]);
   assert.deepEqual(Object.keys(snapshot(projects, dirname(named))), [kept]);
+});
+
+test('a folder the runtime names outside its base, or the base itself, is refused and left with its content', () => {
+  useFake({});
+  const { main } = world([]);
+  const base = join(TEMP, 'runtime-bounds', 'base');
+  const beside = join(TEMP, 'runtime-bounds', 'beside');
+  const inside = join(base, 'S1');
+  write({ [join(base, 'kept.txt')]: 'x', [join(beside, 'deep', 'kept.txt')]: 'y', [join(inside, 'gone.txt')]: 'z' });
+  addFake({ sessionFiles: () => [beside, base, inside].map((target) => ({ base, target })) });
+  const before = snapshot(beside);
+
+  const result = clearSession(main, 'S1');
+
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.removed, [inside]);
+  assert.equal(result.reason, `Not inside its base folder, refused and left as it is: ${beside}, ${base}.`);
+  assert.deepEqual(snapshot(beside), before);
+  assert.equal(existsSync(join(base, 'kept.txt')), true);
 });
