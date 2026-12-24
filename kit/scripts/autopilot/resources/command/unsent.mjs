@@ -41,7 +41,7 @@ function readBy(name, args, isFile) {
       testing ||= name === 'node' && word === '--test';
       const equals = word.indexOf('=');
       const option = equals < 0 ? word : word.slice(0, equals);
-      const preload = name === 'node' && PRELOAD.includes(option);
+      const preload = (name === 'node' || name === 'tsx') && PRELOAD.includes(option);
       if (preload && equals >= 0) read.push({ word, path: word.slice(equals + 1) });
       if (equals < 0 && (VALUED[name]?.includes(word) || SHELL_SETTING[name]?.test(word))) {
         at += 1;

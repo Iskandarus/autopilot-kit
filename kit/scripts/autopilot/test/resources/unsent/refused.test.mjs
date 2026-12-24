@@ -28,6 +28,7 @@ const REFUSED = [
   ['python3 build/gen.py', 'build/gen.py'],
   ['dart run .scratch/x.dart', '.scratch/x.dart'],
   ['node --env-file=.scratch/e.env tools/gen.mjs', '--env-file=.scratch/e.env'],
+  ['tsx --env-file=.scratch/e.env tools/gen.ts', '--env-file=.scratch/e.env'],
   ['node --test api/a.test.mjs .scratch/b.test.mjs', '.scratch/b.test.mjs'],
   ['bash an.sh', 'an.sh', { cwd: '.scratch' }],
   ['bash .scratch/an.sh', '.scratch/an.sh', { options: ['--why', 'x'] }],
