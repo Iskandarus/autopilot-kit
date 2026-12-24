@@ -5,6 +5,7 @@ import { text } from '../../service/texts.mjs';
 import { CARD_REFUSED } from './card.mjs';
 import { PLAN_PARTS } from './sections.mjs';
 
+const PARENT_TITLE_LIMIT = 256;
 const TITLE_LIMIT = 100;
 const DONE_WHEN_LIMIT = 3000;
 const CYRILLIC = /\p{Script=Cyrillic}/u;
@@ -70,7 +71,8 @@ function staleReason({ plan, tasks }, given) {
   return `The Russian text was made for another version of ${stale.join(', ')}, so nothing was sent: translate the changed text again and take its hash from source.`;
 }
 
-function lengthReason(tasks) {
+function lengthReason({ number: plan, title: planTitle, tasks }) {
+  if (lengthOf(planTitle) > PARENT_TITLE_LIMIT) return `The Russian title of plan ${plan} has ${lengthOf(planTitle)} characters, and a notice takes ${PARENT_TITLE_LIMIT}, so nothing was sent.`;
   for (const [index, { number, title, doneWhen }] of tasks.entries()) {
     if (lengthOf(title) > TITLE_LIMIT) return `${CARD_REFUSED}tasks[${index}].title: the Russian title of ${number} has ${lengthOf(title)} characters, and a card shows ${TITLE_LIMIT}.`;
     if (lengthOf(doneWhen) > DONE_WHEN_LIMIT) return `${CARD_REFUSED}tasks[${index}].doneWhen: the title and Done when of ${number} in Russian have ${lengthOf(doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
@@ -97,7 +99,7 @@ function checked(snapshot, file) {
   const unfit = extraReason(snapshot, given) ?? staleReason(snapshot, given);
   if (unfit) return { reason: unfit };
   const russian = translated(snapshot, given);
-  const tooLong = lengthReason(russian.tasks);
+  const tooLong = lengthReason(russian);
   return tooLong ? { reason: tooLong } : russian;
 }
 

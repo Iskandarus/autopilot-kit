@@ -58,7 +58,7 @@ The file is JSON in UTF-8, written outside git (the session scratchpad) and neve
 
 - `plan` holds `hash` and the four parts, `tasks` every task of the plan by its number, and neither any other key. Translate the whole text of each part and each Done when, leaving nothing out: the owner agrees what the Russian text says, and the record holds the hashes of the English one.
 - `hash` is the hash of the English text the translation was made from. Every refusal about the file carries `source`, `{"plan": "<hash>", "tasks": {"501": "<hash>"}}`, with the hashes of the plan as it reads now, so call the step once without `--ru-file` to get them. When the step says the text was made for another version, translate the changed text again first and only then take its new hash from `source`: a new hash over an old translation shows the owner a plan that is not the one recorded.
-- A task's title has at most 100 characters, and the title and the Done when of a task together, with the line break between them, at most 3,000.
+- The title of the parent has at most 256 characters, a task's title at most 100, and the title and the Done when of a task together, with the line break between them, at most 3,000.
 - A file that is not given, not readable, not JSON, not complete (a part missing, blank or with no Cyrillic letter), made for another version of the plan, too long or with a part or a task the plan does not hold is refused with the `reason` that names what is wrong; nothing was sent, and a card sent earlier stays valid.
 - The Plan section on the parent holds its four parts and nothing else: text before the first `###` heading, another `###` heading or a part named twice is refused before the file is read, because the hash would cover text the owner never saw. Move that text into a part; a `####` heading inside a part is fine.
 
@@ -66,7 +66,7 @@ The step answers `ok: true` with `plan`, `version` (the version of the service a
 
 Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; the same call again sends both.
 
-Known limit: a part of the plan's text is cut at a line break when one falls in its second half, otherwise at the limit, which can split a character written with two code units such as an emoji; the bot may then refuse that part, and no card goes out. A line break added to that line of the Russian text puts it right.
+Known limit: a question or a summary near 3,000 characters with some 50 code spans or more, and a plan card of 20 tasks with long titles, can lose its end in the bot; the whole text is on the issue, on the pull request or in the notices before the card. Shorten the text and send it again.
 
 Known limit: a heading indented by spaces or underlined with `---`, and a line that opens and closes a fence of three backticks by itself, are read as text of the section they stand in, though GitHub shows them otherwise, so a fifth heading written so is not refused, and what follows such a fence goes under the same hash. Start each heading with `#` in the first column and write a one-line command in single backticks.
 
