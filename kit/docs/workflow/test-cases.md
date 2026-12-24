@@ -49,6 +49,9 @@ The test name carries the ID, so a script and a reader find the test of a case:
 
 - JavaScript and Node: `test('TC-spaces-03 keeps the old name on a duplicate', ...)`, and `describe` the same way.
 - Python: `test_tc_spaces_03_keeps_the_old_name_on_a_duplicate`.
+- Rust: `fn tc_spaces_03_keeps_the_old_name_on_a_duplicate`, also with `test_` before `tc_`, with `pub` or `async`, and with its `#[test]` on the same line or the line above.
+
+Known limit: the search reads single lines, so a line that begins with `fn tc_spaces_03` inside a block comment or a string of several lines counts as the test of that case.
 
 ## Changing a case
 
