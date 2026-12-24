@@ -7,6 +7,12 @@ import { usage } from './transcripts/usage.mjs';
 
 const SESSION_VARIABLE = 'CLAUDE_CODE_SESSION_ID';
 
+const TIER_MODELS = Object.freeze({
+  light: Object.freeze({ model: 'haiku', effort: 'low' }),
+  main: Object.freeze({ model: 'sonnet', effort: 'medium' }),
+  strong: Object.freeze({ model: 'opus', effort: 'high' }),
+});
+
 export const claudeCode = {
   sessionVariable: SESSION_VARIABLE,
   sessionId: (env) => env[SESSION_VARIABLE],
@@ -15,4 +21,5 @@ export const claudeCode = {
   planLimits,
   usage,
   sessionFiles,
+  tiers: TIER_MODELS,
 };

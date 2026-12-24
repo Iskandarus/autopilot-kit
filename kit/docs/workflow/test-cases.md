@@ -7,7 +7,7 @@ This file is a seed of the autopilot kit: the project owns it after the install 
 ## Who does what
 
 - A test designer proposes the cases for an issue that has none, reading the issue, the code and the docs it touches. It edits nothing.
-- The lead weighs the proposal and writes the slug, the cases, the files, the suggested model and the dependencies into the issue body before the work starts. Product questions go to the owner first.
+- The lead weighs the proposal and writes the slug, the cases, the files, the suggested tier and the dependencies into the issue body before the work starts. Product questions go to the owner first.
 - The author implements every unit and integration case as a test named with its ID, and does not change a case.
 - A reviewer finds each case by its ID and checks that the assertions match the Then values.
 - `ready` asks for a test only of `unit` and `integration` cases, and refuses one that has no test with its ID in the name. `push` names the same cases earlier, in `missingCases`, and never refuses for them.

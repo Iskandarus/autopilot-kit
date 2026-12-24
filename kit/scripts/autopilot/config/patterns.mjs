@@ -17,6 +17,23 @@ export function matchesPattern(pattern, path) {
   return tree ? path.startsWith(prefix) && path.endsWith(suffix) : path === prefix;
 }
 
+const plainSegment = (segment) => segment !== '' && segment === segment.trim() && !segment.endsWith('.') && !/~[0-9]/.test(segment);
+
+/** True for a path as git prints it unquoted: relative, with "/" between plain segments and no backslash, control character or NTFS short name. */
+export const isPlainPath = (path) => typeof path === 'string' && !path.startsWith('"') && !/[\\\x00-\x1f\x7f]/.test(path) && path.split('/').every(plainSegment);
+
+export const namedSegments = (text) => text.split('/').filter((segment) => segment !== '' && segment !== '.');
+
+/** A configured entry read without case, "." and empty segments, with `covers` for a lower-case plain path; null when it is no plain pattern. */
+export function strictEntry(entry) {
+  const plain = typeof entry === 'string' ? namedSegments(entry.toLowerCase()).join('/') : '';
+  const pattern = isPlainPath(plain) ? `${plain}${entry.endsWith('/') ? '/' : ''}` : null;
+  const parsed = pattern && parsePattern(pattern);
+  if (!parsed) return null;
+  const folder = parsed.tree && parsed.prefix !== '' ? parsed.prefix.slice(0, -1) : null;
+  return { ...parsed, covers: (path) => path === folder || matchesPattern(pattern, path) };
+}
+
 /** The folder or file git reads for the pattern, without a trailing slash. */
 export const patternRoot = (pattern) => parsePattern(pattern).prefix.replace(/\/$/, '') || '.';
 

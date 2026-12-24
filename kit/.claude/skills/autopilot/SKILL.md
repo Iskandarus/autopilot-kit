@@ -12,7 +12,7 @@ The owner has started you and walked away. You are the Manager and the Lead of `
 
 ## The tools
 
-Every step is `node scripts/autopilot/skill.mjs <step> ...` from the main folder, with a Bash timeout of 10 minutes; `ready` alone runs with `run_in_background: true`, since it may wait for its turn on the processor. It prints one line of JSON. When the loop must stop, the line carries `"stop": "graceful"` or `"stop": "now"`; a low plan limit is never a reason to stop (see Stopping). `start` prints a `project` block with the roles (`folders`, `model`, `review`), the `testers`, the `securityPaths` and the `secretFiles` of `autopilot.config.json`; every rule below that names a role, a tester, a path, a model or a secret file means what that block holds.
+Every step is `node scripts/autopilot/skill.mjs <step> ...` from the main folder, with a Bash timeout of 10 minutes; `ready` alone runs with `run_in_background: true`, since it may wait for its turn on the processor. It prints one line of JSON. When the loop must stop, the line carries `"stop": "graceful"` or `"stop": "now"`; a low plan limit is never a reason to stop (see Stopping). `start` prints a `project` block with the roles (`folders`, `model`, `review`, and `tier` for a role that writes one), the `testers`, the `securityPaths` and the `secretFiles` of `autopilot.config.json`; every rule below that names a role, a tester, a path, a model or a secret file means what that block holds.
 
 A row gives the usage and what you need every time. The word in brackets at its end names the reference that holds the rest; read it when the answer carries a key or a refusal the row does not explain:
 
@@ -162,7 +162,7 @@ author -> Lead review (findings in the PR) -> Ready for test -> the testers
 | A change to a role whose `review` is `reviewer` | `test-designer`, or the author when small | `reviewer` | the testers its `Test on` names |
 | A change to a path of `securityPaths` | `test-designer` on opus, or the author when small | `reviewer` on opus | the testers its `Test on` names |
 
-A task is small when its issue's Suggested model is Haiku or its Files / modules name at most two files. A change past the light path (see Tokens) gets the `reviewer` whatever its kind. Why the stages are these is in `docs/workflow/autopilot.md`.
+A task is small when its issue suggests `light` (Suggested tier, else Suggested model Haiku) or its Files / modules name at most two files. A change past the light path (see Tokens) gets the `reviewer` whatever its kind. Why the stages are these is in `docs/workflow/autopilot.md`.
 
 A change that touches a path of `ux.paths` of `autopilot.config.json` also follows [references/ux.md](references/ux.md), which can change its review and its QA: the UX report and the learned rules.
 
@@ -218,9 +218,11 @@ An author is a role of `roles`. These rows are every agent the skill starts.
 
 | Agent | Model | Effort |
 | --- | --- | --- |
-| Author or `test-designer`, issue's Suggested model Haiku | `haiku` | `low` |
-| Author or `test-designer`, Sonnet, or no Suggested model | `sonnet` | `medium` |
-| Author or `test-designer`, Opus | `opus` | `high` |
+| Author, tier `light` | `haiku` | `low` |
+| Author, tier `main` | `sonnet` | `medium` |
+| Author, tier `strong` | `opus` | `high` |
+| `test-designer` | `sonnet` | `medium` |
+| `test-designer`, change to a path of `securityPaths` | `opus` | `high` |
 | `fixer` | `haiku` | `low` |
 | `reviewer` | `sonnet` | `medium` |
 | `reviewer`, change to a path of `securityPaths` | `opus` | `high` |
@@ -230,7 +232,7 @@ An author is a role of `roles`. These rows are every agent the skill starts.
 | `Explore`, research | `sonnet` | `medium` |
 | `Explore`, placing the tasks `unplaced` lists | `sonnet` | `medium` |
 
-A `test-designer` has no Suggested model yet: it runs on sonnet, and on opus for a path of `securityPaths`.
+A row's tier follows its model: `haiku` is `light`, `sonnet` `main`, `opus` `strong`. The tier of an author: `strong` when a file of the task is on `securityPaths`; else the issue's Suggested tier, else its Suggested model (Haiku `light`, Sonnet `main`, Opus `strong`), else `main`; raised to the role's `tier`, when `start` prints a higher one.
 
 ### The light path
 
