@@ -77,13 +77,3 @@ for (const { name, plan } of INSIDE) {
     assert.deepEqual(await world.proposeFile(fileOf(russianText(sourceOf(plan)))), { ok: true, plan: 500, version: 1, card: 1 });
   });
 }
-
-test('a plan with text outside its four parts is still agreed in the chat, and its tasks are in the plan', async () => {
-  world = await cardWorld();
-  const plan = `${LEAD}\n\n${planText()}\n\n${RISKS}`;
-  world.github.issues[PARENT].body = parentBody(plan);
-
-  assert.equal((await world.plan(String(PARENT), '--agreed-in-chat')).ok, true);
-  assert.ok(world.posted()[0].includes(`Plan: ${sha256(plan)}`));
-  assert.equal((await world.plan('--task', '501')).inPlan, true);
-});

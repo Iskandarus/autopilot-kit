@@ -1,5 +1,6 @@
 process.env.TZ = 'Asia/Tashkent';
 import { D1, PARENT, planText, planWorld, recordOfVersion1, sha256 } from './support.mjs';
+import { agreeInChat } from './chat/support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
@@ -11,7 +12,7 @@ afterEach(async () => {
   world = null;
 });
 
-const agree = () => world.plan(String(PARENT), '--agreed-in-chat');
+const agree = () => agreeInChat(world.plan);
 
 test('TC-feature-plan-in-chat-05 agreeing again with nothing changed posts no second comment and tells the bot again', async () => {
   world = await planWorld();
@@ -21,11 +22,11 @@ test('TC-feature-plan-in-chat-05 agreeing again with nothing changed posts no se
 
   assert.deepEqual(answer, { ok: true, version: 1, again: true });
   assert.deepEqual(world.posted(), [recordOfVersion1()]);
-  assert.equal(world.notices().length, 2);
-  assert.equal(world.notices()[1], world.notices()[0]);
+  assert.equal(world.notices().length, 6);
+  assert.deepEqual(world.notices().slice(3), world.notices().slice(0, 3));
 });
 
-test('TC-feature-plan-in-chat-05 the rerun with nothing changed sends the notice the service refused the first time', async () => {
+test('TC-feature-plan-in-chat-05 the rerun with nothing changed sends the notices the service refused the first time', async () => {
   world = await planWorld();
   world.service.state.unanswered.add('POST /api/notices');
   assert.equal((await agree()).told, false);
@@ -35,7 +36,7 @@ test('TC-feature-plan-in-chat-05 the rerun with nothing changed sends the notice
 
   assert.deepEqual(answer, { ok: true, version: 1, again: true });
   assert.deepEqual(world.posted(), [recordOfVersion1()]);
-  assert.equal(world.notices().length, 1);
+  assert.equal(world.notices().length, 3);
 });
 
 test('a rerun whose notice the service refuses again answers told false with the reason, and posts no second comment', async () => {

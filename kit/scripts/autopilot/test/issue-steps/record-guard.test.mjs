@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../skill.mjs';
 import { PARENT, parentBody, planWorld, recordOfVersion1 } from '../owner/plan/support.mjs';
+import { agreeInChat } from '../owner/plan/chat/support.mjs';
 
 const NO_PLAN = { ok: true, inPlan: false, reason: 'noPlan' };
 const COMMENTS = (number) => `gh api --method POST repos/{owner}/{repo}/issues/${number}/comments --input -`;
@@ -116,7 +117,7 @@ test('TC-plan-record-guard-06 the step plan still writes the record after a comm
   world = await planWorld();
   assertRefused(await steps.comment(world.context, [String(PARENT), '--body-file', bodyFile(R1)]));
 
-  const agreed = await world.plan(String(PARENT), '--agreed-in-chat');
+  const agreed = await agreeInChat(world.plan);
 
   assert.equal(agreed.ok, true);
   assert.equal(agreed.version, 1);

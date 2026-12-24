@@ -4,7 +4,7 @@ import { D1, D2, PARENT, planText, sha256 } from '../../support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-const USAGE = 'Usage: plan <parent> --agreed-in-chat, plan <parent> --propose --ru-file <file>, or plan --task <issue>.';
+const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, or plan --task <issue>.';
 
 let world;
 
@@ -65,7 +65,6 @@ test('--ru-file with no value, given twice, or beside another form of the step a
     ['500', '--propose', '--ru-file', ''],
     ['500', '--ru-file', '--propose'],
     ['500', '--propose', '--ru-file', file, '--ru-file', file],
-    ['500', '--agreed-in-chat', '--ru-file', file],
     ['--task', '501', '--ru-file', file],
   ]) assert.deepEqual(await world.plan(...args), { ok: false, reason: USAGE }, args.join(' '));
 

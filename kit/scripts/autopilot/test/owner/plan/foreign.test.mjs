@@ -1,5 +1,6 @@
 process.env.TZ = 'Asia/Tashkent';
 import { PARENT, planWorld, recordOfVersion1 } from './support.mjs';
+import { agreeInChat } from './chat/support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../skill.mjs';
@@ -15,7 +16,7 @@ const NO_PLAN = { ok: true, inPlan: false, reason: 'noPlan' };
 
 async function agreedWorld() {
   world = await planWorld();
-  assert.equal((await world.plan(String(PARENT), '--agreed-in-chat')).version, 1);
+  assert.equal((await agreeInChat(world.plan)).version, 1);
   assert.deepEqual(world.posted(), [recordOfVersion1()]);
 }
 
