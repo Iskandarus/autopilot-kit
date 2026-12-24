@@ -53,10 +53,7 @@ function cloudStanding(entries, now, size, asIn = (asked) => asked) {
 
 const HERE_REQUEST = { resource: 'cpu', exclusive: true };
 
-/**
- * One look at `queue` for one more run here, asked for with `here`, and with a `remote` section one of `project` in its cloud, as `{ waits, queues }`: `waits` in minutes `{ here, cloud? }`, `cloud` null when its entry cannot be read, and `queues` the standings `{ here, cloud }` to weigh.
- * `waits` is null when the queue cannot be read, and `queues` also with no cloud to weigh or while its refusal for want of room stands.
- */
+/** One look at `queue` for one more run here, asked for with `here`, and in the cloud of `remote`: the `waits` in minutes and the `queues` to weigh, each null when it cannot be told. */
 export function lookNow(queue, remote, project, here = HERE_REQUEST) {
   try {
     const entries = queue.evaluate();
@@ -77,9 +74,6 @@ export function lookNow(queue, remote, project, here = HERE_REQUEST) {
     return { waits: null, queues: null };
   }
 }
-
-/** The `waits` of `lookNow`. */
-export const waitsNow = (queue, remote, project) => lookNow(queue, remote, project).waits;
 
 /** Why the cloud or this computer is the sooner of the two, by what decided it. */
 const REASONS = {

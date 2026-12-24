@@ -1,4 +1,4 @@
-import { joinSooner, waitsNow } from '../../../resources/cloud/choice.mjs';
+import { joinSooner, lookNow } from '../../../resources/cloud/choice.mjs';
 import { cloudRequest } from '../../../resources/cloud/place.mjs';
 import { AWS, CLOUD, cloudPlace } from '../cloud/support.mjs';
 import { command, short } from '../short/support.mjs';
@@ -39,11 +39,11 @@ test('the waits of every resource of this computer count the whole place before 
 
 test('the wait for one more heavy run here counts a whole place that waits for a device', () => {
   const { queue } = setup();
-  assert.deepEqual(waitsNow(queue, null), { here: 0 });
+  assert.deepEqual(lookNow(queue, null).waits, { here: 0 });
   queue.enqueue(device('A', { minutes: 50 }));
-  assert.deepEqual(waitsNow(queue, null), { here: 0 });
+  assert.deepEqual(lookNow(queue, null).waits, { here: 0 });
   queue.enqueue(whole('W', { minutes: 20 }));
-  assert.deepEqual(waitsNow(queue, null), { here: 70 });
+  assert.deepEqual(lookNow(queue, null).waits, { here: 70 });
 });
 
 test('a check that chooses goes round a whole cloud, with a capacity or none, and says why', () => {
