@@ -24,6 +24,8 @@ Sends the task for review in one call. Takes the branch and the worktree from th
 
 Otherwise fetches, rebases on `origin/main` when the branch is behind, pushes only the task's branch (`-u` until it tracks its own remote branch, `--force-with-lease` when what was pushed has been rewritten, never `main`), opens the pull request into `main` with the title and the file's text or reuses the open one and leaves its body alone, and moves the card to In review; prints `pr`, `url`, `rebased`, `pushed` and `created`.
 
+`missingCases` names the `unit` and `integration` cases of the issue that no committed test carries by its ID, the ones `ready` would refuse. It is a warning, since partial work is pushed before a question to the owner too. When the work is done, run `round N fixer` and send the author back with those IDs before the review and the testers, so no verdict or test pass is given twice. `casesUnread` holds the error when the issue could not be read: the push stands, and `ready` looks at the cases again.
+
 A rebase that conflicts is aborted, and the answer is `ok: false` with `conflict: true` and the `files`, the worktree and both branches as they were. Run again with nothing new it pushes and opens nothing.
 
 ## `checks N`

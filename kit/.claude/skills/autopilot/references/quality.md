@@ -111,7 +111,7 @@ A round is any pass of a task back to an agent after its author's first hand-bac
 | Kind | The pass |
 | --- | --- |
 | `review` | The author after a Lead review with a finding that needs understanding |
-| `fixer` | The `fixer` with mechanical findings |
+| `fixer` | The `fixer` with mechanical findings, or the author with the `missingCases` of `push` |
 | `qa` | The author after `reopen`; `reopen` records it itself after `test-done` failures, one round for both groups |
 | `owner` | The author after the owner's send back or answer |
 | `conflict` | An agent after a rebase that conflicts or breaks a test; `test-take` records it itself for a card whose rebase conflicts |
