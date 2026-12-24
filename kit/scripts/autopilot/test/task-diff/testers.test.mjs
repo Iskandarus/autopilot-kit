@@ -70,14 +70,21 @@ for (const { name, file, content } of MOVES) {
   });
 }
 
-test('TC-verdict-sees-whitespace-04 a desktop pass with the older patch id counts for its own head and not after a rebase', async () => {
-  await arrange(FILE, CHANGED);
-  const head = headOf(repos, ISSUE);
-  writeEvents(repos, { ts: at('11'), event: 'qa', issue: ISSUE, group: 'desktop', result: 'pass', head, patchId: oldPatchId(worktree(), head) });
-  assert.deepEqual(passed(), ['desktop']);
+const OLDER = [
+  { result: 'pass', counted: { passed: ['desktop'], failed: [] } },
+  { result: 'fail', counted: { passed: [], failed: ['desktop'] } },
+];
 
-  advanceMain(repos, MOVES[0].file, MOVES[0].content);
-  rebase();
+for (const { result, counted } of OLDER) {
+  test(`TC-verdict-sees-whitespace-04 a desktop ${result} with the older patch id counts for its own head and not after a rebase`, async () => {
+    await arrange(FILE, CHANGED);
+    const head = headOf(repos, ISSUE);
+    writeEvents(repos, { ts: at('11'), event: 'qa', issue: ISSUE, group: 'desktop', result, head, patchId: oldPatchId(worktree(), head) });
+    assert.deepEqual(verdictsOf(repos.root, ISSUE), counted);
 
-  assert.deepEqual(passed(), []);
-});
+    advanceMain(repos, MOVES[0].file, MOVES[0].content);
+    rebase();
+
+    assert.deepEqual(verdictsOf(repos.root, ISSUE), { passed: [], failed: [] });
+  });
+}
