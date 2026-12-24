@@ -15,6 +15,7 @@ import { historyOf } from '../../heavy/history/store.mjs';
 import { seenCheck } from '../../heavy/run/record.mjs';
 import { run } from '../../shell.mjs';
 import { STOPPED_CODE, TIMEOUT_CODE } from '../run.mjs';
+import { unsentFile, unsentText } from '../command/unsent.mjs';
 import { keptWords } from '../secrets/words.mjs';
 import { lookNow } from './choice.mjs';
 import { bringBack, namedOutputs, outputCollector } from './outputs.mjs';
@@ -91,6 +92,14 @@ export function refuseCommand(words, folder) {
   if (fault) throw new NotForCloud(`the run cannot go to the cloud: ${fault}`);
 }
 
+/** Throws NotForCloud for a run whose file is not sent, unless a step of `remote.before` may bring an ignored one and `why` is given. */
+function refuseUnsent(unsent, config, why) {
+  if (!unsent) return;
+  const brought = !unsent.secret && config.remote.before?.length > 0;
+  if (brought && why !== undefined) return;
+  throw new NotForCloud(`${unsentText(unsent)}${brought ? '; send it with --why "<reason>" when a step of remote.before brings it' : ''}`);
+}
+
 function ownLog(common) {
   const folder = join(common, 'autopilot', 'logs');
   mkdirSync(folder, { recursive: true });
@@ -164,6 +173,7 @@ export async function runInCloud({ options: given, minutes, words }, { queue, si
   refuseCommand(words, inside);
   const { outputs, fault } = namedOutputs(given.out ?? [], inside);
   if (fault) throw new NotForCloud(fault);
+  refuseUnsent(unsentFile(words, folder, () => ({ root, secretFiles: config.secretFiles })), config, given.why);
   const [program, ...args] = words;
   const kept = keptWords(folder, env);
   const options = kept.options(given, kept.command(words));

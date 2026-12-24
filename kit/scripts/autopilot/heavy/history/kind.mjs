@@ -5,7 +5,7 @@ import { existsSync, statSync } from 'node:fs';
 export const KIND_PREFIX = 'run: ';
 
 const SUFFIXES = /\.(?:exe|cmd|bat)$/;
-const INTERPRETERS = ['node', 'python', 'python3', 'py', 'deno', 'bun', 'ruby', 'perl', 'bash', 'sh', 'zsh', 'pwsh', 'powershell', 'tsx'];
+export const INTERPRETERS = ['node', 'python', 'python3', 'py', 'deno', 'bun', 'ruby', 'perl', 'bash', 'sh', 'zsh', 'pwsh', 'powershell', 'tsx'];
 
 /** Matches an option written as any leading part of one of `names`, after `-`, `--` or `/`, as PowerShell takes it. */
 const shortened = (names) => ({ test: (word) => { const written = /^(?:--?|\/)(\w+):?$/.exec(word)?.[1].toLowerCase(); return written !== undefined && names.some((name) => name.startsWith(written)); } });
@@ -99,7 +99,10 @@ const runsFile = (words) => {
   return at >= 0 && words.slice(0, at).every((word, index) => isOption(word) || (index > 0 && VALUED.test(words[index - 1])));
 };
 
-const hasCommandText = (name, words) => (name === 'powershell' && !runsFile(words)) || COMMAND_TEXT.some(({ program, option }) => program.test(name) && words.some((word) => option.test(word)));
+/** True for a word of `name` after which it takes its command as text. */
+export const isCommandText = (name, word) => COMMAND_TEXT.some(({ program, option }) => program.test(name) && option.test(word));
+
+const hasCommandText = (name, words) => (name === 'powershell' && !runsFile(words)) || words.some((word) => isCommandText(name, word));
 
 /** The words of `words` that stand before the first path or option and look like a name; after a leading option, only an interpreter goes on. */
 function leadingWords(words, interpreter) {

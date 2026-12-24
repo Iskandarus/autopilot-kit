@@ -6,6 +6,7 @@ import { runOn } from '../../config/active.mjs';
 import { ConfigMissing, loadConfig } from '../../config/load.mjs';
 import { catalogue } from '../../heavy/catalogue/entries.mjs';
 import { consultHere } from '../../heavy/history/consult.mjs';
+import { unsentText } from '../command/unsent.mjs';
 import { runQueued } from '../run.mjs';
 import { lookNow } from './choice.mjs';
 import { LIMIT_MINUTES, NotForCloud, cloudVerdict, headOf, insideOf, projectNameOf, refuseCommand, repositoryOf } from './run.mjs';
@@ -37,8 +38,8 @@ function configOf(main, err) {
   }
 }
 
-/** The project of a run of `words` in `folder` with its limit here in `limitMs`, or null when the run has none: no repository, a kit without the limit, no configuration, no cloud, no limit set, free words of a check kept here, or a command the cloud refuses, the last two said on `err`. */
-function projectOf({ folder, words, marks, options }, err) {
+/** The project of a run of `words` in `folder` with its limit here in `limitMs`, or null when the run has none: no repository, a kit without the limit, no configuration, no cloud, no limit set, free words of a check kept here, a command the cloud refuses or one whose file it is not sent, the last two said on `err`. */
+function projectOf({ folder, words, marks, options, unsent }, err) {
   let repository;
   try {
     repository = repositoryOf(folder);
@@ -53,6 +54,7 @@ function projectOf({ folder, words, marks, options }, err) {
   const inside = insideOf(repository.root, folder);
   try {
     refuseCommand(words, inside);
+    if (unsent) throw new NotForCloud(unsentText(unsent));
   } catch (error) {
     if (!(error instanceof NotForCloud)) throw error;
     err(`resources run: ${error.message}; ${STAYS}`);
