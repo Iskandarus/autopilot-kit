@@ -110,12 +110,13 @@ export function releaseSection(value = {}) {
   };
 }
 
-/** The optional `flow`, the switches of what the code decides in the flow of a task, each off unless set: `review`, the review verdict `ready` requires, and `next`, the action `next` names for each row. */
+/** The optional `flow`, the switches of what the code decides in the flow of a task, each off unless set: `review`, the review verdict `ready` requires, `next`, the action `next` names for each row, and `launch`, the step that prepares the launch of an agent. */
 export function flowSection(value = {}) {
-  object(value, 'flow', ['review', 'next']);
+  object(value, 'flow', ['review', 'next', 'launch']);
   return {
     review: value.review === undefined ? false : flag(value.review, 'flow.review'),
     next: value.next === undefined ? false : flag(value.next, 'flow.next'),
+    launch: value.launch === undefined ? false : flag(value.launch, 'flow.launch'),
   };
 }
 

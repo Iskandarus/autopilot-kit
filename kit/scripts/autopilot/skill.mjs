@@ -16,6 +16,7 @@
 //   node scripts/autopilot/skill.mjs test-done <desktop|mobile> <issue> <pass|fail> [--ux-report <file>]
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
+//   node scripts/autopilot/skill.mjs launch <issue> <role> [--round <kind>] [--add-file <file>] | launch <issue> <role> --started <agent id> | launch <issue> --ended <agent id> <done|cases|cut>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
 //   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs reviewer <issue>
@@ -84,6 +85,7 @@ import { testOnStep } from './parallel/fields/test-on.mjs';
 import { placeStep } from './parallel/rows/place.mjs';
 import { finishStep } from './parallel/finish/finish.mjs';
 import { unplacedStep } from './parallel/rows/unplaced.mjs';
+import { launchStep } from './shift/launch/step.mjs';
 import { roundStep } from './shift/rounds.mjs';
 import { settledStep } from './shift/settled.mjs';
 import { qaFolderStep } from './parallel/qa/folder.mjs';
@@ -134,6 +136,7 @@ export const steps = {
   'test-done': async (context, args) => testDoneStep(context, args),
   reopen: async (context, args) => reopenStep(context, args),
   round: async (context, args) => roundStep(context, args),
+  launch: async (context, args) => launchStep(context, args),
   push: async (context, args) => pushStep(context, args),
   checks: async (context, args) => checksStep(context, args),
   reviewer: async (context, args) => reviewerStep(context, args),

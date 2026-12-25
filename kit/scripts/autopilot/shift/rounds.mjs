@@ -1,8 +1,10 @@
 // The rounds of a task, each pass back to an agent after its first author hand-back or a revert of its merge: logged with its kind, and held at three until the owner acts.
 
 import { readEvents } from '../analyze/read/journal.mjs';
+import { config } from '../config/active.mjs';
 import { logEvent } from '../run/events.mjs';
 import { currentJournal, eventsPathOf, writeTaskLines } from '../run/journal.mjs';
+import { hasLaunch, lastPass } from './launch/passes.mjs';
 
 export const ROUND_KINDS = ['review', 'fixer', 'qa', 'owner', 'conflict'];
 export const ROUND_CAP = 3;
@@ -31,9 +33,10 @@ export const capHolds = (events, issue) => roundsOf(events, issue).length >= ROU
 
 const waitsForBegin = ({ kind, by }) => BEGUN_AFTER.includes(kind) || (kind === 'conflict' && by === BY_TEST_TAKE);
 
-/** Whether the last round of `issue` is still to be used: one worked in place is used when it is recorded, one that waits for a `begin` once an event after it shows the work on it began or ended. */
-export function roundUnused(events, issue) {
+/** Whether the last round of `issue` is still to be used. With `flow.launch` on and a launch of the task recorded its agents tell; else one worked in place is used when it is recorded, one that waits for a `begin` once an event after it shows the work on it began or ended. */
+export function roundUnused(events, issue, root) {
   const own = ofIssue(events, issue);
+  if (config().flow.launch && hasLaunch(own)) return lastPass(root, own).waits;
   const last = own.findLastIndex((event) => event.event === 'round');
   if (last === -1 || !waitsForBegin(own[last])) return false;
   const uses = own[last].kind === 'qa' ? USES_A_QA_ROUND : USES_ANOTHER_ROUND;

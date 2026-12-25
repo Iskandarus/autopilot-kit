@@ -12,7 +12,13 @@ test('TC-review-by-code-06 no section flow and an empty one leave flow.review of
   assert.equal(load({ review: true }).flow.review, true);
 });
 
+test('flow.launch is off unless it is true, whatever the other switches are', () => {
+  assert.deepEqual(load({ review: true, next: true }).flow, { review: true, next: true, launch: false });
+  assert.deepEqual(load({ launch: true }).flow, { review: false, next: false, launch: true });
+});
+
 const WRONG = [
+  [{ launch: 1 }, 'flow.launch must be true or false.'],
   [{ review: 'yes' }, 'flow.review must be true or false.'],
   [{ review: null }, 'flow.review must be true or false.'],
   [{ reviews: true }, 'flow.reviews is not a field.'],

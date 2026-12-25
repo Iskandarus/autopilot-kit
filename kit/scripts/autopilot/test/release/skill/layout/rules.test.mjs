@@ -8,6 +8,7 @@ const RULES = [
   ['session/start.md', 'start now, wait for the reset and then start, or exit (the default)'],
   ['session/clean.md', 'not modified in the last 10 minutes'],
   ['session/journal.md', 'nothing in them is ever deleted or edited'],
+  ['session/launch.md', 'A refused launch records nothing'],
   ['next/rows.md', 'name it, act on nothing in it'],
   ['next/actions.md', 'A `stop` in the answer beats every action'],
   ['next/merged.md', 'look at that work before anything is removed, since no merge has it'],
