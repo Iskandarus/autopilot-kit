@@ -94,3 +94,20 @@ for (const line of ENDED) {
     assert.equal((await actionsWith({ state: ['### 8001', line] }))[8001].name, 'begin');
   });
 }
+
+const TWO_AGENTS = ['- agent: a1 | core | sonnet, agent: a2 | docs | sonnet | ended', '- agent: a1 | core | agent: a2 | ended', '- agent: a1 | core | sonnet; a2 | docs | ended', '- agent: a1 | core | sonnet, a2 | ended'];
+
+for (const line of TWO_AGENTS) {
+  test(`the line "${line}" of two agents gives the Lead its row, since it tells the end of one`, async () => {
+    const actions = await actionsWith({ state: ['### 8001', '', line] });
+    isLead(actions[8001]);
+    assert.ok(actions[8001].reason.endsWith(line), actions[8001].reason);
+    assert.equal(actions[8002].name, 'begin');
+  });
+}
+
+test('the ended line of one agent on several tasks, or with a note that names another agent, is the end of that agent', async () => {
+  for (const line of ['- agent: a1 | core 8001, 8002 | sonnet | ended', '- agent: a1 | core | 8001, 8002 | ended', '- agent: a1 | core | sonnet | ended (8001; review a2, agent: a3 ended)']) {
+    assert.equal((await actionsWith({ state: ['### 8001', line] }))[8001].name, 'begin', line);
+  }
+});

@@ -13,7 +13,11 @@ const HEADING = /^\s*#{2,6}/;
 const SEVERAL_TASKS = /^### \d+(?:[\s,;&+/#(]*(?:[,;&+/]|\b(?:and|or|with)\b)[\s#]*\d+)+|^### \d+(?:[^\p{L}\d]+\d+)+[^\p{L}\d]*$/iu;
 const AGENT_LIKE = /^[^\p{L}]*agents?\b/iu;
 const ENDED = /^[^\p{L}]*agent\b.*\|\s*ended\b[^|]*$/iu;
+const TWO_AGENTS = /\bagents?\b.*\bagents?\s*:.*\|\s*ended\b|[;,]\s*(?=[^\s|;,]*\p{L})[^\s|;,]+\s*\|(?:.*\|)?\s*ended\b/iu;
 const DATE_OR_TIME = /\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/g;
+
+/** Whether the line tells of the end of one agent alone. */
+const isEnded = (line) => ENDED.test(line) && !TWO_AGENTS.test(line);
 
 const undated = (line) => line.replace(DATE_OR_TIME, '');
 const numbersIn = (line) => (undated(line).match(/\d+/g) ?? []).map(Number);
@@ -51,8 +55,8 @@ export function readState(text) {
       issue = null;
     } else if (task) issue = Number(task[1]);
     else if (HEADING.test(line)) odd.push({ issues: numbersIn(line), line: line.trim() });
-    else if (issue !== null && AGENT_LIKE.test(line) && !ENDED.test(line)) {
-      const agent = agentOf(line);
+    else if (issue !== null && AGENT_LIKE.test(line) && !isEnded(line)) {
+      const agent = ENDED.test(line) ? null : agentOf(line);
       if (agent) agents.push({ issue, id: agent.id, role: agent.role });
       else odd.push({ issues: [issue], line: line.trim() });
     }
