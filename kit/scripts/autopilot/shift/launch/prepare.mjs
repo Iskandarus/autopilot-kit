@@ -12,13 +12,13 @@ import { readState } from '../../parallel/rows/action/journal.mjs';
 import { REVIEWER, TEST_DESIGNER } from '../../parallel/rows/action/names.mjs';
 import { allEvents, ofIssue } from '../../parallel/testing/verdicts.mjs';
 import { begunTask, worktreeRefusal } from '../../push/task.mjs';
-import { currentJournal, eventsPathOf } from '../../run/journal.mjs';
+import { eventsPathOf } from '../../run/journal.mjs';
 import { currentBranch } from '../../solo/guard.mjs';
 import { REVERT_ROUND, ROUND_CAP, ROUND_KINDS, capHolds, roundStep, roundUnused, roundsOf } from '../rounds.mjs';
 import { addedText } from './args.mjs';
 import { briefOf } from './brief.mjs';
 import { EXPLORE, OUTCOMES, branchHead, isTester, lastPass, unended, writes } from './passes.mjs';
-import { NO_JOURNAL, recordLaunch } from './record.mjs';
+import { openJournal, recordLaunch } from './record.mjs';
 import { FIXER, strengthOf } from './strength.mjs';
 
 const kinds = ROUND_KINDS.join('|');
@@ -121,8 +121,8 @@ function takeRound(context, issue, { use = null, record }) {
 }
 
 export function prepareLaunch(context, call) {
-  const journal = currentJournal(context.root);
-  if (!journal) return { ok: false, reason: NO_JOURNAL };
+  const { journal, reason } = openJournal(context.root);
+  if (reason) return { ok: false, reason };
   const planned = plan(context, journal, call);
   if (planned.refusal) return planned.refusal;
   const { issue, role } = call;

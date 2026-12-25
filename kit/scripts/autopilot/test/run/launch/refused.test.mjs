@@ -53,6 +53,22 @@ test('TC-agent-launch-05 with no run journal open the three calls say to run sta
   }
 });
 
+test('a journal with no section State refuses the three calls of every role before anything is written', async () => {
+  world = await launchWorld();
+  await world.launch('ops');
+  await world.launch('ops', '--started', 'a1');
+  await world.launch('test-designer');
+  world.edit((text) => text.replace('## State', '## Statement'));
+  const before = world.bytes();
+
+  for (const args of [['ops'], ['reviewer'], ['test-designer'], ['test-designer', '--started', 't1'], ['--ended', 'a1', 'done']]) {
+    const answer = await world.launch(...args);
+    assert.equal(answer.ok, false, args.join(' '));
+    assert.match(answer.reason, /has no section State/);
+  }
+  assert.deepEqual(world.bytes(), before);
+});
+
 test('a call in another form answers the usage and writes nothing', async () => {
   world = await launchWorld();
   const before = world.bytes();

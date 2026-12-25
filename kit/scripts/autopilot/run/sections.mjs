@@ -42,26 +42,28 @@ const keyOf = (line) => line.match(/^- [\w-]+:/)?.[0] ?? line;
 /** The index just past the last line of `lines` that holds text, or 0. */
 export const endOfText = (lines) => lines.findLastIndex((line) => line.trim() !== '') + 1;
 
-/** The heading of the task's `### <issue>` block among the lines of State, or -1. */
-const headingOf = (lines, issue) => lines.findIndex((line) => line.match(/^### (\d+)\b/)?.[1] === String(issue));
+const isHeadingOf = (issue) => (line) => line.match(/^### (\d+)\b/)?.[1] === String(issue);
+
+/** Where the lines of each `### <issue>` block of the task begin and end among the lines of State. */
+const boundsOf = (lines, issue) => lines.flatMap((line, at) => (isHeadingOf(issue)(line) ? [{ start: at + 1, end: blockEnd(lines, at) }] : []));
 
 function addBlock(lines, issue, taskLines) {
   lines.splice(endOfText(lines), Infinity, '', `### ${issue}`, '', ...taskLines, '');
 }
 
-/** The lines under the task's `### <issue>` heading of State, none without the block. */
-export function taskLinesOf(sections, issue) {
+/** The lines under each `### <issue>` heading of the task in State, one empty block when it has none. */
+export function taskBlocksOf(sections, issue) {
   const lines = findSection(sections, STATE_HEADINGS)?.lines ?? [];
-  const start = headingOf(lines, issue);
-  return start === -1 ? [] : lines.slice(start + 1, blockEnd(lines, start));
+  const bounds = boundsOf(lines, issue);
+  return bounds.length === 0 ? [[]] : bounds.map(({ start, end }) => lines.slice(start, end));
 }
 
-/** Puts `next` in the place of the lines under the task's `### <issue>` heading of State, adding the block when it is missing. */
-export function replaceTaskLines(sections, issue, next) {
+/** Puts `next`, as many blocks as taskBlocksOf answers, in the place of the blocks of the task in State, adding the block when it has none. */
+export function replaceTaskBlocks(sections, issue, next) {
   const { lines } = findSection(sections, STATE_HEADINGS);
-  const start = headingOf(lines, issue);
-  if (start === -1) addBlock(lines, issue, next);
-  else lines.splice(start + 1, blockEnd(lines, start) - start - 1, ...next);
+  const bounds = boundsOf(lines, issue);
+  if (bounds.length === 0) addBlock(lines, issue, next.flat());
+  for (const [index, { start, end }] of [...bounds.entries()].reverse()) lines.splice(start, end - start, ...next[index]);
 }
 
 /** Sets each `- <key>: ...` line in the task's `### <issue>` block of State, adding the block when it is missing. */
@@ -69,7 +71,7 @@ export function setTaskLines(sections, issue, taskLines) {
   const state = findSection(sections, STATE_HEADINGS);
   if (!state) return false;
   const { lines } = state;
-  const start = headingOf(lines, issue);
+  const start = lines.findIndex(isHeadingOf(issue));
   if (start === -1) {
     addBlock(lines, issue, taskLines);
     return true;

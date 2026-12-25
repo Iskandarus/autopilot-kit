@@ -1,4 +1,4 @@
-import { ISSUE, NOW, launchWorld } from './support.mjs';
+import { ISSUE, NOW, bodyOf, launchWorld } from './support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { parseJournal } from '../../../analyze/read/journal.mjs';
@@ -114,6 +114,47 @@ test('a line written by hand is ended by its id, and a note after its end stays'
   await world.launch('--ended', 'h2', 'cut');
 
   assert.deepEqual(world.block().slice(2), ['- agent: h1 | ops | sonnet | 2026-12-24T09:00:00Z | 100 | ended', '- agent: h2 | ops | sonnet | 2026-12-24T09:00:00Z | 100 | ended (cut)']);
+});
+
+test('a start cut between its event and its line gets the line from its repeat, once and only while the agent is not ended', async () => {
+  world = await launchWorld({ issue: { body: bodyOf({ model: 'Opus' }) } });
+  await world.launch('ops');
+  const waiting = world.text();
+  await world.launch('ops', '--started', 'a1');
+  const { ts } = world.events().at(-1);
+  world.edit(() => waiting);
+
+  assert.equal((await world.launch('ops', '--started', 'a1')).ok, true);
+
+  assert.deepEqual(world.block().slice(2), [`- agent: a1 | ops | opus | ${ts} | -`]);
+  world.transcript('a1', 31);
+  assert.deepEqual(await stalled(), ['a1']);
+  const before = world.bytes();
+  await world.launch('ops', '--started', 'a1');
+  assert.deepEqual(world.bytes(), before);
+  await world.launch('--ended', 'a1', 'cut');
+  world.edit(() => waiting);
+  await world.launch('ops', '--started', 'a1');
+  assert.equal(world.text(), waiting);
+});
+
+test('the lines of an agent are found in every block of the task: a second block holds the line that is ended and the one that waits', async () => {
+  world = await launchWorld();
+  const HAND = '- agent: h1 | ops | sonnet | 2026-12-24T09:00:00Z | 100';
+  const again = (...lines) => (text) => text.replace('## Previous session', `### ${ISSUE} again\n\n${lines.join('\n')}\n\n## Previous session`);
+  const linesOf = (word) => world.text().split('\n').filter((line) => line.startsWith(`- ${word}:`));
+  world.edit(again(HAND));
+
+  assert.match((await world.launch('ops')).reason, /h1/);
+  assert.equal((await world.launch('--ended', 'h1', 'cut')).ok, true);
+  assert.deepEqual(linesOf('agent'), [`${HAND} | ended`]);
+
+  await world.launch('ops');
+  world.edit((text) => again(PENDING)(text.replace(`${PENDING}\n`, '')));
+  await world.launch('ops', '--started', 'a1');
+  assert.deepEqual(linesOf('launch'), []);
+  assert.deepEqual(linesOf('agent'), [`${HAND} | ended`, AT_WORK]);
+  assert.match((await world.launch('ops')).reason, /a1/);
 });
 
 test('a late end of an agent does not keep the block of a merged task in the journal, and a new launch does', async () => {

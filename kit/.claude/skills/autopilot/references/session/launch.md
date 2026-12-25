@@ -34,13 +34,14 @@ A launch of an author or the `fixer` is a round when the work was handed back be
 - **After the third round** the answer is that of `round`, `capped: true`, with no brief: do what Rounds says. Only the owner's answer or send back allows the next.
 - The `reviewer` and the `test-designer` neither use nor record a round.
 
-**A launch whose agent never started** leaves its round, its event and a line `- launch: <role> | <model> | <time>`, which `stalled` and the report of the run do not read as an agent. Call `launch` again: it uses the same round and replaces the line. This holds only while the branch is at the commit it was at; once it moved, by a commit or by a rebase, the launch counts as a pass and its round as used.
+**A launch whose agent never started** leaves its round, its event and a line `- launch: <role> | <model> | <time>`, which `stalled` and the report of the run do not read as an agent. Call `launch` again: it uses the same round and replaces the line. First make sure no agent of that launch is running: one that has committed nothing is not seen. This holds only while the branch is at the commit it was at; once it moved, by a commit or by a rebase, the launch counts as a pass and its round as used.
 
 ## When it refuses
 
 A refused launch records nothing, neither a round nor a line.
 
 - An agent is not ended: another author or `fixer` is at work, or its end was not recorded. Run `--ended` for the id it names. A line you ended by hand needs `--ended` too, since only that gives the outcome.
+- The run journal has no section State: put its heading back.
 - No `begin`, the worktree gone or on another branch: `begin` first. For the `reviewer` also uncommitted changes.
 - `held: true`: the text of the issue is held (see `held` in What `next` returns). Start no agent on it.
 - The file of `--add-file` is missing, empty, one of `secretFiles`, or holds the value of a variable of `secretVariables`: take the secret out.

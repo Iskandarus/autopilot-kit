@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import { git } from '../shell.mjs';
 import { splitLegacyJournal, writeWhole } from './rotate.mjs';
-import { emptyTemplate, parseSections, renderSections, replaceTaskLines, setTaskLines, taskLinesOf } from './sections.mjs';
+import { STATE_HEADINGS, emptyTemplate, findSection, parseSections, renderSections, replaceTaskBlocks, setTaskLines, taskBlocksOf } from './sections.mjs';
 
 const RUN_FILE = /^run-\d{4}-\d{2}-\d{2}-\d{4}\.md$/;
 const RUNNING = 'Status: running';
@@ -58,15 +58,19 @@ export function writeTaskLines(journal, issue, taskLines) {
   if (setTaskLines(sections, issue, taskLines)) writeWhole(journal, renderSections(sections));
 }
 
-/** The lines of the task's block in State of the journal, none without the block. */
-export const readTaskLines = (journal, issue) => taskLinesOf(parseSections(readFileSync(journal, 'utf8')), issue);
+const sectionsOf = (journal) => parseSections(readFileSync(journal, 'utf8'));
 
-/** Puts what `change` answers for the lines of the task's block in State in their place, adding the block when it is missing; writes nothing when they are the same. */
-export function changeTaskLines(journal, issue, change) {
-  const sections = parseSections(readFileSync(journal, 'utf8'));
-  const lines = taskLinesOf(sections, issue);
-  const next = change(lines);
-  if (next.join('\n') === lines.join('\n')) return;
-  replaceTaskLines(sections, issue, next);
+export const hasState = (journal) => findSection(sectionsOf(journal), STATE_HEADINGS) !== undefined;
+
+/** The lines of every block of the task in State of the journal, none without a block. */
+export const readTaskLines = (journal, issue) => taskBlocksOf(sectionsOf(journal), issue).flat();
+
+/** Puts what `change` answers for the blocks of the task in State, each an array of lines, in their place, adding the block when it has none; writes nothing when they are the same. */
+export function changeTaskBlocks(journal, issue, change) {
+  const sections = sectionsOf(journal);
+  const blocks = taskBlocksOf(sections, issue);
+  const next = change(blocks);
+  if (next.flat().join('\n') === blocks.flat().join('\n')) return;
+  replaceTaskBlocks(sections, issue, next);
   writeWhole(journal, renderSections(sections));
 }
