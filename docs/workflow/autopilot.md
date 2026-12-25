@@ -19,7 +19,7 @@ A task is small when its issue's Suggested model is Haiku or its Files / modules
 
 ## The light path
 
-A change of at most 60 added plus removed lines, with nothing on the security paths, gets no reviewer: the Lead reads the diff and runs the tampering scan of `.claude/agents/reviewer.md` itself. Any other change gets the reviewer. Why: a reviewer on a ten-line docs fix costs a whole agent and finds nothing the Lead would miss.
+A change of at most 60 added plus removed lines, with nothing on the security paths, gets no reviewer: the Lead reads the diff and runs the tampering scan of `.claude/agents/reviewer.md` itself. Any other change gets the reviewer. With `flow.review` on, `reviewer <issue>` answers who reviews the committed change by the same rule; with it off, the Lead applies the rule itself. Why: a reviewer on a ten-line docs fix costs a whole agent and finds nothing the Lead would miss.
 
 ## Security paths
 
@@ -42,11 +42,15 @@ A change to any of these gets the `reviewer` and the `test-designer` on opus, wh
 | `reviewer` | `sonnet` | `medium` |
 | `reviewer` on a security path | `opus` | `high` |
 
+An author of a task that names a security path runs on opus whatever its Suggested model.
+
 Why: the Lead's choice of model is most of the cost of a run, and the strongest model pays off only where a mistake is costly.
 
 ## Rounds
 
 A round is any pass of a task back to an agent after its author's first hand-back: after a review, a fixer pass, the owner's send-back or a conflict. After the third round the Lead asks the owner whether to split the task or change the approach. Why: a task that keeps coming back is a task that was cut wrong, and more rounds only cost more.
+
+With `flow.launch` on, `launch <issue> <role>` records the round itself, named with `--round <kind>` when the work was handed back, or uses the round that waits for its agent; after the third round it gives no brief until the owner acts. With it off, the Lead records a round with `round <issue> <kind>` before it starts the agent. With `flow.launch` on, the outcome of an agent is the Lead's word, recorded with `launch <issue> --ended <agent id> <done|cases|cut>`, and an agent started without `launch` is not seen.
 
 ## Done
 
