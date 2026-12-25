@@ -12,11 +12,13 @@ The plan of a feature is agreed with the owner before any of its work is merged 
 
 A task's branch is `<role>/<slug>` from its two lines. The agreement hashes the Plan section of the parent and, for each task, its Done when section and its Role and Slug, so an edit after the agreement takes that part out of the plan.
 
+A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/, kit/docs/workflow/test-cases.md`: the files and whole folders of `autoMerge.ownerPaths` it will change. The owner sees them with the plan and agrees them before the work, so the session may merge changes to them; a task without the line names none. An entry is never wider than an entry of `autoMerge.ownerPaths`, and a path of the floor or of `securityPaths` cannot be agreed.
+
 ## The agreement
 
-Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version.
+Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too.
 
-- In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session.
+- In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session. When a task names owner paths, the plan goes to the bot first, and the agreement is recorded only after the bot took its whole text.
 - In the bot: `plan <parent> --propose --ru-file <file>` sends the whole plan in Russian, each task's title and Done when with it, and a card with each task's role, slug and title; the file holds the translation and the hashes of the English texts it was made from. The owner's Agree posts the record over the English texts, and `next` lists it in `plansAgreed`. Not yet comes back in `plansDeclined`.
 
 `plan --task N` says whether task N is in the newest agreed version. The details of both steps, their refusals and their known limits are in [owner.md](../../../.claude/skills/autopilot/references/steps/owner.md).
@@ -33,8 +35,8 @@ Both ways post the same record on the parent, `Plan agreed: version <n>`, with w
 | `notInPlan` | the task is in the newest agreed version of a plan |
 | `planChanged` | the Plan section of the parent is as it was agreed |
 | `criteriaChanged` | the Done when of the task is as it was agreed |
-| `taskChanged` | the Role and Slug lines of the task are as they were agreed |
-| `ownerPath` | no changed path is an owner path (below) |
+| `taskChanged` | the Role, Slug and Owner paths lines of the task are as they were agreed |
+| `ownerPath` | no changed path is an owner path (below), but for the paths of `autoMerge.ownerPaths` agreed for this task with its plan |
 | `outsideRole` | every changed path is inside the folders of the task's role in the configuration on `origin/main` |
 | `tooLarge` | the added and deleted lines are at most `autoMerge.maxChangedLines`, and no file is binary |
 | `openQuestion` | no question of the task is open |
@@ -52,6 +54,8 @@ A path only the owner merges is any of these, on `origin/main`'s configuration a
 - every path of the `securityPaths` of the configuration;
 - every entry of `autoMerge.ownerPaths`.
 
+Only the last kind is lifted by an agreement, and only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor or `securityPaths` after the agreement waits for the owner's press.
+
 ## The step `merge N <pr>`
 
 `merge N <pr>` squash-merges the pull request pinned to the head `ready` approved (`merge: "session"` in its answer, with no card), labels it `auto-merged`, logs `merged` with `auto: true`, tells the owner in the bot and answers `merged: true`. A head or a `main` that moved since `ready` refuses with `retry: true`: call `ready` again. It never merges twice.
@@ -62,7 +66,7 @@ The one permission a project gives it is the entry `Bash(node scripts/autopilot/
 
 When `baseline` finds `main` red and a merge by the session is among the merges since the last green commit, it acts by what it finds:
 
-- the one merge since green is the session's own: `baseline` opens a pull request that reverts it from a `revert/` branch, and the session merges that pull request with `merge <issue> <pr>` at once, with no `ready`. It checks only `off`, `paused` and `notARevert` (the pull request is one commit that is the exact inverse of the session's own merge of that task). The task opens again in Todo with `reopened`;
+- the one merge since green is the session's own: `baseline` opens a pull request that reverts it from a `revert/` branch, and the session merges that pull request with `merge <issue> <pr>` at once, with no `ready`. It checks only `off`, `paused` and `notARevert` (the pull request is one commit that is the exact inverse of the session's own merge of that task). Owner paths agreed with the plan are put back this way too, with no press. The task opens again in Todo with `reopened`;
 - more merges since green, a revert that conflicts, or a red main after a revert: merges by the session are paused and the owner is asked once, in the bot, on an issue of its own. While paused every `ready` posts the card with the code `paused`.
 
 `automerge` shows the pause. `automerge resume` asks the owner again when the question is not open and never lifts the pause: only the owner's answer Resume in the bot does, and the next `next` then lists `mergesResumed: true`. The pause lives in the run state, which nobody edits by hand. See `baseline` in [gates.md](../../../.claude/skills/autopilot/references/steps/gates.md) and `mergesResumed` in [answers.md](../../../.claude/skills/autopilot/references/next/answers.md).

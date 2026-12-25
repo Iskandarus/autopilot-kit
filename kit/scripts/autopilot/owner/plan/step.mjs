@@ -1,8 +1,9 @@
-// The step `plan`: `plan <parent> --agreed-in-chat --ru-file <file>` records the owner's agreement given in the chat on the parent and sends the plan in Russian to the bot, `plan <parent> --propose --ru-file <file>` sends the plan in Russian to the owner to agree in the bot, and `plan --task N` says whether task N is inside the newest agreed version.
+// The step `plan`: `plan <parent> --agreed-in-chat --ru-file <file>` records the owner's agreement given in the chat on the parent and sends the plan in Russian to the bot, before the record when a task names owner paths, `plan <parent> --propose --ru-file <file>` sends the plan in Russian to the owner to agree in the bot, and `plan --task N` says whether task N is inside the newest agreed version.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { text } from '../../service/texts.mjs';
+import { mergedEntryCheck } from '../merge/setting.mjs';
 import { proposePlan, tooManyTasks } from './card.mjs';
 import { sendInOrder } from './notices/send.mjs';
 import { noticesOf } from './notices/split.mjs';
@@ -34,10 +35,22 @@ async function tellAgreement(service, notices) {
   return told ? { told } : { told, toldReason: first ? toldReason : `${missed}: ${toldReason}` };
 }
 
+/** The reason a task of `snapshot` names an owner path the owner cannot agree with the plan, or null; the configuration on origin/main is read only when some task names one. */
+function ownerPathsReason(root, { tasks }) {
+  const named = tasks.flatMap(({ number, ownerPaths = [] }) => ownerPaths.map((entry) => ({ number, entry })));
+  if (named.length === 0) return null;
+  const checkOf = mergedEntryCheck(root);
+  const checked = named.map(({ number, entry }) => ({ number, entry, ...checkOf(entry) }));
+  const kept = checked.find(({ ownerOnly }) => ownerOnly);
+  if (kept) return `Issue ${kept.number} names the owner path ${kept.entry}, which is or holds a path only the owner merges (${kept.ownerOnly.group}: ${kept.ownerOnly.entry}): take it out of its Owner paths line`;
+  const uncovered = checked.find(({ covered }) => !covered);
+  return uncovered ? `Issue ${uncovered.number} names the owner path ${uncovered.entry}, which no entry of autoMerge.ownerPaths on origin/main covers: name an entry of that list or a path inside one` : null;
+}
+
 async function agreedInChat(context, number, file) {
   if (context.host) return refusal(`A hosted session has no owner in its chat: send the plan with plan ${number} --propose.`);
   const snapshot = snapshotOf(context.root, number);
-  const unfit = snapshot.reason ?? outsideReason(number, snapshot.plan.text);
+  const unfit = snapshot.reason ?? outsideReason(number, snapshot.plan.text) ?? ownerPathsReason(context.root, snapshot);
   if (unfit) return refusal(unfit);
   const russian = russianOf(snapshot, file);
   if (russian.reason) return { ok: false, ...russian };
@@ -49,14 +62,16 @@ async function agreedInChat(context, number, file) {
   }
   const version = Math.max(0, ...records.map((record) => record.version)) + 1;
   const notices = agreementNotices(russian, version);
+  const toldBefore = snapshot.tasks.some(({ ownerPaths }) => ownerPaths) ? await tellAgreement(context.service, notices) : null;
+  if (toldBefore?.told === false) return refusal(`The plan names owner paths and the bot did not take its whole text, so the agreement is not recorded: ${toldBefore.toldReason}`);
   const at = agreedAt((context.now ?? Date.now)());
   restWrite(context.root, 'POST', issuePath(number, '/comments'), { body: recordText({ version, by: 'chat', at, plan: snapshot.plan.hash, tasks: snapshot.tasks }) });
-  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(await tellAgreement(context.service, notices)) };
+  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(toldBefore ?? (await tellAgreement(context.service, notices))) };
 }
 
 async function propose(context, number, file) {
   const snapshot = snapshotOf(context.root, number);
-  const unfit = snapshot.reason ?? tooManyTasks(snapshot) ?? outsideReason(number, snapshot.plan.text);
+  const unfit = snapshot.reason ?? tooManyTasks(snapshot) ?? outsideReason(number, snapshot.plan.text) ?? ownerPathsReason(context.root, snapshot);
   if (unfit) return refusal(unfit);
   const russian = russianForCard(snapshot, file);
   return russian.reason ? { ok: false, ...russian } : proposePlan(context, russian, proposalNotices(russian));
