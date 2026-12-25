@@ -65,6 +65,36 @@ for (const [name, time] of [['later than the round', LATER], ['missing', ''], ['
   });
 }
 
+const toTheMinute = (time, seconds) => `${time.slice(0, 16)}:${seconds}Z`;
+
+/** The third round is a qa one after two passes of launch, and the agent h3 is started by hand for it, with a time made of that of the round. */
+async function thirdByHand(timeFrom) {
+  world = await launchWorld({ flow: { launch: true, next: true } });
+  for (const [agent, kind] of [['a1', null], ['a2', 'review'], ['a3', 'review']]) world.plantPass(agent, { kind });
+  await world.sentBackByTester();
+  const { ts } = world.events().findLast(({ event }) => event === 'round');
+  world.edit((text) => text.replace(/^(- worktree: .*)$/m, `$1\n- agent: h3 | ops | sonnet | ${timeFrom(ts)} | 100`));
+  world.commit();
+  await world.launch('--ended', 'h3', 'done');
+}
+
+for (const seconds of ['00', '00.000']) {
+  test(`an agent by hand whose time is typed to the minute of the third round used it, and no pass opens: ${seconds}`, async () => {
+    await thirdByHand((ts) => toTheMinute(ts, seconds));
+
+    assert.equal(await nextName(), 'ask');
+    for (const args of [['ops'], ['ops', '--round', 'qa']]) assert.equal((await world.launch(...args)).capped, true, args.join(' '));
+    assert.deepEqual(kinds(), ['review', 'review', 'qa']);
+  });
+}
+
+test('an agent by hand whose time is typed to an earlier minute leaves the third round to the next launch', async () => {
+  await thirdByHand(() => toTheMinute(EARLIER, '00'));
+
+  assert.equal(await nextName(), 'begin');
+  assert.deepEqual((await world.launch('ops')).round, { kind: 'qa', rounds: 3, left: 0, recorded: false });
+});
+
 /** Finishes the run and starts the next one, whatever minute their names are made of. */
 async function nextRun() {
   await world.call('log', 'run_finished');
