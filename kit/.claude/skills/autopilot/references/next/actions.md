@@ -78,7 +78,7 @@ What cannot be read or was never recorded is `lead` with what is missing, and ho
 1. the board or the issue cannot be read: `lead`
 2. in In progress only, no `begin` event, or its worktree gone or on another branch: `lead`
 3. the run journal cannot be read or no run is open: `lead`
-4. an agent of the task not ended, by its line in State or, with `flow.launch` on, by its `launch_started` event: `wait`, that agent. When it no longer runs, record its end with `launch N --ended <id> cut`, or end its line, and run `next` again
+4. an agent of the task not ended, by its line in State or, with `flow.launch` on, by its `launch_started` event: `wait`, that agent. When it no longer runs, record its end with `launch N --ended <id> cut` or, when no event holds its start, end its line, and run `next` again
 5. an agent whose line is ended and whose end `launch` has not recorded, or a line of State in another form: `lead`
 6. the label `on-hold` or a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
 7. a `launch` that waits for its agent since the last push: `lead`. Record the start, or launch again when no such agent runs
@@ -130,4 +130,5 @@ A tester in `Agent` of the card: `wait`, that group. Another agent there: `lead`
 - A torn line of the event log that held the only round or `begin` of a task.
 - An agent on a task in flight started with no line and no `launch`: its row is given `author` or `review` beside it.
 - A finished author resumed with SendMessage for a recorded round: its second `done` is not recorded, so its row is given `author` again, past the third round too.
+- A second review, by a reviewer resumed with SendMessage or started and ended by hand, once the pull request has an older verdict: its end is not seen, so `review` is named again. Triage its report and post the `verdict` first.
 - The gates: `ready` is named again while `checks N` runs.
