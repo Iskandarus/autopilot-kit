@@ -58,8 +58,8 @@ function unreadEvents({ row, journal: { events, skippedLines, eventsFile } }) {
   return toLead(`${skippedLines === 1 ? 'one line' : `${skippedLines} lines`} of ${eventsFile} cannot be read, so its rounds are not known`);
 }
 
-function spentRounds({ row, journal: { events } }) {
-  if (!capHolds(events, row.issue) || roundUnused(events, row.issue)) return null;
+function spentRounds({ root, row, journal: { events } }) {
+  if (!capHolds(events, row.issue) || roundUnused(events, row.issue, root)) return null;
   return ask(`it has had ${roundsOf(events, row.issue).length} rounds and the owner has not acted since the last`);
 }
 
