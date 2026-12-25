@@ -1,4 +1,4 @@
-import { FLOW, HEAD, ISSUE, LEAD, PR, begun, branchOf, historyOf, runFlight, task, verdict, worked } from './support.mjs';
+import { FLOW, ISSUE, LEAD, PR, begun, branchOf, historyOf, runFlight, task, verdict, worked } from './support.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -65,12 +65,23 @@ test('rows in In progress and in the test columns ask GitHub and origin nothing'
 
 test('TC-next-action-flight-05 with flow.next off the answer holds no action and next reads neither a pull request nor origin', async () => {
   const off = await team({ flow: { next: false, review: true, launch: true } });
-  const { warning, inFlight, todo, places } = off.result;
-  assert.deepEqual({ warning, inFlight, todo, places }, {
-    warning: null,
-    inFlight: [{ issue: ISSUE, title: `Task ${ISSUE}`, status: 'In review' }, { issue: SECOND, title: `Task ${SECOND}`, status: 'In review' }, { issue: WORKING, title: `Task ${WORKING}`, status: 'In progress' }],
+  assert.deepEqual(off.result, {
+    reopened: [],
     todo: [{ issue: TO_TAKE, title: `Task ${TO_TAKE}`, status: 'Todo', overlaps: [], blockedBy: [] }],
+    backlog: [],
+    blocked: [],
+    noCard: [],
+    inFlight: [{ issue: ISSUE, title: `Task ${ISSUE}`, status: 'In review' }, { issue: SECOND, title: `Task ${SECOND}`, status: 'In review' }, { issue: WORKING, title: `Task ${WORKING}`, status: 'In progress' }],
+    waiting: [],
+    removed: [],
+    warning: null,
     places: { atOnce: 9, source: 'configuration', held: 3, free: 6 },
+    merged: [],
+    failed: [],
+    notes: [],
+    notMerged: [],
+    answered: [],
+    skipped: [],
   });
   assert.equal(off.model.commands.some((line) => line.startsWith('git fetch') || line.includes('/pulls') || line.includes('/comments') || line === 'gh api user'), false);
 });

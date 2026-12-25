@@ -63,5 +63,5 @@ test('an approval kept while origin cannot be fetched gives the row to the Lead'
   world.github.failing.add('git fetch');
   const { named, reason } = await actionNow();
   assert.deepEqual(named, ['lead', 'lead']);
-  assert.match(reason, /origin could not be fetched/);
+  assert.match(reason, /^merge does not take the approval kept for the pull request 7205: .*origin could not be fetched/);
 });
