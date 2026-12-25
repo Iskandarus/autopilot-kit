@@ -1,4 +1,4 @@
-import { CHANGE, HEAD, ISSUE, LEAD, OLD_HEAD, PR, PUSHED, begun, branchOf, ended, launched, pushed, round, runFlight, started, stateOf, verdict, worked } from './support.mjs';
+import { CHANGE, FLOW, HEAD, ISSUE, LEAD, OLD_HEAD, PR, PUSHED, begun, branchOf, ended, launched, pushed, round, runFlight, started, stateOf, verdict, worked } from './support.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -6,7 +6,12 @@ const REVIEW = ['review', 'reviewer'];
 const READY = ['ready', 'lead'];
 const reviewed = (options) => runFlight({ status: 'In review', events: PUSHED, ...options });
 const REVIEWER = [started(6, 'r1', 'reviewer')];
+const BY_HAND = { state: stateOf('- agent: r1 | reviewer | opus | 2026-12-01T09:06:00.000Z | ended') };
 const MORE = [{ path: 'app/lib/x.dart', lines: 9 }];
+const FAIL = verdict('fail', { head: OLD_HEAD, change: MORE });
+const FIXED = [...PUSHED, round(6), ...worked(7, 'a2')];
+const pushedAt = (ts) => ({ ...pushed(9), ts });
+const AFTER_FAIL = pushedAt('2026-12-15T10:30:00.000Z');
 const DOCS = { [HEAD]: [{ path: 'docs/a.md', lines: 2 }] };
 
 const STATES = [
@@ -23,6 +28,10 @@ const STATES = [
   ['a pass of the Lead on a change of core', { comments: [verdict('pass', { by: 'lead' })] }, REVIEW, /needs the reviewer/],
   ['a pass and the reviewer ended', { events: [...PUSHED, ...REVIEWER, ended(7, 'r1', 'done', 'reviewer')], comments: [verdict('pass')] }, READY, /passed/],
   ['a reviewer that was cut', { events: [...PUSHED, ...REVIEWER, ended(7, 'r1', 'cut', 'reviewer')] }, REVIEW, /no review verdict/],
+  ['a fail and another change pushed since', { events: [...FIXED, AFTER_FAIL], comments: [FAIL] }, REVIEW, /^the change differs from the one that failed: review it again; .*\(tier main\)$/],
+  ['a reviewer ended by hand and a pass for another change', { ...BY_HAND, comments: [verdict('pass', { head: OLD_HEAD, change: MORE })] }, REVIEW, /differs from the reviewed one/],
+  ['a reviewer ended by hand and a fail fixed since', { ...BY_HAND, events: [...FIXED, AFTER_FAIL], comments: [FAIL] }, REVIEW, /differs from the one that failed/],
+  ['a reviewer that was cut and its line ended', { ...BY_HAND, events: [...PUSHED, ...REVIEWER, ended(7, 'r1', 'cut', 'reviewer')] }, REVIEW, /no review verdict/],
   ['a pass of a round whose work is pushed', { events: [...PUSHED, round(6), ...worked(7, 'a2'), pushed(9)], comments: [verdict('pass')] }, READY, /passed/],
 ];
 
@@ -52,6 +61,14 @@ const UNKNOWN = [
   ['a second begin after the last push', { events: [...PUSHED, begun(6)] }, /after the event begin/],
   ['an author that worked after the last push', { events: [...PUSHED, ...worked(6, 'a2')] }, /after the event launch_started/],
   ['a reviewer that ended and no verdict', { events: [...PUSHED, ...REVIEWER, ended(7, 'r1', 'done', 'reviewer')] }, /^the reviewer r1 handed its review back and no verdict covers the change/],
+  ['a reviewer ended by hand, flow.launch off and no verdict', { ...BY_HAND, flow: { ...FLOW, launch: false } }, /^the reviewer r1 handed its review back and no verdict covers the change/],
+  ['a reviewer ended by hand, flow.launch on and no verdict', BY_HAND, /^the reviewer r1 handed/],
+  ['an ended reviewer line with no id and no verdict', { state: stateOf('- agent: | reviewer | ended') }, /^an agent whose ended line names no role, maybe the reviewer, handed its review back/],
+  ['a reviewer of a second pass that ended and no verdict', { events: [...PUSHED, started(6, 'r2', 'reviewer second pass'), ended(7, 'r2', 'done', 'reviewer second pass')] }, /^the reviewer r2 handed/],
+  ['a fail and the same change pushed since', { events: [...PUSHED, AFTER_FAIL], comments: [verdict('fail', { head: OLD_HEAD })] }, /^triage: the newest verdict is fail/],
+  ['a fail and another change pushed before it', { events: [...FIXED, pushedAt('2026-12-15T09:30:00.000Z')], comments: [FAIL] }, /^triage/],
+  ['a fail and a change that cannot be read pushed since', { events: [...FIXED, AFTER_FAIL], comments: [FAIL], changes: {} }, /^triage/],
+  ['a fail that names no patch and a push since', { events: [...FIXED, AFTER_FAIL], comments: [{ issue: PR, body: 'Review verdict: fail' }] }, /^triage: the newest verdict names no patch/],
   ['origin not fetched', { comments: [verdict('pass')], failing: ['git fetch'] }, /^origin could not be fetched, so what the verdict covers is not known: /],
   ['the signed-in account refused', { failing: ['gh api user'] }, /^its review could not be read: the signed-in account cannot be read/],
   ['an empty change', { changes: { [HEAD]: [] } }, /is empty or cannot be read, so no verdict can cover it$/],

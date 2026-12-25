@@ -6,10 +6,12 @@ import { PUSHED } from '../../../../../push/events.mjs';
 import { AGENT_ENDED, AGENT_STARTED, DONE, LAUNCHED, isWriters } from '../../../../../shift/launch/passes.mjs';
 import { patchIdOf } from '../../../../testing/verdicts.mjs';
 import { REVIEWER, merge, review, toLead } from '../../names.mjs';
-import { HELD, UNREADABLE, afterLast, conflictedSince, torn, unfitWorktree } from './agents.mjs';
+import { HELD, SENT_BACK, UNREADABLE, afterLast, conflictedSince, endedUnrecorded, torn, unfitWorktree } from './agents.mjs';
 import { AFTER_PASS } from './need.mjs';
 
-const SENDS_BACK = ['round', 'reopen', 'sent_back'];
+const SENDS_BACK = ['round', ...SENT_BACK];
+
+const isReviewer = (role) => String(role).split(/\s+/)[0] === REVIEWER;
 
 const sendsBack = ({ event }) => SENDS_BACK.includes(event);
 const showsWork = (event) => event.event === 'begin' || [LAUNCHED, AGENT_STARTED].some((name) => isWriters(name)(event));
@@ -47,17 +49,40 @@ function unfetched({ verdict }) {
   return failure ? toLead(`origin could not be fetched, so what the verdict covers is not known: ${failure}`) : null;
 }
 
-const failed = ({ verdict }) => (verdict().verdict === 'fail' ? toLead(`triage: ${verdict().reason}`) : null);
+/** Whether the change that failed was pushed again since the fail as another one, so that it waits for a new review. */
+function fixedSince({ root, own, pull }, { patch, at } = {}) {
+  const last = own().findLast(({ event }) => event === PUSHED);
+  if (!patch || !(Date.parse(last?.ts) > Date.parse(at))) return false;
+  const current = patchIdOf(root, pull().pull.head);
+  return current !== null && current !== patch;
+}
+
+function failed(task) {
+  const { verdict, reason, failed: fail } = task.verdict();
+  return verdict === 'fail' && !fixedSince(task, fail) ? toLead(`triage: ${reason}`) : null;
+}
 
 const unreadVerdict = ({ verdict }) => (verdict().unread ? toLead(`its review could not be read: ${verdict().reason}`) : null);
 
 const notRequired = ({ verdict }) => (verdict().reviewed || verdict().required ? null : toLead(`flow.review is off, so its review is not recorded: ${verdict().reason}`));
 
-/** A reviewer that handed its work back since the change was last pushed, with no verdict on it: its findings wait for the triage. */
-function reviewedNotTriaged({ own, verdict }) {
-  if (verdict().reviewed) return null;
-  const back = afterLast(own(), [PUSHED, 'test_take']).findLast(({ event, role, outcome }) => event === AGENT_ENDED && role === REVIEWER && outcome === DONE);
-  return back ? toLead(`the reviewer ${back.agent} handed its review back and no verdict covers the change: triage it and post the verdict`) : null;
+const NO_ROLE = 'unknown';
+const mayReview = (role) => isReviewer(role) || role === NO_ROLE;
+
+/** Who handed a review back since the change was last pushed, or, with no verdict at all on the pull request, by a line ended by hand; null for nobody. */
+function reviewerBack(task) {
+  const back = afterLast(task.own(), [PUSHED, 'test_take']).findLast(({ event, role, outcome }) => event === AGENT_ENDED && isReviewer(role) && outcome === DONE);
+  if (back) return `the reviewer ${back.agent}`;
+  const byHand = task.verdict().verdict ? null : endedUnrecorded(task, mayReview);
+  if (!byHand) return null;
+  return byHand.role === NO_ROLE ? 'an agent whose ended line names no role, maybe the reviewer,' : `the reviewer ${byHand.id}`;
+}
+
+/** A review handed back with no verdict that covers the change: its findings wait for the triage. */
+function reviewedNotTriaged(task) {
+  if (task.verdict().reviewed) return null;
+  const reviewer = reviewerBack(task);
+  return reviewer ? toLead(`${reviewer} handed its review back and no verdict covers the change: triage it and post the verdict`) : null;
 }
 
 function noPatch({ root, pull, verdict }) {
@@ -68,7 +93,8 @@ function noPatch({ root, pull, verdict }) {
 function toReview({ root, pull, verdict }) {
   if (verdict().reviewed) return null;
   const { by, tier, reason } = reviewerOf(root, pull().pull.head);
-  return review(by, `${verdict().reason}; ${reason}${tier ? ` (tier ${tier})` : ''}`);
+  const why = verdict().verdict === 'fail' ? 'the change differs from the one that failed: review it again' : verdict().reason;
+  return review(by, `${why}; ${reason}${tier ? ` (tier ${tier})` : ''}`);
 }
 
 export const REVIEW = [

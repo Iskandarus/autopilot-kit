@@ -7,6 +7,8 @@ const COMMENTS_REFUSED = ['gh api --method GET repos/{owner}/{repo}/issues/7205/
 const DESKTOP = { desktop: { agent: 'qa-desktop', description: 'Tests on Windows' } };
 const NO_REVIEW = { flow: { ...FLOW, review: false } };
 const REVIEWED = [started(6, 'r1', 'reviewer'), ended(7, 'r1', 'done', 'reviewer')];
+const REPUSHED = { ...pushed(5), ts: '2026-12-15T10:30:00.000Z' };
+const FIXED_FAIL = verdict('fail', { head: OLD_HEAD, change: [{ path: 'app/lib/x.dart', lines: 9 }] });
 const PASS = { comments: [verdict('pass')] };
 const MOVED = { pulls: { [PR]: { head: OLD_HEAD } } };
 const FAILED = event(8, 'qa', { group: 'desktop', result: 'fail', head: HEAD });
@@ -23,6 +25,8 @@ const PAIRS = [
   ['a pull request that is closed at another commit', { pulls: { [PR]: { state: 'CLOSED', head: OLD_HEAD } } }, LEAD, /is closed$/],
   ['a worktree at another commit and a fail', { ...MOVED, comments: [verdict('fail')] }, LEAD, /^its worktree is at/],
   ['a fail and flow.review off', { ...NO_REVIEW, comments: [verdict('fail')] }, LEAD, /^triage/],
+  ['a fixed fail and flow.review off', { ...NO_REVIEW, events: [...PUSHED, REPUSHED], comments: [FIXED_FAIL] }, LEAD, /^flow\.review is off/],
+  ['a fixed fail and a reviewer that ended', { events: [...PUSHED, REPUSHED, ...REVIEWED], comments: [FIXED_FAIL] }, LEAD, /^the reviewer r1 handed/],
   ['the comments refused and flow.review off', { ...NO_REVIEW, failing: COMMENTS_REFUSED }, LEAD, /could not be read/],
   ['the account refused and flow.review off', { ...NO_REVIEW, failing: ['gh api user'] }, LEAD, /^its review could not be read/],
   ['flow.review off and a reviewer that ended', { ...NO_REVIEW, events: [...PUSHED, ...REVIEWED] }, LEAD, /^flow\.review is off/],
