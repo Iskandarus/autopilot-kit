@@ -68,3 +68,12 @@ test('a type, a call or a set of names in code is no glob at the root', async ()
 test('two names of which one only starts like the other do not meet', async () => {
   assert.equal((await nextWith(['app/lib'], ['app/library/x.dart'])).actions[8001].name, 'begin');
 });
+
+test('a code span longer than 300 characters is matched against no pattern of a path, and one with a slash stays a path', async () => {
+  const named = (length) => `${'a'.repeat(length - 3)}.js`;
+  const nameFor = async (file) => (await nextWith([file], ['app/b.dart'])).actions[8001];
+  assert.equal((await nameFor(named(300))).name, 'begin');
+  assert.deepEqual(await nameFor(named(301)), { name: 'lead', by: 'lead', reason: 'its Files / modules name no file, so what it overlaps is not known' });
+  assert.equal((await nameFor(`app/${named(301)}`)).name, 'begin');
+  assert.equal((await nameFor('{'.repeat(301))).name, 'lead');
+});
