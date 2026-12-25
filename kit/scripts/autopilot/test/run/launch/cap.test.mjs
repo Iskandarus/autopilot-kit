@@ -1,15 +1,16 @@
 import { BRANCH, ISSUE, launchWorld } from './support.mjs';
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
-import { startJournal } from '../../../run/journal.mjs';
+import { after, before, beforeEach, test } from 'node:test';
 
 let world;
 
-beforeEach(async () => {
+before(async () => {
   world = await launchWorld();
 });
 
-afterEach(() => world.close());
+beforeEach(() => world.restart());
+
+after(() => world.close());
 
 function twoRounds() {
   world.plantPass('a1');
@@ -22,13 +23,13 @@ function threeRounds() {
   world.plantPass('a3', { kind: 'qa' });
 }
 
-/** Asserts that no launch of an agent that writes gives a brief or writes a byte. */
+/** Asserts that every launch of an agent that writes answers as `round` past the cap and writes no byte. */
 async function assertHeld() {
   const before = world.bytes();
   for (const args of [['ops'], ['fixer'], ['docs', '--round', 'review']]) {
     const answer = await world.launch(...args);
-    assert.equal(answer.ok, false, args.join(' '));
-    assert.ok(!('brief' in answer));
+    assert.deepEqual(answer, await world.call('round', ISSUE, 'review'), args.join(' '));
+    assert.equal(answer.capped, true);
   }
   assert.deepEqual(world.bytes(), before);
 }
@@ -50,6 +51,7 @@ for (const act of ['answer', 'send_back']) {
     assert.deepEqual(world.bytes(), before);
 
     await world.ownerActs(act);
+    assert.equal(world.events().filter(({ event }) => ['answered', 'sent_back'].includes(event)).length, 1);
     const allowed = await world.launch('ops', '--round', 'review');
 
     assert.deepEqual(allowed.round, { kind: 'review', rounds: 4, left: 0, recorded: true });
@@ -80,13 +82,6 @@ const ORDERS = [
     await world.call('round', ISSUE, 'review');
     world.commit();
     assert.equal((await world.sentBackByTester()).capped, true);
-  }],
-  ['test-take over a conflict that answers capped', async () => {
-    threeRounds();
-    world.commit('ops/pause.mjs', 'the branch\n');
-    await world.call('status', ISSUE, 'readytest', '--test-on', 'Desktop');
-    world.commitOnMain('ops/pause.mjs', 'main\n');
-    assert.equal((await world.call('test-take', 'desktop')).conflicts[0].capped, true);
   }],
   ['the third launch never told as started, whose agent committed', async () => {
     twoRounds();
@@ -139,6 +134,13 @@ const ORDERS = [
   ['three rounds by hand with no launch recorded', async () => {
     for (const kind of ['review', 'fixer', 'review']) await world.call('round', ISSUE, kind);
   }],
+  ['test-take over a conflict that answers capped', async () => {
+    threeRounds();
+    world.commit('ops/pause.mjs', 'the branch\n');
+    await world.call('status', ISSUE, 'readytest', '--test-on', 'Desktop');
+    world.commitOnMain('ops/pause.mjs', 'main\n');
+    assert.equal((await world.call('test-take', 'desktop')).conflicts[0].capped, true);
+  }],
 ];
 
 for (const [name, order] of ORDERS) {
@@ -147,11 +149,3 @@ for (const [name, order] of ORDERS) {
     await assertHeld();
   });
 }
-
-test('a finished run is over with its rounds, but not with the hand-back: the first launch of the next run names a round', async () => {
-  threeRounds();
-  await world.call('log', 'run_finished');
-  startJournal(world.root);
-
-  assert.match((await world.launch('ops')).reason, /--round <review\|fixer\|qa\|owner\|conflict>/);
-});

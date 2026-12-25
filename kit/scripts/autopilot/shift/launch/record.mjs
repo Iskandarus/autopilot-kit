@@ -9,6 +9,7 @@ import { AGENT_ENDED, AGENT_STARTED, DONE, LAUNCHED, writes } from './passes.mjs
 
 const PENDING = /^- launch:\s*([^|\s]+)/;
 const ENDED = /\|\s*ended\b[^|]*$/;
+const WHOLE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 /** The open journal as `{journal}`, or the `reason` nothing can be recorded in it. */
 export function openJournal(root) {
@@ -81,6 +82,12 @@ export function recordStart(context, { issue, role, started }) {
   return answer;
 }
 
+/** A time by which the agent of `line` had begun, null when it is missing or not whole. */
+function beganBy(line) {
+  const time = line?.split('|')[3]?.trim() ?? '';
+  return WHOLE_TIME.test(time) ? time : null;
+}
+
 const endLine = (line) => (ENDED.test(line) ? line : line.replace(/\s*$/, (space) => ` | ended${space}`));
 
 /** Records that the agent `ended` with `outcome`: a repeat changes nothing, and one that handed its work back stays so. */
@@ -94,7 +101,7 @@ export function recordEnd({ root }, { issue, ended, outcome }) {
   if (!role) return { ok: false, reason: `No agent ${ended} is recorded on task ${issue}: name the id its start was recorded with.` };
   const last = own.findLast(({ event, agent }) => event === AGENT_ENDED && agent === ended)?.outcome;
   if (last === DONE && outcome !== DONE) return { ok: false, reason: `The agent ${ended} of task ${issue} is recorded as ended with ${DONE}, and that stays: its next pass is a new round.` };
-  if (last !== outcome) logEvent(root, AGENT_ENDED, { issue, role, agent: ended, outcome }, journal);
+  if (last !== outcome) logEvent(root, AGENT_ENDED, { issue, role, agent: ended, outcome, began: start?.ts ?? beganBy(line) }, journal);
   changeTaskBlocks(journal, issue, (blocks) => blocks.map((lines) => lines.map((held) => (isLineOf(ended)(held) ? endLine(held) : held))));
   return { ok: true, issue, role, agent: ended, outcome };
 }

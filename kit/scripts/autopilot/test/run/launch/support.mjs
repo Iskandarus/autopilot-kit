@@ -3,7 +3,7 @@
 import { HOME, TEMP } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { projectName } from '../../../analyze/read/folders.mjs';
 import { useConfig } from '../../../config/active.mjs';
@@ -86,11 +86,13 @@ export async function launchWorld({ flow = { launch: true }, issue = {}, begun =
   }
   const events = () => readFileSync(eventsPathOf(journal), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
   const launch = (...args) => call('launch', ISSUE, ...args);
+  const bytes = () => [readFileSync(journal, 'utf8'), readFileSync(eventsPathOf(journal), 'utf8')];
+  const asBegun = begun && run ? { bytes: bytes(), head: gitIn(worktree, 'rev-parse', 'HEAD') } : null;
   return {
     base, root, github, service, context, journal, worktree, call, launch, events,
     text: () => readFileSync(journal, 'utf8'),
     /** The bytes of the journal and of its events. */
-    bytes: () => [readFileSync(journal, 'utf8'), readFileSync(eventsPathOf(journal), 'utf8')],
+    bytes,
     edit: (change) => writeFileSync(journal, change(readFileSync(journal, 'utf8'))),
     log: (event, fields = {}) => logEvent(root, event, { issue: ISSUE, ...fields }, journal),
     /** The lines of the block of the task in State that hold text. */
@@ -146,6 +148,14 @@ export async function launchWorld({ flow = { launch: true }, issue = {}, begun =
       }
       assert.equal(github.board.get(ISSUE), 'Todo');
       return answer.round;
+    },
+    /** Puts the journal, the branch and the card back as `begin` left them, for the next order of events; main on origin stays where it is. */
+    restart() {
+      gitIn(worktree, 'checkout', '-q', '-B', BRANCH, asBegun.head);
+      rmSync(context.stateDir, { recursive: true, force: true });
+      [journal, eventsPathOf(journal)].forEach((path, index) => writeFileSync(path, asBegun.bytes[index]));
+      github.board.set(ISSUE, 'In progress');
+      github.issues[ISSUE].labels = [];
     },
     async close() {
       useConfig(previous);

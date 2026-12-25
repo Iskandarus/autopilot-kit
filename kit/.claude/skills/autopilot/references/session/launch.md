@@ -31,6 +31,7 @@ A launch of an author or the `fixer` is a round when the work was handed back be
 
 - **A round that waits is used.** A round is unused while no author and no `fixer` was started after it, whoever recorded it: you with `round`, `reopen`, `test-take`, a revert or an earlier `launch`. The launch uses it and records none; `--round` may be left out, and another kind is refused with the kind that waits.
 - **With none waiting** a launch after a hand-back needs `--round <kind>`, except the `fixer`, which takes the kind `fixer` by itself. The first pass, and a pass after `cut` or `cases`, needs none.
+- **An agent that began before the round was recorded** does not use it with its `done`: that is the hand-back the round answers. For an agent you started by hand the time in its line tells, a whole one with seconds and zone (`2026-12-24T09:00:00Z`) before that of the round; without it the round counts as used.
 - **After the third round** the answer is that of `round`, `capped: true`, with no brief: do what Rounds says. Only the owner's answer or send back allows the next.
 - The `reviewer` and the `test-designer` neither use nor record a round.
 
@@ -50,7 +51,8 @@ A refused launch records nothing, neither a round nor a line.
 ## Known limits
 
 - The outcome at `--ended` is your word: `cut` in place of `done` avoids a round, though the event log shows it.
-- An agent started without `launch` is not seen, and the round it worked on counts as unused, until the testers or the owner get the work. For a task with no launch recorded at all the cap goes by line 12 of A row to take in [actions.md](../next/actions.md).
+- An agent started without `launch` is not seen, and the round it worked on counts as unused, until the testers or the owner get the work. For a task with no launch recorded at all the cap goes by line 12 of A row to take in [actions.md](../next/actions.md): a third `qa` round is used by the `begin` after it, one of another kind you recorded by hand at once, and `launch` answers `capped: true`. Turn the setting on between tasks, or start the agent of such a round by hand.
+- An agent you resume by hand for a round you recorded by hand, one that ended `cut` too, began before that round, so the round counts as unused until the testers or the owner get the work.
 - An agent never told as started that commits nothing leaves its round unused.
 - The first pass of another role on the same task (a task split by roles) comes after a `done` too, so it counts as a round.
 - The rounds are those of the open run journal, as for `round`; of an older run only the hand-back is known.

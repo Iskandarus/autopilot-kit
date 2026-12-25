@@ -38,14 +38,20 @@ export function branchHead(root, branch) {
 
 const hasMoved = (root, { branch, head }) => !head || branchHead(root, branch) !== head;
 
+/** Whether the agent of the end `ended` began before the round at `at`: by its start among `events`, else by the time its end holds, and false when neither tells. */
+function beganBefore(events, at, { agent, began }) {
+  if (at === -1) return false;
+  const start = events.findLastIndex((event) => event.event === AGENT_STARTED && event.agent === agent);
+  return start === -1 ? Date.parse(began) < Date.parse(events[at].ts) : start < at;
+}
+
 /** The last pass of a task by its own `events`: its last `round` or null, whether that round `waits` for its agent, and whether the work was handed back since, so the next pass is a new round (`spent`). */
 export function lastPass(root, events) {
   const at = events.findLastIndex(({ event }) => event === 'round');
   const after = events.slice(at + 1);
-  const startedBefore = new Set(events.slice(0, at + 1).filter(isWriters(AGENT_STARTED)).map(({ agent }) => agent));
   const start = after.findLastIndex(isWriters(AGENT_STARTED));
   const since = after.slice(start + 1);
-  const spent = after.some((event) => isWriters(AGENT_ENDED)(event) && event.outcome === DONE && !startedBefore.has(event.agent))
+  const spent = after.some((event) => isWriters(AGENT_ENDED)(event) && event.outcome === DONE && !beganBefore(events, at, event))
     || since.some(({ event }) => SHOWS_HAND_BACK.includes(event))
     || since.filter(isWriters(LAUNCHED)).some((launch) => hasMoved(root, launch));
   return { round: at === -1 ? null : events[at], waits: at !== -1 && start === -1 && !spent, spent };

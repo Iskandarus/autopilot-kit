@@ -84,6 +84,19 @@ test('TC-agent-launch-04 an agent that ended cut is followed by one with no new 
   assert.deepEqual(world.kinds(), ['review']);
 });
 
+test('the round recorded while an agent was at work waits for the next one, whatever that agent ended with', async () => {
+  await world.pass('a2', { args: ['--round', 'review'], outcome: 'cut' });
+  await world.launch('ops');
+  await world.launch('ops', '--started', 'a3');
+  await world.call('round', ISSUE, 'owner');
+  await world.launch('--ended', 'a3', 'done');
+
+  const { round } = await world.launch('ops', '--round', 'owner');
+
+  assert.deepEqual(round, { kind: 'owner', rounds: 2, left: 1, recorded: false });
+  assert.deepEqual(world.kinds(), ['review', 'owner']);
+});
+
 test('the fixer takes the round that waits, whatever its kind, and else one of its own kind', async () => {
   await world.call('round', ISSUE, 'review');
   assert.deepEqual((await world.pass('f1', { role: 'fixer' })).round, { kind: 'review', rounds: 1, left: 2, recorded: false });

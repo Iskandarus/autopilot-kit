@@ -14,7 +14,7 @@ import { allEvents, ofIssue } from '../../parallel/testing/verdicts.mjs';
 import { begunTask, worktreeRefusal } from '../../push/task.mjs';
 import { eventsPathOf } from '../../run/journal.mjs';
 import { currentBranch } from '../../solo/guard.mjs';
-import { REVERT_ROUND, ROUND_CAP, ROUND_KINDS, capHolds, roundStep, roundUnused, roundsOf } from '../rounds.mjs';
+import { REVERT_ROUND, ROUND_CAP, ROUND_KINDS, capHolds, capRefusal, roundStep, roundUnused, roundsOf } from '../rounds.mjs';
 import { addedText } from './args.mjs';
 import { briefOf } from './brief.mjs';
 import { EXPLORE, OUTCOMES, branchHead, isTester, lastPass, unended, writes } from './passes.mjs';
@@ -85,6 +85,7 @@ function roundFor(root, issue, { events, own, role, kind }) {
   }
   if (!kind && !last.spent && !last.waits) return {};
   const named = kind ?? (role === FIXER ? FIXER : null);
+  if (!named && spentAtCap) return { refusal: capRefusal(events, issue) };
   if (!named) return refuse(`The work on task ${issue} was handed back, so this launch is a new round: name its kind with --round <${kinds}>.`);
   return ROUND_KINDS.includes(named) ? { record: named } : refuse(`${named} is not a kind of round launch records: ${kinds}.`);
 }
