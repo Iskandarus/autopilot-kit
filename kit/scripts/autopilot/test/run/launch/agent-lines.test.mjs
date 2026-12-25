@@ -138,6 +138,37 @@ test('a start cut between its event and its line gets the line from its repeat, 
   assert.equal(world.text(), waiting);
 });
 
+test('a start cut before its line and ended with no repeat leaves the ended line of the agent in place of the waiting one', async () => {
+  world = await launchWorld({ issue: { body: bodyOf({ model: 'Opus' }) } });
+  await world.launch('ops');
+  const waiting = world.text();
+  await world.launch('ops', '--started', 'a1');
+  const { ts } = world.events().at(-1);
+  world.edit(() => waiting);
+
+  assert.equal((await world.launch('--ended', 'a1', 'cut')).ok, true);
+
+  assert.deepEqual(world.block().slice(2), [`- agent: a1 | ops | opus | ${ts} | - | ended`]);
+  assert.deepEqual(atWork(), { agents: [], odd: [] });
+  const before = world.bytes();
+  await world.launch('--ended', 'a1', 'cut');
+  assert.deepEqual(world.bytes(), before);
+});
+
+test('the end of an agent with no line adds none where nothing waits, and leaves the waiting line of a later launch', async () => {
+  world = await launchWorld();
+  const begun = world.text();
+  await world.launch('ops');
+  await world.launch('ops', '--started', 'a1');
+  world.edit(() => begun);
+  await world.launch('--ended', 'a1', 'cut');
+  assert.equal(world.text(), begun);
+
+  await world.launch('ops');
+  await world.launch('--ended', 'a1', 'done');
+  assert.deepEqual(world.block().slice(2), [PENDING]);
+});
+
 test('the lines of an agent are found in every block of the task: a second block holds the line that is ended and the one that waits', async () => {
   world = await launchWorld();
   const HAND = '- agent: h1 | ops | sonnet | 2026-12-24T09:00:00Z | 100';
