@@ -12,11 +12,13 @@ The plan of a feature is agreed with the owner before any of its work is merged 
 
 A task's branch is `<role>/<slug>` from its two lines. The agreement hashes the Plan section of the parent and, for each task, its Done when section and its Role and Slug, so an edit after the agreement takes that part out of the plan.
 
+A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/, kit/docs/workflow/test-cases.md`: the files and whole folders of `autoMerge.ownerPaths` it will change. The owner sees them with the plan and agrees them before the work, so the session may merge changes to them; a task without the line names none. An entry is never wider than an entry of `autoMerge.ownerPaths`, and a path of the floor or of `securityPaths` cannot be agreed.
+
 ## The agreement
 
-Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version.
+Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too.
 
-- In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session.
+- In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session. When a task names owner paths, the plan goes to the bot first, and the agreement is recorded only after the bot took its whole text.
 - In the bot: `plan <parent> --propose --ru-file <file>` sends the whole plan in Russian, each task's title and Done when with it, and a card with each task's role, slug and title; the file holds the translation and the hashes of the English texts it was made from. The owner's Agree posts the record over the English texts, and `next` lists it in `plansAgreed`. Not yet comes back in `plansDeclined`.
 
 `plan --task N` says whether task N is in the newest agreed version. The details of both steps, their refusals and their known limits are in [owner.md](../../../.claude/skills/autopilot/references/steps/owner.md).
@@ -33,8 +35,8 @@ Both ways post the same record on the parent, `Plan agreed: version <n>`, with w
 | `notInPlan` | the task is in the newest agreed version of a plan |
 | `planChanged` | the Plan section of the parent is as it was agreed |
 | `criteriaChanged` | the Done when of the task is as it was agreed |
-| `taskChanged` | the Role and Slug lines of the task are as they were agreed |
-| `ownerPath` | no changed path is an owner path (below) |
+| `taskChanged` | the Role, Slug and Owner paths lines of the task are as they were agreed |
+| `ownerPath` | no changed path is an owner path (below), but for the paths of `autoMerge.ownerPaths` agreed for this task with its plan |
 | `outsideRole` | every changed path is inside the folders of the task's role in the configuration on `origin/main` |
 | `tooLarge` | the added and deleted lines are at most `autoMerge.maxChangedLines`, and no file is binary |
 | `openQuestion` | no question of the task is open |
@@ -51,6 +53,8 @@ A path only the owner merges is any of these, on `origin/main`'s configuration a
 - the floor of the kit, which no configuration lowers: `autopilot.config.json`, `autopilot-kit.lock.json`, every file the lock lists, `CLAUDE.md`, `.claude/`, `.github/`, `.mcp.json`, `.gitignore` and the hooks folder;
 - every path of the `securityPaths` of the configuration;
 - every entry of `autoMerge.ownerPaths`.
+
+Only the last kind is lifted by an agreement, and only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor or `securityPaths` after the agreement waits for the owner's press.
 
 ## The step `merge N <pr>`
 
