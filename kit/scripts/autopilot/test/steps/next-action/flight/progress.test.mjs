@@ -1,4 +1,4 @@
-import { ISSUE, LEAD, at, begun, ended, launched, pushed, round, runFlight, started, stateOf, worked, worktreeOf } from './support.mjs';
+import { ISSUE, LEAD, at, begun, ended, launched, plantOlderLog, pushed, round, runFlight, sentBack, started, stateOf, worked, worktreeOf } from './support.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -44,6 +44,8 @@ const NOT_RECORDED = [
   ['its worktree on another branch', { on: { [ISSUE]: 'core/other' } }, /its worktree is on core\/other, not on core\/t7301$/],
   ['the work handed back uncommitted', { events: [begun(), ...worked(2)], prepare: ({ model }) => { model.dirtyIn[worktreeOf(ISSUE)] = ' M app/x.mjs'; } }, /has uncommitted changes/],
   ['the end of an agent with an outcome of another form', { events: [begun(), started(3), ended(4, 'a1', 'ok')] }, /^its last agent a1 ended ok$/],
+  ['work the owner sent back and no begin since', { events: [begun(), ...worked(2), pushed(5), sentBack(6)] }, /^no begin and no round is recorded after the event sent_back of its work: begin 7301 again$/],
+  ['work a tester failed, reopened with no begin since', { events: [begun(), ...worked(2), pushed(5), round(6), ...worked(7, 'a2'), sentBack(9, 'reopen')] }, /after the event reopen of its work/],
   ['the end of an agent with no outcome', { events: [begun(), started(3), { ...ended(4), outcome: undefined }] }, /^how its last agent a1 ended is not recorded: run launch 7301 --ended a1 </],
 ];
 
@@ -54,6 +56,18 @@ for (const [name, options, reason] of NOT_RECORDED) {
     assert.match(run.reason, reason);
   });
 }
+
+for (const since of [begun(7), round(7, 'owner')]) {
+  test(`work sent back and a ${since.event} since names its author again`, async () => {
+    assert.deepEqual((await runFlight({ events: [begun(), ...worked(2), pushed(5), sentBack(6), since] })).named, AUTHOR);
+  });
+}
+
+test('the open run is read last though a clock set back named it before an older one', async () => {
+  const older = [begun(), ...worked(2), pushed(5)];
+  const run = await runFlight({ events: [round(6)], prepare: ({ model }) => plantOlderLog(model, older) });
+  assert.deepEqual(run.named, AUTHOR);
+});
 
 test('an agent of a round that began before it is the hand-back the round answers, and its author is still to start', async () => {
   const run = await runFlight({ events: [begun(), launched(2), started(3), round(4), { ...ended(5), began: at(3, '').ts }] });

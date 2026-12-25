@@ -1,4 +1,4 @@
-import { ISSUE, LEAD, TORN, begun, conflicted, ended, launched, pushed, round, runFlight, started, stateOf, worked, worktreeOf } from '../support.mjs';
+import { ISSUE, LEAD, TORN, begun, conflicted, ended, launched, pushed, round, runFlight, sentBack, started, stateOf, worked, worktreeOf } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sharedPairs } from './shared.mjs';
@@ -21,6 +21,8 @@ const PAIRS = [
   ['an agent ended by hand and a push that conflicted', { events: [begun(), conflicted(2)], state: stateOf(BY_HAND) }, LEAD, /^how its agent h1 ended/],
   ['a push that conflicted and an agent that was cut', { events: [begun(), started(2), ended(3, 'a1', 'cut'), conflicted(4)] }, LEAD, /^its last push conflicts with origin\/main in app\/x\.mjs: a round conflict of 7301/],
   ['a push that conflicted and an agent ended done', { events: [begun(), ...worked(2), conflicted(4)] }, LEAD, /conflicts/],
+  ['a push that conflicted and work sent back', { events: [begun(), ...worked(2), conflicted(4), sentBack(5)] }, LEAD, /^its last push conflicts/],
+  ['work sent back and an agent that was cut', { events: [begun(), started(2), ended(3, 'a1', 'cut'), sentBack(4)] }, LEAD, /after the event sent_back/],
   ['a push no agent is recorded for and 3 used rounds', { events: [...SPENT, begun(18), pushed(19)] }, LEAD, /^it was pushed since its last begin or round, and no agent/],
   ['3 used rounds and no role that fits', { events: [...SPENT, begun(18)], parts: NO_ROLE }, ['ask', 'lead'], /^it has had 3 rounds and the owner has not acted since the last$/],
   ['3 used rounds and no agent since the begin', { events: [...SPENT, begun(18)] }, ['ask', 'lead'], /3 rounds/],

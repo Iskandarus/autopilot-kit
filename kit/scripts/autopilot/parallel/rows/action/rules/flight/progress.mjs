@@ -5,17 +5,24 @@ import { lastAgent, lastPass, writes, DONE, OUTCOMES } from '../../../../../shif
 import { roleFor } from '../../body.mjs';
 import { author, push, toLead } from '../../names.mjs';
 import { spentRounds } from '../shared.mjs';
-import { HELD, UNREADABLE, afterLast, conflictedSince, noWorktree, torn, unfitWorktree } from './agents.mjs';
+import { HELD, SENT_BACK, UNREADABLE, afterLast, conflictedSince, endedUnrecorded, noWorktree, torn, unfitWorktree } from './agents.mjs';
 
 const notRecorded = ({ launchOn }) => (launchOn ? null : toLead('flow.launch is off, so whether an agent worked on it is not recorded'));
+
+const PASS_BEGINS = ['begin', 'round'];
 
 const endCall = (issue, id) => `run launch ${issue} --ended ${id} <${OUTCOMES.join('|')}>`;
 
 /** An agent that writes ended by hand, whose start and outcome no event holds. */
-function endedByHand({ row, journal, own }) {
-  const known = own().map(({ agent }) => agent);
-  const agent = journal.ended.find(({ id, role }) => writes(role) && !known.includes(id));
-  return agent ? toLead(`how its agent ${agent.id ?? 'of an ended line'} ended is not recorded: ${endCall(row.issue, agent.id ?? '<agent id>')}`) : null;
+function endedByHand(task) {
+  const agent = endedUnrecorded(task, writes);
+  return agent ? toLead(`how its agent ${agent.id ?? 'of an ended line'} ended is not recorded: ${endCall(task.row.issue, agent.id ?? '<agent id>')}`) : null;
+}
+
+/** Work sent back with no begin and no round since, so its card was moved by hand. */
+function sentBack({ row, own }) {
+  const back = afterLast(own(), PASS_BEGINS).findLast(({ event }) => SENT_BACK.includes(event));
+  return back ? toLead(`no begin and no round is recorded after the event ${back.event} of its work: begin ${row.issue} again`) : null;
 }
 
 function endedOtherwise({ row, own }) {
@@ -27,7 +34,7 @@ function endedOtherwise({ row, own }) {
 
 /** A push since the last begin or round with no agent recorded since: whose pass it sent is not known. */
 function pushedUnrecorded({ own }) {
-  if (lastAgent(own()) || !afterLast(own(), ['begin', 'round']).some(({ event }) => event === PUSHED)) return null;
+  if (lastAgent(own()) || !afterLast(own(), PASS_BEGINS).some(({ event }) => event === PUSHED)) return null;
   return toLead('it was pushed since its last begin or round, and no agent that worked on it since is recorded');
 }
 
@@ -51,6 +58,6 @@ function toAuthor(task) {
 const toPush = ({ own }) => push(`its last agent ${lastAgent(own()).agent} handed the work back`);
 
 export const PROGRESS = [
-  ...UNREADABLE, noWorktree, ...HELD, torn, notRecorded, endedByHand, conflictedSince(['begin', 'round']), endedOtherwise,
+  ...UNREADABLE, noWorktree, ...HELD, torn, notRecorded, endedByHand, conflictedSince(PASS_BEGINS), sentBack, endedOtherwise,
   pushedUnrecorded, spent, noRole, toAuthor, unfitWorktree, toPush,
 ];

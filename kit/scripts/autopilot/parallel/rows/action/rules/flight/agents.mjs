@@ -9,6 +9,9 @@ import { agentsAtWork, linesUnread, oddJournal, onHold, openQuestion, unreadIssu
 
 const CONFLICT = 'conflict';
 
+/** The events that send the work of a task back. */
+export const SENT_BACK = ['reopen', 'sent_back'];
+
 const unreadBoard = (task, { byBoard }) => (byBoard ? null : toLead('the board is not readable, so its column is only the copy of the roadmap'));
 
 const noRun = ({ journal }) => (journal.eventsFile === null ? toLead('no run journal is open, so its agents are not known: run start') : null);
@@ -37,6 +40,12 @@ export const afterLast = (events, names) => events.slice(events.findLastIndex(({
 function launchWaits({ row, journal, launchOn, own }) {
   const [waiting] = [...journal.launches, ...(launchOn ? waitingLaunches(afterLast(own(), [PUSHED])) : [])];
   return waiting ? toLead(`a launch of ${waiting.role} waits for its agent: record its start with launch ${row.issue} ${waiting.role} --started <agent id>, or launch it again when no such agent runs`) : null;
+}
+
+/** An ended line of State whose role `isOne` takes and whose agent no event of the task names: it was started and ended by hand. */
+export function endedUnrecorded({ journal, own }, isOne) {
+  const known = own().map(({ agent }) => agent);
+  return journal.ended.find(({ id, role }) => isOne(role) && !known.includes(id));
 }
 
 export function torn(task) {

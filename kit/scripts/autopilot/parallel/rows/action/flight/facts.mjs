@@ -9,6 +9,9 @@ import { eventLogs, ofIssue } from '../../../testing/verdicts.mjs';
 import { pullOfTask } from './pull.mjs';
 import { readVerdict } from './verdict.mjs';
 
+/** The logs with the one of the open run last, whatever its name: a clock set back gives it an earlier one than an older run has. */
+const openLast = (logs, openLog) => [...logs.filter(({ name }) => name !== openLog), ...logs.filter(({ name }) => name === openLog)];
+
 /** The event logs that hold a line that cannot be read and may tell of the task: the one of the open run and those with events of the task. */
 const tornLogs = (logs, issue, openLog) => logs.filter(({ name, events, skippedLines }) => skippedLines > 0 && (name === openLog || ofIssue(events, issue).length > 0));
 
@@ -19,7 +22,7 @@ export function flightReader(context, factsOf, { read }) {
   return (row) => {
     const facts = factsOf(row);
     const { root, stateDir, stateLock } = context;
-    const own = once(() => ofIssue(logs().flatMap(({ events }) => events), row.issue));
+    const own = once(() => ofIssue(openLast(logs(), facts.journal?.eventsFile).flatMap(({ events }) => events), row.issue));
     const task = once(() => begunTask(root, Number(row.issue)));
     const pull = once(() => pullOfTask(root, own(), task().branch));
     return {

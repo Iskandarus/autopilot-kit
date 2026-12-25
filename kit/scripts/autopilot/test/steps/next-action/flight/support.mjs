@@ -1,7 +1,7 @@
 // A run of next with task 7301 in flight: its worktree planted as a folder, pull request 7205 at the head of that worktree, the change of each commit answered by a stand-in for git, the verdicts posted as comments and the configuration on origin/main with the roles of the support.
 
 import { TEMP } from '../../../support/sandbox.mjs';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { wrapRunner } from '../../../../shell.mjs';
 import { patchHash } from '../../../../task-diff/patch-hash.mjs';
@@ -18,7 +18,6 @@ export const OLD_HEAD = 'a1'.repeat(20);
 export const FLOW = { next: true, review: true, launch: true };
 export const LEAD = ['lead', 'lead'];
 export const SHOW_CONFIG = 'git show refs/remotes/origin/main:autopilot.config.json';
-export const COMMENTS = `gh api --method GET repos/{owner}/{repo}/issues/${PR}/comments`;
 export const TORN = '{"ts":"2026-12-01T09:59:00.000Z","event":"ro';
 
 const WORKTREES = mkdtempSync(join(TEMP, 'flight-'));
@@ -37,10 +36,18 @@ export const worked = (minute, agent = 'a1') => [started(minute, agent), ended(m
 export const pushed = (minute = 5, head = HEAD, pr = PR) => event(minute, 'push', { pr, head, branch: branchOf(ISSUE) });
 export const conflicted = (minute, files = ['app/x.mjs']) => event(minute, 'push_conflict', { files });
 export const round = (minute, kind = 'review') => event(minute, 'round', { kind });
+export const sentBack = (minute, name = 'sent_back') => event(minute, name);
 /** The events of a task whose first pass is pushed as pull request `pr`. */
 export const historyOf = (issue, pr) => [begun(1, issue), ...worked(2, `a${issue}`), { ...pushed(5, HEAD, pr), branch: branchOf(issue) }].map((one) => ({ ...one, issue }));
 export const PUSHED = historyOf(ISSUE, PR);
 export const stateOf = (...lines) => [`### ${ISSUE}`, '', ...lines];
+
+/** The event log of a finished run whose name sorts after the open one. */
+export function plantOlderLog(model, events) {
+  const run = join(model.commonDir, 'autopilot', 'run-2026-12-01-1000');
+  writeFileSync(`${run}.md`, 'Status: finished\n# Autopilot run\n');
+  writeFileSync(`${run}.events.jsonl`, events.map((one) => `${JSON.stringify(one)}\n`).join(''));
+}
 
 export const CHANGE = [{ path: 'app/lib/x.dart', lines: 2 }];
 
