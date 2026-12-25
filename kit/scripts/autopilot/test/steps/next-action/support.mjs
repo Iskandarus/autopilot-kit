@@ -52,12 +52,12 @@ const question = (issue, extra = {}) => ({ issue, title: `Task ${issue}`, questi
 
 export const plantQuestion = (context, issue, extra) => updateState(context.stateDir, (data) => keepQuestion(data, question(issue, extra)), context.stateLock);
 
-/** Runs next over `issues`, `{number: {status, ...task}}` in roadmap order, and answers its result and the actions by issue. */
-export async function runNext({ issues, atOnce = 3, run = {}, prepare = () => {}, flow = { review: false, next: true }, ...github }) {
+/** Runs next over `issues`, `{number: {status, row, ...task}}` in roadmap order, `status` the column of the card and `row` that of the roadmap, with `settings` laid over the configuration, and answers its result and the actions by issue. */
+export async function runNext({ issues, atOnce = 3, run = {}, prepare = () => {}, flow = { review: false, next: true }, settings = {}, ...github }) {
   const numbers = Object.keys(issues).map(Number);
-  const rows = numbers.map((issue) => ({ issue, title: `Task ${issue}`, status: 'todo' }));
+  const rows = numbers.map((issue) => ({ issue, title: `Task ${issue}`, status: issues[issue].row ?? 'todo' }));
   const board = Object.fromEntries(numbers.map((issue) => [issue, issues[issue].status ?? 'Todo']));
-  const previous = useConfig({ ...config(), roles: ROLES, tasks: { atOnce }, flow });
+  const previous = useConfig({ ...config(), roles: ROLES, tasks: { atOnce }, flow, ...settings });
   const service = await fakeService({ rows });
   try {
     const model = fakeGitHub({ issues, board, ...github });

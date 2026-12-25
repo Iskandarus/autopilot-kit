@@ -21,3 +21,13 @@ export const waitForOwner = (reason) => waitFor(OWNER, reason);
 
 export const design = (reason) => ({ name: 'design', by: TEST_DESIGNER, reason });
 export const begin = (role, reason) => ({ name: 'begin', by: role, reason });
+
+export const author = (role, reason) => ({ name: 'author', by: role, reason });
+export const push = byLead('push');
+/** A review by `by`, the reviewer or the Lead. */
+export const review = (by, reason) => ({ name: 'review', by, reason });
+/** A check by the testers of `groups`. */
+export const testBy = (groups, reason) => ({ name: 'test', by: groups.join(', '), reason });
+export const reopen = byLead('reopen');
+export const ready = byLead('ready');
+export const merge = byLead('merge');

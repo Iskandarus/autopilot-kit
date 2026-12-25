@@ -5,6 +5,7 @@ import { finishWaiting } from '../fields/board.mjs';
 import { endMergedOnGitHub } from '../finish/on-github.mjs';
 import { effectiveAtOnce } from '../places/at-once.mjs';
 import { syncRows } from '../tasks.mjs';
+import { testCardsOfRows } from '../testing/cards.mjs';
 import { testersOfNext } from '../testing/resume.mjs';
 import { actionNamer } from './action/actions.mjs';
 import { blockersReader, markRows } from './conflicts.mjs';
@@ -34,7 +35,7 @@ async function listRows(context, boardWarnings, done, ended) {
   const held = lists.inFlight.length;
   const places = { atOnce, source, held, free: Math.max(0, atOnce - held) };
   const reads = { read: currentRead, blockersOf: blockersReader(context.root) };
-  const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads }) : null;
+  const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads, cards: () => testCardsOfRows(currentRead, current), byBoard: !lists.warning }) : null;
   const marked = markRows(context.root, lists, { ...reads, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
   namer?.nameRest();
   const warnings = [...boardWarnings, lists.warning, authorWarning, ...marked, atOnceWarning].filter(Boolean);

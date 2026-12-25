@@ -20,7 +20,8 @@ export function openJournal(root) {
 
 const timeOf = ({ now = Date.now }) => new Date(now()).toISOString();
 
-const pendingRole = (line) => PENDING.exec(line)?.[1] ?? null;
+/** The role a `- launch:` line waits for, or null for another line. */
+export const pendingRole = (line) => PENDING.exec(line)?.[1] ?? null;
 
 const isLineOf = (id) => (line) => agentOf(line)?.id === id;
 

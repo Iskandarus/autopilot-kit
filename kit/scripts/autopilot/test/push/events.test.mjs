@@ -2,6 +2,7 @@ import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { readEvents } from '../../analyze/read/journal.mjs';
+import { config, useConfig } from '../../config/active.mjs';
 import { STATUS } from '../../parallel/project.mjs';
 import { eventsPathOf, markFinished, startJournal } from '../../run/journal.mjs';
 import { steps } from '../../skill.mjs';
@@ -14,6 +15,7 @@ const ISSUE = 7301;
 const PR = 7205;
 const BRANCH = 'core/x';
 const FILE = 'app/x.mjs';
+const PULL_READ = `gh api repos/{owner}/{repo}/pulls/${PR}`;
 
 let service;
 let github;
@@ -83,4 +85,25 @@ test('a push with no run open logs nothing and answers as before', async () => {
   markFinished(journal);
   assert.deepEqual(await firstPush(), { ok: true, pr: PR, url: pullUrl(PR), rebased: false, pushed: true, created: true });
   assert.deepEqual(logged(), []);
+});
+
+const actionNow = async () => (await steps.next(context)).inFlight[0].action;
+
+test('TC-next-action-flight-05 next reads the pull request a push logged by its number, with no search by branch, and the conflict of a later push with its files', async (t) => {
+  const previous = useConfig({ ...config(), flow: { review: true, launch: true, next: true } });
+  t.after(() => useConfig(previous));
+  await firstPush();
+  github.pulls[PR].head = headNow();
+  github.restCalls.length = 0;
+  const pushedRow = await actionNow();
+  assert.deepEqual([pushedRow.name, pushedRow.by], ['review', 'reviewer']);
+  const lines = github.restCalls.map(({ line }) => line);
+  assert.ok(lines.includes(PULL_READ), lines.join('\n'));
+  assert.deepEqual(lines.filter((line) => /\/pulls(?: |$)/.test(line)), []);
+
+  advanceMain(repos, FILE, 'line of main\n');
+  assert.equal((await push()).conflict, true);
+  const conflictRow = await actionNow();
+  assert.deepEqual([conflictRow.name, conflictRow.by], ['lead', 'lead']);
+  assert.match(conflictRow.reason, /conflicts with origin\/main in app\/x\.mjs/);
 });
