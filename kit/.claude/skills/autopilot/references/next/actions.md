@@ -78,7 +78,7 @@ What cannot be read or was never recorded is `lead` with what is missing, and ho
 1. the board or the issue cannot be read: `lead`
 2. in In progress only, no `begin` event, or its worktree gone or on another branch: `lead`
 3. the run journal cannot be read or no run is open: `lead`
-4. an agent of the task not ended, by its line in State or, with `flow.launch` on, by its `launch_started` event: `wait`, that agent
+4. an agent of the task not ended, by its line in State or, with `flow.launch` on, by its `launch_started` event: `wait`, that agent. When it no longer runs, record its end with `launch N --ended <id> cut`, or end its line, and run `next` again
 5. an agent whose line is ended and whose end `launch` has not recorded, or a line of State in another form: `lead`
 6. the label `on-hold` or a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
 7. a `launch` that waits for its agent since the last push: `lead`. Record the start, or launch again when no such agent runs
@@ -90,10 +90,11 @@ Next, a line of the open run's event log, or of an older log with events of the 
 1. `flow.launch` off: `lead`, since no agent is recorded
 2. an agent ended by hand that no event knows: `lead`. Run `launch N --ended <id> <outcome>`
 3. the last `push` since the last `begin` or round stopped at a conflict: `lead`, with its files. Record the round `conflict`
-4. the last agent since then ended `cut`, `cases` or with no outcome, or nothing shows that it began since then: `lead`
-5. a push since then with no agent recorded: `lead`
-6. no agent since then: `ask` when three rounds are used and the owner has not acted since, as in line 12 of A row to take; `lead` when no role fits; else `author`
-7. the last agent ended `done`: `push`; `lead` when the worktree holds uncommitted changes
+4. a `reopen` or a send back by the owner since then, so the card was moved by hand: `lead`. Go by `begin` in The names
+5. the last agent since then ended `cut`, `cases` or with no outcome, or nothing shows that it began since then: `lead`
+6. a push since then with no agent recorded: `lead`
+7. no agent since then: `ask` when three rounds are used and the owner has not acted since, as in line 12 of A row to take; `lead` when no role fits; else `author`
+8. the last agent ended `done`: `push`; `lead` when the worktree holds uncommitted changes
 
 ### In review
 
@@ -102,14 +103,14 @@ Next, a line of the open run's event log, or of an older log with events of the 
 3. no open pull request of the branch, several, one of a fork or into another branch than `main`, or a read that failed: `lead`. The pull request is the one the last `push` logged, read by its number; with none logged the branch is searched
 4. the worktree at another commit than the pull request: `lead`
 5. an approval for `merge` kept at this head: `merge`; `lead` with the reason of `merge` when it would refuse the approval now
-6. origin not fetched, the newest verdict a fail, or a review that cannot be read: `lead`
+6. origin not fetched, the newest verdict a fail, or a review that cannot be read: `lead`. A fail with a `push` of another change after it is no such line: the lines below decide, and never with `ready`
 7. no pass that covers the change with `flow.review` off, here and on origin/main: `lead`
-8. no pass that covers the change and a `reviewer` that ended `done` since the last push or `test-take`: `lead`. Triage its findings and post the `verdict`
+8. no pass that covers the change and a `reviewer`, by the first word of its role, that ended `done` since the last push or `test-take`, or, with no verdict at all on the pull request, an ended line in State of a `reviewer`, or of an agent with no role, that no event knows: `lead`. Triage its findings and post the `verdict`
 9. an empty change, or one that cannot be read: `lead`
 10. no pass that covers the change: `review`. A plain rebase keeps a pass
 11. the fields of the card cannot be read, `Test on` names no group, or the cases name both a browser and a device: `lead`
 12. a counting fail of a tester, or a group still needed with no tester in the project: `lead`
-13. a group still needed: `test`. Before the first `status N readytest` the groups are worked out from the cases and the changed paths, as that step does; a project with no `testers` needs none
+13. a group still needed: `test`. Before the first `status N readytest` the groups are worked out from the cases and the changed paths, as that step does; a project with no `testers` needs none. A need recorded as empty (`--test-on none`) counts for the change it was recorded for: after a push of another one the groups are worked out again
 14. else `ready`
 
 ### Ready for test
@@ -128,4 +129,5 @@ A tester in `Agent` of the card: `wait`, that group. Another agent there: `lead`
 - In Files / modules a root folder written as a bare word (`docs`), another root file with no dot in lower case (`gradlew`) than `makefile` and `dockerfile`, and a path outside backticks when another path beside it can be read.
 - A torn line of the event log that held the only round or `begin` of a task.
 - An agent on a task in flight started with no line and no `launch`: its row is given `author` or `review` beside it.
+- A finished author resumed with SendMessage for a recorded round: its second `done` is not recorded, so its row is given `author` again, past the third round too.
 - The gates: `ready` is named again while `checks N` runs.
