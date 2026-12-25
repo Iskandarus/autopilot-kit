@@ -14,6 +14,11 @@ const waiting = (number, status = 'Ready for test') => ({ others: { [number]: { 
 const PASS = [...PUSHED, queued(6, 'desktop'), event(7, 'test_take', { group: 'desktop', head: HEAD }), qa(8, 'pass')];
 const LEFT_NONE = stateOf('- tests: passed desktop; failed none; left none; at feedfee');
 
+const ONE = [{ path: 'app/lib/x.dart', lines: 1 }];
+const TWO = [{ path: 'app/lib/x.dart', lines: 2 }];
+const NEEDS_NONE = [begun(), ...worked(2), pushed(5, OLD_HEAD), queued(6)];
+const pushedAgain = (before) => ({ events: [...NEEDS_NONE, round(7), ...worked(8, 'a2'), pushed(10)], changes: { [OLD_HEAD]: before, [HEAD]: TWO } });
+
 const STATES = [
   ['a pass and Test on Desktop', () => passed(on('Desktop')), ['test', 'desktop'], /^the review passed and desktop is still to check it: run status 7301 readytest$/],
   ['left none in the journal and the pass still covering the head', () => passed({ events: PASS, state: LEFT_NONE }), ['ready', 'lead'], /nothing is left to test/],
@@ -25,6 +30,10 @@ const STATES = [
   ['In test with both testers on the card', () => flight('In test', { ...on('Both'), agents: { [ISSUE]: 'qa-both' } }), ['wait', 'desktop, mobile'], /desktop, mobile/],
   ['a pass and a change of the app with no Test on yet', () => passed({}), ['test', 'desktop'], /desktop is still to check it/],
   ['a pass of the tester for another change', () => passed({ events: [...PUSHED, queued(6, 'desktop'), qa(8, 'pass', 'desktop', OLD_HEAD)], changes: { [HEAD]: [{ path: 'app/lib/x.dart', lines: 2 }], [OLD_HEAD]: [{ path: 'app/lib/x.dart', lines: 1 }] } }), ['test', 'desktop'], /desktop is still/],
+  ['a pass and no need recorded for this change', () => passed({ events: [...PUSHED, queued(6)] }), ['ready', 'lead'], /nothing is left to test/],
+  ['a pass, no need recorded and another change pushed since', () => passed(pushedAgain(ONE)), ['test', 'desktop'], /desktop is still to check it/],
+  ['a pass, no need recorded and the same change pushed since', () => passed(pushedAgain(TWO)), ['ready', 'lead'], /nothing is left to test/],
+  ['a pass, no need recorded before the first push the log holds', () => passed({ events: [begun(), ...worked(2), queued(4), pushed(5)] }), ['test', 'desktop'], /desktop is still/],
   ['one group of two that passed', () => passed({ events: [...PUSHED, queued(6, 'desktop', 'mobile'), qa(8, 'pass')] }), ['test', 'mobile'], /mobile is still/],
   ['Test on Both with one place taken', () => flight('Ready for test', { ...on('Both'), state: ['### 7399', '- agent: q1 | qa-desktop | sonnet'] }), ['test', 'mobile'], /^Test on names mobile/],
 ];

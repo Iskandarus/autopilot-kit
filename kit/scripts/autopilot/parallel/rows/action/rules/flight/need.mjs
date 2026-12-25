@@ -1,6 +1,7 @@
 // The rules after a pass that covers the change: what the testers still have to check of it, and `ready` when nothing is left.
 
 import { config } from '../../../../../config/active.mjs';
+import { PUSHED } from '../../../../../push/events.mjs';
 import { changeOf } from '../../../../../task-diff/change.mjs';
 import { isHeld } from '../../../../fields/held-values.mjs';
 import { TEST_ON_FIELD } from '../../../../fields/test-on.mjs';
@@ -8,7 +9,7 @@ import { AGENT_FIELD } from '../../../../agent.mjs';
 import { readCases } from '../../../../cases.mjs';
 import { needFor } from '../../../../testing/cards.mjs';
 import { groupsOfTestOn, qaGroups, without } from '../../../../testing/groups.mjs';
-import { needsOf, standingOf } from '../../../../testing/verdicts.mjs';
+import { needsOf, patchIdOf, standingOf } from '../../../../testing/verdicts.mjs';
 import { ready, testBy, toLead } from '../../names.mjs';
 
 const NONE = { needs: [], left: [] };
@@ -36,13 +37,24 @@ function workedOut({ root, row, issue, pull }) {
   return refusal ? { refusal } : { left: groupsOfTestOn(need) };
 }
 
+/** Whether what the task needs is recorded for the change now: a record that it needs nothing counts only for the change it was made for. */
+function needRecorded({ root, row, own, pull }) {
+  const needs = needsOf(own(), row.issue);
+  if (needs?.length !== 0) return needs !== null;
+  const at = own().findLastIndex(({ event, needs: queued }) => event === 'test_queue' && Array.isArray(queued));
+  const isPush = ({ event }) => event === PUSHED;
+  if (!own().slice(at + 1).some(isPush)) return true;
+  const queuedFor = own().slice(0, at).findLast(isPush);
+  const current = patchIdOf(root, pull().pull.head);
+  return Boolean(queuedFor) && current !== null && patchIdOf(root, queuedFor.head) === current;
+}
+
 /** The groups that still have to check the change as `{left}` with those whose fail counts as `failed`, or the `refusal` of its cases. */
 function leftOf(task) {
   const { root, row, own, card } = task;
   const { testOn } = card();
   const { passed, failed, left } = standingOf(root, row.issue, { testOn, events: own() });
-  const recorded = needsOf(own(), row.issue) !== null || testOn !== null;
-  const needed = recorded ? { left: [...left, ...groupsOfTestOn(testOn)] } : workedOut(task);
+  const needed = testOn !== null || needRecorded(task) ? { left: [...left, ...groupsOfTestOn(testOn)] } : workedOut(task);
   return needed.refusal ? needed : { failed, left: without(inOrder([...needed.left, ...left]), passed) };
 }
 
