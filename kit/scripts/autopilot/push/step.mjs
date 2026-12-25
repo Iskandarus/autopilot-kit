@@ -2,8 +2,10 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { moveTask } from '../parallel/tasks.mjs';
+import { logEvent, logOwnerEvent } from '../run/events.mjs';
 import { fetchBranch, pushBranch, rebaseOnMain } from './branch.mjs';
 import { pushedIssue } from './cases.mjs';
+import { PUSHED, PUSH_CONFLICT } from './events.mjs';
 import { createPull, openPull } from './pull.mjs';
 import { begunTask, worktreeRefusal } from './task.mjs';
 
@@ -36,6 +38,9 @@ function pullOf(worktree, branch, open, text) {
   }
 }
 
+/** Logs what the push did; an event that cannot be written is a warning, and the push goes on. */
+const note = (root, event, data) => logOwnerEvent(() => logEvent(root, event, data), `${event} event of issue ${data.issue}`, 'The push goes on all the same.');
+
 export async function pushStep(context, args) {
   const parsed = parseArgs(args);
   if (parsed.error) return { ok: false, reason: parsed.error };
@@ -51,6 +56,7 @@ export async function pushStep(context, args) {
   if (fetched.refusal) return { ok: false, reason: fetched.refusal };
   const rebase = rebaseOnMain(worktree);
   if (rebase.conflict) {
+    note(context.root, PUSH_CONFLICT, { issue, files: rebase.conflict });
     return { ok: false, conflict: true, files: rebase.conflict, reason: `The rebase on origin/main conflicts in ${rebase.conflict.join(', ')}. It was aborted and nothing was pushed: run a conflict round.` };
   }
   if (rebase.failed) return { ok: false, reason: rebase.failed };
@@ -58,6 +64,7 @@ export async function pushStep(context, args) {
   if (push.failed) return { ok: false, rebased: rebase.rebased, reason: push.failed };
   const pull = pullOf(worktree, branch, open, fresh.text);
   if (pull.failed) return { ok: false, retry: true, rebased: rebase.rebased, pushed: push.pushed, reason: pull.failed };
+  note(context.root, PUSHED, { issue, pr: pull.pr, head: push.head, branch });
   const done = { pr: pull.pr, url: pull.url, rebased: rebase.rebased, pushed: push.pushed, created: pull.created };
   const { url, cases } = pushedIssue(context.root, worktree, issue);
   const moved = await moveTask(context, String(issue), 'review', undefined, { url });

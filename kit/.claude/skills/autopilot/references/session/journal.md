@@ -28,7 +28,7 @@ An edit of the journal never takes a request of its own: chain it onto the comma
 
 ## The events
 
-`ready`, `checks`, `reopen`, `ask`, `answered`, `baseline` and `next` (for a merge) write their own events, and so do the testers' steps: `status N readytest` the `test_queue` event with what the task needs, `test-take` the `test_take` event with the group and the head, `test-done` the `qa` event with the group, the `result`, the `head`, its `patchId` and what is `left`. `launch` writes `launch`, `launch_started` and `launch_ended`. You write the judgment events with `log`, chained onto a command you run anyway with `&&`, never as a tool call of its own:
+`ready`, `checks`, `reopen`, `ask`, `answered`, `baseline` and `next` (for a merge) write their own events, and so do the testers' steps: `status N readytest` the `test_queue` event with what the task needs, `test-take` the `test_take` event with the group and the head, `test-done` the `qa` event with the group, the `result`, the `head`, its `patchId` and what is `left`. `launch` writes `launch`, `launch_started` and `launch_ended`. `push` writes a `push` event with the pull request (`pr`), the pushed `head` and the `branch`, or a `push_conflict` event with the `files` its rebase stopped at; when the log cannot be written, it warns and the push goes on. You write the judgment events with `log`, chained onto a command you run anyway with `&&`, never as a tool call of its own:
 
 ```
 node scripts/autopilot/skill.mjs log triage '{"issue":7401,"fixed":2,"rejected":1}' && node scripts/autopilot/skill.mjs status 7401 test
