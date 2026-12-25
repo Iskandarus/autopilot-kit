@@ -24,7 +24,7 @@ test('TC-agent-launch-01 the first launch of an author answers the strength of i
   assertHolds(brief, [
     BRANCH, worktree, `${main}/.git/autopilot/decisions/`, 'decisions/archive/ops.md', `${main}/.git/autopilot/lessons.md`,
     `skill.mjs checks ${ISSUE}`, 'run cpu --short', `leftovers.mjs add <path> --task ${ISSUE}`, `${worktree}/.scratch/task-notes.md`,
-    'Keep the name of the file.\n\n- And its size.',
+    'Start no agent. A question that needs research beyond your task comes back to the Lead', 'Keep the name of the file.\n\n- And its size.',
   ]);
   assert.deepEqual(world.kinds(), []);
 });

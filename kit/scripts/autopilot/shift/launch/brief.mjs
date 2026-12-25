@@ -65,6 +65,7 @@ const leftoverLines = ({ role, issue }) => [
 
 const handBackLines = ({ role }) => [
   role === TEST_DESIGNER ? 'Return the cases and what your agent file asks beside them, as text.' : 'Hand back short, as your agent file says: the commits, the checks with their results and the decisions, no retelling of the diff.',
+  'Start no agent. A question that needs research beyond your task comes back to the Lead, who has it researched.',
   'A step you cannot finish comes back as the `Failure` block of your agent file.',
 ];
 
