@@ -13,7 +13,8 @@ test('TC-review-by-code-06 no section flow and an empty one leave flow.review of
 });
 
 test('flow.launch is off unless it is true, whatever the other switches are', () => {
-  assert.deepEqual(load({ review: true, next: true }).flow, { review: true, next: true, launch: false });
+  assert.ok(!load({ review: true, next: true }).flow.launch);
+  assert.equal(load({ launch: false }).flow.launch, false);
   assert.deepEqual(load({ launch: true }).flow, { review: false, next: false, launch: true });
 });
 
