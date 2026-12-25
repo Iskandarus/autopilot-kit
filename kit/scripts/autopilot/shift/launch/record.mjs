@@ -95,7 +95,7 @@ export function recordStart(context, { issue, role, started }) {
 /** A time by which the agent of `line` had begun, the end of the minute for a whole one, null when it is missing or not whole. */
 function beganBy(line) {
   const time = line?.split('|')[3]?.trim() ?? '';
-  return WHOLE_TIME.test(time) ? time.replace(/(T\d{2}:\d{2}):00(\.0+)?/, '$1:59.999') : null;
+  return WHOLE_TIME.test(time) ? time.replace(/(T\d{2}:\d{2}):00(\.0+)?(?=[Z+-])/, '$1:59.999') : null;
 }
 
 const endLine = (line) => (ENDED.test(line) ? line : line.replace(/\s*$/, (space) => ` | ended${space}`));
