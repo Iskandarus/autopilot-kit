@@ -14,6 +14,7 @@
 //   node scripts/autopilot/skill.mjs test-done <desktop|mobile> <issue> <pass|fail> [--ux-report <file>]
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
+//   node scripts/autopilot/skill.mjs launch <issue> <role> [--round <kind>] [--add-file <file>] | launch <issue> <role> --started <agent id> | launch <issue> --ended <agent id> <done|cases|cut>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
 //   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs reviewer <issue>

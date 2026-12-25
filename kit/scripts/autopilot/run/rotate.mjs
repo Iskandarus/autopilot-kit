@@ -3,6 +3,7 @@
 import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readEvents } from '../analyze/read/journal.mjs';
 import { keepInOpenItems, takeQuestions } from './handoff/keep-questions.mjs';
+import { AGENT_ENDED } from '../shift/launch/passes.mjs';
 import { STATE_HEADINGS, bodyOf, findSection, nameOf, parseSections, renderSections, setBody } from './sections.mjs';
 
 export const historyPathOf = (journal) => journal.replace(/\.md$/, '.history.md');
@@ -69,11 +70,14 @@ function dropMergedTasks(state, merged) {
   return gone.map(({ lines }) => lines.join('\n').trimEnd()).join('\n\n');
 }
 
+/** What a task may still log after its merge without going on: the merge itself again, and the end of an agent started before it. */
+const AFTER_MERGE = ['merged', AGENT_ENDED];
+
 function mergedIssues(journal) {
   const { events } = readEvents(eventsOf(journal));
   const lastMerge = new Map();
   events.forEach((event, at) => event.event === 'merged' && lastMerge.set(Number(event.issue), at));
-  const touchedAfter = (issue) => events.some((event, at) => at > lastMerge.get(issue) && event.event !== 'merged' && Number(event.issue) === issue);
+  const touchedAfter = (issue) => events.some((event, at) => at > lastMerge.get(issue) && !AFTER_MERGE.includes(event.event) && Number(event.issue) === issue);
   return new Set([...lastMerge.keys()].filter((issue) => !touchedAfter(issue)));
 }
 

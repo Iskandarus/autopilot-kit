@@ -22,13 +22,14 @@ const partOf = ({ agents, odd, ...events }, number) => ({
   odd: odd.filter(({ issues }) => issues.includes(Number(number))).map(({ line }) => line),
 });
 
-/** The reader of one row's facts, each null when it cannot be read: `issue` with its labels and body, `files` the paths it names, null without the section too, `questions` the unanswered ones on it, `blockers()` read when asked for, and `journal` with its `agents` at work, its `odd` lines and the `events` of the run. */
+/** The reader of one row's facts, with the main folder as `root`, each null when it cannot be read: `issue` with its labels and body, `files` the paths it names, null without the section too, `questions` the unanswered ones on it, `blockers()` read when asked for, and `journal` with its `agents` at work, its `odd` lines and the `events` of the run. */
 export function factsReader({ root, stateDir, stateLock }, { read, blockersOf }) {
   const questions = orNull(() => openQuestions(stateDir, stateLock).filter(({ answeredBy }) => answeredBy === undefined));
   const journal = orNull(() => readJournal(root));
   return (row) => {
     const issue = read.issues?.get(Number(row.issue)) ?? orNull(() => issueRead(root, row.issue));
     return {
+      root,
       row,
       issue,
       files: issue && pathsOf(issue.body),
