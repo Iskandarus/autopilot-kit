@@ -16,11 +16,15 @@ const entryOf = (value) => (value !== null && typeof value === 'object' && !Arra
 
 const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
 
+const isGiven = (value) => value !== undefined && value !== null;
+
 const isRussian = (value) => typeof value === 'string' && CYRILLIC.test(value);
 
 const lengthOf = (value) => [...value].length;
 
 const oneLine = (value) => value.trim().replace(LINE_BREAKS, ' ');
+
+const byNumber = (tasks) => [...tasks].sort((a, b) => a.number - b.number);
 
 function readGiven(file) {
   let bytes;
@@ -43,9 +47,14 @@ function gapsOf({ tasks }, given) {
     ['title', isRussian(given.title)],
     ['plan.hash', isFilled(plan.hash)],
     ...PLAN_PARTS.map((part) => [`plan.${part}`, isRussian(plan[part])]),
-    ...tasks.map(({ number }) => number).sort((a, b) => a - b).flatMap((number) => {
+    ...byNumber(tasks).flatMap(({ number, ownerPaths }) => {
       const task = entryOf(entryOf(given.tasks)[number]);
-      return [[`tasks.${number}.hash`, isFilled(task.hash)], [`tasks.${number}.title`, isRussian(task.title)], [`tasks.${number}.doneWhen`, isRussian(task.doneWhen)]];
+      return [
+        [`tasks.${number}.hash`, isFilled(task.hash)],
+        [`tasks.${number}.title`, isRussian(task.title)],
+        [`tasks.${number}.doneWhen`, isRussian(task.doneWhen)],
+        ...(ownerPaths ? [[`tasks.${number}.ownerPaths`, isGiven(task.ownerPaths)]] : []),
+      ];
     }),
   ];
   return fields.filter(([, present]) => !present).map(([path]) => path);
@@ -64,9 +73,14 @@ function extraReason({ number, tasks }, given) {
   return extra.length === 0 ? null : `The Russian text holds ${extra.join(', and ')}, so nothing was sent.`;
 }
 
+const sameList = (given, wanted) => (Array.isArray(given) && wanted !== undefined ? JSON.stringify(given) === JSON.stringify(wanted) : given === wanted);
+
 function staleReason({ plan, tasks }, given) {
-  const changed = tasks.filter(({ number, hash }) => given.tasks[number].hash.trim() !== hash).map(({ number }) => number).sort((a, b) => a - b);
-  const stale = [...(given.plan.hash.trim() === plan.hash ? [] : ['plan']), ...changed.map((number) => `tasks.${number}`)];
+  const changed = byNumber(tasks).flatMap(({ number, hash, ownerPaths }) => {
+    const task = given.tasks[number];
+    return [...(task.hash.trim() === hash ? [] : [`tasks.${number}`]), ...(sameList(task.ownerPaths, ownerPaths) ? [] : [`tasks.${number}.ownerPaths`])];
+  });
+  const stale = [...(given.plan.hash.trim() === plan.hash ? [] : ['plan']), ...changed];
   if (stale.length === 0) return null;
   return `The Russian text was made for another version of ${stale.join(', ')}, so nothing was sent: translate the changed text again and take its hash from source.`;
 }
@@ -83,10 +97,15 @@ function cardReason({ tasks }) {
   return null;
 }
 
+const shownEntry = (path) => text(path.endsWith('/') ? 'planOwnerFolder' : 'planOwnerFile', { path });
+
+/** The line that names the owner paths of a task the session merges without the owner's press; none for a task without them. */
+const ownerPathsLine = ({ ownerPaths }) => (ownerPaths ? [text('planTaskOwnerPaths', { paths: ownerPaths.map(shownEntry).join(', ') })] : []);
+
 function translated(snapshot, given) {
   const tasks = snapshot.tasks.map((task) => {
     const title = oneLine(given.tasks[task.number].title);
-    return { ...task, title, doneWhen: `${title}\n${given.tasks[task.number].doneWhen.trim()}` };
+    return { ...task, title, doneWhen: [title, ...ownerPathsLine(task), given.tasks[task.number].doneWhen.trim()].join('\n') };
   });
   const parts = PLAN_PARTS.map((part) => `${text(PART_KEYS[part])}\n\n${given.plan[part].trim()}`);
   const listed = tasks.map(({ number, role, slug, doneWhen }) => `#${number} ${role}/${slug}: ${doneWhen}`);
@@ -106,7 +125,14 @@ function checked(snapshot, file) {
   return reason ? { reason } : russian;
 }
 
-const sourceOf = ({ plan, tasks }) => ({ plan: plan.hash, tasks: Object.fromEntries(tasks.map(({ number, hash }) => [number, hash])) });
+function sourceOf({ plan, tasks }) {
+  const withPaths = tasks.filter(({ ownerPaths }) => ownerPaths);
+  return {
+    plan: plan.hash,
+    tasks: Object.fromEntries(tasks.map(({ number, hash }) => [number, hash])),
+    ...(withPaths.length > 0 ? { ownerPaths: Object.fromEntries(withPaths.map(({ number, ownerPaths }) => [number, ownerPaths])) } : {}),
+  };
+}
 
 /** `snapshot` with the texts of the Russian `file` for the bot and the hashes of the English ones, or `{reason, source}` when the file does not fit it; a null `file` was not given. */
 export function russianOf(snapshot, file) {

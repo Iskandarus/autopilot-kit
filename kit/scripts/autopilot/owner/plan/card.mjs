@@ -57,7 +57,7 @@ async function versionOfCard(service, plan) {
   }
 }
 
-/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, and `shown`, that of its text on the card. */
+/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, `shown`, that of its text on the card, and its `ownerPaths`. */
 export async function proposePlan(context, snapshot, notices) {
   const { told, toldReason, missed } = await sendInOrder(context.service, notices);
   if (!told) return { ok: false, reason: `${missed}, so no card was sent: ${toldReason}` };
@@ -72,7 +72,7 @@ export async function proposePlan(context, snapshot, notices) {
   }
   const version = await versionOfCard(context.service, snapshot.number);
   if (version === null) return { ok: false, reason: `The card of plan ${snapshot.number} was sent, but the service did not say which version it agreed last, so a press on the card will not be recorded: propose it again with plan ${snapshot.number} --propose.` };
-  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash, doneWhen }) => ({ number, role, slug, hash, shown: hashOf(doneWhen) })) });
+  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash, doneWhen, ownerPaths }) => ({ number, role, slug, hash, shown: hashOf(doneWhen), ...(ownerPaths ? { ownerPaths } : {}) })) });
   return { ok: true, plan: snapshot.number, version, card: posted.card };
 }
 

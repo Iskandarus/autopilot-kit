@@ -28,7 +28,7 @@
   "sessionMergeNotInPlan": "Сессия не слила сама: задачи нет в согласованном плане.",
   "sessionMergePlanChanged": "Сессия не слила сама: план изменился после согласования.",
   "sessionMergeCriteriaChanged": "Сессия не слила сама: критерии задачи изменились после согласования.",
-  "sessionMergeTaskChanged": "Сессия не слила сама: роль или slug задачи изменились после согласования.",
+  "sessionMergeTaskChanged": "Сессия не слила сама: роль, slug или список ваших путей задачи изменились после согласования.",
   "sessionMergeOwnerPath": "Сессия не слила сама: изменён путь, который сливаете только вы: {path}.",
   "sessionMergeOutsideRole": "Сессия не слила сама: {path} вне папок роли {role}.",
   "sessionMergeTooLarge": "Сессия не слила сама: изменение больше предела в {limit} строк.",
@@ -52,6 +52,9 @@
   "planPartLimits": "Ограничения:",
   "planPartDecisions": "Решения:",
   "planPartTradeOffs": "Компромиссы:",
+  "planTaskOwnerPaths": "Без вашего нажатия сессия сольёт изменения здесь: {paths}",
+  "planOwnerFolder": "вся папка {path}",
+  "planOwnerFile": "файл {path}",
   "planProposedPart": "{link}\nПлан на согласование: {title}, задач: {tasks}. Часть {part} из {parts}, карточка с кнопками придёт после последней.\n\n{plan}",
   "planProposed": "{link}\nПлан на согласование: {title}, задач: {tasks}. Карточка с кнопками придёт следом.\n\n{plan}"
 }

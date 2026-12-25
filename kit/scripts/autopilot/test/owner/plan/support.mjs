@@ -25,7 +25,7 @@ export const parentBody = (plan = planText()) => `## Why\n\nA feature in parts.\
 export const D1 = '- [ ] AC1: the first part answers ok.\n- [ ] AC2: the first part refuses a bad input.';
 export const D2 = '- [ ] AC1: the docs name the first part.';
 
-export const taskBody = ({ role, slug, doneWhen }) => [role === null ? null : `Role: ${role}`, slug === null ? null : `Slug: ${slug}`, '', '## Why', '', 'A part of the feature.', '', ...(doneWhen === null ? [] : ['## Done when', '', doneWhen, '']), '## Test cases', '', 'None (a fake task)', ''].filter((line) => line !== null).join('\n');
+export const taskBody = ({ role, slug, doneWhen, ownerPaths = null }) => [role === null ? null : `Role: ${role}`, slug === null ? null : `Slug: ${slug}`, ownerPaths === null ? null : `Owner paths: ${ownerPaths}`, '', '## Why', '', 'A part of the feature.', '', ...(doneWhen === null ? [] : ['## Done when', '', doneWhen, '']), '## Test cases', '', 'None (a fake task)', ''].filter((line) => line !== null).join('\n');
 
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
