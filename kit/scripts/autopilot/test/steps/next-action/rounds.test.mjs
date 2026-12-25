@@ -48,9 +48,6 @@ const SPENT_ORDERS = [
   ...['test_take', 'qa', 'review', 'checks', 'ready', 'begin'].map((event) => [`a conflict round of test-take and then ${event}`, [...TAKEN_BACK, at(11, event, { issue })]]),
   ...['test_take', 'qa', 'review', 'ready'].map((event) => [`a qa round and then ${event}`, [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, event, { issue })]]),
   ['a round of a kind the kit does not write', [round(2, 'review'), round(3, 'fixer'), round(4, 'other')]],
-  ['TC-next-action-08 review, review, fixer and nothing after', [round(2, 'review'), round(3, 'review'), round(4, 'fixer')]],
-  ['TC-next-action-08 review, review, fixer and then a reopen', [round(2, 'review'), round(3, 'review'), round(4, 'fixer'), at(5, 'reopen', { issue })]],
-  ['TC-next-action-08 review, fixer, qa and then a reopen that answered capped', [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, 'test_take', { issue, group: 'desktop' }), at(6, 'qa', { issue, result: 'fail' }), at(7, 'reopen', { issue })]],
   ['review, review, fixer and then the checks', [round(2, 'review'), round(3, 'review'), round(4, 'fixer'), at(5, 'checks', { issue, result: 'pass' })]],
   ['review, qa and a review as the last', [round(2, 'review'), round(3, 'qa'), round(4, 'review')]],
   ['a conflict round and then the checks', [round(2, 'review'), round(3, 'fixer'), round(4, 'conflict'), at(5, 'checks', { issue, result: 'pass' })]],
@@ -58,8 +55,20 @@ const SPENT_ORDERS = [
   ['a conflict round and then a begin', [round(2, 'review'), round(3, 'fixer'), round(4, 'conflict'), at(5, 'begin', { issue })]],
 ];
 
+const CASE_ORDERS = [
+  ['review, review, fixer and nothing after', [round(2, 'review'), round(3, 'review'), round(4, 'fixer')]],
+  ['review, review, fixer and then a reopen', [round(2, 'review'), round(3, 'review'), round(4, 'fixer'), at(5, 'reopen', { issue })]],
+  ['review, fixer, qa and then a reopen that answered capped', [round(2, 'review'), round(3, 'fixer'), round(4, 'qa'), at(5, 'test_take', { issue, group: 'desktop' }), at(6, 'qa', { issue, result: 'fail' }), at(7, 'reopen', { issue })]],
+];
+
 for (const [name, events] of SPENT_ORDERS) {
-  test(`a used third round asks the owner: ${name}`.replace(/^(.*: )(TC-\S+) /, '$2 $1'), async () => {
+  test(`a used third round asks the owner: ${name}`, async () => {
+    assert.deepEqual(await actionAfter(events), SPENT);
+  });
+}
+
+for (const [name, events] of CASE_ORDERS) {
+  test(`TC-next-action-08 a used third round asks the owner: ${name}`, async () => {
     assert.deepEqual(await actionAfter(events), SPENT);
   });
 }
