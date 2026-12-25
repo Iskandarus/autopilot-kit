@@ -39,15 +39,39 @@ function blockEnd(lines, start) {
 
 const keyOf = (line) => line.match(/^- [\w-]+:/)?.[0] ?? line;
 
+/** The index just past the last line of `lines` that holds text, or 0. */
+export const endOfText = (lines) => lines.findLastIndex((line) => line.trim() !== '') + 1;
+
+/** The heading of the task's `### <issue>` block among the lines of State, or -1. */
+const headingOf = (lines, issue) => lines.findIndex((line) => line.match(/^### (\d+)\b/)?.[1] === String(issue));
+
+function addBlock(lines, issue, taskLines) {
+  lines.splice(endOfText(lines), Infinity, '', `### ${issue}`, '', ...taskLines, '');
+}
+
+/** The lines under the task's `### <issue>` heading of State, none without the block. */
+export function taskLinesOf(sections, issue) {
+  const lines = findSection(sections, STATE_HEADINGS)?.lines ?? [];
+  const start = headingOf(lines, issue);
+  return start === -1 ? [] : lines.slice(start + 1, blockEnd(lines, start));
+}
+
+/** Puts `next` in the place of the lines under the task's `### <issue>` heading of State, adding the block when it is missing. */
+export function replaceTaskLines(sections, issue, next) {
+  const { lines } = findSection(sections, STATE_HEADINGS);
+  const start = headingOf(lines, issue);
+  if (start === -1) addBlock(lines, issue, next);
+  else lines.splice(start + 1, blockEnd(lines, start) - start - 1, ...next);
+}
+
 /** Sets each `- <key>: ...` line in the task's `### <issue>` block of State, adding the block when it is missing. */
 export function setTaskLines(sections, issue, taskLines) {
   const state = findSection(sections, STATE_HEADINGS);
   if (!state) return false;
   const { lines } = state;
-  const start = lines.findIndex((line) => line.match(/^### (\d+)\b/)?.[1] === String(issue));
+  const start = headingOf(lines, issue);
   if (start === -1) {
-    while (lines.length > 0 && lines.at(-1).trim() === '') lines.pop();
-    lines.push('', `### ${issue}`, '', ...taskLines, '');
+    addBlock(lines, issue, taskLines);
     return true;
   }
   for (const taskLine of taskLines) {

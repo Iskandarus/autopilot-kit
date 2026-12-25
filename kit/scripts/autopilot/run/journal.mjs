@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import { git } from '../shell.mjs';
 import { splitLegacyJournal, writeWhole } from './rotate.mjs';
-import { emptyTemplate, parseSections, renderSections, setTaskLines } from './sections.mjs';
+import { emptyTemplate, parseSections, renderSections, replaceTaskLines, setTaskLines, taskLinesOf } from './sections.mjs';
 
 const RUN_FILE = /^run-\d{4}-\d{2}-\d{2}-\d{4}\.md$/;
 const RUNNING = 'Status: running';
@@ -56,4 +56,17 @@ export function markFinished(path) {
 export function writeTaskLines(journal, issue, taskLines) {
   const sections = parseSections(readFileSync(journal, 'utf8'));
   if (setTaskLines(sections, issue, taskLines)) writeWhole(journal, renderSections(sections));
+}
+
+/** The lines of the task's block in State of the journal, none without the block. */
+export const readTaskLines = (journal, issue) => taskLinesOf(parseSections(readFileSync(journal, 'utf8')), issue);
+
+/** Puts what `change` answers for the lines of the task's block in State in their place, adding the block when it is missing; writes nothing when they are the same. */
+export function changeTaskLines(journal, issue, change) {
+  const sections = parseSections(readFileSync(journal, 'utf8'));
+  const lines = taskLinesOf(sections, issue);
+  const next = change(lines);
+  if (next.join('\n') === lines.join('\n')) return;
+  replaceTaskLines(sections, issue, next);
+  writeWhole(journal, renderSections(sections));
 }
