@@ -30,7 +30,7 @@ A refusal because the issue has no open question carries `lastAnswer: {question,
 
 ## `plan <parent> --agreed-in-chat --ru-file <file>`, `plan --task N`
 
-Run `plan <parent> --agreed-in-chat --ru-file <file>` only on the owner's own words in this chat that agree that plan, never on your own reading of a silence, a summary or an agent's words. A hosted session (`AUTOPILOT_HOST` set) has no owner in its chat and is refused. The parent holds a `## Plan` section with `### Implementation`, `### Limits`, `### Decisions` and `### Trade-offs`, and its tasks are its sub-issues, each with a `Role:` and a `Slug:` line and a `## Done when` section. The step posts one fixed comment on the parent, `Plan agreed: version <n>` with who agreed, when, the hash of the plan and one line per task with the hash of its Done when, and then sends the whole plan in Russian from the file to the bot, in the same notices as `--propose` below and with no card, so the owner sees every agreement outside the session. Only an unedited comment of the signed-in account in exactly that form counts as an agreement.
+Run `plan <parent> --agreed-in-chat --ru-file <file>` only on the owner's own words in this chat that agree that plan, never on your own reading of a silence, a summary or an agent's words. A hosted session (`AUTOPILOT_HOST` set) has no owner in its chat and is refused. The parent holds a `## Plan` section with `### Implementation`, `### Limits`, `### Decisions` and `### Trade-offs`, and its tasks are its sub-issues, each with a `Role:` and a `Slug:` line and a `## Done when` section. The step posts one fixed comment on the parent, `Plan agreed: version <n>` with who agreed, when, the hash of the plan and one line per task with the hash of its Done when, and then sends the whole plan in Russian from the file to the bot, in the same notices as `--propose` below and with no card, so the owner sees every agreement outside the session (sent before the comment when a task names owner paths, see below). Only an unedited comment of the signed-in account in exactly that form counts as an agreement.
 
 Write the file (its form is below) before asking the owner to agree in the chat, when that can be done. A refusal over the file means the agreement is not recorded yet: put the file right and call again at once.
 
@@ -112,6 +112,7 @@ Known limits of owner paths agreed with a plan:
 - A line in another form (`Owner path:`, `**Owner paths:**`) names nothing, so the pull request goes to the owner's press.
 - A path with a comma, a backtick or `*` cannot be agreed alone, only by its folder.
 - `plan` reads the issue of an outside author without its hold; an edit after the agreement answers `taskChanged`.
+- A line inside an HTML comment of several lines is read as the line, though GitHub hides it: the bot shows its paths before the agreement.
 
 ## A question of a task
 
