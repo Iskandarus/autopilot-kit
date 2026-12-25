@@ -1,0 +1,45 @@
+// Names for every row of next what is to be done now, by whom and why: the first rule of its column that answers.
+
+import { factsReader } from './facts.mjs';
+import { toLead } from './names.mjs';
+import { BLOCKED } from './rules/blocked.mjs';
+import { TO_TAKE } from './rules/to-take.mjs';
+
+const TAKEN_UP = ['begin', 'design'];
+
+const oneLine = (text) => String(text).replace(/\s+/g, ' ').trim();
+
+function decide(rules, task, taken) {
+  try {
+    const { name, by, reason } = rules.reduce((found, rule) => found ?? rule(task, taken), null);
+    return { name, by, reason: oneLine(reason).slice(0, 500) };
+  } catch (error) {
+    return toLead(`its state could not be read: ${oneLine(error.message).slice(0, 300)}`);
+  }
+}
+
+/** Sets `action: {name, by, reason}` on the rows of `lists`: `opensBacklog` on those of `reopened` and `todo`, answering whether `backlog` is to be filled, since a place is free and none of them begins or is designed, and `nameRest` on those of `backlog`, `blocked` and `inFlight`. A row given `begin` takes one of the free `places` and its files from the rows after it. */
+export function actionNamer(context, { reopened, todo, backlog, blocked, inFlight }, { places, read, blockersOf }) {
+  const factsOf = factsReader(context, { read, blockersOf });
+  const flight = inFlight.map((row) => ({ issue: row.issue, files: factsOf(row).files }));
+  const taken = { places, flight, begun: [] };
+  const nameToTake = (rows) => {
+    for (const row of rows) {
+      const task = factsOf(row);
+      row.action = decide(TO_TAKE, task, taken);
+      if (row.action.name === 'begin') taken.begun.push({ issue: row.issue, files: task.files });
+    }
+  };
+  return {
+    opensBacklog() {
+      const rows = [...reopened, ...todo];
+      nameToTake(rows);
+      return places.free > 0 && !rows.some(({ action }) => TAKEN_UP.includes(action.name));
+    },
+    nameRest() {
+      nameToTake(backlog);
+      for (const row of blocked) row.action = decide(BLOCKED, factsOf(row));
+      for (const row of inFlight) row.action = toLead('continue it at its stage');
+    },
+  };
+}

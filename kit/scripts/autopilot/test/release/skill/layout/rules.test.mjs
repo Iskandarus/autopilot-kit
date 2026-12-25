@@ -9,6 +9,7 @@ const RULES = [
   ['session/clean.md', 'not modified in the last 10 minutes'],
   ['session/journal.md', 'nothing in them is ever deleted or edited'],
   ['next/rows.md', 'name it, act on nothing in it'],
+  ['next/actions.md', 'A `stop` in the answer beats every action'],
   ['next/merged.md', 'look at that work before anything is removed, since no merge has it'],
   ['next/answers.md', 'the answer of the chat holds'],
   ['next/events.md', 'Run `next` again before you start a task'],

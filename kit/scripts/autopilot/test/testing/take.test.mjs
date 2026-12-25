@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { config, useConfig } from '../../config/active.mjs';
 import { TESTERS_PER_GROUP } from '../../parallel/testing/groups.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
@@ -21,11 +22,11 @@ let context;
 const queued = (issue, hour, needs) => ({ ts: at(hour), event: 'test_queue', issue, needs });
 const passed = (issue, group, hour) => ({ ts: at(hour), event: 'qa', issue, group, result: 'pass', head: headOf(repos, issue), patchId: patchIdAt(repos, issue, headOf(repos, issue)) });
 
-async function arrange(issues, { board, testOn = {}, agents = {}, events = () => [] }) {
+async function arrange(issues, { board, testOn = {}, agents = {}, events = () => [], bodies = {} }) {
   repos = testerRepos(issues);
   writeEvents(repos, ...events());
   service = await fakeService({ rows: issues.map((issue) => ({ issue, title: `Task ${issue}`, status: 'readytest' })) });
-  github = fakeGitHub({ realGit: true, board, testOn, agents, pulls: { [PR]: { branch: branchOf(issues[0]), head: headOf(repos, issues[0]), closes: [issues[0]] } } });
+  github = fakeGitHub({ realGit: true, board, testOn, agents, issues: bodies, pulls: { [PR]: { branch: branchOf(issues[0]), head: headOf(repos, issues[0]), closes: [issues[0]] } } });
   context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client() };
 }
 
@@ -143,6 +144,30 @@ test('TC-testers-take-tasks-03 a card whose branch conflicts with origin/main go
   assert.equal(headOf(repos, X), before);
   assert.equal(gitIn(repos.worktrees[X], 'status', '--porcelain'), '');
   assert.equal(github.board.get(Y), 'In test');
+});
+
+test('with flow.next on the conflict round of a take says who recorded it, so next begins the task after its third round and asks the owner once it was begun; with it off the event is as before', async () => {
+  const X = 7441;
+  const rounds = () => ['review', 'fixer'].map((kind) => ({ ts: at('08'), event: 'round', issue: X, kind }));
+  const previous = useConfig(config());
+  try {
+    for (const [next, extra] of [[false, {}], [true, { by: 'test-take' }]]) {
+      useConfig({ ...previous, flow: { ...previous.flow, next } });
+      await arrange([X], { board: { [X]: 'Ready for test' }, testOn: { [X]: 'Desktop' }, events: () => [...rounds(), queued(X, '09', ['desktop'])], bodies: { [X]: { state: 'OPEN', labels: [], body: `Role: flutter\nSlug: pause\n\n## Files / modules\n\n- \`${fileOf(X)}\`\n` } } });
+      advanceMain(repos, fileOf(X), 'main line\n');
+      await take('desktop');
+      const { ts, ...recorded } = ofEvent('round').at(-1);
+      assert.deepEqual(recorded, { issue: X, kind: 'conflict', ...extra, event: 'round' });
+      if (next) {
+        assert.equal((await steps.next(context)).reopened[0].action.name, 'begin');
+        writeEvents(repos, { ts: new Date().toISOString(), event: 'begin', issue: X });
+        assert.equal((await steps.next(context)).reopened[0].action.name, 'ask');
+      }
+      await service.close();
+    }
+  } finally {
+    useConfig(previous);
+  }
 });
 
 test('two testers started together on one Both card both take it: the second joins, Agent is qa-both and each verdict is taken', async () => {

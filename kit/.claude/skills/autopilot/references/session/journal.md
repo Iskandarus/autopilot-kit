@@ -20,7 +20,7 @@ A decision that has become a standing rule leaves its file only through `promote
 
 When `decide` answers `archived`, note it under This session; the owner is not asked and not told.
 
-Its sections and the format of an agent line are in `docs/workflow/autopilot/run-journal.md`. When an agent returns, end its line with `| ended`; `stalled` skips the ended ones.
+Its sections and the format of an agent line are in `docs/workflow/autopilot/run-journal.md`. An agent line stands in State under the `### N` of its task, one of the `test-designer` of a task not begun too: write that heading yourself, and `begin` adds its lines under it. An agent on several tasks has its line under each. When an agent returns, end its lines with `| ended`, with a note in brackets after it if you want one; `stalled` skips a line that ends in `| ended`, and `next` with `flow.next` on also one with the note.
 
 ## An edit of the journal
 

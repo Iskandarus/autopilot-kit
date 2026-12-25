@@ -110,10 +110,13 @@ export function releaseSection(value = {}) {
   };
 }
 
-/** The optional `flow`, the switches of what the code decides in the flow of a task, each off unless set: `review`, the review verdict `ready` requires. */
+/** The optional `flow`, the switches of what the code decides in the flow of a task, each off unless set: `review`, the review verdict `ready` requires, and `next`, the action `next` names for each row. */
 export function flowSection(value = {}) {
-  object(value, 'flow', ['review']);
-  return { review: value.review === undefined ? false : flag(value.review, 'flow.review') };
+  object(value, 'flow', ['review', 'next']);
+  return {
+    review: value.review === undefined ? false : flag(value.review, 'flow.review'),
+    next: value.next === undefined ? false : flag(value.next, 'flow.next'),
+  };
 }
 
 const UX_FILES = Object.freeze({ profile: 'docs/ux/profile.md', rules: 'docs/ux/rules.md', platform: 'docs/ux/platform.md' });
