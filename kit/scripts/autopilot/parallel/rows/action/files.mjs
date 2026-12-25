@@ -10,15 +10,19 @@ const ONE_FILE = /[^/]\.[^/.]+$/;
 const GLOB = /[*?{]|(?:^|\/)\.{3}(?:\/|$)/;
 const LINE_IN_FILE = /(?::\d+(?:[-:]\d+)*|#L\d+(?:-L?\d+)?)$/;
 
-const mayHoldMany = (span) => span.includes('/') || ROOT_GLOB.test(span);
-const isPath = (span) => mayHoldMany(span) || ROOT_FILE.test(span) || BARE_FILE.test(span);
+const LONGEST_MATCHED = 300;
 
-const plainSpansOf = (body) => spansOf(body) && [...new Set(spansOf(body).map((span) => span.replaceAll('\\', '/').replace(LINE_IN_FILE, '')))];
+const matches = (span, ...patterns) => span.length <= LONGEST_MATCHED && patterns.some((pattern) => pattern.test(span));
+
+const mayHoldMany = (span) => span.includes('/') || matches(span, ROOT_GLOB);
+const isPath = (span) => mayHoldMany(span) || matches(span, ROOT_FILE, BARE_FILE);
+
+const plainSpansOf = (body) => spansOf(body) && [...new Set(spansOf(body).map((span) => span.replaceAll('\\', '/')).map((span) => (matches(span, LINE_IN_FILE) ? span.replace(LINE_IN_FILE, '') : span)))];
 
 /** Every path of the Files / modules section once, or null without the section. */
 export const pathsOf = (body) => plainSpansOf(body)?.filter(isPath) ?? null;
 
-const isOneFile = (span) => ONE_FILE.test(span) && !GLOB.test(span);
+const isOneFile = (span) => matches(span, ONE_FILE) && !matches(span, GLOB);
 
 /** Whether the section names a path that may hold more than one file: a folder, a glob or a last segment with no dot. */
 export const namesTree = (body) => (plainSpansOf(body) ?? []).some((span) => mayHoldMany(span) && !isOneFile(span));

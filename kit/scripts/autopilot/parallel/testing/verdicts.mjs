@@ -14,12 +14,15 @@ import { readReports } from './ux/record.mjs';
 
 const EVENTS_FILE = /\.events\.jsonl$/;
 
-/** Every event of every run journal, oldest first. */
-export function allEvents(root) {
+/** The event log of every run journal, oldest first, each `{name, events, skippedLines}`. */
+export function eventLogs(root) {
   const folder = runFolder(root);
   if (!existsSync(folder)) return [];
-  return readdirSync(folder).filter((name) => EVENTS_FILE.test(name)).sort().flatMap((name) => readEvents(join(folder, name)).events);
+  return readdirSync(folder).filter((name) => EVENTS_FILE.test(name)).sort().map((name) => ({ name, ...readEvents(join(folder, name)) }));
 }
+
+/** Every event of every run journal, oldest first. */
+export const allEvents = (root) => eventLogs(root).flatMap(({ events }) => events);
 
 export const ofIssue = (events, issue) => events.filter((event) => Number(event.issue) === Number(issue));
 

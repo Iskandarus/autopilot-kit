@@ -89,8 +89,8 @@ function roundsRule({ root }, { number }) {
   return rounds < ROUND_CAP ? null : refusal('rounds', `task ${number} has had ${rounds} rounds`, 'sessionMergeRounds', { rounds });
 }
 
-function reviewRule({ root }, { pull }) {
-  const review = reviewOf(root, pull.number);
+function reviewRule({ root, reads = null }, { pull }) {
+  const review = reviewOf(root, pull.number, { reads });
   return review.reviewed ? null : refusal('notReviewed', review.reason, 'sessionMergeNotReviewed');
 }
 
@@ -120,7 +120,7 @@ function once(read) {
 
 const RULES = [branchRule, planRule, ownerPathRule, roleRule, sizeRule, questionRule, roundsRule, reviewRule, casesRule];
 
-/** The first rule the merge of `pull` for issue `number` breaks as `{code, reason, line}`, or null when every rule holds; `remote` is the commit `git ls-remote` names for main. */
+/** The first rule the merge of `pull` for issue `number` breaks as `{code, reason, line}`, or null when every rule holds; `remote` is the commit `git ls-remote` names for main, and `reads` of the context are those of `reviewOf`. */
 export function ruleRefusal(context, number, pull, remote) {
   const off = offRule(context, remote) ?? pausedRule(context);
   if (off) return off;

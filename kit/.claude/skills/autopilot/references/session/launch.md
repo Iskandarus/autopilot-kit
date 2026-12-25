@@ -31,7 +31,7 @@ A launch of an author or the `fixer` is a round when the work was handed back be
 
 - **A round that waits is used.** A round is unused while no author and no `fixer` was started after it, whoever recorded it: you with `round`, `reopen`, `test-take`, a revert or an earlier `launch`. The launch uses it and records none; `--round` may be left out, and another kind is refused with the kind that waits.
 - **With none waiting** a launch after a hand-back needs `--round <kind>`, except the `fixer`, which takes the kind `fixer` by itself. The first pass, and a pass after `cut` or `cases`, needs none.
-- **An agent that began before the round was recorded** does not use it with its `done`: that is the hand-back the round answers. For an agent you started by hand the time in its line tells, a whole one with seconds and zone (`2026-12-24T09:00:00Z`) before that of the round; without it the round counts as used.
+- **An agent that began before the round was recorded** does not use it with its `done`: that is the hand-back the round answers. For an agent you started by hand the time in its line tells, a whole one with seconds and zone (`2026-12-24T09:00:07Z`) before that of the round; without it the round counts as used. One typed to the minute (`2026-12-24T09:00:00Z`) counts as the end of that minute (`09:00:59.999`).
 - **After the third round** the answer is that of `round`, `capped: true`, with no brief: do what Rounds says. Only the owner's answer or send back allows the next.
 - The `reviewer` and the `test-designer` neither use nor record a round.
 

@@ -45,6 +45,13 @@ function beganBefore(events, at, { agent, began }) {
   return start === -1 ? Date.parse(began) < Date.parse(events[at].ts) : start < at;
 }
 
+/** Whether something shows that the agent of the end `ended` began after the event at `at`: its start among `events`, else the time its end holds. */
+function beganSince(events, at, { agent, began }) {
+  if (at === -1) return true;
+  const start = events.findLastIndex((event) => event.event === AGENT_STARTED && event.agent === agent);
+  return start === -1 ? Date.parse(began) >= Date.parse(events[at].ts) : start > at;
+}
+
 /** The last pass of a task by its own `events`: its last `round` or null, whether that round `waits` for its agent, and whether the work was handed back since, so the next pass is a new round (`spent`). */
 export function lastPass(root, events) {
   const at = events.findLastIndex(({ event }) => event === 'round');
@@ -57,8 +64,30 @@ export function lastPass(root, events) {
   return { round: at === -1 ? null : events[at], waits: at !== -1 && start === -1 && !spent, spent };
 }
 
-/** The ids of the agents that write whose start is recorded and whose end is not. */
-export function unended(events) {
+/** The starts whose agent has no recorded end, the last of each agent. */
+export function startsNotEnded(events) {
   const ended = new Set(events.filter(({ event }) => event === AGENT_ENDED).map(({ agent }) => agent));
-  return [...new Set(events.filter(isWriters(AGENT_STARTED)).map(({ agent }) => agent))].filter((agent) => !ended.has(agent));
+  const starts = new Map(events.filter(({ event }) => event === AGENT_STARTED).map((start) => [start.agent, start]));
+  return [...starts.values()].filter(({ agent }) => !ended.has(agent));
+}
+
+/** The ids of the agents that write whose start is recorded and whose end is not. */
+export const unended = (events) => startsNotEnded(events).filter(({ role }) => writes(role)).map(({ agent }) => agent);
+
+/** The launches that wait for their agent among the `events` of a task: the last launch or start of the agents that write, and of each other role, when it is a launch. */
+export function waitingLaunches(events) {
+  const last = new Map(events.filter(({ event }) => [LAUNCHED, AGENT_STARTED].includes(event)).map((event) => [writes(event.role) ? null : event.role, event]));
+  return [...last.values()].filter(({ event }) => event === LAUNCHED);
+}
+
+/** The last agent that writes started or ended since the last `begin` or `round` of a task, as `{agent, outcome}`, `outcome` null when none is recorded, or `{agent, unplaced: true}` for one ended since that nothing shows to have begun since; one that began before the last round is the hand-back that round answers, so it is left out; null when there is none. */
+export function lastAgent(events) {
+  const round = events.findLastIndex(({ event }) => event === 'round');
+  const mark = events.findLastIndex(({ event }) => event === 'round' || event === 'begin');
+  const since = events.slice(mark + 1).filter((event) => isWriters(AGENT_STARTED)(event) || (isWriters(AGENT_ENDED)(event) && !beganBefore(events, round, event)));
+  const last = since.at(-1);
+  if (!last) return null;
+  const { agent } = last;
+  if (last.event === AGENT_ENDED && !beganSince(events, mark, last)) return { agent, unplaced: true };
+  return { agent, outcome: events.findLast((event) => event.event === AGENT_ENDED && event.agent === agent)?.outcome ?? null };
 }

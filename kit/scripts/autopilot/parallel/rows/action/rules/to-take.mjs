@@ -1,12 +1,9 @@
 // The rules of a row that could start (Reopened, Todo and Backlog), in their order: the first that answers decides.
 
-import { capHolds, roundUnused, roundsOf } from '../../../../shift/rounds.mjs';
-import { agentOptions } from '../../../agent.mjs';
-import { groupsOfAgent } from '../../../testing/groups.mjs';
 import { hasCases, isSmall, onlySubissues, roleFor, slugOf } from '../body.mjs';
 import { overlapsWith } from '../files.mjs';
-import { REVIEWER, TEST_DESIGNER, ask, begin, block, design, toLead, waitFor } from '../names.mjs';
-import { numbersOf, onHold, openAmong, openQuestion, unreadBlockers, unreadIssue } from './shared.mjs';
+import { begin, block, design, toLead, waitFor } from '../names.mjs';
+import { agentsAtWork, linesUnread, numbersOf, oddJournal, onHold, openAmong, openQuestion, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
 
 const SHOWS_WORK = ['round', 'begin'];
 
@@ -15,25 +12,7 @@ function openBlocker(task) {
   return open.length > 0 ? block(`blocked by the open ${numbersOf(open)}`) : null;
 }
 
-/** Who the journal's word for an agent names: the groups of a tester, a role or another agent, or none. */
-function actorsOf(written) {
-  const [name] = written.split(/\s+/);
-  const groups = groupsOfAgent(name);
-  if (groups.length > 0) return groups;
-  return [...agentOptions(), REVIEWER, TEST_DESIGNER].includes(name) ? [name] : [];
-}
-
-function agentAtWork({ journal }) {
-  if (!journal) return toLead('the run journal is not readable');
-  const { agents } = journal;
-  if (agents.length === 0) return null;
-  const notEnded = `not ended in the run journal: ${agents.map(({ id }) => id).join(', ')}`;
-  const actors = agents.map(({ role }) => actorsOf(role));
-  if (actors.some((names) => names.length === 0)) return toLead(`an agent of the task whose role is not known is ${notEnded}`);
-  return waitFor([...new Set(actors.flat())].join(', '), `an agent of the task is ${notEnded}`);
-}
-
-const oddJournal = ({ journal: { odd } }) => (odd.length > 0 ? toLead(`a line of State in the run journal has another form than the kit writes: ${odd[0].slice(0, 200)}`) : null);
+const agentAtWork = ({ journal: { agents } }) => agentsAtWork(agents);
 
 function unknownFiles({ files }) {
   if (files === null) return toLead('it has no Files / modules, so what it overlaps is not known');
@@ -55,12 +34,7 @@ const subissuesAlone = ({ issue }) => (onlySubissues(issue.body) ? toLead('its o
 /** Broken lines of the event log may be a round, its use or an act of the owner, so the rounds of a task that was worked on are not known. */
 function unreadEvents({ row, journal: { events, skippedLines, eventsFile } }) {
   if (skippedLines === 0 || !events.some(({ issue, event }) => Number(issue) === Number(row.issue) && SHOWS_WORK.includes(event))) return null;
-  return toLead(`${skippedLines === 1 ? 'one line' : `${skippedLines} lines`} of ${eventsFile} cannot be read, so its rounds are not known`);
-}
-
-function spentRounds({ root, row, journal: { events } }) {
-  if (!capHolds(events, row.issue) || roundUnused(events, row.issue, root)) return null;
-  return ask(`it has had ${roundsOf(events, row.issue).length} rounds and the owner has not acted since the last`);
+  return toLead(`${linesUnread(skippedLines, eventsFile)}, so its rounds are not known`);
 }
 
 function noPlace(task, { places, begun }) {
@@ -97,6 +71,6 @@ function toBegin({ issue: { body } }) {
 }
 
 export const TO_TAKE = [
-  unreadIssue, onHold, unreadBlockers, openBlocker, openQuestion, agentAtWork, oddJournal, unknownFiles, overlapInFlight, overlapWithBegun,
+  unreadIssue, onHold, unreadBlockers, openBlocker, openQuestion, unreadJournal, agentAtWork, oddJournal, unknownFiles, overlapInFlight, overlapWithBegun,
   subissuesAlone, unreadEvents, spentRounds, noPlace, unknownFlight, oddSlug, toDesign, noRole, toBegin,
 ];

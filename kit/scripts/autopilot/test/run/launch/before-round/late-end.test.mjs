@@ -95,6 +95,14 @@ test('an agent by hand whose time is typed to an earlier minute leaves the third
   assert.deepEqual((await world.launch('ops')).round, { kind: 'qa', rounds: 3, left: 0, recorded: false });
 });
 
+test('an agent by hand whose time has a part of a second after a whole minute leaves the third round to the next launch', async () => {
+  await thirdByHand(() => toTheMinute(EARLIER, '00.123'));
+
+  assert.ok(world.events().at(-1).began.endsWith(':00.123Z'));
+  assert.equal(await nextName(), 'begin');
+  assert.deepEqual((await world.launch('ops')).round, { kind: 'qa', rounds: 3, left: 0, recorded: false });
+});
+
 /** Finishes the run and starts the next one, whatever minute their names are made of. */
 async function nextRun() {
   await world.call('log', 'run_finished');

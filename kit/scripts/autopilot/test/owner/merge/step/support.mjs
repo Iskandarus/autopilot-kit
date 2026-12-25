@@ -112,17 +112,17 @@ const losingMergeAnswer = () => wrapRunner((next, command, args, options) => {
   return isMergePut(command, args) ? { ok: false, status: 1, timedOut: false, stdout: '', stderr: 'read: connection reset by peer' } : result;
 });
 
-/** Squashes `head` into main of the origin as GitHub does, keeping it as the head of pull request 412; answers the squashed commit. */
-function squashOnOrigin(worktree, head) {
-  gitIn(worktree, 'push', '-q', 'origin', `${head}:refs/pull/${PR}/head`);
+/** Squashes `head` into main of the origin as GitHub does, keeping it as the head of pull request `pr`; answers the squashed commit. */
+function squashOnOrigin(worktree, head, pr) {
+  gitIn(worktree, 'push', '-q', 'origin', `${head}:refs/pull/${pr}/head`);
   gitIn(worktree, 'fetch', '-q', 'origin');
-  const squashed = gitIn(worktree, 'commit-tree', `${head}^{tree}`, '-p', 'refs/remotes/origin/main', '-m', `${TITLE} (#${PR})`);
+  const squashed = gitIn(worktree, 'commit-tree', `${head}^{tree}`, '-p', 'refs/remotes/origin/main', '-m', `${TITLE} (#${pr})`);
   gitIn(worktree, 'push', '-q', 'origin', `${squashed}:refs/heads/main`);
   return squashed;
 }
 
-/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run; `autoMerge` null leaves the section out, `testers` names tester groups, `config` sets sections of the configuration and `mainFiles` adds files to main. */
-export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {}, ux = null, testers = [], config = {}, mainFiles = {} } = {}) {
+/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run; `autoMerge` null leaves the section out, `testers` names tester groups, `config` sets sections of the configuration, `mainFiles` adds files to main and `pr` is the pull request, 412 by default. */
+export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {}, ux = null, testers = [], config = {}, mainFiles = {}, pr = PR } = {}) {
   const settings = { ux, testers, config };
   const previous = useConfig(validConfig(raw(settings)));
   const repos = repositories({ autoMerge, branch, files, mainFiles, settings });
@@ -137,7 +137,7 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
     },
     parents,
     board: { [ISSUE]: 'In progress' },
-    pulls: { [PR]: { branch, head: repos.head, files: Object.keys(files), title: TITLE, closes: [ISSUE], ...pull } },
+    pulls: { [pr]: { branch, head: repos.head, files: Object.keys(files), title: TITLE, closes: [ISSUE], ...pull } },
   });
   const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client(), clock: fakeClock(), now: () => AGREED_AT };
   const journal = startJournal(repos.root);
@@ -145,15 +145,15 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
   const call = (step, ...args) => steps[step](context, args.map(String));
   const unwraps = [];
   if (agreed) await agreeInChat((...args) => call('plan', ...args));
-  if (reviewed) await call('verdict', PR, 'pass', repos.head);
+  if (reviewed) await call('verdict', pr, 'pass', repos.head);
   return {
     ...repos,
     github,
     service,
     context,
     call,
-    ready: () => call('ready', ISSUE, PR, 'Adds', 'x.'),
-    merge: () => call('merge', ISSUE, PR),
+    ready: () => call('ready', ISSUE, pr, 'Adds', 'x.'),
+    merge: () => call('merge', ISSUE, pr),
     next: () => steps.next({ root: repos.root, stateDir: context.stateDir, service: context.service }),
     puts: () => github.restCalls.filter(({ line }) => line.includes('--method PUT')).map(({ line, input }) => ({ line, body: JSON.parse(input) })),
     cards: () => service.state.cards,
@@ -161,7 +161,7 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
     notices: () => service.state.notices.map((notice) => notice.text),
     events: (name) => readEvents(eventsPathOf(journal)).events.filter((event) => event.event === name),
     squashOnMerge() {
-      github.mergeCommit = () => squashOnOrigin(repos.worktree, github.pulls[PR].head);
+      github.mergeCommit = () => squashOnOrigin(repos.worktree, github.pulls[pr].head, pr);
       gitIn(repos.root, 'branch', '-q', '--set-upstream-to=origin/main', 'main');
     },
     loseMergeAnswer() {
@@ -170,7 +170,7 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
     pushOneMore(name = 'kit/docs/y.md') {
       const commit = commitAll(repos.worktree, { [name]: 'y' }, 'Add y');
       gitIn(repos.worktree, 'push', '-q', 'origin', branch);
-      github.pulls[PR].head = commit;
+      github.pulls[pr].head = commit;
       return commit;
     },
     async close() {

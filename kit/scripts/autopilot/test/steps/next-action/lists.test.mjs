@@ -55,5 +55,5 @@ test('TC-next-action-05 with a row without Files / modules and a refused read of
   assert.deepEqual(rowsOf(result).map(({ issue }) => issue), rowsOf(off.result).map(({ issue }) => issue));
   assert.ok(rowsOf(result).every(({ action }) => ACTIONS.includes(action?.name) && action.reason.length > 0));
   assert.deepEqual(actionOf(8002), { name: 'lead', by: 'lead', reason: 'it has no Files / modules, so what it overlaps is not known' });
-  assert.deepEqual(actionOf(8010), { name: 'lead', by: 'lead', reason: 'continue it at its stage' });
+  assert.deepEqual(actionOf(8010), { name: 'lead', by: 'lead', reason: 'issue 8010 has no begin event in the run journals' });
 });
