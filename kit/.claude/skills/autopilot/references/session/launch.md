@@ -51,7 +51,7 @@ A refused launch records nothing, neither a round nor a line.
 ## Known limits
 
 - The outcome at `--ended` is your word: `cut` in place of `done` avoids a round, though the event log shows it.
-- An agent started without `launch` is not seen, and the round it worked on counts as unused, until the testers or the owner get the work. For a task with no launch recorded at all the cap goes by line 12 of A row to take in [actions.md](../next/actions.md): a third `qa` round is used by the `begin` after it, one of another kind you recorded by hand at once, and `launch` answers `capped: true`. Turn the setting on between tasks, or start the agent of such a round by hand.
+- An agent started without `launch` is not seen, and the round it worked on counts as unused, until the testers or the owner get the work. For a task with no launch recorded at all the cap goes by line 12 of A row to take in [actions.md](../next/actions.md): a third `qa` or `owner` round is used by the `begin` after it, a `review`, `fixer` or `conflict` round you recorded by hand at once, and `launch` answers `capped: true`. Turn the setting on between tasks, or start the agent of such a round by hand.
 - An agent you resume by hand for a round you recorded by hand, one that ended `cut` too, began before that round, so the round counts as unused until the testers or the owner get the work.
 - An agent never told as started that commits nothing leaves its round unused.
 - The first pass of another role on the same task (a task split by roles) comes after a `done` too, so it counts as a round.
