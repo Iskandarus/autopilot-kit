@@ -6,14 +6,13 @@ import { symlinkOnTheWay } from './apply.mjs';
 import { Refusal } from './git.mjs';
 import { heldByGit } from './in-way/held.mjs';
 import { askedAbout, linkCause, ownedCause, refuseInTheWay, replacedOf } from './in-way/refusal.mjs';
+import { caseRenames, folded } from './in-way/respelled.mjs';
 import { alreadyThere, changedInProject, diskReader, judged } from './in-way/survey.mjs';
 import { MCP_FILE, mcpBytes } from './seed/mcp.mjs';
 import { ignoreStateFolder } from './seed/state-folder.mjs';
 import { AGENTS_FOLDER, KIT_AGENT, LOCK_FILE, ignoredByGit, lockBytes, onDisk, ownedPatterns, sameContent, teamRecordPaths } from './project.mjs';
 
 const write = (path, entry, planned) => ({ path, bytes: entry.bytes, executable: entry.mode === '100755', planned });
-
-const folded = (path) => path.normalize('NFD').toUpperCase().toLowerCase();
 
 const ownedBy = (pattern, path) => matchesPattern(folded(pattern), folded(path)) && !(path === KIT_AGENT && pattern === AGENTS_FOLDER);
 
@@ -82,10 +81,10 @@ export function planInstall(root, target) {
 const asOwned = (path) => ({ path, kind: 'project-owned' });
 
 /** The causes of the paths a plan touches behind a symlink, but for the files in the way, which have their own. */
-function linkCauses(root, plan, entries) {
+function linkCauses(root, plan, entries, fs = nodeFs) {
   const inTheWay = new Set(entries.map(({ path }) => path));
   const touched = [...plan.writes, ...plan.removes].map(({ path }) => path).filter((path) => !inTheWay.has(path));
-  return touched.map((path) => [path, symlinkOnTheWay(nodeFs, root, path)]).filter(([, link]) => link).map(([path, link]) => linkCause(path, link));
+  return touched.map((path) => [path, symlinkOnTheWay(fs, root, path)]).filter(([, link]) => link).map(([path, link]) => linkCause(path, link));
 }
 
 /** What `read` answers, or `fallback` with the causes of its refusal added to `others`. */
@@ -151,23 +150,27 @@ function planDropped(plan, { fetched, locked, diskAt, keeps }) {
   }
 }
 
+/** The change of an update to another tag; a file renamed only by letter case is read as absent under its new name, so the plan is the same on a disk that ignores the case. */
 export function planUpdate(root, target) {
-  const { fetched, lock, allowed, compare } = target;
-  const diskAt = diskReader(root);
+  const { fetched, lock, allowed, compare, fs = nodeFs } = target;
   const owns = ownership(root);
   const keeps = (path) => fetched.seeds.has(path) || owns(path);
   const locked = new Map(Object.entries(lock.files));
   const shipped = new Map([...fetched.kit].map(([path, entry]) => [path, entry.hash]));
+  const renamed = caseRenames(root, { dropped: [...locked.keys()].filter((path) => !shipped.has(path) && !keeps(path)), added: [...shipped.keys()].filter((path) => !locked.has(path)), fs });
+  const newNames = new Set(renamed.map(({ to }) => to));
+  const readAt = diskReader(root, fs);
+  const diskAt = (path) => (newNames.has(path) ? { kind: 'absent' } : readAt(path));
   const found = [...shippedOwned(fetched.kit, owns).map(asOwned), ...changedInProject(locked, diskAt), ...alreadyThere(locked, shipped, diskAt)];
-  const entries = judged(root, found, { shipped, keeps, diskAt, compare });
-  const plan = { writes: [], removes: [], notes: [], replaced: replacedOf(entries), report: { changed: [], added: [], removed: [], released: [] } };
+  const entries = judged(root, found, { shipped, keeps, diskAt, compare, fs });
+  const plan = { writes: [], removes: [], renamed, notes: [], replaced: replacedOf(entries), report: { changed: [], added: [], removed: [], released: [] } };
   planKitWrites(plan, { fetched, locked, diskAt });
   planDropped(plan, { fetched, locked, diskAt, keeps });
   const others = [];
   ignoreStateFolder(root, plan, others);
   others.push(...ignoredKitFiles(root, fetched.kit.keys()));
   addLock(plan, target);
-  others.push(...linkCauses(root, plan, entries));
+  others.push(...linkCauses(root, plan, entries, fs));
   refuseInTheWay({ found, entries, others, allowed });
   return plan;
 }

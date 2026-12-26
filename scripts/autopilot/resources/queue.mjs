@@ -259,6 +259,8 @@ export function openQueue({ dir = resourcesDir(), now = Date.now, sleep = realSl
     machine,
     enqueue,
     enqueueChosen,
+    /** The key of the place among `entries` a place asked for with `request` would run inside, as its join takes it. */
+    within: (entries, request) => outerPlace(entries, request, inside),
     wait,
     join: (request, options) => wait(enqueue(request).key, options),
     heartbeat,

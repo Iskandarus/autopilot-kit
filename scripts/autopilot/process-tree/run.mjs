@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { endedLine } from './names.mjs';
 import { endLeft } from './table/left.mjs';
+import { readLimitRecord } from './table/limit-record.mjs';
 import { endOrphan } from './table/orphan.mjs';
 import { awaitGone, endAndAwaitHolders, GONE_BOUND_MS } from './end.mjs';
 
@@ -39,14 +40,11 @@ function survivorLine(waited) {
   return waited?.stillRunning ? `the check with pid ${waited.pid} was still running after its tree was ended\n` : '';
 }
 
+const textOfCut = (result) => ({ stdout: result.stdout ?? '', stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}` });
+
 function unanswered(result, orphan) {
-  return {
-    ok: false,
-    status: result.status,
-    timedOut: Boolean(orphan),
-    stdout: result.stdout ?? '',
-    stderr: `${result.stderr ?? ''}${result.error ? `${result.error.message}\n` : ''}${orphan?.note ?? ''}`,
-  };
+  const { stdout, stderr } = textOfCut(result);
+  return { ok: false, status: result.status, timedOut: Boolean(orphan), stdout, stderr: `${stderr}${orphan?.note ?? ''}` };
 }
 
 const named = (holders) => holders.map(({ pid, group }) => (group ? `process group ${pid}` : `pid ${pid}`)).join(', ');
@@ -67,18 +65,26 @@ function endLeftRunning({ gone, unlisted: unread, ...outcome }, waits) {
   return { ok: false, ...outcome, ended, ...(unlisted ? { unlisted } : {}), stderr: `${outcome.stderr ?? ''}${endedLine(ended, unlisted)}${note}` };
 }
 
+const endedAtLimit = (outcome, note) => ({ ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${note}` });
+
+/** The answer of a supervisor cut after its end at the limit: a timeout with what the `record` of that end says, once what was left is ended. */
+function cutAtLimit(result, record, pidFile, waits) {
+  const outcome = { status: null, timedOut: true, ...textOfCut(result), ...record };
+  if (outcome.gone) return endLeftRunning(outcome, waits);
+  const orphan = endOrphan(pidFile, waits);
+  return endedAtLimit(outcome, orphan ? orphan.note : survivorLine(awaitGone(pidFile, waits)));
+}
+
 function answerOf(result, pidFile, waits) {
   let outcome;
   try {
     outcome = JSON.parse(result.stdout);
   } catch {
-    return unanswered(result, endOrphan(pidFile, waits));
+    const record = readLimitRecord(pidFile);
+    return record ? cutAtLimit(result, record, pidFile, waits) : unanswered(result, endOrphan(pidFile, waits));
   }
   if (outcome.timedOut && outcome.gone) return endLeftRunning(outcome, waits);
-  if (outcome.timedOut) {
-    const waited = awaitGone(pidFile, waits);
-    return { ok: false, ...outcome, stderr: `${outcome.stderr ?? ''}${endedLine(outcome.ended, outcome.unlisted)}${survivorLine(waited)}` };
-  }
+  if (outcome.timedOut) return endedAtLimit(outcome, survivorLine(awaitGone(pidFile, waits)));
   if (outcome.heldOpen) return endHeldOpen(outcome, waits);
   return { ok: outcome.status === 0, ...outcome };
 }

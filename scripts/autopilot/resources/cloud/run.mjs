@@ -15,8 +15,9 @@ import { historyOf } from '../../heavy/history/store.mjs';
 import { seenCheck } from '../../heavy/run/record.mjs';
 import { run } from '../../shell.mjs';
 import { STOPPED_CODE, TIMEOUT_CODE } from '../run.mjs';
+import { unsentFile, unsentText } from '../command/unsent.mjs';
 import { keptWords } from '../secrets/words.mjs';
-import { waitsNow } from './choice.mjs';
+import { lookNow } from './choice.mjs';
 import { bringBack, namedOutputs, outputCollector } from './outputs.mjs';
 import { worktreeTree } from './snapshot.mjs';
 
@@ -89,6 +90,14 @@ export function refuseCommand(words, folder) {
   const depth = folder === '' ? 0 : folder.split('/').length;
   const fault = words.map((word) => pathFault(word, depth)).find(Boolean);
   if (fault) throw new NotForCloud(`the run cannot go to the cloud: ${fault}`);
+}
+
+/** Throws NotForCloud for a run whose file is not sent, unless a step of `remote.before` may bring an ignored one and `why` is given. */
+function refuseUnsent(unsent, config, why) {
+  if (!unsent) return;
+  const brought = !unsent.secret && config.remote.before?.length > 0;
+  if (brought && why !== undefined) return;
+  throw new NotForCloud(`${unsentText(unsent)}${brought ? '; send it with --why "<reason>" when a step of remote.before brings it' : ''}`);
 }
 
 function ownLog(common) {
@@ -164,12 +173,13 @@ export async function runInCloud({ options: given, minutes, words }, { queue, si
   refuseCommand(words, inside);
   const { outputs, fault } = namedOutputs(given.out ?? [], inside);
   if (fault) throw new NotForCloud(fault);
+  refuseUnsent(unsentFile(words, folder, () => ({ root, secretFiles: config.secretFiles })), config, given.why);
   const [program, ...args] = words;
   const kept = keptWords(folder, env);
   const options = kept.options(given, kept.command(words));
   const check = seenCheck(program, args, { cwd: folder, root, given: options.kind, kept });
   const here = config.checks.localLimitMinutes;
-  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, waits: () => waitsNow(queue, config.remote, projectNameOf(config)) }, err);
+  const asked = consultCloud({ root, check, queue, limitMs: here ? here * MINUTE_MS : null, why: options.why, look: () => lookNow(queue, config.remote, projectNameOf(config), { resource: 'cpu', exclusive: true, holder: options.holder ?? env.AUTOPILOT_RESOURCES_HOLDER ?? 'unnamed' }) }, err);
   if (asked.code !== undefined) return asked.code;
   const limitMs = Math.max(LIMIT_MINUTES, minutes ?? 0) * MINUTE_MS;
   const run = { root, common, config, folder, inside, words, check, commit: headOf(root), limitMs, minutes: minutes ?? LIMIT_MINUTES, options, outputs, tree: () => worktreeTree(root, config.secretFiles) };

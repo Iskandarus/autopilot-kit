@@ -6,8 +6,9 @@ import { runOn } from '../../config/active.mjs';
 import { ConfigMissing, loadConfig } from '../../config/load.mjs';
 import { catalogue } from '../../heavy/catalogue/entries.mjs';
 import { consultHere } from '../../heavy/history/consult.mjs';
+import { unsentText } from '../command/unsent.mjs';
 import { runQueued } from '../run.mjs';
-import { waitsNow } from './choice.mjs';
+import { lookNow } from './choice.mjs';
 import { LIMIT_MINUTES, NotForCloud, cloudVerdict, headOf, insideOf, projectNameOf, refuseCommand, repositoryOf } from './run.mjs';
 import { worktreeTree } from './snapshot.mjs';
 
@@ -37,8 +38,8 @@ function configOf(main, err) {
   }
 }
 
-/** The project of a run of `words` in `folder` with its limit here in `limitMs`, or null when the run has none: no repository, a kit without the limit, no configuration, no cloud, no limit set, free words of a check kept here, or a command the cloud refuses, the last two said on `err`. */
-function projectOf({ folder, words, marks, options }, err) {
+/** The project of a run of `words` in `folder` with its limit here in `limitMs`, or null when the run has none: no repository, a kit without the limit, no configuration, no cloud, no limit set, free words of a check kept here, a command the cloud refuses or one whose file it is not sent, the last two said on `err`. */
+function projectOf({ folder, words, marks, options, unsent }, err) {
   let repository;
   try {
     repository = repositoryOf(folder);
@@ -53,6 +54,7 @@ function projectOf({ folder, words, marks, options }, err) {
   const inside = insideOf(repository.root, folder);
   try {
     refuseCommand(words, inside);
+    if (unsent) throw new NotForCloud(unsentText(unsent));
   } catch (error) {
     if (!(error instanceof NotForCloud)) throw error;
     err(`resources run: ${error.message}; ${STAYS}`);
@@ -75,7 +77,7 @@ export async function runWithLimit(spec, extra, run, cloud = {}) {
   const err = extra.err ?? ((text) => process.stderr.write(`${text}\n`));
   const project = spec.place.resource !== 'cpu' || keptHere(run) ? null : projectOf(run, err);
   if (!project || endsBeforeLimit(spec, project)) return runQueued(spec, extra);
-  const asked = consultHere({ root: project.root, check: run.check, queue: extra.queue, limitMs: project.limitMs, waits: () => waitsNow(extra.queue, project.config.remote, projectNameOf(project.config)) }, err);
+  const asked = consultHere({ root: project.root, check: run.check, queue: extra.queue, limitMs: project.limitMs, look: () => lookNow(extra.queue, project.config.remote, projectNameOf(project.config), spec.place) }, err);
   if (asked.code !== undefined) return asked.code;
   if (asked.stay) return runQueued(spec, extra);
   let start = null;

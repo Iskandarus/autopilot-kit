@@ -122,6 +122,27 @@ async function mergeRevert(context, number, pull) {
   return mergeApproved(context, number, pull, checked);
 }
 
+/** Why the merge of the open `pull` for issue `number` is refused, its `approval` missing, for another head or another main, or a rule broken; null when it goes on. */
+function mergeRefusal(context, number, pull, approval) {
+  if (approval && approval.head !== pull.head) return retry(headReason(pull.number, pull.head, approval.head));
+  const main = remoteMain(context.root);
+  if (approval && main !== null && main !== approval.main) return retry(`main moved to ${main} while the merge was asked: rebase on origin/main, push and call ready again.`);
+  let broken;
+  try {
+    broken = ruleRefusal(context, number, pull, main);
+  } catch (error) {
+    return unread(error);
+  }
+  if (broken) return { ok: false, code: broken.code, reason: broken.reason };
+  return approval ? null : refusal(`No passed ready gate for ${pull.head} of pull request #${pull.number}: run ready ${number} ${pull.number} first.`);
+}
+
+/** The approval of a merge by the session kept at the head of the open `pull` as `{refusal}`, null in it when `merge` takes the approval now; null with none kept at this head. */
+export function keptApproval(context, number, pull) {
+  const approval = approvalOf(context, number, pull.number);
+  return approval?.head === pull.head ? { refusal: mergeRefusal(context, number, pull, approval) } : null;
+}
+
 async function merge(context, number, pr) {
   let pull;
   try {
@@ -133,18 +154,7 @@ async function merge(context, number, pr) {
   if (pull.merged) return mergedBefore(context, number, pull, approval);
   if (!pull.open) return refusal(`Pull request #${pr} is not open.`);
   if (isRevertBranch(pull.branch)) return mergeRevert(context, number, pull);
-  if (approval && approval.head !== pull.head) return retry(headReason(pr, pull.head, approval.head));
-  const main = remoteMain(context.root);
-  if (approval && main !== null && main !== approval.main) return retry(`main moved to ${main} while the merge was asked: rebase on origin/main, push and call ready again.`);
-  let broken;
-  try {
-    broken = ruleRefusal(context, number, pull, main);
-  } catch (error) {
-    return unread(error);
-  }
-  if (broken) return { ok: false, code: broken.code, reason: broken.reason };
-  if (!approval) return refusal(`No passed ready gate for ${pull.head} of pull request #${pr}: run ready ${number} ${pr} first.`);
-  return mergeApproved(context, number, pull, approval);
+  return mergeRefusal(context, number, pull, approval) ?? mergeApproved(context, number, pull, approval);
 }
 
 export async function mergeStep(context, args) {

@@ -16,10 +16,12 @@
 //   node scripts/autopilot/skill.mjs test-done <desktop|mobile> <issue> <pass|fail> [--ux-report <file>]
 //   node scripts/autopilot/skill.mjs reopen <issue> <bugs>
 //   node scripts/autopilot/skill.mjs round <issue> <review|fixer|qa|owner|conflict>
+//   node scripts/autopilot/skill.mjs launch <issue> <role> [--round <kind>] [--add-file <file>] | launch <issue> <role> --started <agent id> | launch <issue> --ended <agent id> <done|cases|cut>
 //   node scripts/autopilot/skill.mjs push <issue> [--title <title> --body-file <file>]
 //   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
-//   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head> [--ux-report <file>]
-//   node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat | plan <parent> --propose | plan --task <issue>
+//   node scripts/autopilot/skill.mjs reviewer <issue>
+//   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head> [--by lead | --ux-report <file>]
+//   node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat --ru-file <file> | plan <parent> --propose --ru-file <file> | plan --task <issue>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs merge <issue> <pr>
@@ -62,6 +64,7 @@ import { checksStep } from './checks/step.mjs';
 import { askStep } from './owner/ask.mjs';
 import { answeredStep } from './owner/questions/answer.mjs';
 import { verdictStep } from './owner/merge/verdict.mjs';
+import { reviewerStep } from './owner/review/step.mjs';
 import { mergeStep } from './owner/merge/step.mjs';
 import { automergeStep } from './red-main/automerge.mjs';
 import { planStep } from './owner/plan/step.mjs';
@@ -82,6 +85,7 @@ import { testOnStep } from './parallel/fields/test-on.mjs';
 import { placeStep } from './parallel/rows/place.mjs';
 import { finishStep } from './parallel/finish/finish.mjs';
 import { unplacedStep } from './parallel/rows/unplaced.mjs';
+import { launchStep } from './shift/launch/step.mjs';
 import { roundStep } from './shift/rounds.mjs';
 import { settledStep } from './shift/settled.mjs';
 import { qaFolderStep } from './parallel/qa/folder.mjs';
@@ -132,8 +136,10 @@ export const steps = {
   'test-done': async (context, args) => testDoneStep(context, args),
   reopen: async (context, args) => reopenStep(context, args),
   round: async (context, args) => roundStep(context, args),
+  launch: async (context, args) => launchStep(context, args),
   push: async (context, args) => pushStep(context, args),
   checks: async (context, args) => checksStep(context, args),
+  reviewer: async (context, args) => reviewerStep(context, args),
   verdict: async (context, args) => verdictStep(context, args),
   plan: async (context, args) => planStep(context, args),
   ready: async (context, args) => readyStep(context, args),

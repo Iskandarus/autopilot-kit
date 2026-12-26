@@ -7,7 +7,7 @@ import { once } from './files.mjs';
 import { appendToMonth, monthOf, monthsFolder } from './months.mjs';
 
 const STARTED_FIELDS = ['repo', 'project', 'holder', 'agent', 'kind', 'command', 'commit', 'machine', 'resource', 'place'];
-const FINISHED_FIELDS = ['result', 'exitCode', 'ms', 'limitMs', 'short', 'capacity', 'containerMs', 'why', 'noRoom'];
+const FINISHED_FIELDS = ['result', 'exitCode', 'ms', 'limitMs', 'short', 'capacity', 'containerMs', 'why', 'noRoom', 'unsent'];
 
 const writeError = (text) => process.stderr.write(`${text}\n`);
 
