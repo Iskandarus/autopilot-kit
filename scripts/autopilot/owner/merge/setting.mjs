@@ -1,11 +1,12 @@
-// The setting of merges without the owner's press, the owner paths, the roles and the test case folders as committed on origin/main, never as a branch has them, and whether that origin/main is the one the remote has.
+// The setting of merges without the owner's press, the owner paths, the roles and the test case folders as committed on origin/main, never as a branch has them, whether the verdict of a review is required, and whether that origin/main is the one the remote has.
 
+import { config } from '../../config/active.mjs';
 import { CONFIG_FILE } from '../../config/fields.mjs';
 import { validConfig } from '../../config/load.mjs';
 import { AUTO_MERGE_OFF } from '../../config/rules.mjs';
 import { LOCK_FILE } from '../../kit/project.mjs';
 import { run } from '../../shell.mjs';
-import { FLOOR, ownerPaths } from './paths.mjs';
+import { FLOOR, entryCheck, ownerPaths } from './paths.mjs';
 
 export const MERGED_REF = 'refs/remotes/origin/main';
 
@@ -25,7 +26,8 @@ function mergedHas(root, file) {
   return listed.ok ? listed.stdout.trim() !== '' : null;
 }
 
-function mergedConfig(root) {
+/** The configuration on origin/main, or null when it is missing, not JSON or refused. */
+export function mergedConfig(root) {
   try {
     const text = merged(root, CONFIG_FILE);
     return text === null ? null : validConfig(JSON.parse(text));
@@ -51,14 +53,31 @@ function mergedLockFiles(root) {
 /** The `autoMerge` section of the configuration on origin/main; off when that configuration is missing or refused. */
 export const mergedAutoMerge = (root) => mergedConfig(root)?.autoMerge ?? off();
 
-/** Whether the configuration on origin/main names an `autoMerge` section, on or off. */
-export function mergedNamesAutoMerge(root) {
+/** The configuration on origin/main as written there, also when it is refused; null when it is no JSON object. */
+function mergedRaw(root) {
   try {
     const raw = JSON.parse(merged(root, CONFIG_FILE) ?? 'null');
-    return raw !== null && typeof raw === 'object' && Object.hasOwn(raw, 'autoMerge');
+    return typeof raw === 'object' ? raw : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Whether the configuration on origin/main names an `autoMerge` section, on or off. */
+export function mergedNamesAutoMerge(root) {
+  const raw = mergedRaw(root);
+  return raw !== null && Object.hasOwn(raw, 'autoMerge');
+}
+
+/** Whether `ready` requires the verdict of a review: `flow.review` is true in the loaded configuration or in the one on origin/main, so a branch cannot turn it off. */
+export const reviewRequired = (root) => config().flow.review || mergedRaw(root)?.flow?.review === true;
+
+/** Whether `ready` requires the verdict, as `reviewRequired` answers it; throws when the answer hangs on a configuration on origin/main that is there and cannot be read. */
+export function readReviewRequired(root) {
+  if (config().flow.review) return true;
+  const raw = mergedRaw(root);
+  if (raw === null && mergedHas(root, CONFIG_FILE) !== false) throw new Error(`${CONFIG_FILE} on origin/main cannot be read, so whether it sets flow.review cannot be told`);
+  return raw?.flow?.review === true;
 }
 
 /** The roles of the configuration on origin/main, or null when it cannot be read. */
@@ -83,10 +102,21 @@ export function localMain(root) {
   return parsed.ok ? parsed.stdout.trim() : null;
 }
 
-/** The owner path matcher of the configuration and the kit lock on origin/main; every path is an owner path when either cannot be read. */
-export function mergedOwnerPaths(root) {
+/** The configuration and the files of the kit lock on origin/main, or `{unread}`, the one of the two that cannot be read as an entry of the floor. */
+function mergedLists(root) {
   const config = mergedConfig(root);
   const lockFiles = config === null ? null : mergedLockFiles(root);
-  if (lockFiles === null) return () => ({ group: FLOOR, entry: config === null ? CONFIG_FILE : LOCK_FILE });
-  return ownerPaths(config, lockFiles);
+  return lockFiles === null ? { unread: { group: FLOOR, entry: config === null ? CONFIG_FILE : LOCK_FILE } } : { config, lockFiles };
+}
+
+/** The owner path matcher of the configuration and the kit lock on origin/main, with the entries `agreed` for a task lifted as `ownerPaths` lifts them; every path is an owner path when either cannot be read. */
+export function mergedOwnerPaths(root, agreed = []) {
+  const { unread, config, lockFiles } = mergedLists(root);
+  return unread ? () => unread : ownerPaths(config, lockFiles, agreed);
+}
+
+/** The `entryCheck` of the configuration and the kit lock on origin/main; no entry can be agreed when either cannot be read. */
+export function mergedEntryCheck(root) {
+  const { unread, config, lockFiles } = mergedLists(root);
+  return unread ? () => ({ ownerOnly: unread }) : entryCheck(config, lockFiles);
 }

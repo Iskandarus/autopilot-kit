@@ -1,7 +1,9 @@
-// The optional fields the autopilot skill reads from the configuration: a role's model and review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold, the bans the project lifts, the merges without the owner's press, the release section and the section of the UX reports.
+// The optional fields the autopilot skill reads from the configuration: a role's model or tier and its review, the testers, the security paths, the secret files, the number of tasks at once, the handoff threshold, the bans the project lifts, the merges without the owner's press, the release section and the section of the UX reports.
 
 import { GROUP, KIND } from './devices/lists.mjs';
 import { flag, folder, list, object, pattern, refuse, text, whole } from './fields.mjs';
+import { DEFAULT_RUNTIME, runtimeOf, runtimes } from '../runtime/registry.mjs';
+import { TIERS } from '../runtime/tiers.mjs';
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const MODELS = ['haiku', 'sonnet', 'opus'];
@@ -20,12 +22,16 @@ export function handoffTokens(value) {
   return value;
 }
 
-export const ROLE_KEYS = ['model', 'review'];
+export const ROLE_KEYS = ['model', 'tier', 'review'];
 
-export const roleRules = (role, field) => ({
-  model: oneOf(role.model, `${field}.model`, MODELS, 'sonnet'),
-  review: oneOf(role.review, `${field}.review`, REVIEWS, 'reviewer'),
-});
+/** The `model` of a role, or the `tier` it writes in its place, and its `review`. */
+export function roleRules(role, field) {
+  if (role.model !== undefined && role.tier !== undefined) refuse(field, 'names both model and tier: keep one');
+  return {
+    ...(role.tier === undefined ? { model: oneOf(role.model, `${field}.model`, MODELS, 'sonnet') } : { tier: oneOf(role.tier, `${field}.tier`, TIERS) }),
+    review: oneOf(role.review, `${field}.review`, REVIEWS, 'reviewer'),
+  };
+}
 
 export function testers(value = {}, agents, roleNames, deviceKind) {
   const owners = new Map();
@@ -55,7 +61,13 @@ export function tasks(value = {}) {
   return { atOnce: value.atOnce === undefined ? DEFAULT_AT_ONCE : whole(value.atOnce, 'tasks.atOnce') };
 }
 
-export const secretFiles = (value = []) => list(value, 'secretFiles', folder, { empty: true });
+function secretEntry(value, field) {
+  folder(value, field);
+  if (value.split('/').every((segment) => segment === '' || segment === '.')) refuse(field, 'names no file or folder');
+  return value;
+}
+
+export const secretFiles = (value = []) => list(value, 'secretFiles', secretEntry, { empty: true });
 
 /** The bans of the kit's settings a project may lift, each with the deny entries it takes out. */
 export const LIFTABLE = Object.freeze({ 'gh api': Object.freeze(['Bash(gh api *)']) });
@@ -98,6 +110,16 @@ export function releaseSection(value = {}) {
   };
 }
 
+/** The optional `flow`, the switches of what the code decides in the flow of a task, each off unless set: `review`, the review verdict `ready` requires, `next`, the action `next` names for each row, and `launch`, the step that prepares the launch of an agent, there only when it is written. */
+export function flowSection(value = {}) {
+  object(value, 'flow', ['review', 'next', 'launch']);
+  return {
+    review: value.review === undefined ? false : flag(value.review, 'flow.review'),
+    next: value.next === undefined ? false : flag(value.next, 'flow.next'),
+    ...(value.launch === undefined ? {} : { launch: flag(value.launch, 'flow.launch') }),
+  };
+}
+
 const UX_FILES = Object.freeze({ profile: 'docs/ux/profile.md', rules: 'docs/ux/rules.md', platform: 'docs/ux/platform.md' });
 
 function projectFile(value, field) {
@@ -114,10 +136,18 @@ export function uxSection(value) {
   return { paths: list(value.paths, 'ux.paths', pattern), ...Object.fromEntries(files) };
 }
 
-/** What `start` prints for the skill: the roles with their folders, model and review, the testers, the security paths and the secret files. */
-export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets }) => ({
-  roles: Object.fromEntries(Object.entries(roles).map(([name, { folders, model, review }]) => [name, { folders, model, review }])),
+const printedRole = ({ folders, model, tier, review }, { tiers }) => (tier === undefined ? { folders, model, review } : { folders, model: tiers[tier].model, tier, review });
+
+/** What `start` prints for the skill: the roles with their folders, model, written tier and review, the testers, the security paths and the secret files. */
+export const projectBlock = ({ roles, testers: groups, securityPaths: security, secretFiles: secrets, runtime }) => ({
+  roles: Object.fromEntries(Object.entries(roles).map(([name, role]) => [name, printedRole(role, runtimeOf({ runtime }))])),
   testers: groups,
   securityPaths: security,
   secretFiles: secrets,
 });
+
+/** The name of the runtime the sessions of the project run in, `claude-code` when the project names none. */
+export function runtimeField(value = DEFAULT_RUNTIME) {
+  if (!runtimes.has(value)) refuse('runtime', `must be ${[...runtimes.keys()].map((name) => `"${name}"`).join(' or ')}`);
+  return value;
+}

@@ -14,6 +14,7 @@ const limitsKnown = (metrics) => metrics.limit5h !== null || metrics.limit7d !==
 const requests = (count) => (count ? `${count.only} of ${count.of}` : 'n/a');
 const thousands = (tokens) => (Number.isFinite(tokens) ? (tokens / 1000).toFixed(1) : 'n/a');
 const figure = (value) => (value === null ? 'n/a' : value);
+const USAGE_UNKNOWN = 'Usage unknown: the runtime does not report it.';
 const JOURNAL_ONLY = 'Lead requests spent only on the journal';
 const FIVE_HOUR_COLUMNS = new Set(['Share of 5h limit', 'Lead share of 5h limit per task handed']);
 
@@ -50,12 +51,20 @@ function agentTable({ agentContexts = [] }) {
   return [{ title: 'Per agent', head, rows }];
 }
 
+function eventSessionTable({ sessions = [] }) {
+  if (sessions.length === 0) return [];
+  const head = ['Session', 'Handed', 'Rounds per task', 'Rejected by the Lead', 'Came back'];
+  const rows = sessions.map((row) => [row.id, row.handed, figure(row.rounds), row.rejected, row.cameBack]);
+  return [{ title: 'Per session', head, rows }];
+}
+
 function withoutFiveHour({ head, rows, ...table }) {
   const kept = head.flatMap((name, index) => (FIVE_HOUR_COLUMNS.has(name) ? [] : [index]));
   return { ...table, head: kept.map((index) => head[index]), rows: rows.map((row) => kept.map((index) => row[index])) };
 }
 
 export function tables(metrics) {
+  if (metrics.usageUnknown) return [...eventSessionTable(metrics), ...repeatTable(metrics)];
   const head = (first, ...more) => [first, 'Share of 5h limit', 'Share of week limit', 'Share of run', 'Input', 'Output', 'Cache writes', 'Cache reads', COMPARISON, ...more];
   const row = (key, group, ...more) => [key, share(group.share5h), share(group.share7d), percent(group.runShare), ...tokenCells(group), dollars(group.cost), ...more];
   const rows = (record) => Object.entries(record).sort(bySize).map(([key, group]) => row(key, group));
@@ -72,13 +81,20 @@ export function tables(metrics) {
   return weekOnly(metrics.limit5h, metrics.limit7d) ? all.map(withoutFiveHour) : all;
 }
 
-function facts(metrics) {
+function eventFacts(metrics) {
   return [
     ['Handed to the owner', metrics.handed],
     ['Merged', metrics.merged],
     ['Questions to the owner', metrics.questions ?? 0],
     ...(weekOnly(metrics.limit5h, metrics.limit7d) ? [] : [['5-hour limit used by the run', used(metrics.limit5h)]]),
     ['Weekly limit used by the run', used(metrics.limit7d)],
+  ];
+}
+
+function facts(metrics) {
+  if (metrics.usageUnknown) return [...eventFacts(metrics), ['Skipped lines', metrics.skippedLines]];
+  return [
+    ...eventFacts(metrics),
     ['Tokens: input, output, cache writes, cache reads', tokenCells(metrics).join(', ')],
     [COMPARISON, dollars(metrics.totalCost)],
     ['Lead share', percent(metrics.leadShare)],
@@ -95,6 +111,7 @@ function facts(metrics) {
 }
 
 function notes(metrics) {
+  if (metrics.usageUnknown) return [USAGE_UNKNOWN];
   return [
     ...(limitsKnown(metrics) ? [] : ['Limits unknown: the shares are shares of the run.']),
     ...((metrics.sessions ?? []).length > 0 ? ['The per-session shares are estimates: the plan limit is account-wide, so the rise of a session is split by the share of the Lead in its cost.'] : []),

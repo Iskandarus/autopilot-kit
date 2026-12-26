@@ -8,14 +8,17 @@ const SECTION = /^##\s+Files \/ modules\s*$/im;
 const NEXT_HEADING = /^##\s/m;
 const CODE_SPAN = /`([^`\s]+)`/g;
 
-export function filesOf(body) {
+/** Every code span of the Files / modules section, or null without the section. */
+export function spansOf(body) {
   const start = SECTION.exec(body ?? '');
   if (!start) return null;
   const rest = body.slice(start.index + start[0].length);
   const end = NEXT_HEADING.exec(rest);
   const section = end ? rest.slice(0, end.index) : rest;
-  return [...section.matchAll(CODE_SPAN)].map((match) => match[1]).filter((token) => token.includes('/'));
+  return [...section.matchAll(CODE_SPAN)].map((match) => match[1]);
 }
+
+export const filesOf = (body) => spansOf(body)?.filter((token) => token.includes('/')) ?? null;
 
 function shared(first, second) {
   if (first === second) return first;
@@ -33,15 +36,29 @@ function overlapsOf(files, flight) {
   return result;
 }
 
-export function openBlockers(root, number) {
+/** The first page of the recorded blockers of the issue, each `{number, state}` as GitHub gives it, a closed one too, or null when it cannot be read. */
+function readBlockers(root, number) {
   const found = run('gh', ['api', `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`], { cwd: root });
   if (!found.ok) return null;
   try {
-    return JSON.parse(found.stdout).filter((blocker) => blocker.state === 'open').map((blocker) => blocker.number);
+    return JSON.parse(found.stdout).map((blocker) => ({ number: blocker.number, state: blocker.state }));
   } catch {
     return null;
   }
 }
+
+/** A reader of the blockers of an issue, as `readBlockers` answers them, that asks GitHub once for each. */
+export function blockersReader(root) {
+  const known = new Map();
+  return (number) => {
+    if (!known.has(number)) known.set(number, readBlockers(root, number));
+    return known.get(number);
+  };
+}
+
+const openOf = (blockers) => blockers?.filter(({ state }) => state === 'open').map(({ number }) => number) ?? null;
+
+export const openBlockers = (root, number) => openOf(readBlockers(root, number));
 
 function bodyOf(root, number, read) {
   const known = bodyFromRead(read, number);
@@ -65,17 +82,17 @@ function flightOf(root, inFlight, warnings, read) {
 
 const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0;
 
-function markRow(root, row, flight, warnings, read) {
+function markRow(root, row, flight, warnings, { read, blockersOf }) {
   const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
-  const blockers = openBlockers(root, row.issue);
+  const blockers = openOf(blockersOf(row.issue));
   if (blockers === null) warnings.push(`dependencies of issue ${row.issue} not readable`);
   else row.blockedBy = blockers;
 }
 
-function markBacklogRow(root, row, flight, warnings, read) {
-  const blockers = openBlockers(root, row.issue);
+function markBacklogRow(root, row, flight, warnings, { read, blockersOf }) {
+  const blockers = openOf(blockersOf(row.issue));
   if (blockers === null) {
     warnings.push(`dependencies of issue ${row.issue} not readable`);
     return false;
@@ -88,17 +105,20 @@ function markBacklogRow(root, row, flight, warnings, read) {
   return canStart(row);
 }
 
-/** Marks the rows to take with `overlaps` and `blockedBy`, and keeps `backlog` only when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
-export function markRows(root, lists, read = null) {
+const noneCanStart = ({ reopened, todo }) => ![...reopened, ...todo].some(canStart);
+
+/** Marks the rows to take with `overlaps` and `blockedBy`, and keeps `backlog` only when `opensBacklog` answers true for the marked lists, by default when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
+export function markRows(root, lists, { read = null, blockersOf = blockersReader(root), opensBacklog = noneCanStart } = {}) {
   const { reopened, todo, backlog, inFlight } = lists;
   const warnings = [];
   const flight = flightOf(root, inFlight, warnings, read);
-  for (const row of [...reopened, ...todo]) markRow(root, row, flight, warnings, read);
+  const reads = { read, blockersOf };
+  for (const row of [...reopened, ...todo]) markRow(root, row, flight, warnings, reads);
   const candidates = backlog.splice(0);
-  if ([...reopened, ...todo].some(canStart)) return warnings;
+  if (!opensBacklog(lists)) return warnings;
   for (const row of candidates) {
     if (backlog.length >= BACKLOG_SHOWN) break;
-    if (markBacklogRow(root, row, flight, warnings, read)) backlog.push(row);
+    if (markBacklogRow(root, row, flight, warnings, reads)) backlog.push(row);
   }
   return warnings;
 }

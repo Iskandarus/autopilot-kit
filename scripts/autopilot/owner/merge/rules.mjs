@@ -10,7 +10,7 @@ import { openQuestion } from '../../service/state/questions.mjs';
 import { text } from '../../service/texts.mjs';
 import { ROUND_CAP, roundsOf } from '../../shift/rounds.mjs';
 import { run } from '../../shell.mjs';
-import { changedLinesArgs, diffEnvironment } from '../../task-diff/args.mjs';
+import { changeOf } from '../../task-diff/change.mjs';
 import { namesOf } from '../plan/sections.mjs';
 import { taskInPlan } from '../plan/task.mjs';
 import { ownerPathsChanged } from './paths.mjs';
@@ -45,20 +45,20 @@ const PLAN_REASONS = {
   notInPlan: ({ number }) => `issue ${number} is in no agreed plan`,
   planChanged: ({ plan, version }) => `the Plan of issue ${plan} changed after version ${version} was agreed`,
   criteriaChanged: ({ number, version }) => `the Done when of issue ${number} changed after version ${version} of its plan was agreed`,
-  taskChanged: ({ number, version }) => `the Role or Slug line of issue ${number} changed after version ${version} of its plan was agreed`,
+  taskChanged: ({ number, version }) => `the Role, Slug or Owner paths line of issue ${number} changed after version ${version} of its plan was agreed`,
 };
 
 const PLAN_KEYS = { notInPlan: 'sessionMergeNotInPlan', planChanged: 'sessionMergePlanChanged', criteriaChanged: 'sessionMergeCriteriaChanged', taskChanged: 'sessionMergeTaskChanged' };
 
-function planRule({ root }, { number }) {
-  const answer = taskInPlan(root, number);
+function planRule(context, { number, plan }) {
+  const answer = plan();
   if (answer.inPlan) return null;
   const code = Object.hasOwn(PLAN_REASONS, answer.reason) ? answer.reason : 'notInPlan';
   return refusal(code, PLAN_REASONS[code]({ number, ...answer }), PLAN_KEYS[code]);
 }
 
-function ownerPathRule({ root }, { change }) {
-  const [found] = ownerPathsChanged(mergedOwnerPaths(root), change.map(({ path }) => path));
+function ownerPathRule({ root }, { change, plan }) {
+  const [found] = ownerPathsChanged(mergedOwnerPaths(root, plan().ownerPaths), change.map(({ path }) => path));
   return found ? refusal('ownerPath', `${found.path} is a path only the owner merges (${found.group}: ${found.entry})`, 'sessionMergeOwnerPath', { path: found.path }) : null;
 }
 
@@ -89,8 +89,8 @@ function roundsRule({ root }, { number }) {
   return rounds < ROUND_CAP ? null : refusal('rounds', `task ${number} has had ${rounds} rounds`, 'sessionMergeRounds', { rounds });
 }
 
-function reviewRule({ root }, { pull }) {
-  const review = reviewOf(root, pull.number);
+function reviewRule({ root, reads = null }, { pull }) {
+  const review = reviewOf(root, pull.number, { reads });
   return review.reviewed ? null : refusal('notReviewed', review.reason, 'sessionMergeNotReviewed');
 }
 
@@ -112,23 +112,19 @@ function casesRule({ root }, { pull }) {
   return removed.length === 0 ? null : refusal('caseRemoved', `the cases ${removed.join(', ')} are in the tests of origin/main but not at the head`, 'sessionMergeCaseRemoved', { ids: removed.join(', ') });
 }
 
-/** Each path the change of `head` touches with its added and deleted lines, null for a binary file; throws when git cannot read it. */
-function changeOf(root, head) {
-  const listed = run('git', changedLinesArgs(`${MERGED_REF}...${head}`), { cwd: root, env: diffEnvironment() });
-  if (!listed.ok) throw new Error(`The change of ${head} cannot be read here: ${listed.stderr.trim()}. Fetch it and call again.`);
-  return listed.stdout.split('\0').filter(Boolean).map((record) => {
-    const [added, deleted, ...path] = record.split('\t');
-    return { path: path.join('\t'), lines: added === '-' ? null : Number(added) + Number(deleted) };
-  });
+/** `read` called at the first use alone, its answer kept for the rules that share it. */
+function once(read) {
+  let answer;
+  return () => (answer ??= read());
 }
 
 const RULES = [branchRule, planRule, ownerPathRule, roleRule, sizeRule, questionRule, roundsRule, reviewRule, casesRule];
 
-/** The first rule the merge of `pull` for issue `number` breaks as `{code, reason, line}`, or null when every rule holds; `remote` is the commit `git ls-remote` names for main. */
+/** The first rule the merge of `pull` for issue `number` breaks as `{code, reason, line}`, or null when every rule holds; `remote` is the commit `git ls-remote` names for main, and `reads` of the context are those of `reviewOf`. */
 export function ruleRefusal(context, number, pull, remote) {
   const off = offRule(context, remote) ?? pausedRule(context);
   if (off) return off;
-  const task = { number, pull, names: namesOf(number, issueBody(context.root, number)), change: changeOf(context.root, pull.head) };
+  const task = { number, pull, names: namesOf(number, issueBody(context.root, number)), change: changeOf(context.root, pull.head), plan: once(() => taskInPlan(context.root, number)) };
   for (const rule of RULES) {
     const broken = rule(context, task);
     if (broken) return broken;

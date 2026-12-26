@@ -1,6 +1,6 @@
 // Reads the journal and history text for what names a task: worktrees, branches and the agent ids of a task's own lines.
 
-import { normalFolder } from './transcripts.mjs';
+import { normalFolder } from '../../runtime/paths.mjs';
 
 const BEGIN_LINES = [/^- (\d+):.*\bbegin\s+(\S+)\s+\(([^)]+)\)/, /^- begin (\d+)\s+(\S+)\s+\(([^),]+)/];
 const AGENT_IN_LINE = /^- \d+:\s+[A-Za-z][\w-]*\s+([A-Za-z0-9][\w-]{0,127})\s*\|/;

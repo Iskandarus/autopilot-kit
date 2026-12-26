@@ -20,7 +20,7 @@ A decision that has become a standing rule leaves its file only through `promote
 
 When `decide` answers `archived`, note it under This session; the owner is not asked and not told.
 
-Its sections and the format of an agent line are in `docs/workflow/autopilot/run-journal.md`. When an agent returns, end its line with `| ended`; `stalled` skips the ended ones.
+Its sections and the format of an agent line are in `docs/workflow/autopilot/run-journal.md`. An agent line stands in State under the `### N` of its task, one of the `test-designer` of a task not begun too: write that heading yourself, and `begin` adds its lines under it. An agent on several tasks has its line under each. When an agent returns, end its lines with `| ended`, with a note in brackets after it if you want one; `stalled` skips a line that ends in `| ended`, and `next` with `flow.next` on also one with the note. With `flow.launch` on, `launch` writes and ends the lines of the agents it launches; a `- launch: <role> | <model> | <time>` line is a launch whose agent is not started yet and counts as no agent (see [launch.md](launch.md)). The lines of the testers stay yours.
 
 ## An edit of the journal
 
@@ -28,7 +28,7 @@ An edit of the journal never takes a request of its own: chain it onto the comma
 
 ## The events
 
-`ready`, `checks`, `reopen`, `ask`, `answered`, `baseline` and `next` (for a merge) write their own events, and so do the testers' steps: `status N readytest` the `test_queue` event with what the task needs, `test-take` the `test_take` event with the group and the head, `test-done` the `qa` event with the group, the `result`, the `head`, its `patchId` and what is `left`. You write the judgment events with `log`, chained onto a command you run anyway with `&&`, never as a tool call of its own:
+`ready`, `checks`, `reopen`, `ask`, `answered`, `baseline` and `next` (for a merge) write their own events, and so do the testers' steps: `status N readytest` the `test_queue` event with what the task needs, `test-take` the `test_take` event with the group and the head, `test-done` the `qa` event with the group, the `result`, the `head`, its `patchId` and what is `left`. `launch` writes `launch`, `launch_started` and `launch_ended`. `push` writes a `push` event with the pull request (`pr`), the pushed `head` and the `branch`, or a `push_conflict` event with the `files` its rebase stopped at; when the log cannot be written, it warns and the push goes on. You write the judgment events with `log`, chained onto a command you run anyway with `&&`, never as a tool call of its own:
 
 ```
 node scripts/autopilot/skill.mjs log triage '{"issue":7401,"fixed":2,"rejected":1}' && node scripts/autopilot/skill.mjs status 7401 test
@@ -50,7 +50,7 @@ the answer of `handoff` names `openQuestions: [{issue, title}]`, the questions t
 
 ## `round N <review|fixer|qa|owner|conflict>`
 
-Records a round of the task (see Rounds under One task): a `round` event with its kind and the `- rounds: <n> (<kinds>)` line of the task's block in State; prints `rounds` and `left`. After the third it refuses with `capped: true` and writes nothing, until the owner answers or sends the task back after the latest round.
+Records a round of the task (see Rounds under One task): a `round` event with its kind and the `- rounds: <n> (<kinds>)` line of the task's block in State; prints `rounds` and `left`. After the third it refuses with `capped: true` and writes nothing, until the owner answers or sends the task back after the latest round. With `flow.launch` on, `launch` records the round of its agent by the same rules and uses one you recorded before it.
 
 ## `decide "<text>" [--for <role,...>]`
 

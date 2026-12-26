@@ -1,28 +1,23 @@
-// The plan limits the status line saved, for the windows that have not reset yet.
+// The plan limits the runtime knows, for the windows that have not reset yet.
 
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { runtime } from '../runtime/active.mjs';
 
-const WINDOWS = { five_hour: '5h', seven_day: '7d' };
-
-function savedWindows() {
+function windowsNow() {
   try {
-    return JSON.parse(readFileSync(join(homedir(), '.claude', 'autopilot-limits.json'), 'utf8')).rateLimits ?? {};
+    const saved = runtime().planLimits();
+    return saved.known ? saved.windows : {};
   } catch {
     return {};
   }
 }
 
 export function limitsData() {
-  const saved = savedWindows();
   const used = {};
   const resets = {};
-  for (const [key, label] of Object.entries(WINDOWS)) {
-    const window = saved[key];
-    if (typeof window?.used_percentage !== 'number' || typeof window.resets_at !== 'number' || window.resets_at * 1000 <= Date.now()) continue;
-    used[label] = window.used_percentage;
-    resets[label] = window.resets_at;
+  for (const [label, window] of Object.entries(windowsNow())) {
+    if (typeof window.used !== 'number' || typeof window.resetsAt !== 'number' || window.resetsAt * 1000 <= Date.now()) continue;
+    used[label] = window.used;
+    resets[label] = window.resetsAt;
   }
   return Object.keys(used).length > 0 ? { used, resets } : null;
 }

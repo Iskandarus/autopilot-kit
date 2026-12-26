@@ -3,7 +3,7 @@
 import { config } from '../config/active.mjs';
 import { mainFolderOf } from '../analyze/read/folders.mjs';
 import { readEvents } from '../analyze/read/journal.mjs';
-import { leadContext } from '../analyze/read/lead-context.mjs';
+import { currentSession, runtime } from '../runtime/active.mjs';
 import { currentJournal, eventsPathOf } from './journal.mjs';
 
 export const SESSION_TASK_LIMIT = 5;
@@ -67,7 +67,7 @@ export function decideContinue({ begun, next, compacted, bound, ownerAskedHandof
 }
 
 export async function continueStep({ root }, args) {
-  const read = leadContext(mainFolderOf(root), process.env.CLAUDE_CODE_SESSION_ID);
+  const read = runtime().sessionContext(mainFolderOf(root), currentSession());
   let input;
   let limit;
   try {
