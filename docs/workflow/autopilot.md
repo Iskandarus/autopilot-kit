@@ -52,6 +52,10 @@ A round is any pass of a task back to an agent after its author's first hand-bac
 
 With `flow.launch` on, `launch <issue> <role>` records the round itself, named with `--round <kind>` when the work was handed back, or uses the round that waits for its agent; after the third round it gives no brief until the owner acts. With it off, the Lead records a round with `round <issue> <kind>` before it starts the agent. With `flow.launch` on, the outcome of an agent is the Lead's word, recorded with `launch <issue> --ended <agent id> <done|cases|cut>`, and an agent started without `launch` is not seen.
 
+## The next action
+
+With `flow.next` on, `next` names the action of every row it lists, those of the tasks in flight included, with the action's name, the role that does it and the reason. The names and their order are in [the action of each row](../../kit/.claude/skills/autopilot/references/next/actions.md), which this file does not repeat. A row in flight gets `author`, `push`, `review`, `test`, `reopen`, `ready`, `merge`, `wait` or `ask`; one whose state cannot be read or was never recorded gets `lead`, with what is missing in the reason, so `flow.review` and `flow.launch` have to be on for the stages they record. With `flow.next` off no row carries an action, and the Lead decides the next step of every task itself by the rules of the skill.
+
 ## Done
 
 A task goes to the owner only when every case passes, every criterion has evidence, the checks are green on a head with the current `origin/main`, every finding is triaged, no deviation or question is open and the pull request description carries the cases table and the ticked Done list. The `ready` step refuses it otherwise.
