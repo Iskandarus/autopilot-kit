@@ -54,7 +54,7 @@ With `flow.launch` on, `launch <issue> <role>` records the round itself, named w
 
 ## The next action
 
-With `flow.next` on, `next` names the action of every row it lists, those of the tasks in flight included, with the action's name, the role that does it and the reason. The names and their order are in [the action of each row](../../kit/.claude/skills/autopilot/references/next/actions.md), which this file does not repeat. A row in flight is `lead` when what it waits for is not recorded, so with `flow.review` or `flow.launch` off the stages those two record are decided by the Lead. With `flow.next` off no row carries an action, and the Lead decides the next step of every task itself by the rules of the skill.
+With `flow.next` on, `next` names the action of every row it lists, those of the tasks in flight included, with the action's name, the role that does it and the reason. The names and their order are in [the action of each row](../../kit/.claude/skills/autopilot/references/next/actions.md), which this file does not repeat. A row in flight gets `author`, `push`, `review`, `test`, `reopen`, `ready`, `merge`, `wait` or `ask`; one whose state cannot be read or was never recorded gets `lead`, with what is missing in the reason, so `flow.review` and `flow.launch` have to be on for the stages they record. With `flow.next` off no row carries an action, and the Lead decides the next step of every task itself by the rules of the skill.
 
 ## Done
 
