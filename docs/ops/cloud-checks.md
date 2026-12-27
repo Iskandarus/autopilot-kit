@@ -2,6 +2,8 @@
 
 The heavy checks of this repository (`baseline`, `checks N` and `ready`) run in the mode `hybrid`: the suite goes to the cloud and this computer runs only what needs Windows or a `.git`. How the modes, the `remote` section and the names of the account work is the kit's reference, [remote-checks.md](../../kit/.claude/skills/autopilot/references/remote-checks.md); this file says what that means here. The `remote` section holds the entry `main` of the machine's names file and no name of the account, and none is written in this repository. On a computer where that file or its entry is missing or broken the cloud gives no verdict, so the suite runs on that computer, and the answer of the gate says why in `remote.fellBack`.
 
+Besides AWS, the heavy checks can run through a script of the user's own that keeps the contract, or on a Linux server over SSH with Docker; no other cloud is built in.
+
 ## What runs where
 
 - The first check of `checks.always` is marked `"local": true`. It runs on this computer, in a cpu place of its own, the test files that skip on the cloud's Linux or without a `.git` in its archive: the files of the sections "Windows only" and "Needs .git" of [pc-only-tests.md](../../kit/scripts/autopilot/test/release/pc-only/pc-only-tests.md).
