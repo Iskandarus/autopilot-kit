@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import { endTree, findHolders, writeCheckFile } from './end.mjs';
 import { endNamingTree } from './names.mjs';
+import { recordLimit } from './table/limit-record.mjs';
 import { startPlan } from './start.mjs';
 
 const onWindows = process.platform === 'win32';
@@ -95,13 +96,14 @@ function stopReading(status, note, heldOpen) {
   finish(status, note, heldOpen);
 }
 
-/** Ends the tree of a check still running and answers it as timed out, after its own limit or, when `asked` to stop, after the time it really ran. */
+/** Ends the tree of a check still running, records what that end answered and answers the check as timed out, after its own limit or, when `asked` to stop, after the time it really ran. */
 function stop({ asked = false } = {}) {
   if (exited || finished || timedOut) return;
   timedOut = true;
   const ranMs = Date.now() - started;
   durationMs = asked ? ranMs : Math.max(ranMs, timeoutMs);
   named = endNamingTree(child.pid, { launched, started });
+  if (pidFile) recordLimit(pidFile, { durationMs, ...named });
   setTimeout(endAgainAndAnswer, settleMs);
 }
 

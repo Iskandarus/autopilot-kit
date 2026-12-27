@@ -5,6 +5,7 @@ import { STATUS, readCardOrThrow } from '../parallel/project.mjs';
 import { handOverOrRetry } from '../parallel/tasks.mjs';
 import { relatedDecisions } from '../run/decisions/related.mjs';
 import { logEvent, logOwnerEvent } from '../run/events.mjs';
+import { currentSession } from '../runtime/active.mjs';
 import { keep, markPosted, proveWritable, updateState, wasPosted } from '../service/state.mjs';
 import { keepQuestion, keepUnasked, openQuestion } from '../service/state/questions.mjs';
 import { retryBeforePost } from './before-post.mjs';
@@ -16,7 +17,10 @@ import { causeOf, isRefusal } from './questions/refused.mjs';
 
 const REPEAT = 'a decisions file has entries that share words with the question, listed in decisions. Nothing was posted. If one answers it, act on it and do not ask; otherwise call ask again with --decisions-read.';
 
-export const sessionData = () => (process.env.CLAUDE_CODE_SESSION_ID ? { session: process.env.CLAUDE_CODE_SESSION_ID } : {});
+export function sessionData() {
+  const session = currentSession();
+  return session ? { session } : {};
+}
 
 /** Logs the event of a post the service has just taken; one that cannot be written only warns, so the hand-over goes on. */
 export function logPost(root, step, data) {

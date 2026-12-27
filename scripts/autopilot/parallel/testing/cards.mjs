@@ -90,6 +90,15 @@ export async function toReview(context, issue, task) {
   return { set, done: { status: 'review', testOn: null, agent: role, next: 'ready' } };
 }
 
+/** What the task needs by its `cases` and the `paths` of its change as `{need}`, a Test on option or null, or the `refusal`. */
+export function needFor(issue, cases, paths) {
+  const mixed = mixedLevels(cases);
+  if (mixed) return { refusal: `Issue ${issue} lists ${mixed.join(' and ')} cases: a task is tested in the browser or on a device, not both. Split the task or strike one level, then call status readytest again.` };
+  const need = deviceNeed(cases, paths);
+  if (need === 'Browser' && groupsOfTestOn(need).length === 0) return { refusal: `Issue ${issue} lists a device-browser case, but this project names no browser group in testers.` };
+  return { need };
+}
+
 function changedPaths(task) {
   const listed = task ? run('git', changedPathsArgs('refs/remotes/origin/main...HEAD'), { cwd: task.worktree, env: diffEnvironment() }) : null;
   return listed?.ok ? pathsOf(listed.stdout) : [];
@@ -97,12 +106,7 @@ function changedPaths(task) {
 
 function derivedNeed(root, issue, task) {
   try {
-    const { cases } = readCases(issueBody(root, issue));
-    const mixed = mixedLevels(cases);
-    if (mixed) return { refusal: `Issue ${issue} lists ${mixed.join(' and ')} cases: a task is tested in the browser or on a device, not both. Split the task or strike one level, then call status readytest again.` };
-    const need = deviceNeed(cases, changedPaths(task));
-    if (need === 'Browser' && groupsOfTestOn(need).length === 0) return { refusal: `Issue ${issue} lists a device-browser case, but this project names no browser group in testers.` };
-    return { need };
+    return needFor(issue, readCases(issueBody(root, issue)).cases, changedPaths(task));
   } catch {
     return { need: null };
   }

@@ -2,6 +2,7 @@
 
 import { issuePath, restPages, restRead } from '../../gh-rest/rest.mjs';
 import { localTime } from '../../parallel/graphql-limit/local-time.mjs';
+import { isOwnerPathEntry } from './sections.mjs';
 
 export const AGREED_BY = { chat: 'the owner in the chat', bot: 'the owner in the bot' };
 
@@ -10,18 +11,21 @@ const BY_BOT = /^the owner in the bot, version ([1-9]\d{0,8}) of the service$/;
 const BY = /^By: (.+)$/;
 const AT = /^At: (\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(\d{2}:\d{2} UTC\))$/;
 const PLAN = /^Plan: ([0-9a-f]{64})$/;
-const TASK = /^Task: ([1-9]\d{0,8}) ([a-z][a-z0-9-]*)\/([a-z0-9]+(?:-[a-z0-9]+)*) ([0-9a-f]{64})$/;
+const TASK = /^Task: ([1-9]\d{0,8}) ([a-z][a-z0-9-]*)\/([a-z0-9]+(?:-[a-z0-9]+)*) ([0-9a-f]{64})(?: (.+))?$/;
+const BETWEEN_PATHS = ', ';
 
 /** The time of an agreement as the record words it: the machine's local time with the UTC time in brackets. */
 export const agreedAt = (ms) => `${localTime(new Date(ms))} (${new Date(ms).toISOString().slice(11, 16)} UTC)`;
 
 const byWords = (by, serviceVersion) => (by === 'bot' ? `${AGREED_BY.bot}, version ${serviceVersion} of the service` : AGREED_BY[by]);
 
-/** The text of a record of `{version, by, serviceVersion, at, plan, tasks: [{number, role, slug, hash}]}`, the tasks by number; `serviceVersion` only for `by: 'bot'`. */
+const taskWords = ({ number, role, slug, hash, ownerPaths = [] }) => `${number} ${role}/${slug} ${hash}${ownerPaths.length > 0 ? ` ${ownerPaths.join(BETWEEN_PATHS)}` : ''}`;
+
+/** The text of a record of `{version, by, serviceVersion, at, plan, tasks: [{number, role, slug, hash, ownerPaths}]}`, the tasks by number; `serviceVersion` only for `by: 'bot'`, `ownerPaths` only for a task that has some. */
 export function recordText({ version, by, serviceVersion, at, plan, tasks }) {
   const lines = [`Plan agreed: version ${version}`, `By: ${byWords(by, serviceVersion)}`, `At: ${at}`, `Plan: ${plan}`];
   const sorted = [...tasks].sort((a, b) => a.number - b.number);
-  return [...lines, ...sorted.map((task) => `Task: ${task.number} ${task.role}/${task.slug} ${task.hash}`)].join('\n');
+  return [...lines, ...sorted.map((task) => `Task: ${taskWords(task)}`)].join('\n');
 }
 
 function byOf(words) {
@@ -32,7 +36,10 @@ function byOf(words) {
 
 function taskOf(line) {
   const found = TASK.exec(line);
-  return found ? { number: Number(found[1]), role: found[2], slug: found[3], hash: found[4] } : null;
+  if (!found) return null;
+  const ownerPaths = found[5]?.split(BETWEEN_PATHS);
+  if (ownerPaths && !ownerPaths.every(isOwnerPathEntry)) return null;
+  return { number: Number(found[1]), role: found[2], slug: found[3], hash: found[4], ...(ownerPaths ? { ownerPaths } : {}) };
 }
 
 /** The record a comment body holds, or null when the body is not exactly the fixed form. */
@@ -69,7 +76,6 @@ export function agreementsOf(root, number) {
 
 /** True when `record` agrees exactly the plan hash and tasks of `snapshot`. */
 export function agreesWith(record, snapshot) {
-  const key = (task) => `${task.number} ${task.role}/${task.slug} ${task.hash}`;
-  const agreed = record.tasks.map(key).sort().join('\n');
-  return record.plan === snapshot.plan.hash && agreed === snapshot.tasks.map(key).sort().join('\n');
+  const agreed = record.tasks.map(taskWords).sort().join('\n');
+  return record.plan === snapshot.plan.hash && agreed === snapshot.tasks.map(taskWords).sort().join('\n');
 }

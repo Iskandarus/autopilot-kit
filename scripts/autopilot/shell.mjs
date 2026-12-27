@@ -17,7 +17,7 @@ function spawn(command, args, options) {
     cwd: options.cwd,
     input: options.input,
     env: options.env,
-    encoding: 'utf8',
+    encoding: options.encoding ?? 'utf8',
     timeout: options.timeoutMs,
     maxBuffer: 1 << 28,
     windowsHide: true,

@@ -1,6 +1,7 @@
 // Marks the in-use entries of the ledger left when the work that made them ends; a failed mark never fails the step that asks.
 
 import { projectName } from '../config/active.mjs';
+import { currentSession } from '../runtime/active.mjs';
 import { LedgerError, ledgerPath, updateLedger } from './ledger.mjs';
 import { leftEntry } from './state.mjs';
 
@@ -31,7 +32,7 @@ function markWhere(matches, why, { env = process.env, now = () => new Date(), lo
 
 /** Marks the in-use entries of one session left; with no session id nothing is marked. `deps` may carry `env`, `now` and the ledger `lock` options. */
 export function markSession(deps = {}) {
-  const session = (deps.env ?? process.env).CLAUDE_CODE_SESSION_ID;
+  const session = currentSession(deps.env);
   if (!session) return { ok: true, marked: 0 };
   return markWhere((entry) => entry.session === session, null, deps);
 }
@@ -46,7 +47,7 @@ export function markTask(task, deps = {}) {
 
 /** Marks the in-use entries of sessions that were cut left, never those of the current session. */
 export function markCutSessions(sessions, deps = {}) {
-  const current = (deps.env ?? process.env).CLAUDE_CODE_SESSION_ID;
+  const current = currentSession(deps.env);
   const cut = sessions.filter((session) => session && session !== current);
   if (cut.length === 0) return { ok: true, marked: 0 };
   return markWhere((entry) => cut.includes(entry.session), SESSION_CUT, deps);

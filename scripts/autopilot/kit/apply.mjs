@@ -63,7 +63,7 @@ function removeOne(fs, root, { path, planned }, backup, undo) {
     name: `put back ${path}`,
     run: () => {
       fs.mkdirSync(dirname(target), { recursive: true });
-      fs.copyFileSync(backup, target);
+      fs.copyFileSync(backup, target, nodeFs.constants.COPYFILE_EXCL);
     },
   });
 }
@@ -98,14 +98,30 @@ function refuseSymlinks(fs, root, paths) {
   if (problems.length > 0) throw new Refusal(problems);
 }
 
-/** Applies `plan` to `root`, keeping the files it replaces in `backups` until it is done; `fs` is replaced only by tests. */
+function pruneAll(fs, root, removes) {
+  for (const { path } of removes) {
+    try {
+      pruneEmpty(fs, root, dirname(join(root, path)));
+    } catch {}
+  }
+}
+
+/** Applies `plan` to `root`, keeping the files it replaces in `backups` until it is done; with files `renamed` only by letter case the removals go first, so that the new names are written anew; `fs` is replaced only by tests. */
 export function applyPlan(root, plan, backups, fs = nodeFs) {
-  const { writes, removes } = plan;
+  const { writes, removes, renamed = [] } = plan;
   refuseSymlinks(fs, root, [...writes, ...removes].map(({ path }) => path));
   const undo = [];
+  const writeAll = () => writes.forEach((item, index) => writeOne(fs, root, item, join(backups, `write-${index}`), undo));
+  const removeAll = () => removes.forEach((item, index) => removeOne(fs, root, item, join(backups, `remove-${index}`), undo));
   try {
-    writes.forEach((item, index) => writeOne(fs, root, item, join(backups, `write-${index}`), undo));
-    removes.forEach((item, index) => removeOne(fs, root, item, join(backups, `remove-${index}`), undo));
+    if (renamed.length > 0) {
+      removeAll();
+      pruneAll(fs, root, removes);
+      writeAll();
+    } else {
+      writeAll();
+      removeAll();
+    }
   } catch (error) {
     const failed = [];
     for (const step of undo.reverse()) {
@@ -117,9 +133,5 @@ export function applyPlan(root, plan, backups, fs = nodeFs) {
     }
     throw failed.length > 0 ? new UndoFailed(error, failed) : error;
   }
-  for (const { path } of removes) {
-    try {
-      pruneEmpty(fs, root, dirname(join(root, path)));
-    } catch {}
-  }
+  pruneAll(fs, root, removes);
 }

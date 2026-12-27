@@ -39,15 +39,41 @@ function blockEnd(lines, start) {
 
 const keyOf = (line) => line.match(/^- [\w-]+:/)?.[0] ?? line;
 
+/** The index just past the last line of `lines` that holds text, or 0. */
+export const endOfText = (lines) => lines.findLastIndex((line) => line.trim() !== '') + 1;
+
+const isHeadingOf = (issue) => (line) => line.match(/^### (\d+)\b/)?.[1] === String(issue);
+
+/** Where the lines of each `### <issue>` block of the task begin and end among the lines of State. */
+const boundsOf = (lines, issue) => lines.flatMap((line, at) => (isHeadingOf(issue)(line) ? [{ start: at + 1, end: blockEnd(lines, at) }] : []));
+
+function addBlock(lines, issue, taskLines) {
+  lines.splice(endOfText(lines), Infinity, '', `### ${issue}`, '', ...taskLines, '');
+}
+
+/** The lines under each `### <issue>` heading of the task in State, one empty block when it has none. */
+export function taskBlocksOf(sections, issue) {
+  const lines = findSection(sections, STATE_HEADINGS)?.lines ?? [];
+  const bounds = boundsOf(lines, issue);
+  return bounds.length === 0 ? [[]] : bounds.map(({ start, end }) => lines.slice(start, end));
+}
+
+/** Puts `next`, as many blocks as taskBlocksOf answers, in the place of the blocks of the task in State, adding the block when it has none. */
+export function replaceTaskBlocks(sections, issue, next) {
+  const { lines } = findSection(sections, STATE_HEADINGS);
+  const bounds = boundsOf(lines, issue);
+  if (bounds.length === 0) addBlock(lines, issue, next.flat());
+  for (const [index, { start, end }] of [...bounds.entries()].reverse()) lines.splice(start, end - start, ...next[index]);
+}
+
 /** Sets each `- <key>: ...` line in the task's `### <issue>` block of State, adding the block when it is missing. */
 export function setTaskLines(sections, issue, taskLines) {
   const state = findSection(sections, STATE_HEADINGS);
   if (!state) return false;
   const { lines } = state;
-  const start = lines.findIndex((line) => line.match(/^### (\d+)\b/)?.[1] === String(issue));
+  const start = lines.findIndex(isHeadingOf(issue));
   if (start === -1) {
-    while (lines.length > 0 && lines.at(-1).trim() === '') lines.pop();
-    lines.push('', `### ${issue}`, '', ...taskLines, '');
+    addBlock(lines, issue, taskLines);
     return true;
   }
   for (const taskLine of taskLines) {

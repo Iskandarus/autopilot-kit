@@ -6,10 +6,10 @@ import { onDisk, sameContent } from '../project.mjs';
 import { heldByGit } from './held.mjs';
 
 /** What is on disk at each path of `root`, read once, so a plan and its writes speak of the same bytes. */
-export function diskReader(root) {
+export function diskReader(root, fs = nodeFs) {
   const seen = new Map();
   return (path) => {
-    if (!seen.has(path)) seen.set(path, onDisk(root, path));
+    if (!seen.has(path)) seen.set(path, onDisk(root, path, fs));
     return seen.get(path);
   };
 }
@@ -38,23 +38,23 @@ export function alreadyThere(locked, shipped, diskAt) {
 const blocked = (blockedBy, more = {}) => ({ blockedBy, outcome: null, ...more });
 const covered = (outcome) => ({ blockedBy: null, outcome });
 
-function verdict(root, { path, kind }, { shipped, keeps, diskAt }) {
+function verdict(root, { path, kind }, { shipped, keeps, diskAt, fs = nodeFs }) {
   if (kind === 'project-owned') return blocked('project-owned');
   const ships = shipped.has(path);
   if (!ships && (kind === 'removed' || keeps(path))) return covered('none');
   const disk = diskAt(path);
   if (disk.kind === 'other') return blocked('not-a-file');
-  const link = symlinkOnTheWay(nodeFs, root, path);
+  const link = symlinkOnTheWay(fs, root, path);
   if (link) return blocked('symlink', { link });
   if (kind === 'removed') return covered('put-back');
   return covered(ships ? 'replaced' : 'removed');
 }
 
 /** One entry per path of `found`, the first kind named for it, with its verdict and the tag that shipped its bytes; `keeps` says which dropped files stay the project's, and `compare` answers the tag of each file, by path. */
-export function judged(root, found, { shipped, keeps, diskAt, compare }) {
+export function judged(root, found, { shipped, keeps, diskAt, compare, fs }) {
   const first = new Map();
   for (const item of found) if (!first.has(item.path)) first.set(item.path, item);
-  const entries = [...first.values()].map((item) => ({ ...item, ...verdict(root, item, { shipped, keeps, diskAt }), shippedIn: null }));
+  const entries = [...first.values()].map((item) => ({ ...item, ...verdict(root, item, { shipped, keeps, diskAt, fs }), shippedIn: null }));
   const readable = entries.filter(({ path, kind, blockedBy }) => !blockedBy && kind !== 'removed' && diskAt(path).kind === 'file');
   if (readable.length === 0) return entries;
   const tagOf = compare(readable.map(({ path }) => ({ path, bytes: diskAt(path).bytes })));

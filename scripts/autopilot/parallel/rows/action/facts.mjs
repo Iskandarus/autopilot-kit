@@ -1,0 +1,44 @@
+// What the rules read of a row beside its marks: its issue, its files, its blockers, its open question, and its part of the run journal.
+
+import { openQuestions } from '../../../service/state/questions.mjs';
+import { issueRead } from '../../issues.mjs';
+import { pathsOf } from './files.mjs';
+import { readJournal } from './journal.mjs';
+
+/** What `look` answers, or null when it throws. */
+function orNull(look) {
+  try {
+    return look();
+  } catch {
+    return null;
+  }
+}
+
+const isOf = (number) => ({ issue }) => Number(issue) === Number(number);
+
+const partOf = ({ agents, ended, launches, odd, ...events }, number) => ({
+  ...events,
+  everyAgent: agents,
+  agents: agents.filter(isOf(number)),
+  ended: ended.filter(isOf(number)),
+  launches: launches.filter(isOf(number)),
+  odd: odd.filter(({ issues }) => issues.includes(Number(number))).map(({ line }) => line),
+});
+
+/** The reader of one row's facts, with the main folder as `root`, each null when it cannot be read: `issue` with its labels and body, `files` the paths it names, null without the section too, `questions` the unanswered ones on it, `blockers()` read when asked for, and `journal` with its `agents` at work, the `ended` ones, its waiting `launches`, its `odd` lines, `everyAgent` at work on any task and the `events` of the run. */
+export function factsReader({ root, stateDir, stateLock }, { read, blockersOf }) {
+  const questions = orNull(() => openQuestions(stateDir, stateLock).filter(({ answeredBy }) => answeredBy === undefined));
+  const journal = orNull(() => readJournal(root));
+  return (row) => {
+    const issue = read.issues?.get(Number(row.issue)) ?? orNull(() => issueRead(root, row.issue));
+    return {
+      root,
+      row,
+      issue,
+      files: issue && pathsOf(issue.body),
+      questions: questions && questions.filter(isOf(row.issue)),
+      blockers: () => blockersOf(row.issue),
+      journal: journal && partOf(journal, row.issue),
+    };
+  };
+}

@@ -17,7 +17,7 @@ The brief of whoever writes the report asks for one line for each rule, both the
 ## Who tests and who reviews
 
 - In a team with `testers`, a change that touches `ux.paths` goes to the testers with `status N readytest --test-on <Desktop|Mobile|Both>` (or another value the step takes, never `none`), whatever the `review` of its role.
-- In a team without `testers`, it always gets the `reviewer`, on the light path too. The reviewer takes the part of `qa` as well. The Lead writes no report.
+- In a team without `testers`, it always gets the `reviewer`, on the light path too. With `flow.review` on, `reviewer N` names it too (see [review.md](steps/review.md)). The reviewer takes the part of `qa` as well. The Lead writes no report.
 
 ## The report
 

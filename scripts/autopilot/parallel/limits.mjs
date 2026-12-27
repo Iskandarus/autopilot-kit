@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// The plan limits the session reports to its status line: written there, read by the autopilot before it starts a task.
+// The plan limits: the status line writes what the session reports to it, and the autopilot reads what the runtime knows before it starts a task.
 // As the status line command: node <repository>/scripts/autopilot/parallel/limits.mjs
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runtime } from '../runtime/active.mjs';
+import { saveLimits } from '../runtime/claude-code/limits.mjs';
 
-const FILE = join(homedir(), '.claude', 'autopilot-limits.json');
+export { saveLimits };
+
 const THRESHOLDS_FILE = join(homedir(), '.claude', 'autopilot-thresholds.json');
 export const DEFAULT_THRESHOLD = 20;
 export const MIN_THRESHOLD = 1;
@@ -61,20 +64,11 @@ export function applyThresholdArgs(args) {
   return values[0] === 'reset' ? resetThreshold(window) : setThreshold(values[0], window);
 }
 
-export function saveLimits(rateLimits) {
-  writeFileSync(FILE, JSON.stringify({ at: Date.now(), rateLimits }));
-}
-
 const unknownLimits = (reason) => ({ known: false, left: {}, resets: {}, low: [], lowWindows: [], thresholds: thresholds(), reason });
 
 export function readLimits() {
-  if (!existsSync(FILE)) return unknownLimits('No limits yet: the status line command is not set or has not run.');
-  let saved;
-  try {
-    saved = JSON.parse(readFileSync(FILE, 'utf8'));
-  } catch {
-    return unknownLimits('The limits file is not readable.');
-  }
+  const saved = runtime().planLimits();
+  if (!saved.known) return unknownLimits(saved.reason);
   const now = Date.now();
   if (now - saved.at > STALE_MINUTES * 60 * 1000) return unknownLimits(`The limits are older than ${STALE_MINUTES} minutes.`);
   const low = [];
@@ -82,15 +76,14 @@ export function readLimits() {
   const left = {};
   const resets = {};
   const limits = thresholds();
-  for (const [key, label] of Object.entries(WINDOWS)) {
-    const window = saved.rateLimits?.[key];
-    if (window?.used_percentage === undefined) continue;
-    if (window.resets_at * 1000 < now) continue;
-    left[label] = Math.round(100 - window.used_percentage);
-    resets[label] = window.resets_at;
+  for (const [label, window] of Object.entries(saved.windows)) {
+    if (window.used === undefined) continue;
+    if (window.resetsAt * 1000 < now) continue;
+    left[label] = Math.round(100 - window.used);
+    resets[label] = window.resetsAt;
     if (left[label] <= limits[label]) {
-      low.push(`${label} limit ${left[label]}% left (threshold ${limits[label]}%), resets in ${resetsIn(window.resets_at)}`);
-      lowWindows.push({ window: label, left: left[label], resetsAt: window.resets_at, threshold: limits[label] });
+      low.push(`${label} limit ${left[label]}% left (threshold ${limits[label]}%), resets in ${resetsIn(window.resetsAt)}`);
+      lowWindows.push({ window: label, left: left[label], resetsAt: window.resetsAt, threshold: limits[label] });
     }
   }
   return { known: Object.keys(left).length > 0, left, resets, low, lowWindows, thresholds: limits };

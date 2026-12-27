@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { config } from '../../config/active.mjs';
 import { roleOfBranch } from '../agent.mjs';
 import { boardReadReason } from '../graphql-limit/reason.mjs';
 import { REOPENED_LABEL, addLabel, comment } from '../issues.mjs';
@@ -13,7 +14,7 @@ import { worktreeRefusal } from '../../push/task.mjs';
 import { logEvent } from '../../run/events.mjs';
 import { processAlive } from '../../service/lock.mjs';
 import { git } from '../../shell.mjs';
-import { roundStep } from '../../shift/rounds.mjs';
+import { BY_TEST_TAKE, roundStep } from '../../shift/rounds.mjs';
 import { setCard, testCards, toReview } from './cards.mjs';
 import { agentOf, groupsOfAgent, qaGroups, testOnOf } from './groups.mjs';
 import { candidates, placeFree } from './picker.mjs';
@@ -83,7 +84,7 @@ async function toAuthor(context, card, task, files) {
   const moved = await moveTask(context, String(card.issue), 'todo');
   const role = roleOfBranch(task.branch);
   if (role) assignAgent(context, String(card.issue), role, moved.opened);
-  const round = roundStep(context, [String(card.issue), 'conflict']);
+  const round = roundStep(context, [String(card.issue), 'conflict'], config().flow.next ? { by: BY_TEST_TAKE } : {});
   return { issue: card.issue, files, ...(round.capped ? { capped: true } : {}) };
 }
 

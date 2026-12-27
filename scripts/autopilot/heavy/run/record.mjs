@@ -20,7 +20,7 @@ function resultOf({ code, error = null, timedOut = false, stopped = false, short
 /** The fields of the finished line of a run that ended as `end`. */
 const finishedFields = (end) => {
   const result = resultOf(end);
-  return { result, exitCode: ['passed', 'failed'].includes(result) ? (end.code ?? null) : null, ms: Math.max(0, Math.round(end.ms ?? 0)), limitMs: end.limitMs || undefined, short: end.short ? true : undefined, why: end.why || undefined };
+  return { result, exitCode: ['passed', 'failed'].includes(result) ? (end.code ?? null) : null, ms: Math.max(0, Math.round(end.ms ?? 0)), limitMs: end.limitMs || undefined, short: end.short ? true : undefined, why: end.why || undefined, unsent: end.unsent || undefined };
 };
 
 const redStoreOf = (lessons) => (lessons?.file ? openRed(join(dirname(lessons.file), 'red.json')) : null);
@@ -49,15 +49,15 @@ function recorderOf({ check, kept, lessons = null, red = redStoreOf(lessons), li
   };
 }
 
-/** The hooks of one run of `resources run` on the clock `now`: `lines` writes its started line once its place is let in and its finished line as it ends, with `why` it stayed here, `onEnd` its lesson and red files, none when `kept` does not know the secrets. */
-export function runHooks({ check, history = null, lessons = null, limitMs = check.timeoutMs, short = false, why, kept = AS_GIVEN, now = Date.now }) {
+/** The hooks of one run of `resources run` on the clock `now`: `lines` writes its started line once its place is let in and its finished line as it ends, with `why` it stayed here and `unsent` when the cloud is not sent its file, `onEnd` its lesson and red files, none when `kept` does not know the secrets. */
+export function runHooks({ check, history = null, lessons = null, limitMs = check.timeoutMs, short = false, why, unsent = false, kept = AS_GIVEN, now = Date.now }) {
   let run = null;
   return {
     lines: {
       started: (held) => {
         run = history?.start(check, { holder: held.holder, agent: held.agent, project: held.project, resource: held.resource, place: held.key }, now) ?? null;
       },
-      finished: (end) => run?.finish(finishedFields({ ...end, why })),
+      finished: (end) => run?.finish(finishedFields({ ...end, why, unsent })),
     },
     onEnd: recorderOf({ check, kept, lessons: kept.known ? lessons : null, limitMs, short, now }),
   };

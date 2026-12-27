@@ -34,7 +34,7 @@ node scripts/autopilot/leftovers/leftovers.mjs command [--os windows|macos|linux
 
 ## The entry
 
-`path` (absolute), `kind` (`folder` or `file`), `holder`, `agent`, `project`, `why`, `keep` (null when not given), `since` (ISO time), `pid` and `task` (when given), `state` (`in use`, `left` or `refused`), `leftAt` once left, `refusal`, `refusedAt` and `attempts` once refused and `session` (the `CLAUDE_CODE_SESSION_ID` of the writer, when it is set). Keys this command does not know are kept as they are.
+`path` (absolute), `kind` (`folder` or `file`), `holder`, `agent`, `project`, `why`, `keep` (null when not given), `since` (ISO time), `pid` and `task` (when given), `state` (`in use`, `left` or `refused`), `leftAt` once left, `refusal`, `refusedAt` and `attempts` once refused and `session` (the id of the writer's session, when it is known). Keys this command does not know are kept as they are. The id comes from the runtime the field `runtime` of the project's `autopilot.config.json` names; the project is the one of the current folder, and with none, or with a configuration that does not load, it is `claude-code`, whose id is `CLAUDE_CODE_SESSION_ID`.
 
 Every write takes a lock beside the ledger and replaces the file whole through a temp file, so two writers at once never lose an entry.
 

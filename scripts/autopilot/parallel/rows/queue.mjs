@@ -1,5 +1,6 @@
 // Sorts the roadmap rows of the service by where their task is on the board: reopened, to do, blocked, being worked on, or waiting on the owner; a row to take whose issue an untrusted author opened is held until the owner releases it and again once an editor not trusted changes its body after that.
 
+import { config } from '../../config/active.mjs';
 import { authorJudge } from '../../issues/authors.mjs';
 import { holdOf } from '../../issues/release.mjs';
 import { isHeld } from '../fields/held-values.mjs';
@@ -30,6 +31,9 @@ function listFor(status, labels) {
   return 'todo';
 }
 
+/** True for a row that takes one of the places `todo` shows: any, or with `flow.next` on any without the label `on-hold`. */
+const takesShown = (labels) => !(config().flow.next && labels.includes(HOLD_LABEL));
+
 /** Sorts the rows by the read of their issues, made here when none is given, with `authorWarning` when the signed-in account, or the last edit or release time of a released issue, could not be read; throws when an issue is not readable. */
 export function queue(root, rows, read = readRows(root, rows)) {
   const warning = boardWarning(root, read);
@@ -38,6 +42,7 @@ export function queue(root, rows, read = readRows(root, rows)) {
   const result = { reopened: [], todo: [], backlog: [], held: [], blocked: [], noCard: [], inFlight: [], waiting: [], removed: [], warning };
   const changes = [];
   const releaseWarnings = [];
+  let shown = 0;
   for (const row of rows) {
     const issue = rowIssue(root, read, row.issue);
     if (!issue.open) {
@@ -54,7 +59,8 @@ export function queue(root, rows, read = readRows(root, rows)) {
       result.held.push({ issue: row.issue, title: row.title, author: issue.author ?? null, association: issue.association ?? null });
       continue;
     }
-    if (!list || (list === 'todo' && result.todo.length >= TODO_SHOWN)) continue;
+    if (!list || (list === 'todo' && shown >= TODO_SHOWN)) continue;
+    if (list === 'todo' && takesShown(issue.labels)) shown += 1;
     result[list].push({ issue: row.issue, title: row.title, status });
   }
   const authorWarning = [judge.warning(), ...releaseWarnings].filter(Boolean).join(' ') || null;

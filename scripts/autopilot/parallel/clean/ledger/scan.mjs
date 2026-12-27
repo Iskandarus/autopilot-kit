@@ -7,6 +7,7 @@ import { projectName } from '../../../config/active.mjs';
 import { LedgerError, ledgerPath, readLedger } from '../../../leftovers/ledger.mjs';
 import { processAlive } from '../../../leftovers/state.mjs';
 import { runFolder } from '../../../run/journal.mjs';
+import { currentSession, runtime } from '../../../runtime/active.mjs';
 import { treeBytes } from '../tree.mjs';
 import { formRefusal, ledgerGuard } from './guard.mjs';
 import { settleNesting } from './nest.mjs';
@@ -63,8 +64,8 @@ function readEntries(file) {
 /** `{file, listed, kept, guard}` of the ledger, or `{file, reason}` when the current session is not known, the ledger cannot be read or the scan fails. */
 export function scanLedger(context, layout, env = process.env) {
   const file = ledgerPath(env);
-  const current = env.CLAUDE_CODE_SESSION_ID;
-  if (!current) return { file, reason: `the current session is not known: CLAUDE_CODE_SESSION_ID is not set, so nothing of ${file} is listed` };
+  const current = currentSession(env);
+  if (!current) return { file, reason: `the current session is not known: ${runtime().sessionVariable} is not set, so nothing of ${file} is listed` };
   const read = readEntries(file);
   if (read.reason) return { file, reason: read.reason };
   try {

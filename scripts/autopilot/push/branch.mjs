@@ -47,13 +47,13 @@ export function rebaseOnMain(worktree) {
   return { failed: `The rebase on origin/main failed and was aborted:\n${lastLines(rebase)}` };
 }
 
-/** Pushes only the task's branch, and says whether anything was pushed. */
+/** Pushes only the task's branch, and says whether anything was pushed and which commit it holds. */
 export function pushBranch(worktree, branch, remote) {
   const head = git(['rev-parse', 'HEAD'], worktree);
   const upstream = tracksOwnRemote(worktree, branch) ? [] : ['-u'];
-  if (remote === head && upstream.length === 0) return { pushed: false };
+  if (remote === head && upstream.length === 0) return { pushed: false, head };
   const lease = remote && !isAncestor(worktree, remote, head) ? [`--force-with-lease=${branch}:${remote}`] : [];
   const push = run('git', ['push', ...upstream, ...lease, 'origin', branch], { cwd: worktree });
   if (!push.ok) return { failed: `git push of ${branch} failed:\n${lastLines(push)}` };
-  return { pushed: remote !== head };
+  return { pushed: remote !== head, head };
 }

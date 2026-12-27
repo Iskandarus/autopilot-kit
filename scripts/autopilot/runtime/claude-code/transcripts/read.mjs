@@ -3,7 +3,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { journalOnly } from './bookkeeping.mjs';
-import { usageContext } from './lead-context.mjs';
+import { usageContext } from '../context.mjs';
+import { normalFolder } from '../../paths.mjs';
 
 const INTERRUPTED = '[Request interrupted';
 const SYNTHETIC_MODEL = '<synthetic>';
@@ -12,8 +13,6 @@ const WAKING = [
   { kind: 'task-notification', opening: '<task-notification>', ids: /<task-id>([^<]+)<\/task-id>/g },
   { kind: 'peer', opening: 'Another Claude session sent a message', ids: /<agent-message from="([^"]+)">/g },
 ];
-
-export const normalFolder = (folder) => folder.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
 
 function cacheWrites(usage) {
   const total = usage.cache_creation_input_tokens ?? 0;

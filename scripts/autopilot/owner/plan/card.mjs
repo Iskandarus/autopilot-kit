@@ -1,15 +1,15 @@
-// The plan card in the bot: `plan <parent> --propose` sends the whole text of the plan in notices and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
+// The plan card in the bot: `plan <parent> --propose --ru-file <file>` sends the whole text of the plan in Russian in notices and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
-import { toldOwner } from '../../service/api.mjs';
 import { openState, updateState } from '../../service/state.mjs';
+import { sendInOrder } from './notices/send.mjs';
 import { agreedAt, agreementsOf, recordText } from './record.mjs';
 import { hashOf } from './sections.mjs';
 
 const MILESTONE_LIMIT = 50;
 const TASK_LIMIT = 20;
-const DONE_WHEN_LIMIT = 3000;
 const NUMBER_LIMIT = 999_999_999;
+export const CARD_REFUSED = 'The service would refuse the card, so nothing was sent: ';
 
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -17,7 +17,7 @@ const isNumber = (value) => Number.isInteger(value) && value > 0 && value <= NUM
 
 const proposalsOf = (data) => (isEntry(data.planProposals) ? data.planProposals : {});
 
-const keyOf = (tasks) => tasks.map((task) => `${task.number} ${task.role}/${task.slug} ${task.hash}`).sort().join('\n');
+const keyOf = (tasks) => tasks.map((task) => `${task.number} ${task.role}/${task.slug} ${task.shown ?? task.hash}`).sort().join('\n');
 
 function keepProposal(context, plan, proposal) {
   updateState(context.stateDir, (data) => {
@@ -39,16 +39,13 @@ const proposalOf = (context, plan) => {
   return isEntry(kept) ? kept : null;
 };
 
-const milestoneOf = ({ milestone }) => (milestone ?? '').trim().slice(0, MILESTONE_LIMIT).trim() || 'none';
+const milestoneOf = ({ milestone }) => {
+  const title = (milestone ?? '').trim().slice(0, MILESTONE_LIMIT).trim();
+  return title ? { milestone: title } : {};
+};
 
-const lengthOf = (value) => [...value.trim()].length;
-
-/** The field of `snapshot` the service would refuse on a card, named as the service names it, or null; the milestone is fitted, not refused. */
-function misfitOf({ tasks }) {
-  if (tasks.length > TASK_LIMIT) return `tasks: the plan has ${tasks.length} tasks, and a card takes at most ${TASK_LIMIT}.`;
-  const index = tasks.findIndex(({ doneWhen }) => lengthOf(doneWhen) === 0 || lengthOf(doneWhen) > DONE_WHEN_LIMIT);
-  return index === -1 ? null : `tasks[${index}].doneWhen: the Done when of ${tasks[index].number} has ${lengthOf(tasks[index].doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
-}
+/** The reason a card cannot hold as many `tasks` as the plan has, or null. */
+export const tooManyTasks = ({ tasks }) => (tasks.length > TASK_LIMIT ? `${CARD_REFUSED}tasks: the plan has ${tasks.length} tasks, and a card takes at most ${TASK_LIMIT}.` : null);
 
 /** The version an Agree on the card just answered stores: one past the newest agreed version, read once the older cards of the plan are stale, or null when it cannot be read. */
 async function versionOfCard(service, plan) {
@@ -60,28 +57,22 @@ async function versionOfCard(service, plan) {
   }
 }
 
-const partName = (index, parts) => (parts === 1 ? "The plan's text" : `Part ${index + 1} of ${parts} of the plan's text`);
-
-/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and the tasks it showed. */
+/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, `shown`, that of its text on the card, and its `ownerPaths`. */
 export async function proposePlan(context, snapshot, notices) {
-  const misfit = misfitOf(snapshot);
-  if (misfit) return { ok: false, reason: `The service would refuse the card, so nothing was sent: ${misfit}` };
-  for (const [index, notice] of notices.entries()) {
-    const { told, toldReason } = await toldOwner(context.service, notice);
-    if (!told) return { ok: false, reason: `${partName(index, notices.length)} did not reach the bot, so no card was sent: ${toldReason}` };
-  }
+  const { told, toldReason, missed } = await sendInOrder(context.service, notices);
+  if (!told) return { ok: false, reason: `${missed}, so no card was sent: ${toldReason}` };
   const tasks = snapshot.tasks.map(({ number, role, slug, doneWhen }) => ({ issue: number, role, slug, doneWhen }));
   forgetProposal(context, snapshot.number);
   let posted;
   try {
-    posted = await context.service.postPlan({ plan: snapshot.number, milestone: milestoneOf(snapshot), tasks });
+    posted = await context.service.postPlan({ plan: snapshot.number, ...milestoneOf(snapshot), tasks });
   } catch (error) {
     if (error.status === 404) return { ok: false, reason: `The service does not take plans yet: agree the plan in the chat with plan ${snapshot.number} --agreed-in-chat.` };
     throw error;
   }
   const version = await versionOfCard(context.service, snapshot.number);
   if (version === null) return { ok: false, reason: `The card of plan ${snapshot.number} was sent, but the service did not say which version it agreed last, so a press on the card will not be recorded: propose it again with plan ${snapshot.number} --propose.` };
-  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash }) => ({ number, role, slug, hash })) });
+  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash, doneWhen, ownerPaths }) => ({ number, role, slug, hash, shown: hashOf(doneWhen), ...(ownerPaths ? { ownerPaths } : {}) })) });
   return { ok: true, plan: snapshot.number, version, card: posted.card };
 }
 
@@ -90,7 +81,7 @@ const notRecorded = (plan, serviceVersion, why) => ({ plan, serviceVersion, reco
 async function agreedTasks(context, plan, version) {
   const agreed = await context.service.readPlan(plan, version);
   if (agreed?.plan !== plan || agreed?.version !== version || !Array.isArray(agreed.tasks)) return null;
-  return agreed.tasks.map(({ issue, role, slug, doneWhen }) => ({ number: issue, role, slug, hash: hashOf(doneWhen) }));
+  return agreed.tasks.map(({ issue, role, slug, doneWhen }) => ({ number: issue, role, slug, shown: hashOf(doneWhen) }));
 }
 
 /** Turns the owner's Agree on the card of a plan into its record on the parent, once: `{plan, version, serviceVersion}`, or `recorded: false` with `reason` when the press is not of the card kept here. */
@@ -106,7 +97,7 @@ export async function takeAgreement(context, event) {
   const tasks = await agreedTasks(context, plan, version);
   if (!tasks || keyOf(tasks) !== keyOf(kept.tasks)) return notRecorded(plan, version, `The tasks the service agreed are not the ones the card of plan ${plan} showed`);
   const next = Math.max(0, ...records.map((record) => record.version)) + 1;
-  const body = recordText({ version: next, by: 'bot', serviceVersion: version, at: agreedAt(Date.parse(event.at)), plan: kept.plan, tasks });
+  const body = recordText({ version: next, by: 'bot', serviceVersion: version, at: agreedAt(Date.parse(event.at)), plan: kept.plan, tasks: kept.tasks });
   restWrite(context.root, 'POST', issuePath(plan, '/comments'), { body });
   forgetProposal(context, plan);
   return { plan, version: next, serviceVersion: version };

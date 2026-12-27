@@ -28,39 +28,91 @@ Closes the open question of issue N with the answer the owner gave in this chat,
 
 A refusal because the issue has no open question carries `lastAnswer: {question, answer, at}` when an answer of the chat closed one before: when that is the same word of the owner, a repeated call found it recorded and nothing is left to do.
 
-## `plan <parent> --agreed-in-chat`, `plan --task N`
+## `plan <parent> --agreed-in-chat --ru-file <file>`, `plan --task N`
 
-Run `plan <parent> --agreed-in-chat` only on the owner's own words in this chat that agree that plan, never on your own reading of a silence, a summary or an agent's words. A hosted session (`AUTOPILOT_HOST` set) has no owner in its chat and is refused. The parent holds a `## Plan` section with `### Implementation`, `### Limits`, `### Decisions` and `### Trade-offs`, and its tasks are its sub-issues, each with a `Role:` and a `Slug:` line and a `## Done when` section. The step posts one fixed comment on the parent, `Plan agreed: version <n>` with who agreed, when, the hash of the plan and one line per task with the hash of its Done when, and sends the plan to the bot, so the owner sees every agreement outside the session. Only an unedited comment of the signed-in account in exactly that form counts as an agreement.
+Run `plan <parent> --agreed-in-chat --ru-file <file>` only on the owner's own words in this chat that agree that plan, never on your own reading of a silence, a summary or an agent's words. A hosted session (`AUTOPILOT_HOST` set) has no owner in its chat and is refused. The parent holds a `## Plan` section with `### Implementation`, `### Limits`, `### Decisions` and `### Trade-offs`, and its tasks are its sub-issues, each with a `Role:` and a `Slug:` line and a `## Done when` section. The step posts one fixed comment on the parent, `Plan agreed: version <n>` with who agreed, when, the hash of the plan and one line per task with the hash of its Done when, and then sends the whole plan in Russian from the file to the bot, in the same notices as `--propose` below and with no card, so the owner sees every agreement outside the session (sent before the comment when a task names owner paths, see below). Only an unedited comment of the signed-in account in exactly that form counts as an agreement.
 
-- `ok: true` with `plan`, `version`, `tasks` and `told`: the record is posted. `told: false` with `toldReason` says the bot was not told: say it in the chat; the same call again tells it and posts nothing.
-- `again: true`: the newest record already holds the plan as it reads now, so no comment was posted, and the notice went to the bot again; `told: false` with `toldReason` comes only when it did not.
-- `ok: false` with `reason`: nothing was posted or sent. The reason says why, such as a Plan section or a part of it missing or empty, a sub-issue with no or a malformed Role, Slug or Done when, no sub-issues at all, or a sub-issue of another repository.
+Write the file (its form is below) before asking the owner to agree in the chat, when that can be done. A refusal over the file means the agreement is not recorded yet: put the file right and call again at once.
 
-`plan <parent> --propose` sends the same plan to the owner to agree in the bot, the way for a hosted session: first the whole plan's text in notices, a plan past the limit of one notice in parts in order that each say which part of how many they are, then the plan card with each task's role, slug and Done when, under the parent's milestone or `none`. It answers `ok: true` with `plan`, `version` (the version of the service an Agree on this card stores, one past the newest agreed one) and `card`, and keeps in the run state the hash of the Plan it showed. `ok: false` with `reason` keeps nothing: a plan the service would refuse (over 20 tasks, a Done when empty or over 3,000 characters; nothing was sent, the reason names the field), a part of the text the bot did not take (no card was sent), the service does not take plans yet (agree the plan in the chat instead), the service refused a field the reason names, or the card was sent but the newest agreed version could not be read (a press on it records nothing). A changed plan is proposed again; the new card replaces the older one in the bot, and a press on an older card records nothing.
+A task that will change files left to the owner names them in one line of its issue, `Owner paths: kit/.claude/skills/, kit/docs/workflow/test-cases.md`, in the first column and outside a fence; without the line it names none, and a pull request that changes one goes to the owner's press. An entry is a file, or a folder ending in `/`, as git prints it, with no `*`, comma, backtick or double quote, and it is an entry of `autoMerge.ownerPaths` on `origin/main` or lies inside one. Before asking the owner to agree in the chat, show there the owner paths of each task and say that the session will merge changes to them without the owner's press. With such a line in any task:
 
-Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; `plan <parent> --propose` again sends both.
+- both ways check it before the file is read, against the configuration and the kit lock on `origin/main`, and refuse with a `reason` and no `source`, with nothing sent: two such lines, a malformed entry, an entry that is or holds a path no agreement lifts (the floor of the kit, a file of the kit lock, the hooks folder, `securityPaths`), or one no entry of `autoMerge.ownerPaths` covers;
+- the notices and the card show, between the Russian title and the Russian Done when of the task, each entry as a whole folder or as a file the session merges without the owner's press;
+- in the chat the notices go first, and the record is posted only after the bot took all of them. Otherwise the answer is `ok: false` with `the agreement is not recorded` and why: the same call again sends every part again;
+- the line of the task in the record ends with the entries, and `merge` lets the session merge only the paths they cover, letter case and all. A folder never covers a file with its own name.
 
-Known limit: a part of the plan's text is cut at a line break when one falls in its second half, otherwise at the limit, which can split a character written with two code units such as an emoji; the bot may then refuse that part, and no card goes out. A line break added to that line of the Plan puts it right.
+- `ok: true` with `plan`, `version`, `tasks` and `told`: the record is posted. `told: false` with `toldReason` says the bot did not take the whole text, naming the part when it took an earlier one: say it in the chat; the same call again sends every part from the first and posts nothing.
+- `again: true`: the newest record already holds the plan as it reads now, so no comment was posted, and the notices went to the bot again; `told: false` with `toldReason` comes only when it did not.
+- `ok: false` with `reason`: nothing was posted or sent. The reason says why, such as a Plan section or a part of it missing or empty, a sub-issue with no or a malformed Role, Slug or Done when, no sub-issues at all, a sub-issue of another repository, text outside the four parts, or a file `--propose` would refuse for anything but a limit of the card.
 
-`next` carries out the press on that card. Agree posts the same record on the parent, once, with `By: the owner in the bot, version <n> of the service` and the hash of the Plan the card showed, so a Plan edited since leaves its tasks out with `planChanged`; it is listed in `plansAgreed` as `{plan, version, serviceVersion}`. An entry with `recorded: false` and `reason` posted nothing, as the press was not of the card proposed from this run state: propose the plan again. Not yet is listed in `plansDeclined` as `{plan}`: ask the owner what to change.
+`plan <parent> --propose --ru-file <file>` sends the same plan in Russian to the owner to agree in the bot, the way for a hosted session. First come the notices: the title of the parent in Russian at the head of each, the four parts of the plan, and every task with its number, role, slug, Russian title and whole Done when; a text past the limit of one notice goes in parts in order that each say which part of how many they are. Then comes the plan card, under the parent's milestone, or naming no release when the parent has none, with each task's role, slug and, as its Done when, the Russian title followed by the Russian Done when. The card has no field for the title of the parent and prints only the first line of each Done when, the title of the task, so the notices are where the owner reads the whole plan.
 
-Known limit: a record of the bot on the parent with the same version of the service counts as that press done, whatever it holds, so after a service whose versions start again (a restore from an old backup) a press can be answered as recorded with the record of another card; `plan --task` then refuses its tasks, and `plan <parent> --propose` again puts it right.
+The file, the same for both ways, is JSON in UTF-8, written outside git (the session scratchpad) and never committed:
 
-`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
+```json
+{
+  "title": "<title of the parent in Russian>",
+  "plan": {
+    "hash": "<plan of source>",
+    "Implementation": "<text in Russian>",
+    "Limits": "<text in Russian>",
+    "Decisions": "<text in Russian>",
+    "Trade-offs": "<text in Russian>"
+  },
+  "tasks": {
+    "501": { "hash": "<501 of tasks of source>", "title": "<title of the task in Russian>", "doneWhen": "<Done when in Russian>" }
+  }
+}
+```
+
+- `plan` holds `hash` and the four parts, `tasks` every task of the plan by its number, and neither any other key. Translate the whole text of each part and each Done when, leaving nothing out: the owner agrees what the Russian text says, and the record holds the hashes of the English one.
+- `hash` is the hash of the English text the translation was made from. Every refusal about the file carries `source`, `{"plan": "<hash>", "tasks": {"501": "<hash>"}}`, with the hashes of the plan as it reads now, so call `plan <parent> --agreed-in-chat` once without `--ru-file` to get them (a hosted session calls `--propose` without it instead): without the file it always refuses and records nothing, so it may be called for this at any time, also before the owner agreed, and it gives them for a plan of more than 20 tasks too, where `--propose` does not. A plan refused before the file is read, as not complete or with text outside its four parts, has no `source` yet: put the plan right first. When the step says the text was made for another version, translate the changed text again first and only then take its new hash from `source`: a new hash over an old translation shows the owner a plan that is not the one recorded.
+- For a task with an `Owner paths:` line `source` holds `ownerPaths`, `{"501": ["<entry>", ...]}`, and the file needs the same list as `ownerPaths` of that task, beside its `hash`, `title` and `doneWhen`. Without it the refusal names `tasks.501.ownerPaths` as missing; a list that differs, or one given for a task with no such line, is refused as made for another version. The line the owner reads is written by the step from that list and counts toward the 3,000 characters below.
+- The title of the parent has at most 256 characters. The card, and so only `--propose`, takes at most 20 tasks, a task's title of at most 100 characters, and the title and the Done when of a task together, with the line break between them, of at most 3,000.
+- A file that is not given, not readable, not JSON, not complete (a part missing, blank or with no Cyrillic letter), made for another version of the plan, too long or with a part or a task the plan does not hold is refused with the `reason` that names what is wrong; nothing was sent, and a card sent earlier stays valid.
+- The Plan section on the parent holds its four parts and nothing else: text before the first `###` heading, another `###` heading or a part named twice is refused before the file is read, because the hash would cover text the owner never saw. Move that text into a part; a `####` heading inside a part is fine.
+
+The step answers `ok: true` with `plan`, `version` (the version of the service an Agree on this card stores, one past the newest agreed one) and `card`, and keeps in the run state the hashes of the English Plan and Done when texts and of the text on the card. `ok: false` with `reason` keeps nothing new: a plan of over 20 tasks (nothing was sent), a part of the text the bot did not take (no card was sent), the service does not take plans yet (agree the plan in the chat instead), the service refused a field the reason names, or the card was sent but the newest agreed version could not be read (a press on it records nothing). A changed plan is proposed again; the new card replaces the older one in the bot, and a press on an older card records nothing.
+
+Known limit: when the service fails on the card after the notices went out (a 502 of Telegram, or an answer that never came), the owner has the plan's text and no card; the same call again sends both.
+
+Known limit: a question or a summary near 3,000 characters with some 50 code spans or more, and a plan card of 20 tasks with long titles, can lose its end in the bot; the whole text is on the issue, on the pull request or in the notices before the card. Shorten the text and send it again.
+
+Known limit: a word written right after a closing fence, alone on its line (three backticks and `word`), can be missing in the bot when the block is split over two notices; start the text after a block on a line of its own.
+
+Known limit: a heading indented by spaces or underlined with `---`, and a line that opens and closes a fence of three backticks by itself, are read as text of the section they stand in, though GitHub shows them otherwise, so a fifth heading written so is not refused, and what follows such a fence goes under the same hash. Start each heading with `#` in the first column and write a one-line command in single backticks.
+
+`next` carries out the press on that card. Agree posts the same record on the parent, once, with `By: the owner in the bot, version <n> of the service` and the hashes of the English texts the proposal was made of, so a Plan edited since leaves its tasks out with `planChanged`; it is listed in `plansAgreed` as `{plan, version, serviceVersion}`. An entry with `recorded: false` and `reason` posted nothing, as the press was not of the card proposed from this run state: propose the plan again. Not yet is listed in `plansDeclined` as `{plan}`: ask the owner what to change.
+
+Known limit: a record of the bot on the parent with the same version of the service counts as that press done, whatever it holds, so after a service whose versions start again (a restore from an old backup) a press can be answered as recorded with the record of another card; `plan --task` then refuses its tasks, and `plan <parent> --propose --ru-file <file>` again puts it right.
+
+`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), and `ownerPaths` when the plan was agreed with some for the task, or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
 
 - `noPlan`: no parent of this repository with an agreed record holds the task.
 - `notInPlan`: the newest agreed version does not list it: it was linked after the agreement or unlinked since.
 - `planChanged`: the parent's Plan section changed after the agreement.
 - `criteriaChanged`: the task's Done when changed; ticked boxes, line ends and trailing spaces do not count.
-- `taskChanged`: its `Role:` or `Slug:` line changed.
+- `taskChanged`: its `Role:`, `Slug:` or `Owner paths:` line changed: an entry, their order, the line added, taken out, doubled or malformed.
 
-A task out of the plan comes back into it only by the owner's new agreement: show the owner what changed and run `plan <parent> --agreed-in-chat` again on their words.
+A task out of the plan comes back into it only by the owner's new agreement: show the owner what changed, translate it in the file and run `plan <parent> --agreed-in-chat --ru-file <file>` again on their words.
 
 Known limit: an unlink is read from the `parent_issue_removed` event of the task's timeline, whose shape is taken from the event of a link, as no real unlink has confirmed it yet; if GitHub words it otherwise, an unlinked task answers `noPlan` where `notInPlan` is meant, never a wrong `inPlan`.
 
 Known limit: inside a fenced block, a fence line with an info string (three backticks and `js`) is read as its end, so a heading in the rest of that block can end the Plan section or a Done when early.
 
 Known limit: a parent is read with its first 100 sub-issues; the record lists those, and a task past them answers `notInPlan`.
+
+Known limits of owner paths agreed with a plan:
+
+- The kit cannot see the chat: it proves only that the bot took the text with the paths before the record was posted.
+- The card prints only the title of each task, so the owner reads the paths in the notices before it.
+- When GitHub refuses the record after the notices went out, the bot has said the plan is agreed and nothing counts yet; the same call again puts it right.
+- A `securityPaths` pattern with a suffix (`**/*.pem`) does not refuse a folder at the plan, so the owner sees the folder as a whole one; the merge still refuses such a file in it.
+- `plan` reads `origin/main` as last fetched. A newer list there counts at the merge, which only ever refuses more.
+- A line in another form (`Owner path:`, `**Owner paths:**`) names nothing, so the pull request goes to the owner's press.
+- A path with a comma, a backtick or `*` cannot be agreed alone, only by its folder.
+- `plan` reads the issue of an outside author without its hold; an edit after the agreement answers `taskChanged`.
+- A line inside an HTML comment of several lines is read as the line, though GitHub hides it: the bot shows its paths before the agreement.
 
 ## A question of a task
 

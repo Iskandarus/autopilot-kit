@@ -2,6 +2,7 @@
 
 import { lstatSync, readFileSync } from 'node:fs';
 import { ledgerPath, updateLedger } from '../../leftovers/ledger.mjs';
+import { currentSession } from '../../runtime/active.mjs';
 import { writeWhole } from '../rotate.mjs';
 import { bodyOf, findSection, parseSections, renderSections, setBody } from '../sections.mjs';
 
@@ -14,7 +15,7 @@ const onDisk = (path) => {
 };
 
 function leftoversLine(env, lock) {
-  const session = env.CLAUDE_CODE_SESSION_ID;
+  const session = currentSession(env);
   try {
     const mine = updateLedger(ledgerPath(env), (entries) => {
       const gone = entries.filter((entry) => entry.session === session && !onDisk(entry.path));

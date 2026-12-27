@@ -11,7 +11,7 @@ export function issueOf(root, number) {
   return issue;
 }
 
-/** `{number, title, url, milestone, plan: {text, hash}, tasks: [{number, role, slug, hash, doneWhen}]}` of the parent `number`, or `{reason}` when it is not a complete plan. */
+/** `{number, title, url, milestone, plan: {text, hash}, tasks: [{number, role, slug, hash, doneWhen, ownerPaths}]}` of the parent `number`, or `{reason}` when it is not a complete plan. */
 export function snapshotOf(root, number) {
   const parent = issueOf(root, number);
   const plan = planOf(number, parent.body);

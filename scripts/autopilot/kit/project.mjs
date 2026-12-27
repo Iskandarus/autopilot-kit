@@ -1,5 +1,6 @@
 // The project side of the kit: the files the project owns, the lock of what the kit wrote, and what is on disk and in git at a path.
 
+import * as nodeFs from 'node:fs';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { CONFIG_FILE, ConfigError, loadConfig } from '../config/load.mjs';
@@ -86,23 +87,23 @@ export function lockBytes({ source, tag, commit, files }) {
   return Buffer.from(`${JSON.stringify({ source, tag, commit, files: sorted }, null, 2)}\n`);
 }
 
-function underAFile(root, path) {
+function underAFile(fs, root, path) {
   for (let at = dirname(path); at !== '.'; at = dirname(at)) {
-    const above = statSync(join(root, at), { throwIfNoEntry: false });
+    const above = fs.statSync(join(root, at), { throwIfNoEntry: false });
     if (above) return !above.isDirectory();
   }
   return false;
 }
 
-/** What is at `path`: `{kind: 'absent'}`, `{kind: 'file', bytes}` or `{kind: 'other'}` for a folder or a path under a file. */
-export function onDisk(root, path) {
+/** What is at `path`: `{kind: 'absent'}`, `{kind: 'file', bytes}` or `{kind: 'other'}` for a folder or a path under a file; `fs` is replaced only by tests. */
+export function onDisk(root, path, fs = nodeFs) {
   const file = join(root, path);
   try {
-    if (!statSync(file).isFile()) return { kind: 'other' };
+    if (!fs.statSync(file).isFile()) return { kind: 'other' };
   } catch (error) {
-    return { kind: error.code === 'ENOENT' && !underAFile(root, path) ? 'absent' : 'other' };
+    return { kind: error.code === 'ENOENT' && !underAFile(fs, root, path) ? 'absent' : 'other' };
   }
-  return { kind: 'file', bytes: readFileSync(file) };
+  return { kind: 'file', bytes: fs.readFileSync(file) };
 }
 
 /** The bytes as text to compare, CRLF read as LF unless they hold a NUL, one character a byte. */

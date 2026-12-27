@@ -2,12 +2,13 @@
 
 import { handoffMissing } from '../../run/handoff/missing.mjs';
 import { readableEvents } from '../../run/handoff/handed.mjs';
+import { currentSession } from '../../runtime/active.mjs';
 import { cleanStep } from './step.mjs';
 
 const isStart = (event) => event.event === 'session_start';
 
 /** `none` with no earlier session, `handed` when the latest one before `current` ended with its handoff, `cut` otherwise. */
-export function previousSession(journal, current = process.env.CLAUDE_CODE_SESSION_ID) {
+export function previousSession(journal, current = currentSession()) {
   const events = readableEvents(journal);
   const starts = events.flatMap((event, at) => (isStart(event) && !(current && event.session === current) ? [at] : []));
   if (starts.length === 0) return 'none';
