@@ -32,7 +32,7 @@ for (const [name, setting] of [['absent', {}], ['false', { agreedSecurityPaths: 
   test(`TC-agreed-security-paths-02 with the key ${name} a security path is refused at the plan, and merge refuses it though a record names it`, async () => {
     world = await pathsWorld({ agreed: false, setting, line: SVC, files: { [SVC_FILE]: 'a' } });
     await assertRefusedAtPlan();
-    world.say(recordWith(` ${SVC}`));
+    world.say(recordWith(` ${SVC}`, { shown: SVC }));
 
     assert.deepEqual(await world.merge(), { ok: false, code: 'ownerPath', reason: 'kit/svc/a.mjs is a path only the owner merges (the service: kit/svc/)' });
     assert.deepEqual(world.puts(), []);
@@ -52,11 +52,11 @@ test('TC-agreed-security-paths-02 with the key true only on the branch a securit
   world = await pathsWorld({ agreed: false, line: SVC, files: { [SVC_FILE]: 'a' } });
   turnOnInBranch();
   await assertRefusedAtPlan();
-  world.say(recordWith(` ${SVC}`));
+  world.say(recordWith(` ${SVC}`, { shown: SVC }));
 
   assert.equal((await world.merge()).code, 'ownerPath');
   assert.deepEqual(world.puts(), []);
-  for (const folder of [world.root, world.worktree]) assert.deepEqual(mergedOwnerPaths(folder, [SVC])(SVC_FILE), KEPT, folder);
+  for (const folder of [world.root, world.worktree]) assert.deepEqual(mergedOwnerPaths(folder, [SVC], [SVC])(SVC_FILE), KEPT, folder);
 });
 
 const autoMergeOf = (autoMerge) => validConfig({ ...sandboxConfig(), ...(autoMerge === undefined ? {} : { autoMerge }) }).autoMerge;

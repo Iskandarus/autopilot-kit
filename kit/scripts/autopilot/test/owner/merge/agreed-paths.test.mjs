@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLOOR, NOT_PLAIN, OWN_PATHS, entryCheck, ownerPaths } from '../../../owner/merge/paths.mjs';
 
+const shownPaths = (config, entries) => ownerPaths(config, [], entries, entries);
+
 const lists = (ownerPaths, securityPaths = [], hooksPath = null) => ({ securityPaths: securityPaths.map((paths) => ({ name: 'svc', paths: [paths] })), hooksPath, autoMerge: { ownerPaths } });
 
 test('an agreed entry lifts exactly the files it names of autoMerge.ownerPaths, and a path not in the plain form of git never', () => {
@@ -41,7 +43,7 @@ const withSecurity = (ownerPaths, securityPaths, more = { agreedSecurityPaths: t
 
 test('with agreedSecurityPaths an entry inside a security path lifts what it covers, letter case and all, also when autoMerge.ownerPaths holds that path', () => {
   for (const listed of [[], ['kit/']]) {
-    const match = ownerPaths(withSecurity(listed, ['kit/svc/', 'kit/one.mjs']), [], ['kit/svc/api/', 'kit/one.mjs']);
+    const match = shownPaths(withSecurity(listed, ['kit/svc/', 'kit/one.mjs']), ['kit/svc/api/', 'kit/one.mjs']);
 
     for (const path of ['kit/svc/api/a.mjs', 'kit/svc/api/deep/b.mjs', 'kit/one.mjs']) assert.equal(match(path), null, path);
     for (const path of ['kit/svc/b.mjs', 'kit/svc/api', 'kit/svc/API/a.mjs', 'kit/svc/apis/a.mjs']) assert.deepEqual(match(path), { group: 'svc', entry: 'kit/svc/' }, path);
@@ -49,25 +51,35 @@ test('with agreedSecurityPaths an entry inside a security path lifts what it cov
   }
 });
 
+test('with agreedSecurityPaths an agreed entry the owner was not shown as a security path lifts none, and one shown but not agreed neither', () => {
+  const config = withSecurity(['kit/'], ['kit/svc/']);
+  const kept = { group: 'svc', entry: 'kit/svc/' };
+
+  assert.deepEqual(ownerPaths(config, [], ['kit/svc/'])('kit/svc/a.mjs'), kept);
+  assert.deepEqual(ownerPaths(config, [], ['kit/svc/', 'kit/svc/b.mjs'], ['kit/svc/b.mjs'])('kit/svc/a.mjs'), kept);
+  assert.deepEqual(ownerPaths(config, [], [], ['kit/svc/'])('kit/svc/a.mjs'), kept);
+  assert.equal(ownerPaths(config, [], ['kit/svc/', 'kit/svc/b.mjs'], ['kit/svc/b.mjs'])('kit/svc/b.mjs'), null);
+});
+
 test('with agreedSecurityPaths every security path that names a file has to hold the agreed entry', () => {
   const config = withSecurity([], ['kit/', 'kit/svc/', '**/*.pem']);
 
-  assert.deepEqual(ownerPaths(config, [], ['kit/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'kit/svc/' });
+  assert.deepEqual(shownPaths(config, ['kit/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'kit/svc/' });
   assert.deepEqual(entryCheck(config)('kit/'), { ownerOnly: { group: 'svc', entry: 'kit/svc/' } });
-  assert.deepEqual(ownerPaths(config, [], ['kit/svc/'])('kit/svc/a.pem'), { group: 'svc', entry: '**/*.pem' });
-  assert.equal(ownerPaths(config, [], ['kit/svc/a.pem'])('kit/svc/a.pem'), null);
+  assert.deepEqual(shownPaths(config, ['kit/svc/'])('kit/svc/a.pem'), { group: 'svc', entry: '**/*.pem' });
+  assert.equal(shownPaths(config, ['kit/svc/a.pem'])('kit/svc/a.pem'), null);
   for (const entry of ['kit/svc/', 'KIT/svc/a.mjs', 'kit/svc/a.pem', 'certs/a.pem']) assert.deepEqual(entryCheck(config)(entry), { covered: true, security: true }, entry);
   assert.deepEqual(entryCheck(config)('kit/svc'), { ownerOnly: { group: 'svc', entry: 'kit/svc/' } });
 });
 
 test('with agreedSecurityPaths a security path that is no plain pattern never lifts, and nothing but true turns it on', () => {
   const broken = withSecurity([], ['kit/svc/', 'notes/ ']);
-  assert.deepEqual(ownerPaths(broken, [], ['kit/svc/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'notes/ ' });
+  assert.deepEqual(shownPaths(broken, ['kit/svc/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'notes/ ' });
   assert.deepEqual(entryCheck(broken)('kit/svc/'), { ownerOnly: { group: 'svc', entry: 'notes/ ' } });
 
   for (const agreedSecurityPaths of [undefined, false, 'true', 1]) {
     const config = withSecurity(['kit/'], ['kit/svc/'], { agreedSecurityPaths });
-    assert.deepEqual(ownerPaths(config, [], ['kit/svc/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'kit/svc/' }, String(agreedSecurityPaths));
+    assert.deepEqual(shownPaths(config, ['kit/svc/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'kit/svc/' }, String(agreedSecurityPaths));
     assert.deepEqual(entryCheck(config)('kit/svc/'), { ownerOnly: { group: 'svc', entry: 'kit/svc/' } }, String(agreedSecurityPaths));
   }
 });

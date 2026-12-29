@@ -31,12 +31,12 @@ function checked(root, number, parent, newest) {
   const body = issueOf(root, number).body;
   if (criteriaOf(number, body).hash !== agreed.hash) return outside('criteriaChanged', parent, newest.version);
   const names = namesOf(number, body);
-  const { ownerPaths = [] } = agreed;
+  const { ownerPaths = [], securityPaths } = agreed;
   if (names.role !== agreed.role || names.slug !== agreed.slug || !sameEntries(ownerPathsOf(number, body), ownerPaths)) return outside('taskChanged', parent, newest.version);
-  return { ok: true, inPlan: true, plan: parent, version: newest.version, by: newest.by, ...(ownerPaths.length > 0 ? { ownerPaths } : {}) };
+  return { ok: true, inPlan: true, plan: parent, version: newest.version, by: newest.by, ...(ownerPaths.length > 0 ? { ownerPaths } : {}), ...(securityPaths ? { securityPaths } : {}) };
 }
 
-/** The answer of `plan --task N`, with `ownerPaths` when the plan was agreed with some for the task. */
+/** The answer of `plan --task N`, with `ownerPaths` when the plan was agreed with some for the task, and `securityPaths` when the owner was shown some of them as such. */
 export function taskInPlan(root, number) {
   const { parent } = familyOf(root, number);
   if (!parent) return unlinked(root, number);

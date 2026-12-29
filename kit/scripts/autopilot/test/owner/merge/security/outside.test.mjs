@@ -28,7 +28,7 @@ for (const { agreed, path, entry, mainFiles } of FLOOR_NAMED) {
   for (const listedToo of [false, true]) {
     test(`TC-agreed-security-paths-03 a record that names ${agreed}${listedToo ? ', a security path as well,' : ''} never lifts the floor of the kit`, async () => {
       world = await pathsWorld({ agreed: false, setting: MAY_AGREE, line: agreed, mainFiles, files: { [path]: 'changed' }, ...(listedToo ? { config: { securityPaths: [{ name: SECURITY, paths: [agreed] }] } } : {}) });
-      world.say(recordWith(` ${agreed}`));
+      world.say(recordWith(` ${agreed}`, { shown: agreed }));
 
       await assertRefused(path, FLOOR, entry);
     });

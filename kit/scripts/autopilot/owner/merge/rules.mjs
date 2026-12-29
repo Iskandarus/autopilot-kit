@@ -58,7 +58,8 @@ function planRule(context, { number, plan }) {
 }
 
 function ownerPathRule({ root }, { change, plan }) {
-  const [found] = ownerPathsChanged(mergedOwnerPaths(root, plan().ownerPaths), change.map(({ path }) => path));
+  const { ownerPaths, securityPaths } = plan();
+  const [found] = ownerPathsChanged(mergedOwnerPaths(root, ownerPaths, securityPaths), change.map(({ path }) => path));
   return found ? refusal('ownerPath', `${found.path} is a path only the owner merges (${found.group}: ${found.entry})`, 'sessionMergeOwnerPath', { path: found.path }) : null;
 }
 

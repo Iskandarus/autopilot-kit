@@ -121,10 +121,10 @@ function mergedLists(root) {
   return lockFiles === null ? { unread: { group: FLOOR, entry: config === null ? CONFIG_FILE : LOCK_FILE } } : { config, lockFiles };
 }
 
-/** The owner path matcher of the configuration and the kit lock on origin/main, with the entries `agreed` for a task lifted as `ownerPaths` lifts them; every path is an owner path when either cannot be read. */
-export function mergedOwnerPaths(root, agreed = []) {
+/** The owner path matcher of the configuration and the kit lock on origin/main, with the entries `agreed` for a task, those `shown` as security paths among them, lifted as `ownerPaths` lifts them; every path is an owner path when either cannot be read. */
+export function mergedOwnerPaths(root, agreed = [], shown = []) {
   const { unread, config, lockFiles } = mergedLists(root);
-  return unread ? () => unread : ownerPaths(config, lockFiles, agreed);
+  return unread ? () => unread : ownerPaths(config, lockFiles, agreed, shown);
 }
 
 /** The `entryCheck` of the configuration and the kit lock on origin/main; no entry can be agreed when either cannot be read. */

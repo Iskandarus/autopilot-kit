@@ -66,13 +66,14 @@ const named = ({ group, entry }) => ({ group, entry });
 /** Whether an entry the owner agreed for a task covers `path`, letter case and all; a `folder/` covers only what is inside it. */
 const agreedCovers = (entry, path) => (entry.endsWith('/') ? path.startsWith(entry) : path === entry);
 
-/** The matcher of owner paths for a loaded configuration and the files its kit lock lists: a path gives `{group, entry}`, or null when the team may merge it, also as one of autoMerge.ownerPaths that an entry of `agreed` covers, or with autoMerge.agreedSecurityPaths a security path when each entry of `securityPaths` that names it holds such an entry. */
-export function ownerPaths(config, lockFiles = [], agreed = []) {
+/** The matcher of owner paths for a loaded configuration and the files its kit lock lists: a path gives `{group, entry}`, or null when the team may merge it, also as one of autoMerge.ownerPaths that an entry of `agreed` covers, or with autoMerge.agreedSecurityPaths a security path when each entry of `securityPaths` that names it holds such an entry the owner was `shown` as a security path. */
+export function ownerPaths(config, lockFiles = [], agreed = [], shown = []) {
   const all = rules(config, lockFiles);
   return (path) => {
     if (!isPlainPath(path)) return { group: FLOOR, entry: NOT_PLAIN };
     const covering = agreed.filter((entry) => agreedCovers(entry, path));
-    const rule = all.find(({ matches, opens }) => matches(lower(path)) && !(opens && covering.some((entry) => opens(lower(entry)))));
+    const opened = covering.filter((entry) => shown.includes(entry));
+    const rule = all.find(({ matches, opens }) => matches(lower(path)) && !(opens && opened.some((entry) => opens(lower(entry)))));
     if (!rule || (rule.lifts && covering.length > 0)) return null;
     return named(rule);
   };
