@@ -47,6 +47,10 @@ const milestoneOf = ({ milestone }) => {
 /** The reason a card cannot hold as many `tasks` as the plan has, or null. */
 export const tooManyTasks = ({ tasks }) => (tasks.length > TASK_LIMIT ? `${CARD_REFUSED}tasks: the plan has ${tasks.length} tasks, and a card takes at most ${TASK_LIMIT}.` : null);
 
+const takesNoPlans = ({ host }, plan) => (host
+  ? `The service does not take plans yet, and a hosted session records no agreement from its chat: ask the owner to update the service and then run plan ${plan} --propose again, or to agree the plan in the editor chat.`
+  : `The service does not take plans yet: agree the plan in the chat with plan ${plan} --agreed-in-chat.`);
+
 /** The version an Agree on the card just answered stores: one past the newest agreed version, read once the older cards of the plan are stale, or null when it cannot be read. */
 async function versionOfCard(service, plan) {
   try {
@@ -67,7 +71,7 @@ export async function proposePlan(context, snapshot, notices) {
   try {
     posted = await context.service.postPlan({ plan: snapshot.number, ...milestoneOf(snapshot), tasks });
   } catch (error) {
-    if (error.status === 404) return { ok: false, reason: `The service does not take plans yet: agree the plan in the chat with plan ${snapshot.number} --agreed-in-chat.` };
+    if (error.status === 404) return { ok: false, reason: takesNoPlans(context, snapshot.number) };
     throw error;
   }
   const version = await versionOfCard(context.service, snapshot.number);
