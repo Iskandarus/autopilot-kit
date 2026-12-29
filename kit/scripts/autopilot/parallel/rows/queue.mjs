@@ -57,10 +57,9 @@ export function cutTodo(todo, { read, freed, mark, canStart, markStarting }) {
 }
 
 /** Sorts the rows by the read of their issues, made here when none is given, with every Todo row in `todo`, and with `authorWarning` when the signed-in account, or the last edit or release time of a released issue, could not be read; throws when an issue is not readable. */
-export function queue(root, rows, read = readRows(root, rows)) {
+export function queue(root, rows, read = readRows(root, rows), judge = authorJudge(root)) {
   const warning = boardWarning(root, read);
   const byBoard = warning === null;
-  const judge = authorJudge(root);
   const result = { reopened: [], todo: [], backlog: [], held: [], blocked: [], noCard: [], inFlight: [], waiting: [], removed: [], warning };
   const changes = [];
   const releaseWarnings = [];

@@ -31,12 +31,12 @@ function columnsUnread(root, read) {
 }
 
 /** The rows with what was read of them, sorted as next sorts them with every Todo row, or the `reason` why they are not known. */
-async function gathered({ root, service }) {
+async function gathered({ root, service }, judge) {
   try {
     const rows = await service.roadmap();
     const read = readRows(root, rows);
     const reason = columnsUnread(root, read);
-    return reason ? { reason } : { rows, read, lists: queue(root, rows, read) };
+    return reason ? { reason } : { rows, read, lists: queue(root, rows, read, judge) };
   } catch (error) {
     return { reason: `The rows of the roadmap are not readable: ${error.message}` };
   }
@@ -65,9 +65,15 @@ function keptBack(reads, task) {
   const waits = reads.waitsOf(row.issue);
   const left = waits.filter(({ state }) => state !== 'done');
   if (left.length > 0) return { waitsFor: left };
-  if (issue.labels.includes(HOLD_LABEL) || (blocked && waits.length > 0)) return {};
-  return notTrusted(reads, task, waits) ?? byBlockers(reads.blockersOf(row.issue), blocked);
+  if (issue.labels.includes(HOLD_LABEL)) return {};
+  const byRecorded = () => byBlockers(reads.blockersOf(row.issue), blocked);
+  if (blocked && waits.length > 0) return { waitsFor: byRecorded()?.waitsFor };
+  return notTrusted(reads, task, waits) ?? byRecorded();
 }
+
+const notCounted = (issue, why) => `issue ${issue} is not counted as a task that can be taken: ${why}`;
+
+const withNoCard = (read, { issue }) => notCounted(issue, readIssue(read, issue)?.cardUnread ? 'its card could not be read' : 'it has no card on the project board');
 
 function tasksInOrder({ rows, read, lists }) {
   const blocked = new Set(lists.blocked.map(({ issue }) => issue));
@@ -84,7 +90,7 @@ function sorted(reads, tasks) {
     const kept = keptBack(reads, task);
     if (!kept) takeable.push(issue);
     if (kept?.waitsFor) waiting.push({ issue, title, waitsFor: kept.waitsFor });
-    if (kept?.problem) warnings.push(`issue ${issue} is not counted as a task that can be taken: ${kept.problem}`);
+    if (kept?.problem) warnings.push(notCounted(issue, kept.problem));
   }
   return { takeable, waiting, warnings };
 }
@@ -97,13 +103,16 @@ export async function hostTasksStep(context, args) {
   const { root } = context;
   const away = mainFolderRefusal(root, context.stateDir, context.stateLock);
   if (away) return refused(away);
-  const { reason, ...found } = await gathered(context);
+  const judge = authorJudge(root);
+  const { reason, ...found } = await gathered(context, judge);
   if (reason) return refused(reason);
   const { rows, read, lists } = found;
   const waitsOf = waitsReader(root, (number) => readIssue(read, number), context.clock?.now() ?? Date.now());
-  const reads = { root, judge: authorJudge(root), read, blockersOf: blockersReader(root), waitsOf };
+  const reads = { root, judge, read, blockersOf: blockersReader(root), waitsOf };
   const freed = [];
   const stuck = withStop(context, {}).stop ? [] : await freeRows(context, lists, { ...reads, rows }, freed);
   const { takeable, waiting, warnings } = sorted(reads, tasksInOrder(found));
-  return { ok: true, takeable, freed, waiting, nextUntil: nextMoment(waiting), warnings: [lists.authorWarning, ...stuck, ...warnings].filter(Boolean) };
+  const accountUnread = lists.authorWarning?.includes(judge.warning()) ? null : judge.warning();
+  const noCard = lists.noCard.map((row) => withNoCard(read, row));
+  return { ok: true, takeable, freed, waiting, nextUntil: nextMoment(waiting), warnings: [lists.authorWarning, accountUnread, ...noCard, ...stuck, ...warnings].filter(Boolean) };
 }

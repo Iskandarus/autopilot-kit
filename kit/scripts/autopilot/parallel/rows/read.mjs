@@ -6,7 +6,7 @@ import { graphqlPartial } from '../fields/graphql.mjs';
 import { TEST_ON_FIELD } from '../fields/test-on.mjs';
 import { issueRead } from '../issues.mjs';
 import { EDIT_FIELDS, editOf } from '../../issues/release.mjs';
-import { graphqlCard } from '../card/graphql.mjs';
+import { graphqlCardOrThrow } from '../card/graphql.mjs';
 import { STATUS_FIELD } from '../project.mjs';
 
 const BATCH_SIZE = 50;
@@ -58,13 +58,22 @@ export function readRows(root, rows) {
   }
 }
 
-/** The row's issue from the read, or read on its own and kept in `alone` of the read when the batch was refused or did not resolve it; throws when that read fails. */
+function cardAlone(root, number) {
+  try {
+    return { card: graphqlCardOrThrow(root, number) };
+  } catch {
+    return { card: null, cardUnread: true };
+  }
+}
+
+/** The row's issue from the read, or read on its own and kept in `alone` of the read, with `cardUnread` when its card could not be read, when the batch was refused or did not resolve it; throws when the read of the issue fails. */
 export function rowIssue(root, read, number) {
   const found = read.issues?.get(Number(number));
   if (found) return found;
   const { open, labels, author, association, body } = issueRead(root, number);
-  read.alone?.set(Number(number), { labels, author, association, body });
-  return { open, labels, author, association, body: null, card: read.issues ? graphqlCard(root, number) : null };
+  const { card, ...unread } = read.issues ? cardAlone(root, number) : { card: null };
+  read.alone?.set(Number(number), { labels, author, association, body, ...unread });
+  return { open, labels, author, association, body: null, card };
 }
 
 /** The body of the row's issue from the read, or null when it holds none. */

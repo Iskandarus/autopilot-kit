@@ -62,6 +62,56 @@ for (const [status, extra] of [['Todo', {}], ['Blocked', { blockers: { 601: [[81
   });
 }
 
+test('a Blocked row whose link is done and whose recorded blocker is open waits for that blocker, with no warning', async () => {
+  const { writes, hostTasks } = await hosted({ issues: { 594: waiting([LINE]) }, blockers: { 594: [[8198, 'closed', 'completed'], [8199, 'open']] } });
+
+  const answer = await hostTasks();
+
+  assert.deepEqual(answer, { ok: true, takeable: [], freed: [], waiting: [{ issue: 594, title: 'Task 594', waitsFor: [{ link: 'https://github.com/owner/repo/issues/8199', state: 'open' }] }], nextUntil: null, warnings: [] });
+  assert.deepEqual(writes(), []);
+});
+
+test('a Blocked row whose link is done and whose blockers are not readable is named in one warning', async () => {
+  const { hostTasks } = await hosted({ issues: { 594: waiting([LINE]) }, failing: [blockersRead(594)] });
+
+  const answer = await hostTasks();
+
+  assert.deepEqual([answer.takeable, answer.freed, answer.waiting], [[], [], []]);
+  assert.deepEqual(answer.warnings, ['issue 594 stays in Blocked though what its lines name is done: the blockers are not readable']);
+});
+
+const cardRead = (number) => `gh api graphql -F query=@- -F owner=owner -F name=repo -F number=${number}`;
+const CARDLESS = [
+  { name: 'whose card could not be read', failing: [cardRead(594), cardRead(600)], why: 'its card could not be read' },
+  { name: 'with no card', status: null, why: 'it has no card on the project board' },
+];
+
+for (const { name, failing, status, why } of CARDLESS) {
+  test(`each row missing from the batch ${name} is named in warnings`, async () => {
+    const { github, writes, hostTasks } = await hosted({ issues: { 594: { ...waiting([LINE]), missing: true }, 600: { ...task('Todo'), missing: true } }, elsewhere: { 593: { state: 'open' } }, failing });
+    if (status === null) github.board.clear();
+
+    const answer = await hostTasks();
+
+    assert.deepEqual([answer.ok, answer.takeable, answer.waiting], [true, [], []]);
+    assert.deepEqual(answer.warnings, [594, 600].map((number) => `issue ${number} is not counted as a task that can be taken: ${why}`));
+    assert.deepEqual(writes(), []);
+  });
+}
+
+for (const [name, issues] of [['in Blocked', {}], ['in Blocked beside one in Todo', { 603: task('Todo', OUTSIDER) }]]) {
+  test(`rows of an author who is not known ${name} are explained by one warning when the signed-in account cannot be read`, async () => {
+    const { hostTasks } = await hosted({ issues: { 601: task('Blocked', OUTSIDER), 602: task('Blocked', OUTSIDER), ...issues }, blockers: { 601: [[8198, 'closed', 'completed']], 602: [[8198, 'closed', 'completed']] }, failing: ['gh api user'] });
+
+    const answer = await hostTasks();
+
+    assert.deepEqual([answer.takeable, answer.waiting], [[], []]);
+    assert.equal(answer.warnings.length, 1);
+    assert.match(answer.warnings[0], /^The signed-in account could not be read, .*every other author is held: /);
+    assert.equal(answer.warnings[0].split('The signed-in account').length, 2);
+  });
+}
+
 test('blockers past the page that is read are not taken for closed ones', async () => {
   const { hostTasks } = await hosted({ issues: { 601: task('Todo') }, blockers: { 601: Array.from({ length: 30 }, (_, index) => [8100 + index, 'closed', 'completed']) } });
 
