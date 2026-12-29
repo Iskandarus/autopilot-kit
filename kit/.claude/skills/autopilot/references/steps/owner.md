@@ -109,7 +109,7 @@ Known limits of owner paths agreed with a plan:
 - The card prints only the title of each task, so the owner reads the paths in the notices before it.
 - When GitHub refuses the record after the notices went out, the bot has said the plan is agreed and nothing counts yet; the same call again puts it right.
 - A `securityPaths` pattern with a suffix (`**/*.pem`) does not refuse a folder at the plan, so the owner sees the folder as a whole one; the merge still refuses such a file in it.
-- `plan` reads `origin/main` as last fetched. A newer list there counts at the merge, which refuses more: fetch before proposing, or a security path only the remote lists is shown without its mark and goes to the owner's press.
+- `plan` reads `origin/main` as last fetched. A newer list there counts at the merge, which refuses more: fetch before proposing, or a security path only the remote lists is refused, or, when an entry of `autoMerge.ownerPaths` holds it, shown without its mark and goes to the owner's press.
 - A line in another form (`Owner path:`, `**Owner paths:**`) names nothing, so the pull request goes to the owner's press.
 - A path with a comma, a backtick or `*` cannot be agreed alone, only by its folder.
 - `plan` reads the issue of an outside author without its hold; an edit after the agreement answers `taskChanged`.

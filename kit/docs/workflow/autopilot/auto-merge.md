@@ -110,6 +110,7 @@ Known limits:
 
 - The verdict comment does not say which model reviewed, so `merge` proves a pass of the reviewer, not that the reviewer was the strong one.
 - A kit older than the key refuses a configuration that holds it, so a project updates the kit first and sets the key after.
+- A record edited or deleted on GitHub no longer counts, and the version before it counts again, with the security paths it named. To withdraw a security path, take it out of the `Owner paths:` line of the task.
 
 ## The step `merge N <pr>`
 
