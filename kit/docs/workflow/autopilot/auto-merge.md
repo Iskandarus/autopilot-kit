@@ -16,7 +16,7 @@ A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/,
 
 ## The agreement
 
-Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins the plan only through a new agreement, which is a new version. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too. When the owner was shown some of them as [security paths](#agreed-security-paths), the record ends with one more line that names those, `Security paths: kit/svc/`.
+Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins the plan only through a new agreement, which is a new version, or [split out](#a-task-made-more-exact) of an agreed one. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too. When the owner was shown some of them as [security paths](#agreed-security-paths), the record ends with one more line that names those, `Security paths: kit/svc/`.
 
 - In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session is refused ([why](#why-a-hosted-session-is-refused)). The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session. When a task names owner paths, the plan goes to the bot first, and the agreement is recorded only after the bot took its whole text.
 - In the bot: `plan <parent> --propose --ru-file <file>` sends the whole plan in Russian, each task's title and Done when with it, and a card with each task's role, slug and title; the file holds the translation and the hashes of the English texts it was made from. The owner's Agree posts the record over the English texts, and `next` lists it in `plansAgreed`. Not yet comes back in `plansDeclined`.
@@ -25,13 +25,13 @@ Both ways post the same record on the parent, `Plan agreed: version <n>`, with w
 
 ### A task made more exact
 
-The test design comes after the agreement and before the work, and it often makes a vague criterion exact: "refuses a bad input" becomes "refuses an empty input with the code badInput". `plan <parent> --refined --judged <file> --ru-file <file>` keeps such a task in the plan with no new press. In place of the bare hash the owner is guarded by this:
+The test design comes after the agreement and before the work, and it often makes a vague criterion exact: "refuses a bad input" becomes "refuses an empty input with the code badInput". `plan <parent> --refined --judged <file> --ru-file <file>` keeps such a task in the plan with no new press, and a task split out of it before the work joins the same way. In place of the bare hash the owner is guarded by this:
 
 - a fresh reviewer, who wrote neither the wording nor the work, found the new text the same as the agreed one, and in doubt says it is not. The comparison is always with the agreed text, never with an earlier rewording;
-- the code refuses it when the work has begun, when the Plan, the Role, the Slug or the Owner paths changed, and when there are fewer criteria than agreed;
+- the code refuses it when the work has begun, when the Plan, the Role, the Slug or the Owner paths changed, and when there are fewer criteria than agreed, those of the tasks split out counted;
 - the bot gets the old text, the new text and the reason in Russian first, and only then the record `Plan refined: version <n>, change <n>` is posted on the parent, trusted by the same rule as an agreement.
 
-A dropped criterion, new behaviour, a new task and any change after the work began go to the owner as before. A refinement lifts no path the agreement does not lift for that task. When the owner objects to one, the session puts the agreed text back and the agreement holds as it was; a new agreement ends every refinement before it. It works in a hosted session too, since it takes no word of the owner from the chat.
+A dropped criterion, new behaviour, a new task and any change after the work began go to the owner as before. A refinement lifts no path the agreement does not lift for that task, and a task split out has the role of its source and no owner path beyond the source's. A task with no agreed source does not join, as there is no agreed text to compare it with. When the owner objects to one, the session puts the agreed text back and the agreement holds as it was; a new agreement ends every refinement before it. It works in a hosted session too, since it takes no word of the owner from the chat.
 
 The reviewer can be wrong, and then the owner sees it in the bot instead of being asked. That is the price of one agreement for a whole feature.
 
@@ -56,7 +56,7 @@ Known limit: the refusal holds a session that keeps the rules, it is not a wall.
 | `off` | `autoMerge.enabled` is true on `origin/main`, and the local `origin/main` is the commit `git ls-remote origin refs/heads/main` names |
 | `paused` | merges by the session are not paused after a red main |
 | `notOwnBranch` | the pull request targets `main` of this repository, from the branch `<role>/<slug>` of the task, not from a fork |
-| `notInPlan` | the task is in the newest agreed version of a plan |
+| `notInPlan` | the task is in the newest agreed version of a plan, or split out of a task of it by a refinement |
 | `planChanged` | the Plan section of the parent is as it was agreed |
 | `criteriaChanged` | the Done when of the task is as it was agreed, or as its newest refinement holds it |
 | `taskChanged` | the Role, Slug and Owner paths lines of the task are as they were agreed |

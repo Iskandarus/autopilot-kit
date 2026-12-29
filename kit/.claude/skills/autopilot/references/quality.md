@@ -76,10 +76,10 @@ An issue that already has cases and a slug goes straight to `begin`.
 
 ### Refining an agreed task
 
-A task of an agreed feature plan whose Done when the design made more exact is out of the plan until the refinement is recorded. Do it before `begin`, for all such tasks of the parent at once; after `begin` only the owner agrees another wording, so the author of a small task writes cases and leaves the Done when as it is.
+A task of an agreed feature plan whose Done when the design made more exact, or split into a second sub-issue, is out of the plan until the refinement is recorded. Do it before `begin`, for all such tasks of the parent at once; after `begin` only the owner agrees another wording, so the author of a small task writes cases and leaves the Done when as it is.
 
 1. Keep the agreed text before you edit the issue, and call `plan <parent> --refined` with no file: its `source` names the tasks and the hashes.
-2. Start a fresh `reviewer` on `opus` at `high` that wrote neither the wording nor any of the work, with no `launch`, since it reviews no change. Give it for each task the agreed text word for word, the new text, the hash `to`, and the Plan of the parent. It answers whether the new text asks for the same behaviour, no more and no less, made exact. In doubt, with a criterion dropped or with new behaviour it answers `"same": false`. It returns the content of the file of `--judged` ([steps/owner.md](steps/owner.md)), and you save it as it is, never a word of yours in it.
+2. Start a fresh `reviewer` on `opus` at `high` that wrote neither the wording nor any of the work, with no `launch`, since it reviews no change. Give it for each task the agreed text word for word, the new text, that of every task split out of it, their hashes `to`, and the Plan of the parent. It answers whether the new text, with what was split out, asks for the same behaviour, no more and no less, made exact. In doubt, with a criterion dropped or with new behaviour it answers `"same": false`. It returns the content of the file of `--judged` ([steps/owner.md](steps/owner.md)), and you save it as it is, never a word of yours in it.
 3. On `"same": false` put the agreed text back, or take the change to the owner with `plan <parent> --propose`. Never ask a second reviewer for a better answer to the same text.
 4. Write the Russian texts and run `plan <parent> --refined --judged <file> --ru-file <file>`. `plan --task N` then answers `inPlan: true` with the `change`.
 

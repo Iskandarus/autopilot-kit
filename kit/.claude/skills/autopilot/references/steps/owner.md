@@ -90,7 +90,7 @@ Known limit: a record of the bot on the parent with the same version of the serv
 `plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), `change` when a refinement below holds its Done when, `ownerPaths` when the plan was agreed with some for the task, and `securityPaths`, those of them the owner was shown as security paths, when there are any, or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
 
 - `noPlan`: no parent of this repository with an agreed record holds the task.
-- `notInPlan`: the newest agreed version does not list it: it was linked after the agreement or unlinked since.
+- `notInPlan`: neither the newest agreed version nor a refinement of it lists it: it was linked after the agreement or unlinked since, or the task it was split out of reads otherwise now.
 - `planChanged`: the parent's Plan section changed after the agreement.
 - `criteriaChanged`: the task's Done when is neither the agreed one nor that of its newest refinement; ticked boxes, line ends and trailing spaces do not count.
 - `taskChanged`: its `Role:`, `Slug:` or `Owner paths:` line changed: an entry, their order, the line added, taken out, doubled or malformed.
@@ -105,10 +105,10 @@ Known limit: a parent is read with its first 100 sub-issues; the record lists th
 
 ## `plan <parent> --refined --judged <file> --ru-file <file>`
 
-A Done when the owner agreed may be made more exact before the work on its task with no new press. Edit the issue, have a fresh reviewer compare the texts (see Refining an agreed task in [quality.md](../quality.md)), and call the step once for the parent, before `begin`: it takes every open task of the plan that reads otherwise. A hosted session runs it as well: it records no word of the owner, who is told in the bot. In order it
+A Done when the owner agreed may be made more exact, and a part of it may move to a new sub-issue of the parent, before the work with no new press. Edit the issues, have a fresh reviewer compare the texts (see Refining an agreed task in [quality.md](../quality.md)), and call the step once for the parent, before `begin`: it takes every open task of the plan that reads otherwise. A hosted session runs it as well: it records no word of the owner, who is told in the bot. In order it
 
-1. refuses what no refinement carries, before any file is read: a changed Plan section, a changed `Role:`, `Slug:` or `Owner paths:` line, a task of the parent the plan does not list, and a task whose work has begun, which is when the branch `<role>/<slug>` exists here or as `origin/<role>/<slug>`, or a pull request in any state came from it. What cannot be read is refused too. A closed task is left as it is;
-2. reads the file of `--judged` and refuses a judgement that is missing, starts from another text than the agreed one, is of another text than the issue holds now, says anything but `"same": true`, or lets the task have fewer `- [ ]` items than agreed. An earlier refinement is never the start, so small steps cannot drift;
+1. refuses what no refinement carries, before any file is read: a changed Plan section, a changed `Role:`, `Slug:` or `Owner paths:` line, a new sub-issue while no agreed task reads otherwise, and a reworded or new task whose work has begun, which is when the branch `<role>/<slug>` exists here or as `origin/<role>/<slug>`, or a pull request in any state came from it. What cannot be read is refused too. A closed task is left as it is;
+2. reads the file of `--judged` and refuses a judgement that is missing, starts from another text than the agreed one, is of another text than the issue holds now, says anything but `"same": true`, or lets the task have fewer `- [ ]` items than agreed, counted with those split out of it. An earlier refinement is never the start, so small steps cannot drift. It refuses a new task that may not join too (below);
 3. sends the owner the old text, the new text and the reason in Russian from the file of `--ru-file`, in as many notices as they take;
 4. posts one fixed comment on the parent, only after the bot took all of them. Otherwise the answer is `ok: false` with `the refinement is not recorded`, and the same call again sends every part again.
 
@@ -127,7 +127,9 @@ The file of `--judged` is what the reviewer wrote; both files are JSON in UTF-8,
 }
 ```
 
-The texts of the second are all in Russian, each whole. A refusal over a file carries `source`, `{"version": 1, "tasks": {"501": {"agreed": "<hash>", "to": "<hash>"}}}`, the hashes of the agreed and the present Done when, so call the step without a file first to get them. Neither file holds a task that is not refined.
+For 503 split out of 501 the entry of 501 in the file of `--judged` also has `"with": [503]`, and the file an entry `"503": { "to": "<to of source>" }`, which says the text of 503 the reviewer read; in the Russian file 503 has `to`, `title` and `doneWhen`.
+
+The texts of the second are all in Russian, each whole. A refusal over a file carries `source`, `{"version": 1, "tasks": {"501": {"agreed": "<hash>", "to": "<hash>"}, "503": {"to": "<hash>"}}}`, the hashes of the agreed and the present Done when, so call the step without a file first to get them. Neither file holds a task that is not refined.
 
 `ok: true` comes with `plan`, `version`, `change`, `reworded`, `split` and `told: true`. The comment is
 
@@ -137,12 +139,16 @@ By: the reviewer
 At: 2026-12-21 14:30 (09:30 UTC)
 Plan: <hash>
 Reworded: 501 <agreed hash> <new hash>
+Split: 503 core/x-three <hash> from 501
 ```
 
 - It counts by the rule of an agreement: an unedited comment of the signed-in account in exactly that form, whose every line fits the agreement. A doubtful one counts for nothing, and `comment` and `edit-body` refuse its text.
 - It belongs to the agreement it follows: a new one ends it, whatever its version.
 - Each `change` names only the tasks it refined, and the newest one that names a task holds for it. So a task refined earlier and begun since needs nothing when another is refined.
 - It lifts no path: the owner paths and the security paths of the task stay those of the agreement, as the owner was shown them.
+- A task split out joins when a judged entry names it, it is an open sub-issue of the parent with the role of its source, and each entry of its `Owner paths:` line is one of its source's; the line `Split:` then ends with those entries, and one is a security path only when the owner was shown it as such for the source. The source is a task the owner agreed, never one split out itself, and its text has to change, or nothing was split out of it.
+- A task split out is in the plan only while its source reads as the same record holds it. So a source reworded again is judged again together with every open task split out of it, and one put back to the agreed text takes them out of the plan (`notInPlan`).
+- A task with no agreed source does not join, as there is no agreed text to compare it with: the owner agrees it with `plan <parent> --propose`. While such a task is open under the parent, the step records nothing for the others either.
 - When the owner objects, put the agreed text back into the issue: the agreement then holds as it was.
 
 Known limit: the step cannot tell who wrote the judgement. That the reviewer is fresh is a rule of the session, and the notice is how the owner sees a wrong one.
