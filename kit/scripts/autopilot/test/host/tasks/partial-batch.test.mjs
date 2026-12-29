@@ -50,6 +50,31 @@ test('a whole own card counts from the batch that lost the card of another proje
   assert.deepEqual(cardReads(github), []);
 });
 
+const elsewhere = (owner) => ({ 600: [{ project: 1, owner, status: 'Todo' }] });
+
+test('TC-card-read-by-owner-02 a task at work that lost its status in the batch is not taken for the Todo card of another owner', async () => {
+  const issues = { 600: task('In progress', { nulled: ['projectItems.nodes.1.status'] }), 601: task('Todo') };
+  const { github, hostTasks } = await hosted({ issues, foreignCards: elsewhere('someone-else') });
+
+  const answer = await hostTasks();
+
+  assert.deepEqual([answer.takeable, answer.warnings, cardReads(github)], [[601], [], [cardRead(600)]]);
+});
+
+const notOwn = async (owner) => {
+  const world = await hosted({ issues: { 600: task('Todo', { nulled: ['labels'] }) }, foreignCards: elsewhere(owner) });
+  world.github.board.delete(600);
+  const answer = await world.hostTasks();
+  assert.deepEqual([answer.takeable, answer.warnings], [[], ['issue 600 is not counted as a task that can be taken: it has no card on the project board']]);
+  assert.deepEqual(cardReads(world.github), [cardRead(600)]);
+};
+
+test('TC-card-read-by-owner-03 an issue whose only card is on the same number of another owner has no card here', () => notOwn('someone-else'));
+
+for (const [name, owner] of [['no owner', null], ['an owner without a login', '']]) {
+  test(`TC-card-read-by-owner-04 a card of a project with ${name} is not taken for ours`, () => notOwn(owner));
+}
+
 test('a card that has no status counts as one in Todo, read whole or on its own', async () => {
   const whole = await hosted({ issues: { 600: task('') } });
   const partial = await hosted({ issues: { 600: task(''), 601: task('Done', { nulled: ['labels'] }) } });

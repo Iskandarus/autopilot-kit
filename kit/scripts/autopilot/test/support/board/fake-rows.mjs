@@ -9,6 +9,8 @@ export const isRowsRead = (query) => /i0: issue(?:OrPullRequest)?\(number: \d+\)
 
 const named = (name) => (name ? { name } : null);
 
+export const projectOf = (number, login) => ({ number, owner: login === null ? null : login ? { login } : {} });
+
 function graphqlAuthor(issue) {
   const { user, author_association: association } = restAuthor(issue);
   return { author: user, ...(association ? { authorAssociation: association } : {}) };
@@ -19,11 +21,11 @@ export function fakeRows(model, issueOf) {
 
   function ownCard(number) {
     const { number: projectNumber, owner } = config().project;
-    return { id: `ITEM-${number}`, isArchived: model.archived.has(number), project: { number: projectNumber, owner: { login: owner } }, status: named(model.board.get(number)), agent: named(model.agents.get(number)), testOn: named(model.testOn.get(number)) };
+    return { id: `ITEM-${number}`, isArchived: model.archived.has(number), project: projectOf(projectNumber, owner), status: named(model.board.get(number)), agent: named(model.agents.get(number)), testOn: named(model.testOn.get(number)) };
   }
 
   function foreignCards(number) {
-    return (model.foreignCards[number] ?? []).map(({ project, status, owner = config().project.owner }) => ({ id: `OTHER-${number}-${project}`, isArchived: false, project: { number: project, owner: { login: owner } }, status: named(status), agent: null, testOn: null }));
+    return (model.foreignCards[number] ?? []).map(({ project, status, owner = config().project.owner }) => ({ id: `OTHER-${number}-${project}`, isArchived: false, project: projectOf(project, owner), status: named(status), agent: null, testOn: null }));
   }
 
   function issueAnswer(number) {

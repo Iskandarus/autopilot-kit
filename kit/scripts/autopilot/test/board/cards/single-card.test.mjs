@@ -1,6 +1,10 @@
 import { mainFolder } from '../../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { AGENT_FIELD } from '../../../parallel/agent.mjs';
+import { openCard, openCardOrThrow } from '../../../parallel/card/open.mjs';
+import { readSelect } from '../../../parallel/fields/select.mjs';
+import { moveTaskOrFail } from '../../../parallel/tasks.mjs';
 import { readCardWith } from '../../../parallel/testing/cards.mjs';
 import { steps } from '../../../skill.mjs';
 import { isCardWrite } from '../../support/board/card-writes.mjs';
@@ -88,6 +92,29 @@ test('TC-pack-autopilot-steps-02 an issue on two projects reads the card of Proj
   github.foreignCards[ISSUE] = [{ project: 7, status: 'Done' }];
 
   assert.equal(readCardWith(context.root, ISSUE).status, 'In progress');
+});
+
+test('TC-card-read-by-owner-01 the read of one card takes the card of this owner, in any letter case, past the same number of another', async () => {
+  await arrange({ board: {} });
+  github.foreignCards[ISSUE] = [{ project: 1, owner: 'someone-else', status: 'Done' }, { project: 1, owner: 'Example-Owner', status: 'In progress' }];
+
+  const card = readCardWith(context.root, ISSUE);
+
+  assert.deepEqual([card.status, github.graphqlCardReads], ['In progress', 1]);
+  assert.deepEqual(openCardOrThrow(context.root, ISSUE), { itemId: `OTHER-${ISSUE}-Example-Owner`, status: 'In progress', archived: false });
+});
+
+test('TC-card-read-by-owner-01 a card opened for a step is read and brought back by its own item, not the one of another owner before it', async () => {
+  await arrange({ agents: { [ISSUE]: 'ops' } });
+  github.foreignCards[ISSUE] = [{ project: 1, owner: 'someone-else', status: 'Done' }];
+  github.archived.add(ISSUE);
+
+  const opened = openCard(context.root, ISSUE);
+
+  assert.equal(opened.card.itemId, `ITEM-${ISSUE}`);
+  assert.equal(readSelect(context.root, ISSUE, AGENT_FIELD, opened), 'ops');
+  await moveTaskOrFail(context, String(ISSUE), 'blocked');
+  assert.deepEqual([github.board.get(ISSUE), github.archived.has(ISSUE)], ['Blocked', false]);
 });
 
 test('TC-pack-autopilot-steps-03 status on an archived card answers ok false with archived true and does not bring it back', async () => {

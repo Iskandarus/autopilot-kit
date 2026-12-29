@@ -6,22 +6,16 @@ import { graphqlPartial } from '../fields/graphql.mjs';
 import { TEST_ON_FIELD } from '../fields/test-on.mjs';
 import { issueRead } from '../issues.mjs';
 import { EDIT_FIELDS, editOf } from '../../issues/release.mjs';
-import { graphqlCardOrThrow } from '../card/graphql.mjs';
+import { PROJECT_OF_CARD, graphqlCardOrThrow, isOwnProject } from '../card/graphql.mjs';
 import { STATUS_FIELD } from '../project.mjs';
 
 const BATCH_SIZE = 50;
 
-const OWNER = '... on User { login } ... on Organization { login }';
 const value = (alias, field) => `${alias}: fieldValueByName(name: ${JSON.stringify(field)}) { ... on ProjectV2ItemFieldSingleSelectValue { name } }`;
-const CARD = `id isArchived project { number owner { ${OWNER} } } ${value('status', STATUS_FIELD)} ${value('agent', AGENT_FIELD)} ${value('testOn', TEST_ON_FIELD)}`;
+const CARD = `id isArchived ${PROJECT_OF_CARD} ${value('status', STATUS_FIELD)} ${value('agent', AGENT_FIELD)} ${value('testOn', TEST_ON_FIELD)}`;
 const ISSUE = `state body author { login } authorAssociation ${EDIT_FIELDS} labels(first: 100) { nodes { name } } projectItems(first: 20, includeArchived: true) { nodes { ${CARD} } }`;
 
 const queryOf = (numbers) => `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${numbers.map((number, index) => `i${index}: issue(number: ${Number(number)}) { ${ISSUE} }`).join(' ')} } }`;
-
-function isOwnProject(project) {
-  const { number, owner } = config().project;
-  return project?.number === number && String(project.owner?.login ?? '').toLowerCase() === String(owner).toLowerCase();
-}
 
 function cardOf(nodes) {
   const card = nodes.find((item) => isOwnProject(item?.project));
