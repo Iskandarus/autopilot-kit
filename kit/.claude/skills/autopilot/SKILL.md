@@ -206,7 +206,7 @@ node scripts/autopilot/skill.mjs log triage '{"issue":7401,"fixed":2,"rejected":
 
 ## Waiting
 
-When agents run, end your turn after you have said what you started; a finishing agent wakes you; in a hosted session the host keeps `claude -p` waiting for them, so you end your turn while they run as in the editor chat. When only the owner can move things on, run `node scripts/autopilot/skill.mjs wait <minutes>` with `run_in_background: true` and end your turn; the background `wait` is only for waiting on the owner, and the finished `wait` wakes you, then go to step 2 of the loop. Never run `wait` in the foreground.
+When agents run, end your turn after you have said what you started; a finishing agent wakes you; in a hosted session the host keeps `claude -p` waiting for them, so you end your turn while they run as in the editor chat. When only the owner or a row's `waitsFor` can move things on, run `node scripts/autopilot/skill.mjs wait <minutes>` with `run_in_background: true` and end your turn; the finished `wait` wakes you, then go to step 2 of the loop. It is never for agents and sees only the owner's presses; `next` frees the rows, so while a row has `waitsFor`, wait no longer than to the earliest `until`, and 30 minutes at most. Never run `wait` in the foreground.
 
 ## Tokens
 
