@@ -95,6 +95,7 @@
   "autoMerge": {
     "enabled": true,
     "maxChangedLines": 1000000,
+    "agreedSecurityPaths": true,
     "ownerPaths": [
       "autopilot-kit.json",
       "kit/scripts/autopilot/config/",
