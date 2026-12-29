@@ -161,6 +161,10 @@ Known limit: a refinement counts again when its text comes back into the issue a
 
 Known limit: once the work on a task split out has begun and that task is closed or unlinked from the parent, its source is no longer refined, as the part cannot be judged with it: the owner agrees another wording with `plan <parent> --propose`. While a closed part is still a sub-issue and the source reads as recorded, another part of it can be refined with the closed one named in `with`.
 
+Known limit: work on a task split out that ran under another slug than its refinement recorded is not seen once that task is closed or unlinked. Such a task is out of the plan (`taskChanged`), so its merge was the owner's press.
+
+Known limit: a task that takes the place of one split out and dropped needs a slug of its own. With the same slug its work reads as that of the dropped task, and its source goes to the owner with `plan <parent> --propose`.
+
 Known limits of owner paths agreed with a plan:
 
 - The kit cannot see the chat: it proves only that the bot took the text with the paths before the record was posted.
