@@ -4,7 +4,7 @@ A project may let the session merge the pull requests of a feature plan the owne
 
 ## The setting
 
-The section `autoMerge` of `autopilot.config.json` has `enabled` (default `false`), `maxChangedLines` (default 800 changed lines of code, see [the size limit](#the-size-limit)), `ownerPaths` (a list of paths or `folder/` entries, none by default) and `generated` (a list of path patterns of generated files, none by default). Only the configuration committed on `origin/main` counts, never the one a branch carries. A project with no `autoMerge` section merges as before, and one whose section has `enabled: false` merges as before too, with the owner's card naming the `off` rule.
+The section `autoMerge` of `autopilot.config.json` has `enabled` (default `false`), `maxChangedLines` (default 800 changed lines of code, see [the size limit](#the-size-limit)), `ownerPaths` (a list of paths or `folder/` entries, none by default), `generated` (a list of path patterns of generated files, none by default) and `agreedSecurityPaths` (default `false`, whether a plan may agree [security paths](#agreed-security-paths)). Only the configuration committed on `origin/main` counts, never the one a branch carries. A project with no `autoMerge` section merges as before, and one whose section has `enabled: false` merges as before too, with the owner's card naming the `off` rule.
 
 ## A feature plan
 
@@ -12,7 +12,7 @@ The plan of a feature is agreed with the owner before any of its work is merged 
 
 A task's branch is `<role>/<slug>` from its two lines. The agreement hashes the Plan section of the parent and, for each task, its Done when section and its Role and Slug, so an edit after the agreement takes that part out of the plan.
 
-A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/, kit/docs/workflow/test-cases.md`: the files and whole folders of `autoMerge.ownerPaths` it will change. The owner sees them with the plan and agrees them before the work, so the session may merge changes to them; a task without the line names none. An entry is never wider than an entry of `autoMerge.ownerPaths`, and a path of the floor or of `securityPaths` cannot be agreed.
+A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/, kit/docs/workflow/test-cases.md`: the files and whole folders of `autoMerge.ownerPaths` it will change. The owner sees them with the plan and agrees them before the work, so the session may merge changes to them; a task without the line names none. An entry is never wider than an entry of `autoMerge.ownerPaths`, and a path of the floor cannot be agreed. A path of `securityPaths` cannot either, unless [`autoMerge.agreedSecurityPaths`](#agreed-security-paths) is `true`.
 
 ## The agreement
 
@@ -48,7 +48,7 @@ Known limit: the refusal holds a session that keeps the rules, it is not a wall.
 | `planChanged` | the Plan section of the parent is as it was agreed |
 | `criteriaChanged` | the Done when of the task is as it was agreed |
 | `taskChanged` | the Role, Slug and Owner paths lines of the task are as they were agreed |
-| `ownerPath` | no changed path is an owner path (below), but for the paths of `autoMerge.ownerPaths` agreed for this task with its plan |
+| `ownerPath` | no changed path is an owner path (below), but for the paths of `autoMerge.ownerPaths`, and with `autoMerge.agreedSecurityPaths` those of `securityPaths`, agreed for this task with its plan |
 | `outsideRole` | every changed path is inside the folders of the task's role in the configuration on `origin/main` |
 | `tooLarge` | the added and deleted lines of code are at most `autoMerge.maxChangedLines` ([the size limit](#the-size-limit)), and no file is binary |
 | `openQuestion` | no question of the task is open |
@@ -93,7 +93,23 @@ A path only the owner merges is any of these, on `origin/main`'s configuration a
 - every path of the `securityPaths` of the configuration;
 - every entry of `autoMerge.ownerPaths`.
 
-Only the last kind is lifted by an agreement, and only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor or `securityPaths` after the agreement waits for the owner's press.
+Only the last kind is lifted by an agreement, and the second too with [`autoMerge.agreedSecurityPaths`](#agreed-security-paths), and only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor after the agreement waits for the owner's press, and so does one that joined `securityPaths`, without `autoMerge.agreedSecurityPaths`.
+
+## Agreed security paths
+
+`securityPaths` picks the strong test design and review of a change, and it keeps the change for the owner's press. With `"agreedSecurityPaths": true` in `autoMerge` on `origin/main` a project keeps the first and lets the owner agree the second with a plan. Without the key, or with `false`, a security path always waits for the press.
+
+- A task names its security paths in the same `Owner paths:` line. An entry may be one of `securityPaths` or lie inside one, and it needs no entry of `autoMerge.ownerPaths`.
+- An entry that only holds a security path is refused at the plan. When several entries of `securityPaths` name a file, each of them has to hold the agreed entry: `kit/svc/` does not lift `kit/svc/a.pem` while `**/*.pem` is a security path too.
+- The floor is never lifted, also when `securityPaths` lists a path of it.
+- The notices and the card start the title of such a task with a mark, and a line of its own under the title names the security paths the session will merge without a press.
+- The review stays the strong one: `securityPaths` itself does not change, so `reviewer N` and the tiers of the author and the test designer are as without the key, and a verdict of the Lead does not count for a merge by the session.
+
+Known limits:
+
+- The verdict comment does not say which model reviewed, so `merge` proves a pass of the reviewer, not that the reviewer was the strong one.
+- A kit older than the key refuses a configuration that holds it, so a project updates the kit first and sets the key after.
+- The agreement record does not say which of its paths the owner saw as security paths. With the key on, a path agreed as an ordinary owner path that joins `securityPaths` later is merged by the session, and so is a security path that an earlier record names. Propose the plan again after such a change of `securityPaths`.
 
 ## The step `merge N <pr>`
 
