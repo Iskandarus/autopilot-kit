@@ -1,6 +1,6 @@
 # Quality gates of the autopilot
 
-Read this when you design the tests of an issue, triage a finding or a QA bug, decide whether a task is done, classify a conflict or a failing test after a rebase, write a question for the owner, or hand over research or long work. The format of the cases is in [docs/workflow/test-cases.md](../../../../docs/workflow/test-cases.md).
+Read this when you design the tests of an issue, write the short texts of a plan, triage a finding or a QA bug, decide whether a task is done, classify a conflict or a failing test after a rebase, write a question for the owner, or hand over research or long work. The format of the cases is in [docs/workflow/test-cases.md](../../../../docs/workflow/test-cases.md).
 
 ## The baseline
 
@@ -82,6 +82,16 @@ A task of an agreed feature plan whose Done when the design made more exact, or 
 2. Start a fresh `reviewer` on `opus` at `high` that wrote neither the wording nor any of the work, with no `launch`, since it reviews no change. Give it for each task the agreed text word for word, the new text, that of every task split out of it, their hashes `to`, and the Plan of the parent. It answers whether the new text, with what was split out, asks for the same behaviour, no more and no less, made exact. In doubt, with a criterion dropped, with new behaviour or with one criterion standing in two of the new texts in other words it answers `"same": false`. It returns the content of the file of `--judged` ([steps/owner.md](steps/owner.md)), and you save it as it is, never a word of yours in it.
 3. On `"same": false` put the agreed text back, or take the change to the owner with `plan <parent> --propose`. Never ask a second reviewer for a better answer to the same text.
 4. Write the Russian texts and run `plan <parent> --refined --judged <file> --ru-file <file>`. `plan --task N` then answers `inPlan: true` with the `change`.
+
+## The short texts of a plan
+
+The owner decides by the short texts of the page, `short` in the file of `--ru-file` ([steps/owner.md](steps/owner.md)), so a separate reviewer compares them with the full ones before either `plan <parent> --propose` or `plan <parent> --agreed-in-chat` sends anything.
+
+The texts say in plain words what changes for the owner. `lead` is one to three sentences on what the plan gives; each `sentence` and `outcome` is one sentence, and what does not fit goes into `points`. Together they hold every trade-off, every limit and every decision of the plan the owner would want to weigh, what each task brings and what it leaves out, and for each path of `ownerPaths` what of it the session changes without the owner's press, in plain words, as the step writes the exact path beside them. They hold nothing the full text does not say.
+
+1. Write the full Russian texts first, then the short ones, and call the step with that file and no `--judged`: `texts` in the `source` of its refusal is the hash of what is judged.
+2. Start a fresh `reviewer` on `opus` at `high` that wrote none of the texts, full or short, with no `launch`, since it reviews no change. Give it the Russian file and that hash. It compares the short texts with the full ones and the `ownerPaths` of the same file. A trade-off, a limit, a decision or a path merged without the owner's press that is missing, softened or changed in the short texts means `"same": false`; in doubt it is `false` too. It returns the content of the file of `--judged`, and you save it as it is, never a word of yours in it.
+3. On `"same": false` put the texts right as its `why` says and have the new ones judged, which are other texts with another hash. Never ask a second reviewer for a better answer over the same texts.
 
 ## Triage of review findings and QA bugs
 
