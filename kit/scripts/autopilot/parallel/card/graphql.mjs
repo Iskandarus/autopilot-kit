@@ -8,7 +8,16 @@ export const STATUS_FIELD = 'Status';
 export const projectNumber = () => String(config().project.number);
 export const where = () => [projectNumber(), '--owner', config().project.owner, '--format', 'json'];
 
-const CARD_QUERY = 'query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { projectItems(first: 20, includeArchived: true) { nodes { id isArchived project { number } fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } }';
+/** The GraphQL selection of a card's project that `isOwnProject` judges. */
+export const PROJECT_OF_CARD = 'project { number owner { ... on User { login } ... on Organization { login } } }';
+
+const CARD_QUERY = 'query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { projectItems(first: 20, includeArchived: true) { nodes { id isArchived ' + PROJECT_OF_CARD + ' fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } }';
+
+/** True for the project of the configuration, by its number and its owner in any letter case; false when either is not told. */
+export function isOwnProject(project) {
+  const { number, owner } = config().project;
+  return project?.number === number && String(project.owner?.login ?? '').toLowerCase() === String(owner).toLowerCase();
+}
 
 let cached = null;
 
@@ -33,7 +42,7 @@ export function graphqlCardOrThrow(root, number) {
   const args = ['api', 'graphql', '-F', 'query=@-', '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `number=${Number(number)}`];
   const items = JSON.parse(gh(args, root, CARD_QUERY)).data?.repository?.issue?.projectItems?.nodes;
   if (!Array.isArray(items)) throw new Error(`GitHub did not answer the card of issue ${number}`);
-  const card = items.find((item) => item?.project?.number === config().project.number);
+  const card = items.find((item) => isOwnProject(item?.project));
   if (!card) return null;
   return { itemId: card.id, status: card.fieldValueByName?.name ?? '', archived: card.isArchived === true };
 }

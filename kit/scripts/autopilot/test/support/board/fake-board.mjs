@@ -3,6 +3,7 @@
 import { config } from '../../../config/active.mjs';
 import { httpError } from '../rest/answers.mjs';
 import { fakeLinks } from './fake-links.mjs';
+import { projectOf } from './fake-rows.mjs';
 
 const ok = (stdout = '') => ({ ok: true, status: 0, timedOut: false, stdout, stderr: '' });
 const json = (value) => ok(JSON.stringify(value));
@@ -244,8 +245,8 @@ export function fakeBoard(model, journal) {
     model.cardReads += 1;
     model.graphqlCardReads += 1;
     if (model.limitOut) return refused(LIMIT_OUT);
-    const own = cards().includes(number) ? [{ id: `ITEM-${number}`, isArchived: model.archived.has(number), project: { number: config().project.number }, fieldValueByName: model.board.get(number) ? { name: model.board.get(number) } : null }] : [];
-    const foreign = (model.foreignCards[number] ?? []).map(({ project: projectNumber, status }) => ({ id: `OTHER-${number}`, isArchived: false, project: { number: projectNumber }, fieldValueByName: { name: status } }));
+    const own = cards().includes(number) ? [{ id: `ITEM-${number}`, isArchived: model.archived.has(number), project: projectOf(config().project.number, config().project.owner), fieldValueByName: model.board.get(number) ? { name: model.board.get(number) } : null }] : [];
+    const foreign = (model.foreignCards[number] ?? []).map(({ project, status, owner = config().project.owner }) => ({ id: `OTHER-${number}-${owner}`, isArchived: false, project: projectOf(project, owner), fieldValueByName: { name: status } }));
     return json({ data: { repository: { issue: { projectItems: { nodes: [...foreign, ...own] } } } } });
   }
 
