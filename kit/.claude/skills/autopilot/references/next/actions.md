@@ -36,7 +36,7 @@ Carry the actions out in the order of the rows: `reopened`, `todo`, `backlog`, `
 The first line that holds decides:
 
 1. the label `on-hold`: `wait`, owner
-2. its blockers cannot be read, one is neither open nor closed, or there are 30 or more, a full first page: `lead`
+2. its blockers cannot be read, one of this repository is neither open nor closed, or there are 30 or more, a full first page: `lead`
 3. a wait outside the repository, of its lines or its recorded blockers, `cancelled` or `unknown` (see The waits outside the repository in [rows.md](rows.md)): `lead`, naming the link; while a question is open on the task, what line 5 says
 4. an open blocker, or a wait outside the repository still `open`: `block`
 5. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`

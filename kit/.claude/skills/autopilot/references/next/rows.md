@@ -31,6 +31,8 @@ Known limit: while the blockers cannot be read and the first five Todo rows wait
 
 Known limit: with `flow.next` off the blockers of a Blocked row are read only when all its lines are done, so a Blocked row with no line has no `waitsFor` for its blocker of another repository.
 
+Known limit: while a repository renamed on GitHub is not yet under its new name in `autopilot.config.json`, its own blockers count as those of another repository, for `settled` and `depend` too. Write the new name into `repository`.
+
 Known limit: a Blocked card with no roadmap row is not freed, and `blockedWithoutBlocker` of `start` does not name it either. Give it a row with `place`.
 
 Known limit: when the edit of the lines fails after the move, or `next` is cut before it, a later return to Blocked without a new line is undone once. The comment is not posted twice; one that a cut kept from being posted comes only then.
