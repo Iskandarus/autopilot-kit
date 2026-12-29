@@ -122,7 +122,7 @@ test('a path of 501 the owner was not shown as a security path is none for 503 e
 });
 
 test('a record that gives 503 a path 501 was not agreed with, another role or no reworded source counts for nothing', async () => {
-  for (const line of [`${SPLIT_LINE} kit/svc/`, SPLIT_LINE.replace('core/', 'docs/'), SPLIT_LINE.replace('from 501', 'from 502'), SPLIT_LINE.replace('503', '502')]) {
+  for (const line of [`${SPLIT_LINE} kit/svc/`, SPLIT_LINE.replace('core/', 'docs/'), SPLIT_LINE.replace('from 501', 'from 502'), SPLIT_LINE.replace('core/', 'docs/').replace('from 501', 'from 502'), SPLIT_LINE.replace('503', '502')]) {
     world = await splitWorld(line.includes('kit/svc/') ? body503(S3, { ownerPaths: 'kit/svc/' }) : body503());
     world.say(WHOLE.replace(SPLIT_LINE, line));
 
