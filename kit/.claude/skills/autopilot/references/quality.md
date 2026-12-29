@@ -68,7 +68,7 @@ Then you weigh the output:
 
 1. Read each case against the issue and the code. Drop a case that tests implementation, add one that a criterion needs, make the values concrete.
 2. Write the slug, the cases, Files / modules, Suggested tier and dependencies into the issue body with `node scripts/autopilot/skill.mjs edit-body N --body-file <file>`, in the sections of `.github/ISSUE_TEMPLATE/task.md`.
-3. Set the dependencies as GitHub issue dependencies with `node scripts/autopilot/skill.mjs depend <issue> <blocking issue>`, never with `gh api` (the deny list of a session refuses it), and name them in the Dependencies section.
+3. Set the dependencies as GitHub issue dependencies with `node scripts/autopilot/skill.mjs depend <issue> <blocking issue>`, never with `gh api` (the deny list of a session refuses it), and name them in the Dependencies section. A wait for an issue of another repository or for a moment is recorded by the same step, with the address or with `--until` ([steps/github.md](steps/github.md)).
 4. Take the product questions of the output to the owner with `ask` before the task starts; the task waits, others go on.
 5. The branch is `<role>/<slug>`. The author is started with the model of the task's tier (Model and effort in the skill).
 

@@ -2,9 +2,15 @@
 
 Read this when one of these steps refuses, when `read` cuts an answer or holds a body or a commit message, and when a step fails with a refusal of GitHub. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
-## `depend N <blocking issue>`
+## `depend N <blocking issue|address>`, `depend N --until "<date and time>"`
 
-Sets the GitHub issue dependency: N is blocked by the other issue; the only way to set one, `gh api` is denied (a read is the step `read`).
+With a number it sets the GitHub issue dependency: N is blocked by the other issue; the only way to set one, `gh api` is denied (a read is the step `read`). An address of an issue of this repository does the same.
+
+With the address of an issue of another repository it reads that issue once and writes the line `Blocked by: <link>` into the body of N, under `## Dependencies` (added at the end when missing), every other byte kept and nothing inside `## Done when`. It answers `{ok, issue, blockedBy: "<link>", state, already}`, `state` one of `done` (closed as completed), `open`, `cancelled` (closed as not planned or duplicate) and `unknown` (closed with no reason). `/`, `?...` and `#...` after the number are dropped.
+
+With `--until` it writes one line `Blocked until: <UTC>`, which a later call replaces, and answers `{ok, issue, until, local, already}`. A value with no zone is local time of this machine, a bare date is 00:00; a moment that has passed or cannot be read is refused.
+
+A held issue, a pull request, an address that is no readable GitHub issue and N named as its own blocker are refused with a `reason`, `retry: true` when a later call may work, and nothing is written. A line counts when it starts in the first column, with or without `- ` or `* `, outside a fence; a link or a moment is written by this step, not by hand.
 
 ## `subissue <parent> <child> [--remove | --replace]`
 
