@@ -14,8 +14,8 @@ Carry the actions out in the order of the rows: `reopened`, `todo`, `backlog`, `
 
 ## The names
 
-- `wait`: do nothing with the row. The reason names what it waits for: the owner, an agent, a task it shares files with, an open blocker or a free place.
-- `block`: run `status N blocked` and comment on the issue the blockers the reason names.
+- `wait`: do nothing with the row. The reason names what it waits for: the owner, an agent, a task it shares files with, an open blocker, an issue of another repository, a moment or a free place.
+- `block`: run `status N blocked` and comment on the issue the blockers, or the waits outside the repository, the reason names.
 - `unblock`: run `status N todo`; the next `next` lists it with the rows to take.
 - `ask`: the rounds of the task are spent. Start no agent on it: `ask N` the owner with what keeps coming back, as Rounds says.
 - `design`: start the `test-designer` for the cases, the `Slug:` line or both, as step 1 of One task says, and write its line under `### N` in State, adding that heading when the task has none (`launch` does both with `flow.launch` on): only there `next` sees that it works and names `wait` in place of a second `design`. The row is begun by a later answer.
@@ -37,22 +37,23 @@ The first line that holds decides:
 
 1. the label `on-hold`: `wait`, owner
 2. its blockers cannot be read, one is neither open nor closed, or there are 30 or more, a full first page: `lead`
-3. an open blocker: `block`
-4. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
-5. an agent of the task whose `- agent:` line in State does not end in `| ended`, a note without `|` after it aside: `wait`, that agent. When no such agent runs any more, end its line and run `next` again. A role that no configuration names there, or a run journal that is empty or has no `## State`: `lead`
-6. a line on an agent of the task, or a heading of State that holds its number, in another form than `- agent: <id> | <role> | ...` and `### N <title>`, or an ended line that names two agents: `lead`, for every task of a heading that names several (`### 12 and 13`). Write the line in that form, one heading for each task, and run `next` again
-7. no Files / modules, or no file named in them: `lead`
-8. files shared with a task in flight: `wait`
-9. files shared with a row given `begin` above it: `wait`
-10. the only criterion is its sub-issues: `lead`
-11. lines of the event log that cannot be read, and a round or a `begin` of the task in the others: `lead`, since its rounds are not known. Go by its `- rounds:` line in State
-12. three or more rounds, no act of the owner since the last, and that round used: `ask`. A `review` or `fixer` round and a `conflict` round you recorded after `push` are worked in place, so they are used once recorded. A `qa` round, an `owner` round, the round of a revert and a `conflict` round of `test-take` (its event has `"by": "test-take"`, written with `flow.next` on) are used once a `begin`, `test_queue`, `test_take`, `qa`, `reopen`, `review` or `ready` event follows, all but the `qa` round also once `checks` does. So a round `reopen` or `test-take` has just recorded is still to be used, and the row is begun. Known limit: a third `qa` round worked in place with no `begin`, only `checks` after it, counts as still to be used, so the row is begun once more in place of `ask`. With `flow.launch` on and a launch of an author or the fixer recorded for the task, a round of any kind is used by its agent instead, as No round counted twice in [launch.md](../session/launch.md) says; with none recorded, an agent ended `done` with `launch N --ended` uses it too, unless it began before the round
-13. no free place, those of the rows given `begin` above it counted: `wait`
-14. a task in flight that names no file that can be read: `lead`, naming it
-15. a `Slug:` line in another form than `Slug: <slug>`: `lead`
-16. no cases or no `Slug:` line, and not small: `design`. Small is what The stages say, but never with a folder, a glob or a path whose last name has no dot; by the count of files a name such as `Makefile` is not small either, since it may be a folder
-17. no role fits: `lead`. The role is the one of the `Role: <role>` line, else the one whose folders hold every file; a line that names the role in another form is `lead`
-18. else `begin`
+3. a wait of its lines `cancelled` or `unknown` (see The waits outside the repository in [rows.md](rows.md)): `lead`, naming the link; while a question is open on the task, what line 5 says
+4. an open blocker, or a wait of its lines still `open`: `block`
+5. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
+6. an agent of the task whose `- agent:` line in State does not end in `| ended`, a note without `|` after it aside: `wait`, that agent. When no such agent runs any more, end its line and run `next` again. A role that no configuration names there, or a run journal that is empty or has no `## State`: `lead`
+7. a line on an agent of the task, or a heading of State that holds its number, in another form than `- agent: <id> | <role> | ...` and `### N <title>`, or an ended line that names two agents: `lead`, for every task of a heading that names several (`### 12 and 13`). Write the line in that form, one heading for each task, and run `next` again
+8. no Files / modules, or no file named in them: `lead`
+9. files shared with a task in flight: `wait`
+10. files shared with a row given `begin` above it: `wait`
+11. the only criterion is its sub-issues: `lead`
+12. lines of the event log that cannot be read, and a round or a `begin` of the task in the others: `lead`, since its rounds are not known. Go by its `- rounds:` line in State
+13. three or more rounds, no act of the owner since the last, and that round used: `ask`. A `review` or `fixer` round and a `conflict` round you recorded after `push` are worked in place, so they are used once recorded. A `qa` round, an `owner` round, the round of a revert and a `conflict` round of `test-take` (its event has `"by": "test-take"`, written with `flow.next` on) are used once a `begin`, `test_queue`, `test_take`, `qa`, `reopen`, `review` or `ready` event follows, all but the `qa` round also once `checks` does. So a round `reopen` or `test-take` has just recorded is still to be used, and the row is begun. Known limit: a third `qa` round worked in place with no `begin`, only `checks` after it, counts as still to be used, so the row is begun once more in place of `ask`. With `flow.launch` on and a launch of an author or the fixer recorded for the task, a round of any kind is used by its agent instead, as No round counted twice in [launch.md](../session/launch.md) says; with none recorded, an agent ended `done` with `launch N --ended` uses it too, unless it began before the round
+14. no free place, those of the rows given `begin` above it counted: `wait`
+15. a task in flight that names no file that can be read: `lead`, naming it
+16. a `Slug:` line in another form than `Slug: <slug>`: `lead`
+17. no cases or no `Slug:` line, and not small: `design`. Small is what The stages say, but never with a folder, a glob or a path whose last name has no dot; by the count of files a name such as `Makefile` is not small either, since it may be a folder
+18. no role fits: `lead`. The role is the one of the `Role: <role>` line, else the one whose folders hold every file; a line that names the role in another form is `lead`
+19. else `begin`
 
 The action counts a file at the root of the project (`pubspec.yaml`, `Makefile`) as any other, a folder with or without its last slash as all it holds, and a glob or a `...` as all under the folder before it, so one at the root (`*.json`) as the whole project. A line number after a file (`lib/pause.js:12`) is left out. A code span longer than 300 characters is matched against no pattern: with no slash in it, it names no file. The marks `overlaps` count only paths with a slash, so an action can name an overlap the marks do not. The reason names the row's own paths, never the text of the other task.
 
@@ -64,10 +65,12 @@ The first line that holds decides:
 
 1. the label `on-hold`: `wait`, owner; its blockers are not read
 2. its blockers cannot be read, as in line 2 above: `lead`
-3. an open blocker: `wait`
-4. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
-5. no blocker is recorded: `lead`, never `unblock`, since nothing says its wait is over. Record one with `depend`, or go by the comments of the issue
-6. every recorded blocker is closed: `unblock`
+3. a wait of its lines `cancelled` or `unknown`: `lead`, naming the link; while a question is open on the task, what line 5 says
+4. an open blocker, or a wait of its lines still `open`: `wait`
+5. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
+6. its lines name a wait and a recorded blocker is closed as not planned or duplicate: `lead`
+7. no blocker is recorded and no line names a wait: `lead`, never `unblock`, since nothing says its wait is over. Record one with `depend`, or go by the comments of the issue
+8. every recorded blocker is closed and every wait of its lines is done: `unblock`. With such lines `next` frees the task itself, so this is left only for a card it could not move
 
 An issue that cannot be read is `lead` in both.
 
@@ -93,7 +96,7 @@ Next, a line of the open run's event log, or of an older log with events of the 
 4. a `reopen` or a send back by the owner since then, so the card was moved by hand: `lead`. Go by `begin` in The names
 5. the last agent since then ended `cut`, `cases` or with no outcome, or nothing shows that it began since then: `lead`
 6. a push since then with no agent recorded: `lead`
-7. no agent since then: `ask` when three rounds are used and the owner has not acted since, as in line 12 of A row to take; `lead` when no role fits; else `author`
+7. no agent since then: `ask` when three rounds are used and the owner has not acted since, as in line 13 of A row to take; `lead` when no role fits; else `author`
 8. the last agent ended `done`: `push`; `lead` when the worktree holds uncommitted changes
 
 ### In review

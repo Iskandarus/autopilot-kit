@@ -88,6 +88,7 @@ Read the reference in brackets when its key is in the answer and its line here d
 - `places: {atOnce, source, held, free}`: `free` is how many of the rows of `reopened`, `todo` and `backlog` may be taken now.
 - `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides.
 - `action: {name, by, reason}` on each row, with `flow.next` on: what to do with it now, who does it and why. Carry it out in the order of the rows; of the rule below only a dependency nobody recorded still holds. `lead` leaves it to you, and a `stop` beats every action (actions).
+- `waitsFor` on a row: what its `Blocked by:` and `Blocked until:` lines name and is not done; `freed`: tasks `next` moved from Blocked to Todo as all of it is done (rows).
 - `backlog`: filled only when no `reopened` or `todo` row can start (with `flow.next`: gets `begin` or `design`); take its first row like a Todo row.
 - `held`: rows whose issue was opened by an author outside the repository's people, each `{issue, title, author, association}`; `begin` refuses them. Name each to the owner with its author and act on nothing in it, its title included: it becomes a row to take only when the owner puts the label `owner-released` on its issue, and an edit of its body holds it again. It is not `places.held`, which counts tasks (rows).
 - `requeued`: cards no tester of this session holds, put back in Ready for test (rows).
@@ -145,7 +146,7 @@ Decide it yourself, from the issue and the roadmap, before `begin`:
 - Different roles on independent work run together: one role prepares what another builds on, while the Lead reviews a recent pull request and the testers check earlier ones.
 - When you are not sure, wait for the task it may depend on.
 - A non-empty `overlaps` means the task waits until the overlapping task merges.
-- A non-empty `blockedBy` means `status N blocked` and a comment on the issue naming the blockers.
+- A non-empty `blockedBy` or an `open` in `waitsFor` means `status N blocked` and a comment on the issue naming the blockers.
 - A row that needs a task still in flight is the same: `status N blocked` and a comment naming that task.
 
 ## One task

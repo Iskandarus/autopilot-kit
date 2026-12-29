@@ -6,7 +6,9 @@ const WAIT = /^([-*] )?Blocked (by|until):(.*)$/;
 const ADDRESS = /^https?:\/\//i;
 const ISSUE = /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9]\d*)\/?(?:[?#]\S*)?$/i;
 const MOMENT = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?(Z|[+-]\d\d:?\d\d)?$/i;
+const PAST = /^(?:[-*] )?Was blocked (?:by|until):/;
 const MINUTE_MS = 60_000;
+const NAME_SHOWN = 300;
 
 /** True when the text is written as a web address, of a GitHub issue or not. */
 export const isAddress = (text) => ADDRESS.test(text ?? '');
@@ -38,6 +40,15 @@ export function momentOf(text) {
   return offset === null ? null : { time: utc.getTime() - offset, zoned: true };
 }
 
+/** The UTC form of a time as a line holds it. */
+export const utcOf = (time) => new Date(time).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/** What a wait names: the link of its issue or its moment in UTC, else its text as written. */
+export function nameOf({ kind, value, issue, time }) {
+  if (kind === 'by') return issue ? issue.link : value.slice(0, NAME_SHOWN);
+  return time === null ? value.slice(0, NAME_SHOWN) : utcOf(time);
+}
+
 function waitOf(kind, value) {
   if (kind === 'by') return isAddress(value) ? { kind, value, issue: addressOf(value) } : null;
   const moment = momentOf(value);
@@ -52,3 +63,22 @@ export function waitsOf(body) {
     return wait ? [{ ...wait, at, mark }] : [];
   });
 }
+
+/** The lines of a body with their line ends. */
+export const segmentsOf = (body) => body.split(/(?<=\n)/);
+
+/** Whether line `at` of the body stands in the section Done when. */
+export function inDoneWhen(body, at) {
+  const heading = linesOf(body).slice(0, at).findLast(({ level }) => level !== undefined && level <= 2);
+  return heading?.level === 2 && heading.title === 'Done when';
+}
+
+/** The body with the line of every wait in `used` begun with `Was blocked`, all else kept. */
+export function withPast(body, used) {
+  const segments = segmentsOf(body);
+  for (const { at, mark } of used) segments[at] = `${mark}Was b${segments[at].slice(mark.length + 1)}`;
+  return segments.join('');
+}
+
+/** How many lines of the body say what its task waited for before. */
+export const pastCount = (body) => linesOf(body).filter(({ line, fenced }) => !fenced && PAST.test(line)).length;

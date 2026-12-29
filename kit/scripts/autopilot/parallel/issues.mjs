@@ -35,11 +35,11 @@ export function comment(root, number, text) {
   restWrite(root, 'POST', issuePath(number, '/comments'), { body: text });
 }
 
-/** Posts the comment unless the issue already carries one with the same hidden `mark`, so a retry never repeats it. */
-export function commentOnce(root, number, text, mark) {
+/** Posts the comment unless the issue already carries one with the same hidden `mark` that `counts`, so a retry never repeats it. */
+export function commentOnce(root, number, text, mark, counts = () => true) {
   const marker = `<!-- autopilot ${mark} -->`;
   const comments = restPages(root, issuePath(number, '/comments'));
-  if (comments.some((existing) => (existing.body ?? '').includes(marker))) return false;
+  if (comments.some((existing) => (existing.body ?? '').includes(marker) && counts(existing))) return false;
   comment(root, number, `${text}\n\n${marker}`);
   return true;
 }

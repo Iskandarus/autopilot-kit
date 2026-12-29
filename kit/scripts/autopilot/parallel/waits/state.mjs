@@ -5,17 +5,17 @@ import { readArgs } from '../../gh-rest/rest.mjs';
 import { authorJudge } from '../../issues/authors.mjs';
 import { holdOf } from '../../issues/release.mjs';
 import { lastLine, run } from '../../shell.mjs';
-import { waitsOf } from './lines.mjs';
+import { nameOf, waitsOf } from './lines.mjs';
 
 const READ_TIMEOUT_MS = 30_000;
 const CLOSED_STATES = { completed: 'done', not_planned: 'cancelled', duplicate: 'cancelled' };
 const SERVER_ERROR = /\(HTTP 5\d\d\)/;
 const LOST_CONNECTION = /error connecting to |dial tcp|TLS handshake timeout/i;
 
-/** The waits of the issue `{body, author, association, labels}`, none when its body is held. */
+/** The waits of the issue `{body, author, association, labels, edit}`, none when its body is held; `edit` is read when it is needed and not given. */
 export function waitsIn(root, number, issue, judge = authorJudge(root)) {
   const waits = waitsOf(issue.body);
-  return waits.length === 0 || holdOf(root, judge, number, issue).held ? [] : waits;
+  return waits.length === 0 || holdOf(root, judge, number, issue, issue.edit).held ? [] : waits;
 }
 
 const unread = (why, retry = false) => ({ state: 'unknown', why, ...(retry ? { retry } : {}) });
@@ -45,4 +45,29 @@ function issueState(root, { owner, repo, number }) {
 export function readState(root, wait, now) {
   if (wait.kind === 'until') return { state: wait.time === null ? 'unknown' : wait.time <= now ? 'done' : 'open' };
   return wait.issue ? issueState(root, wait.issue) : unread('it is no address of a GitHub issue');
+}
+
+function shownOf(wait, name, { state, why }) {
+  if (wait.kind === 'until') return { until: name, state };
+  return { link: name, state, ...(state === 'unknown' ? { reason: why ?? 'it is closed with no reason that says whether it was done' } : {}) };
+}
+
+/** The reader of the waits of a task at `now`, each once as `{link, state, reason?}` or `{until, state}`, from the issues `issueOf` answers; a link is asked once however many tasks name it. */
+export function waitsReader(root, issueOf, now) {
+  const judge = authorJudge(root);
+  const states = new Map();
+  const tasks = new Map();
+  const shown = (wait) => {
+    const name = nameOf(wait);
+    const key = `${wait.kind} ${name.toLowerCase()}`;
+    if (!states.has(key)) states.set(key, readState(root, wait, now));
+    return [key, shownOf(wait, name, states.get(key))];
+  };
+  return (number) => {
+    if (tasks.has(number)) return tasks.get(number);
+    const issue = issueOf(number);
+    const waits = issue ? [...new Map(waitsIn(root, number, issue, judge).map(shown)).values()] : [];
+    tasks.set(number, waits);
+    return waits;
+  };
 }

@@ -1,6 +1,6 @@
 # The rows `next` returns
 
-Read this when an answer of `next` holds `held`, `backlog` or `requeued`, or when `begin` refuses a row `next` listed. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when an answer of `next` holds `held`, `backlog`, `requeued`, `freed` or `waitsFor`, or when `begin` refuses a row `next` listed. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## The places
 
@@ -10,9 +10,23 @@ Fill the free places, reopened rows before new ones: as many tasks as `places.fr
 
 ## The rows to take
 
-- `backlog`: filled only when no `reopened` or `todo` row can start (no open blocker, no overlap with a task in flight): at most the first 5 Backlog rows of the roadmap that can start, in its order, each with `overlaps` and `blockedBy`. A Backlog row with an open blocker or `on-hold` (the owner's label for an issue the autopilot must not touch) is never listed; a blocker lookup that fails keeps the row out and names it in `warning`. Take the first row like a Todo row; `begin` moves it to In progress and comments on the issue that it came from Backlog. With `flow.next` on it is filled when a place is free and no `reopened` or `todo` row got `begin` or `design`, whatever their marks say.
-- `todo` shows at most 5 rows; with `flow.next` on a row with `on-hold` is not one of the 5.
+- `backlog`: filled only when no `reopened` or `todo` row can start (no open blocker, no `waitsFor`, no overlap with a task in flight): at most the first 5 Backlog rows of the roadmap that can start, in its order, each with `overlaps` and `blockedBy`. A Backlog row with an open blocker, a wait outside that is not done or `on-hold` (the owner's label for an issue the autopilot must not touch) is never listed; a blocker lookup that fails keeps the row out and names it in `warning`. Take the first row like a Todo row; `begin` moves it to In progress and comments on the issue that it came from Backlog. With `flow.next` on it is filled when a place is free and no `reopened` or `todo` row got `begin` or `design`, whatever their marks say.
+- `todo` shows at most 5 rows, and the tasks just freed beside them; with `flow.next` on a row with `on-hold` is not one of the 5.
 - `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides. With `flow.next` on `action` says what follows from them (see [actions.md](actions.md)).
+
+## The waits outside the repository
+
+A task waits for an issue of another repository or for a moment by a line of its issue body, `Blocked by: <link>` or `Blocked until: <UTC>`, which `depend` writes (see [github.md](../steps/github.md)). Only the body counts, never a comment, and only while it is not held (see The held rows): a line in a held body frees nothing and causes no request.
+
+- `waitsFor: [{link, state, reason?} | {until, state}]` on a row of `blocked`, `reopened` or `todo`: its waits that are not done, and only those. `state` is `open` (the issue is open, the moment is ahead), `cancelled` (closed as not planned or duplicate) or `unknown` (a refused or failed read, closed with no reason, a pull request, an address that is no GitHub issue, a moment that cannot be read or has no zone; `reason` says which for a link). A row without the key has no such wait. A row to take that has it cannot start, and a Backlog row that has it is not listed.
+- `cancelled` and `unknown` free nothing and are for you to decide: look at the link with `read` where you can, and correct the line with `edit-body`, or `ask N` the owner. An `unknown` whose `reason` is a limit, a timeout or a lost connection needs nothing: every `next` asks each link once, with no pause, and the next one asks again.
+- `freed: [{issue, title, why}]`: tasks `next` moved from Blocked to Todo, present only when a card moved. A Blocked row is freed when all its lines are done, no recorded blocker of this repository is open or closed as not planned or duplicate, and neither `on-hold` nor an unanswered question is on it. `next` moves the card and the roadmap row, comments on the issue why, and begins the lines with `Was blocked`, so they count no more. The task stands in `todo` of the same answer, or in `reopened` with that label: take it like any other row, and do not comment on it again. A row with no such line is never freed.
+- `warning` names a task that stays in Blocked though its lines are done, when that needs you (a blocker that cannot be read or was dropped, an archived card, a refused move, which the next `next` tries again), and one that was moved without its comment or with its lines left as they were: comment or correct the lines yourself. A line inside `## Done when` is never changed; move it out with `edit-body`.
+
+Known limits:
+
+- A Blocked card with no roadmap row is not freed, and `blockedWithoutBlocker` of `start` does not name it either. Give it a row with `place`.
+- When the edit of the lines fails after the move, or `next` is cut before it, a later return to Blocked without a new line is undone once. The comment is not posted twice; one that a cut kept from being posted comes only then.
 
 ## The held rows
 

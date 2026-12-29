@@ -8,7 +8,7 @@ import { holdOf } from '../../issues/release.mjs';
 import { linesOf } from '../../owner/plan/sections.mjs';
 import { localTime } from '../graphql-limit/local-time.mjs';
 import { setDependency } from '../issues.mjs';
-import { addressOf, momentOf, waitsOf } from './lines.mjs';
+import { addressOf, inDoneWhen, momentOf, nameOf, segmentsOf, utcOf, waitsOf, withPast } from './lines.mjs';
 import { mayPass, readState } from './state.mjs';
 
 const refusal = (reason, retry = false) => ({ ok: false, ...(retry ? { retry } : {}), reason: `${reason}, so nothing was written.` });
@@ -37,7 +37,6 @@ function writable(root, number) {
   return { refused: refusal(`Issue ${number} is held. ${why.replace(/\.$/, '')}`, Boolean(judge.warning() || hold.unread)) };
 }
 
-const segmentsOf = (body) => body.split(/(?<=\n)/);
 const endOf = (segment) => /\r?\n$/.exec(segment)?.[0] ?? '';
 
 function appended(body, line, eol) {
@@ -58,11 +57,6 @@ function withLine(body, line) {
   const head = segments.slice(0, last + 1).join('');
   const added = endOf(segments[last]) ? `${line}${eol}` : `${eol}${line}`;
   return `${head}${added}${body.slice(head.length)}`;
-}
-
-function inDoneWhen(body, at) {
-  const heading = linesOf(body).slice(0, at).findLast(({ level }) => level !== undefined && level <= 2);
-  return heading?.level === 2 && heading.title === 'Done when';
 }
 
 function write(root, number, body) {
@@ -120,7 +114,7 @@ export function recordWait(context, number, address) {
 function waitUntil(root, number, time) {
   const own = writable(root, number);
   if (own.refused) return own.refused;
-  const until = new Date(time).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const until = utcOf(time);
   const line = `Blocked until: ${until}`;
   const found = waitsOf(own.body).filter(({ kind }) => kind === 'until');
   const already = found.length === 1 && found[0].time === Date.parse(until);
@@ -136,3 +130,15 @@ export function recordUntil(context, number, text) {
   if (moment.time <= (context.clock?.now() ?? Date.now())) return refusal(`${localTime(new Date(moment.time))} has passed`);
   return answered(() => waitUntil(context.root, number, moment.time));
 }
+
+function usedToPast(root, number, names) {
+  const own = writable(root, number);
+  if (own.refused) return own.refused;
+  const used = waitsOf(own.body).filter((wait) => names.includes(nameOf(wait)));
+  const free = used.filter(({ at }) => !inDoneWhen(own.body, at));
+  if (free.length > 0) write(root, number, withPast(own.body, free));
+  return free.length === used.length ? { ok: true } : { ok: false, reason: `Issue ${number} has such a line inside Done when, which is left as it is.` };
+}
+
+/** Begins the lines of the waits called `names` with `Was blocked`, in the body as it is now and only while it is not held: `{ok, reason}`. */
+export const markPast = (root, number, names) => answered(() => usedToPast(root, number, names));
