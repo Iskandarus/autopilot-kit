@@ -93,7 +93,7 @@ A path only the owner merges is any of these, on `origin/main`'s configuration a
 - every path of the `securityPaths` of the configuration;
 - every entry of `autoMerge.ownerPaths`.
 
-Only the last kind is lifted by an agreement, and the second too with [`autoMerge.agreedSecurityPaths`](#agreed-security-paths), and only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor after the agreement waits for the owner's press, and so does one that joined `securityPaths`, without `autoMerge.agreedSecurityPaths`.
+An agreement lifts the last kind, and with [`autoMerge.agreedSecurityPaths`](#agreed-security-paths) the second too, only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor after the agreement waits for the owner's press, and so does one that joined `securityPaths`, without `autoMerge.agreedSecurityPaths`.
 
 ## Agreed security paths
 
