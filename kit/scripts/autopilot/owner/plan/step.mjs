@@ -8,6 +8,7 @@ import { proposePlan, tooManyTasks } from './card.mjs';
 import { tellWhole } from './notices/send.mjs';
 import { noticesOf } from './notices/split.mjs';
 import { agreedAt, agreementsOf, agreesWith, recordText } from './record.mjs';
+import { refinedAgreementOf } from './refined/record.mjs';
 import { refine } from './refined/step.mjs';
 import { russianForCard, russianOf } from './russian.mjs';
 import { outsideReason } from './sections.mjs';
@@ -56,13 +57,12 @@ async function agreedInChat(context, number, file) {
   if (snapshot.reason) return refusal(snapshot.reason);
   const russian = russianOf(snapshot, file);
   if (russian.reason) return { ok: false, ...russian };
-  const records = agreementsOf(context.root, number);
-  const newest = records.at(-1);
-  if (newest && agreesWith(newest, snapshot)) {
+  const newest = refinedAgreementOf(context.root, number);
+  if (newest?.refinements.length === 0 && agreesWith(newest, snapshot)) {
     const { told, toldReason } = await tellWhole(context.service, agreementNotices(russian, newest.version));
     return { ok: true, version: newest.version, again: true, ...(told ? {} : { told, toldReason }) };
   }
-  const version = Math.max(0, ...records.map((record) => record.version)) + 1;
+  const version = Math.max(0, ...agreementsOf(context.root, number).map((record) => record.version)) + 1;
   const notices = agreementNotices(russian, version);
   const toldBefore = snapshot.tasks.some(({ ownerPaths }) => ownerPaths) ? await tellWhole(context.service, notices) : null;
   if (toldBefore?.told === false) return refusal(`The plan names owner paths and the bot did not take its whole text, so the agreement is not recorded: ${toldBefore.toldReason}`);
