@@ -4,7 +4,7 @@ A project may let the session merge the pull requests of a feature plan the owne
 
 ## The setting
 
-The section `autoMerge` of `autopilot.config.json` has `enabled` (default `false`), `maxChangedLines` (default 200) and `ownerPaths` (a list of paths or `folder/` entries, none by default). Only the configuration committed on `origin/main` counts, never the one a branch carries. A project with no `autoMerge` section merges as before, and one whose section has `enabled: false` merges as before too, with the owner's card naming the `off` rule.
+The section `autoMerge` of `autopilot.config.json` has `enabled` (default `false`), `maxChangedLines` (default 800 changed lines of code, see [the size limit](#the-size-limit)), `ownerPaths` (a list of paths or `folder/` entries, none by default) and `generated` (a list of path patterns of generated files, none by default). Only the configuration committed on `origin/main` counts, never the one a branch carries. A project with no `autoMerge` section merges as before, and one whose section has `enabled: false` merges as before too, with the owner's card naming the `off` rule.
 
 ## A feature plan
 
@@ -38,13 +38,40 @@ Both ways post the same record on the parent, `Plan agreed: version <n>`, with w
 | `taskChanged` | the Role, Slug and Owner paths lines of the task are as they were agreed |
 | `ownerPath` | no changed path is an owner path (below), but for the paths of `autoMerge.ownerPaths` agreed for this task with its plan |
 | `outsideRole` | every changed path is inside the folders of the task's role in the configuration on `origin/main` |
-| `tooLarge` | the added and deleted lines are at most `autoMerge.maxChangedLines`, and no file is binary |
+| `tooLarge` | the added and deleted lines of code are at most `autoMerge.maxChangedLines` ([the size limit](#the-size-limit)), and no file is binary |
 | `openQuestion` | no question of the task is open |
 | `rounds` | the task has had fewer than 3 rounds |
 | `notReviewed` | the head has a pass verdict of the reviewer on its patch; one of the Lead (`By: lead`, with `flow.review` on) counts for the owner's card alone |
 | `caseRemoved` | every case ID the tests of `origin/main` name, in the test case folders of the configuration, is named at the head too |
 
 A rule that cannot be read answers `unread` (with `retry: true` for the pull request itself), and the revert of a merge has the shorter rules below.
+
+## The size limit
+
+`autoMerge.maxChangedLines` limits the added and deleted lines of code, 800 when the project sets no number. A number a project sets limits lines of code only too. A moved file counts under both its paths.
+
+These files do not count, by the configuration on `origin/main`, never the one a branch carries:
+
+- **tests**: a path that matches `testCases.folders`. A pattern that is a whole folder leaves out everything in it, code included, so a project that keeps both in one folder names its tests by their suffix (`<folder>/**/*<suffix>`);
+- **documents**: a path inside `form.docs.folder`. With no `form` section nothing is a document;
+- **generated files**: a path that matches `autoMerge.generated`, for example `"generated": ["app/lib/gen/", "app/lib/**/*.g.dart"]`.
+
+Every other file counts, a test helper outside those patterns and a `.md` file outside the documents folder included, since a skill or a prompt is behaviour. A binary file is refused wherever it is, because its lines cannot be counted.
+
+So a change of only tests, documents or generated files has no size limit. Every other rule still holds for it: the agreed plan, the owner paths, the folders of the role, the review and the cases of `origin/main`. The refusal and the owner's card name the changed lines of code, the limit and the lines that do not count.
+
+The default comes from the sizes of merged tasks that change code, measured on two projects that use the kit, the kit itself and a Flutter app:
+
+| Sample | Code lines, p50 / p75 / p90 | All lines, p50 / p75 / p90 | At most 200 lines in all | At most 500 / 800 / 1000 lines of code |
+| --- | --- | --- | --- | --- |
+| the kit, 157 tasks | 109 / 295 / 578 | 366 / 670 / 1127 | 32% | 89% / 96% / 97% |
+| the kit, the newest 60 | 171 / 404 / 798 | 432 / 899 / 1828 | 33% | 78% / 90% / 93% |
+| the app, 169 tasks | 187 / 701 / 1865 | 919 / 2431 / 5908 | 9% | 71% / 78% / 81% |
+| the app, the newest 60 | 373 / 1176 / 2399 | 1768 / 4868 / 7784 | 0% | 60% / 65% / 70% |
+
+- Most lines of a well tested task are tests, so a limit over all lines refuses it and lets a poorly tested one through.
+- 800 is the 90th percentile of the newest tasks of the kit and about twice the median of the newest ones of the app.
+- 1000 would let only 1 to 5 points more through, and the largest tasks go to the owner's card either way.
 
 ## The floor of owner paths
 
