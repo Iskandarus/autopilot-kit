@@ -106,6 +106,42 @@ for (const [name, field, labels, expected] of INCOMPLETE) {
   });
 }
 
+test('next reads the card of its own for a row the failed batch answers without its status, and takes the other row from the batch', async () => {
+  const issues = open(8401, 8402);
+  issues[8401].nulled = ['projectItems.nodes.0.status'];
+
+  const { result, calls } = await runNext({ rows: todoRows(8401, 8402), issues, board: { 8401: 'In progress', 8402: 'Todo' } });
+
+  assert.deepEqual({ inFlight: listed(result.inFlight), todo: listed(result.todo) }, { inFlight: [[8401, 'In progress']], todo: [[8402, 'Todo']] });
+  assert.deepEqual(calls.filter((line) => line.includes('graphql')), ALONE_READ.filter((line) => line.includes('graphql')));
+});
+
+test('next answers as from a whole batch when the failed one lost only the cards of another project, and reads no row alone', async () => {
+  const numbers = [8401, 8402, 8403];
+  const answered = (nulled) => {
+    const issues = open(...numbers);
+    for (const number of numbers) issues[number].nulled = nulled;
+    const foreignCards = Object.fromEntries(numbers.map((number) => [number, [{ project: 7, status: 'Done' }]]));
+    const rows = todoRows(...numbers).map((item) => (item.issue === 8403 ? { ...item, status: 'readytest' } : item));
+    return runNext({ rows, issues, foreignCards, board: { 8401: 'Todo', 8402: 'In progress', 8403: 'Ready for test' }, testOn: { 8403: 'Desktop' } });
+  };
+  const whole = await answered([]);
+  await closeService();
+
+  const { result, calls } = await answered(['projectItems.nodes.0']);
+
+  assert.deepEqual(result, whole.result);
+  assert.deepEqual([listed(result.todo), listed(result.inFlight), result.testersToStart], [[[8401, 'Todo']], [[8402, 'In progress'], [8403, 'Ready for test']], ['desktop']]);
+  assert.deepEqual(calls, ['gh api graphql --input -', 'gh api repos/{owner}/{repo}/issues/8401/dependencies/blocked_by']);
+});
+
+test('next takes a card with no status from a whole batch as one in Todo and reads nothing more for it', async () => {
+  const { result, calls } = await runNext({ rows: todoRows(8401), issues: open(8401), board: { 8401: '' } });
+
+  assert.deepEqual(listed(result.todo), [[8401, '']]);
+  assert.deepEqual(calls, ['gh api graphql --input -', 'gh api repos/{owner}/{repo}/issues/8401/dependencies/blocked_by']);
+});
+
 test('TC-batched-next-read-08 an archived card counts with its status', async () => {
   const { result } = await runNext({ rows: todoRows(8501, 8502), issues: open(8501, 8502), board: { 8501: 'In progress', 8502: 'Todo' }, archived: [8501] });
 

@@ -1,0 +1,122 @@
+// The step that tells a program hosting the sessions of a project which tasks one of them could take now and what the others wait for, after it has put into Todo those whose wait is over.
+
+import { config } from '../config/active.mjs';
+import { withStop } from '../entry/stop.mjs';
+import { authorJudge } from '../issues/authors.mjs';
+import { holdOf } from '../issues/release.mjs';
+import { isHeld } from '../parallel/fields/held-values.mjs';
+import { boardReadReason } from '../parallel/graphql-limit/reason.mjs';
+import { HOLD_LABEL } from '../parallel/issues.mjs';
+import { STATUS_FIELD } from '../parallel/project.mjs';
+import { openAmong, unreadBlockers } from '../parallel/rows/action/rules/shared.mjs';
+import { blockersReader } from '../parallel/rows/conflicts.mjs';
+import { queue } from '../parallel/rows/queue.mjs';
+import { readIssue, readRows } from '../parallel/rows/read.mjs';
+import { freeRows } from '../parallel/waits/free.mjs';
+import { waitsOf as linesOfWaits } from '../parallel/waits/lines.mjs';
+import { waitsReader } from '../parallel/waits/state.mjs';
+import { mainFolderRefusal } from '../solo/guard.mjs';
+import { hostReason } from './step.mjs';
+
+const REASON_SHOWN = 500;
+
+const refused = (reason) => ({ ok: false, reason: hostReason(reason.replace(/\s+/g, ' ').slice(0, REASON_SHOWN)) });
+
+const firstLine = (error) => error.message.trim().split('\n')[0];
+
+/** Why the columns of the board are not known, or null. */
+function columnsUnread(root, read) {
+  if (read.refusal) return boardReadReason(root, `The project board and the issues of the roadmap rows are not readable: ${firstLine(read.refusal)}`);
+  return isHeld(root, STATUS_FIELD) ? 'Some cards have lost their status until the next session puts it back' : null;
+}
+
+/** The rows with what was read of them, sorted as next sorts them with every Todo row, or the `reason` why they are not known. */
+async function gathered({ root, service }, judge) {
+  try {
+    const rows = await service.roadmap();
+    const read = readRows(root, rows);
+    const reason = columnsUnread(root, read);
+    return reason ? { reason } : { rows, read, lists: queue(root, rows, read, judge) };
+  } catch (error) {
+    return { reason: `The rows of the roadmap are not readable: ${error.message}` };
+  }
+}
+
+const linkOf = ({ number }) => ({ link: `https://github.com/${config().repository}/issues/${number}`, state: 'open' });
+
+/** Why the text of a row cannot be judged as one that may be acted on, or null; the lists of the rows to take hold no held one. */
+function notTrusted({ root, judge }, { row, blocked, issue }, waits) {
+  const { held, warning } = blocked ? holdOf(root, judge, row.issue, issue, issue.edit) : { held: false };
+  if (held) return { problem: warning };
+  return waits.length === 0 && linesOfWaits(issue.body).length > 0 ? { problem: 'whether the lines of its body count could not be read' } : null;
+}
+
+function byBlockers(blockers, blocked) {
+  const unread = unreadBlockers({ blockers: () => blockers });
+  if (unread) return { problem: unread.reason };
+  const open = openAmong(blockers);
+  if (open.length > 0) return { waitsFor: open.map(linkOf) };
+  return blocked && blockers.length === 0 ? {} : null;
+}
+
+/** What keeps a session from taking the task now: `waitsFor`, a `problem` for the log or neither; null when nothing does. */
+function keptBack(reads, task) {
+  const { row, blocked, issue } = task;
+  const waits = reads.waitsOf(row.issue);
+  const left = waits.filter(({ state }) => state !== 'done');
+  if (left.length > 0) return { waitsFor: left };
+  if (issue.labels.includes(HOLD_LABEL)) return {};
+  const byRecorded = () => byBlockers(reads.blockersOf(row.issue), blocked);
+  if (blocked && waits.length > 0) {
+    const { waitsFor, problem } = byRecorded() ?? {};
+    return reads.stopped ? { waitsFor, problem } : { waitsFor };
+  }
+  return notTrusted(reads, task, waits) ?? byRecorded();
+}
+
+const notCounted = (issue, why) => `issue ${issue} is not counted as a task that can be taken: ${why}`;
+
+const withNoCard = (read, { issue }) => notCounted(issue, readIssue(read, issue)?.cardUnread ? 'its card could not be read' : 'it has no card on the project board');
+
+function tasksInOrder({ rows, read, lists }) {
+  const blocked = new Set(lists.blocked.map(({ issue }) => issue));
+  const listed = new Set([lists.reopened, lists.todo, lists.backlog, lists.blocked].flat().map(({ issue }) => issue));
+  return rows.filter(({ issue }) => listed.has(issue)).map((row) => ({ row, blocked: blocked.has(row.issue), issue: readIssue(read, row.issue) }));
+}
+
+function sorted(reads, tasks) {
+  const takeable = [];
+  const waiting = [];
+  const warnings = [];
+  for (const task of tasks) {
+    const { issue, title } = task.row;
+    const kept = keptBack(reads, task);
+    if (!kept) takeable.push(issue);
+    if (kept?.waitsFor) waiting.push({ issue, title, waitsFor: kept.waitsFor });
+    if (kept?.problem) warnings.push(notCounted(issue, kept.problem));
+  }
+  return { takeable, waiting, warnings };
+}
+
+const nextMoment = (waiting) => waiting.flatMap(({ waitsFor }) => waitsFor).filter(({ until, state }) => until && state === 'open').map(({ until }) => until).sort()[0] ?? null;
+
+/** `host-tasks`: frees what `next` would free, unless a stop is asked, and answers the tasks a session could take now, what the others wait for and the nearest moment among it. */
+export async function hostTasksStep(context, args) {
+  if (args.length > 0) return refused(`"${args[0]}" is an argument too many: host-tasks.`);
+  const { root } = context;
+  const away = mainFolderRefusal(root, context.stateDir, context.stateLock);
+  if (away) return refused(away);
+  const judge = authorJudge(root);
+  const { reason, ...found } = await gathered(context, judge);
+  if (reason) return refused(reason);
+  const { rows, read, lists } = found;
+  const waitsOf = waitsReader(root, (number) => readIssue(read, number), context.clock?.now() ?? Date.now());
+  const stopped = Boolean(withStop(context, {}).stop);
+  const reads = { root, judge, read, blockersOf: blockersReader(root), waitsOf, stopped };
+  const freed = [];
+  const stuck = stopped ? [] : await freeRows(context, lists, { ...reads, rows }, freed);
+  const { takeable, waiting, warnings } = sorted(reads, tasksInOrder(found));
+  const accountUnread = lists.authorWarning?.includes(judge.warning()) ? null : judge.warning();
+  const noCard = lists.noCard.map((row) => withNoCard(read, row));
+  return { ok: true, takeable, freed, waiting, nextUntil: nextMoment(waiting), warnings: [lists.authorWarning, accountUnread, ...noCard, ...stuck, ...warnings].filter(Boolean) };
+}

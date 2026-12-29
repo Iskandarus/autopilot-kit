@@ -41,6 +41,7 @@
 //   node scripts/autopilot/skill.mjs recover
 //   node scripts/autopilot/skill.mjs cleanup <session id>
 //   node scripts/autopilot/skill.mjs host-session <session id> <number> <start|continue|recover>
+//   node scripts/autopilot/skill.mjs host-tasks
 //   node scripts/autopilot/skill.mjs depend <issue> <blocking issue|issue address> | depend <issue> --until "<date and time>"
 //   node scripts/autopilot/skill.mjs subissue <parent> <child> [--remove | --replace]
 //   node scripts/autopilot/skill.mjs issue <issue> [--card]
@@ -105,6 +106,7 @@ import { openProject } from './config/active.mjs';
 import { ConfigError } from './config/load.mjs';
 import { connect, settingsFromEnvironment } from './service/api.mjs';
 import { hostReason, hostSessionStep } from './host/step.mjs';
+import { hostTasksStep } from './host/tasks.mjs';
 import { git } from './shell.mjs';
 import { doneHere } from './solo/here.mjs';
 import { agent, status, depend, limit } from './entry/board.mjs';
@@ -174,6 +176,7 @@ export const steps = {
 /** The steps a program that hosts the sessions calls, which the Lead never runs. */
 export const hostSteps = {
   'host-session': async (context, args) => hostSessionStep(context, args),
+  'host-tasks': async (context, args) => hostTasksStep(context, args),
 };
 
 const everyStep = { ...steps, ...hostSteps };

@@ -6,7 +6,7 @@ import { graphqlPartial } from '../fields/graphql.mjs';
 import { TEST_ON_FIELD } from '../fields/test-on.mjs';
 import { issueRead } from '../issues.mjs';
 import { EDIT_FIELDS, editOf } from '../../issues/release.mjs';
-import { graphqlCard } from '../card/graphql.mjs';
+import { graphqlCardOrThrow } from '../card/graphql.mjs';
 import { STATUS_FIELD } from '../project.mjs';
 
 const BATCH_SIZE = 50;
@@ -33,7 +33,14 @@ function entryOf(issue, partial) {
   return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', author: issue.author?.login ?? null, association: issue.authorAssociation ?? null, edit: partial ? undefined : editOf(issue), card: cardOf(issue.projectItems?.nodes ?? []) };
 }
 
-const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(issue.labels?.nodes) && Array.isArray(issue.projectItems?.nodes);
+/** Whether an answer with an error holds this project's card of an issue with its status, or, with no such card, every card it names. */
+function hasCardsRead(nodes) {
+  if (!Array.isArray(nodes)) return false;
+  const card = nodes.find((item) => isOwnProject(item?.project));
+  return card ? typeof card.status?.name === 'string' : nodes.every((item) => item?.project);
+}
+
+const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(issue.labels?.nodes) && hasCardsRead(issue.projectItems?.nodes);
 
 function readBatch(root, numbers, issues) {
   const [owner, name] = config().repository.split('/');
@@ -58,17 +65,26 @@ export function readRows(root, rows) {
   }
 }
 
-/** The row's issue from the read, or read on its own and kept in `alone` of the read when the batch was refused or did not resolve it; throws when that read fails. */
+function cardAlone(root, number) {
+  try {
+    return { card: graphqlCardOrThrow(root, number) };
+  } catch {
+    return { card: null, cardUnread: true };
+  }
+}
+
+/** The row's issue from the read, or read on its own and kept in `alone` of the read, with `cardUnread` when its card could not be read, when the batch was refused or did not resolve it; throws when the read of the issue fails. */
 export function rowIssue(root, read, number) {
   const found = read.issues?.get(Number(number));
   if (found) return found;
   const { open, labels, author, association, body } = issueRead(root, number);
-  read.alone?.set(Number(number), { labels, author, association, body });
-  return { open, labels, author, association, body: null, card: read.issues ? graphqlCard(root, number) : null };
+  const { card, ...unread } = read.issues ? cardAlone(root, number) : { card: null };
+  read.alone?.set(Number(number), { labels, author, association, body, ...unread });
+  return { open, labels, author, association, body: null, card };
 }
 
 /** The body of the row's issue from the read, or null when it holds none. */
 export const bodyFromRead = (read, number) => read?.issues?.get(Number(number))?.body ?? null;
 
 /** What was read of the row's issue, with its body, in the batch or on its own; undefined when neither read it. */
-export const readIssue = (read, number) => read.issues?.get(Number(number)) ?? read.alone?.get(Number(number));
+export const readIssue = (read, number) => read?.issues?.get(Number(number)) ?? read?.alone?.get(Number(number));

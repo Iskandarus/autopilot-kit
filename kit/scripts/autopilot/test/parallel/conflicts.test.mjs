@@ -1,6 +1,7 @@
 import { mainFolder } from '../support/sandbox.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { markRows } from '../../parallel/rows/conflicts.mjs';
 import { steps } from '../../skill.mjs';
 import { fakeGitHub } from '../support/fake-github.mjs';
 import { fakeService } from '../support/fake-service.mjs';
@@ -17,7 +18,10 @@ async function next({ rows, board, issues, blockers, failing }) {
   return steps.next({ ...mainFolder(), service: service.client() });
 }
 
-afterEach(() => service.close());
+afterEach(async () => {
+  await service?.close();
+  service = null;
+});
 
 test('TC-token-economy-02 next marks the rows to take with the files they share with the tasks in flight', async () => {
   const result = await next({
@@ -78,4 +82,16 @@ test('TC-token-economy-04 next names what it could not read in the warning and s
   assert.equal(rows[7310].overlaps, null);
   assert.match(result.warning, /dependencies of issue 7306 not readable/);
   assert.match(result.warning, /issue 7310 has no Files \/ modules/);
+});
+
+test('rows are marked without a read of their issues, those past the first five too', () => {
+  const numbers = [7311, 7312, 7313, 7314, 7315, 7316];
+  const blockers = Object.fromEntries(numbers.slice(0, 5).map((number) => [number, [[7307, 'open']]]));
+  fakeGitHub({ issues: Object.fromEntries(numbers.map((number) => [number, { state: 'OPEN', labels: [], body: files('app/lib/') }])), blockers });
+  const todo = numbers.map((issue) => ({ issue, title: `Task ${issue}`, status: 'Todo' }));
+
+  const warnings = markRows(mainFolder().root, { reopened: [], todo, backlog: [], inFlight: [] });
+
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(todo.map(({ issue, blockedBy }) => [issue, blockedBy]), numbers.map((number) => [number, number === 7316 ? [] : [7307]]));
 });
