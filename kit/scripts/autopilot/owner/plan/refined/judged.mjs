@@ -28,15 +28,15 @@ const joins = (agreement, parts) => parts.some(({ number }) => !isHeldPart(agree
 
 /** The agreed tasks the judgement has to hold: those of `outside` and the source of each of the `split` tasks, each with the hash `agreed`, the `whole` text it is now with what was split out of it, or the `reason` nothing is split out of one. */
 function rewordedTasks({ agreement, tasks, outside, readTask }, split) {
-  const partsOf = ({ number }) => split.filter(({ from }) => from === number);
-  const judged = tasks.filter((task) => agreedIn(agreement, task.number) && (outside.includes(task) || partsOf(task).length > 0));
+  const namedPartsOf = ({ number }) => split.filter(({ from }) => from === number);
+  const judged = tasks.filter((task) => agreedIn(agreement, task.number) && (outside.includes(task) || namedPartsOf(task).length > 0));
   const asAgreed = judged.find(({ number, hash }) => hash === agreedIn(agreement, number).hash);
   if (asAgreed) return { reason: refuse(`Issue ${asAgreed.number} still reads as the owner agreed it, and nothing is split out of a task that keeps all of its text`) };
-  const asBefore = judged.find((task) => joins(agreement, partsOf(task)) && [task, ...partsOf(task).filter((part) => isHeldPart(agreement, part.number))].every((each) => isAsRecorded(agreement, each)));
+  const asBefore = judged.find((task) => joins(agreement, namedPartsOf(task)) && [task, ...namedPartsOf(task).filter((part) => isHeldPart(agreement, part.number))].every((each) => isAsRecorded(agreement, each)));
   if (asBefore) return { reason: refuse(`Issue ${asBefore.number} still reads as its refinement holds it, and nothing is split out of a task that keeps all of its text`) };
   const over = judged.find((task) => !task.open && standingOf(agreement, task, readTask).reason);
   if (over) return { reason: refuse(`Issue ${over.number} is closed and reads otherwise than agreed, and nothing is split out of a task whose work is over`) };
-  return { reworded: judged.map((task) => ({ ...task, agreed: agreedIn(agreement, task.number).hash, whole: [task, ...partsOf(task)].map(({ doneWhen }) => doneWhen).join('\n\n') })) };
+  return { reworded: judged.map((task) => ({ ...task, agreed: agreedIn(agreement, task.number).hash, whole: [task, ...namedPartsOf(task)].map(({ doneWhen }) => doneWhen).join('\n\n') })) };
 }
 
 /** Why a task split out of a `reworded` one before may not be left out of `split`, or null. */
