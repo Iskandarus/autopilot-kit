@@ -6,12 +6,13 @@ import { wrapRunner } from '../../../../shell.mjs';
 
 export const LOCAL = `refs/heads/${BRANCH}`;
 export const ON_ORIGIN = `refs/remotes/origin/${BRANCH}`;
+const BRANCH_READ = `git for-each-ref --format=%(refname) ${LOCAL} ${ON_ORIGIN}`;
 export const COMMENTS_READ = `gh api --method GET repos/{owner}/{repo}/issues/${PARENT}/comments -F per_page=100 -F page=1`;
 
 const asksOfPlan = (line, input) => line === 'gh api user' || line.includes(`/issues/${PARENT}`) || (line.startsWith('gh api graphql') && (input ?? '').includes('subIssues'));
 
-/** The world of `mergeWorld` before 501 is begun, `standing` naming which of the refs `LOCAL` and `ON_ORIGIN` of its branch are there all the same; pull request 412 is there only beside one. */
-export async function todoWorld({ standing = [], ...options } = {}) {
+/** The world of `mergeWorld` before 501 is begun, `standing` naming which of the refs `LOCAL` and `ON_ORIGIN` of its branch are there all the same; pull request 412 is there only beside one. With `branchesUnread` git fails to list those refs. */
+export async function todoWorld({ standing = [], branchesUnread = false, ...options } = {}) {
   const world = await mergeWorld({ reviewed: false, ...options });
   const { root, origin, worktree, github, service } = world;
   gitIn(root, 'worktree', 'remove', '--force', worktree);
@@ -28,6 +29,7 @@ export async function todoWorld({ standing = [], ...options } = {}) {
   const unwrap = wrapRunner((next, command, args, options) => {
     const line = [command, ...args].join(' ');
     if (asksOfPlan(line, options?.input)) planReads.push(line);
+    if (branchesUnread && line === BRANCH_READ) return { ok: false, status: 128, timedOut: false, stdout: '', stderr: 'fatal: not a git repository\n' };
     return next(command, args, options);
   });
   return {

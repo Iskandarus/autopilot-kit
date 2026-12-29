@@ -146,6 +146,18 @@ for (const { name, refusal, refuse } of REFUSED_READS) {
   });
 }
 
+test('when git cannot list the branches of a task in no plan begin answers retry and nothing is made', async () => {
+  world = await todoWorld({ agreed: false, branchesUnread: true });
+
+  assert.deepEqual(await world.begin(), {
+    ok: false,
+    retry: true,
+    reason: 'Whether issue 501 is in a plan the owner agreed could not be read, so it was not begun and nothing changed: the branches named core/x-one cannot be read: fatal: not a git repository. Call begin again.',
+  });
+
+  assert.deepEqual(world.made(), NOTHING);
+});
+
 test('a held author is named before the plan is read', async () => {
   world = await todoWorld({ agreed: false });
   Object.assign(world.github.issues[ISSUE], { author: 'outsider', association: 'NONE' });
