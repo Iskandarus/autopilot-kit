@@ -37,6 +37,8 @@ function splitReason(parent, { agreement, tasks, readTask }, { number, from }, e
 export function splitTasks(parent, scope, entries) {
   const { agreement, tasks, outside } = scope;
   const { reason, named } = namedIn(entries);
+  const before = refinementOf(agreement, number);
+  if (before && before.from !== from) return `Issue ${number} was split out of issue ${before.from} before and holds a part of what the owner agreed there, so it is not split out of issue ${from} too, and nothing was sent: give the part of issue ${from} an issue of its own.`;
   if (reason) return { reason };
   for (const [at, one] of named.entries()) {
     const twice = named.findIndex(({ number }) => number === one.number) !== at;

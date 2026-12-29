@@ -79,9 +79,9 @@ export async function refinedWorld({ doneWhen = D1R, ...options } = {}) {
   };
 }
 
-/** The refined world where 501 keeps S1 and the sub-issue 503 of 500 reads as `body`. */
-export async function splitWorld(body = body503()) {
-  const world = await refinedWorld({ doneWhen: S1 });
+/** The refined world where 501 keeps S1 and the sub-issue 503 of 500 reads as `body`; `options` are those of the plan world. */
+export async function splitWorld(body = body503(), options = {}) {
+  const world = await refinedWorld({ doneWhen: S1, ...options });
   const add = (number, text) => {
     world.github.issues[number] = { state: 'OPEN', labels: [], title: `Issue ${number}`, body: text };
     world.github.parents[number] = PARENT;

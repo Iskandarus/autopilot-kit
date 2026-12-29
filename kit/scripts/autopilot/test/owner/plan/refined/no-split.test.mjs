@@ -1,7 +1,7 @@
 process.env.TZ = 'Asia/Tashkent';
-import { fileOf } from '../card/support.mjs';
-import { D1, PARENT, sha256 } from '../support.mjs';
-import { JUDGED, S1, S3, WHY, body501, body503, outside, splitFiles, splitWorld } from './support.mjs';
+import { T, T1, T2, W1, W2, fileOf } from '../card/support.mjs';
+import { D1, PARENT, sha256, taskBody } from '../support.mjs';
+import { JUDGED, S1, S3, WHY, WHY_RU, body501, body503, outside, splitFiles, splitWorld } from './support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { steps } from '../../../../skill.mjs';
@@ -15,11 +15,11 @@ afterEach(async () => {
 
 const NO_SOURCE = 'Issue 503 is split out of no agreed task, so there is no agreed text to compare it with: the owner agrees it with plan 500 --propose.';
 
-async function assertNotJoined(answer, reason) {
+async function assertNotJoined(answer, reason, standing = 'notInPlan') {
   assert.equal(answer.ok, false);
   if (typeof reason === 'string') assert.equal(answer.reason, reason);
   else assert.match(answer.reason, reason);
-  assert.deepEqual(await world.task(503), outside('notInPlan'));
+  assert.deepEqual(await world.task(503), outside(standing));
 }
 
 const EXAMPLES = [
@@ -79,3 +79,41 @@ for (const { name, change = () => {}, files = splitFiles, reason } of MORE) {
     assert.deepEqual([world.sent(), world.recorded()], [[], []]);
   });
 }
+
+const LATER = `${S3}\n- [ ] AC3: the first part refuses an empty input.`;
+
+const RENAMED = [
+  { name: 'its Done when', doneWhen: LATER, standing: 'criteriaChanged' },
+  { name: 'nothing else', doneWhen: S3, standing: 'taskChanged' },
+];
+
+for (const { name, doneWhen, standing } of RENAMED) {
+  test(`503 split out and begun is not refined under another Slug that changes with ${name}`, async () => {
+    world = await splitWorld();
+    assert.equal((await world.refine(splitFiles())).ok, true);
+    world.github.pulls[7] = { branch: 'core/x-three' };
+    world.setBody(503, body503(doneWhen, { slug: 'x-four' }));
+
+    await assertNotJoined(await world.refine(splitFiles({ others: { 503: doneWhen } })), /^The Role, Slug or Owner paths line of issue 503 changed/, standing);
+
+    assert.deepEqual([world.sent().length, world.recorded().length], [1, 1]);
+  });
+}
+
+test('503 split out of 501 does not move to 505, which would leave its criterion of 501 in no issue', async () => {
+  const [F1, F2] = ['- [ ] AC1: the third part prints a line.', '- [ ] AC2: the third part stops on a signal.'];
+  const body505 = (doneWhen) => taskBody({ role: 'core', slug: 'x-five', doneWhen });
+  const agreed = `${F1}\n${F2}`;
+  world = await splitWorld(body503(), { issues: { 505: { state: 'OPEN', labels: [], title: 'X five', body: body505(agreed) } }, parents: { 501: PARENT, 502: PARENT, 505: PARENT } });
+  assert.equal((await world.refine(splitFiles())).ok, true);
+  world.setBody(505, body505(F1));
+  world.setBody(503, body503(F2));
+
+  const answer = await world.refine({
+    judged: fileOf({ tasks: { 505: { was: agreed, to: sha256(F1), same: true, why: WHY, with: [503] }, 503: { to: sha256(F2) } } }),
+    russian: fileOf({ title: T, tasks: { 505: { agreed: sha256(agreed), to: sha256(F1), title: T1, was: W1, doneWhen: W1, why: WHY_RU }, 503: { to: sha256(F2), title: T2, doneWhen: W2 } } }),
+  });
+
+  await assertNotJoined(answer, /^Issue 503 was split out of issue 501 before.*not split out of issue 505 too/, 'criteriaChanged');
+  assert.deepEqual([world.sent().length, world.recorded().length], [1, 1]);
+});

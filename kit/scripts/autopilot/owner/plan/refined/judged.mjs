@@ -22,8 +22,8 @@ function entryReason(parent, { number, agreed, hash, whole }, entry) {
   return now < before ? refuse(`Issue ${number} has ${now} criteria where the owner agreed ${before}, and only the owner drops one, with plan ${parent} --propose`) : null;
 }
 
-/** True when one of the `parts` split out of a task was not split out of it before. */
-const joins = (agreement, parts) => parts.some(({ number, from }) => refinementOf(agreement, number)?.from !== from);
+/** True when one of the `parts` was not split out before. */
+const joins = (agreement, parts) => parts.some(({ number }) => !refinementOf(agreement, number));
 
 /** The agreed tasks the judgement has to hold: those of `outside` and the source of each of the `split` tasks, each with the hash `agreed`, the `whole` text it is now with what was split out of it, or the `reason` nothing is split out of one. */
 function rewordedTasks({ agreement, tasks, outside, readTask }, split) {
