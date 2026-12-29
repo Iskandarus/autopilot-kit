@@ -37,6 +37,8 @@ function splitReason(parent, { agreement, tasks, readTask }, { number, from }, e
   const task = tasks.find((each) => each.number === number);
   if (!task) return `Issue ${number} is no sub-issue of issue ${parent}, so it does not join the plan, and nothing was sent.`;
   if (!task.open && standingOf(agreement, task, readTask).reason) return `Issue ${number} is closed, so it does not join the plan: ${toOwner(parent)}`;
+  const before = refinementOf(agreement, number);
+  if (before && before.from !== from) return `Issue ${number} was split out of issue ${before.from} before and holds a part of what the owner agreed there, so it is not split out of issue ${from} too, and nothing was sent: give the part of issue ${from} an issue of its own.`;
   if (!isWithin(source)(task)) return `Issue ${number} has another role than issue ${from} or an owner path that one was not agreed with, so it does not join the plan with it: ${toOwner(parent)}`;
   return judgementReason(parent, task, from, entryOf(entries[number]));
 }
@@ -45,8 +47,6 @@ function splitReason(parent, { agreement, tasks, readTask }, { number, from }, e
 export function splitTasks(parent, scope, entries) {
   const { agreement, tasks, outside } = scope;
   const { reason, named } = namedIn(entries);
-  const before = refinementOf(agreement, number);
-  if (before && before.from !== from) return `Issue ${number} was split out of issue ${before.from} before and holds a part of what the owner agreed there, so it is not split out of issue ${from} too, and nothing was sent: give the part of issue ${from} an issue of its own.`;
   if (reason) return { reason };
   for (const [at, one] of named.entries()) {
     const twice = named.findIndex(({ number }) => number === one.number) !== at;

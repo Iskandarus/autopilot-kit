@@ -104,6 +104,17 @@ test('a part of the text the bot does not take after an earlier one is named, an
   assert.deepEqual(world.recorded(), []);
 });
 
+test('the first text agreed again in the chat after a refinement is a new version that ends it, and then the same agreement again', async () => {
+  await recorded();
+  world.setBody(501, body501(D1));
+
+  assert.deepEqual(await agreeInChat(world.plan), { ok: true, plan: 500, version: 2, tasks: 2, told: true });
+  assert.deepEqual(await agreeInChat(world.plan), { ok: true, version: 2, again: true });
+
+  world.setBody(501, body501(D1R));
+  assert.deepEqual(await world.task(), outside('criteriaChanged', 2));
+});
+
 test('a version agreed again over the first text ends the refinement too, whatever its number', async () => {
   await recorded();
   world.setBody(501, body501(D1));
@@ -117,17 +128,6 @@ test('a version agreed again over the first text ends the refinement too, whatev
 const lines = RECORD.split('\n');
 const OTHER = 'f'.repeat(64);
 
-});
-
-test('the first text agreed again in the chat after a refinement is a new version that ends it, and then the same agreement again', async () => {
-  await recorded();
-  world.setBody(501, body501(D1));
-
-  assert.deepEqual(await agreeInChat(world.plan), { ok: true, plan: 500, version: 2, tasks: 2, told: true });
-  assert.deepEqual(await agreeInChat(world.plan), { ok: true, version: 2, again: true });
-
-  world.setBody(501, body501(D1R));
-  assert.deepEqual(await world.task(), outside('criteriaChanged', 2));
 const DOUBTFUL = {
   'of another version': RECORD.replace('version 1', 'version 2'),
   'over another Plan': RECORD.replace(sha256(planText()), OTHER),
