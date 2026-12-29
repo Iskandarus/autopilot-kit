@@ -70,7 +70,7 @@ These files do not count, by the configuration on `origin/main`, never the one a
 
 Every other file counts, a test helper outside those patterns and a `.md` file outside the documents folder included, since a skill or a prompt is behaviour. A binary file is refused wherever it is, because its lines cannot be counted.
 
-So a change of only tests, documents or generated files has no size limit. Every other rule still holds for it: the agreed plan, the owner paths, the folders of the role, the review and the cases of `origin/main`. The refusal and the owner's card name the changed lines of code, the limit and the lines that do not count. For a binary file they name its path instead.
+So a change of only tests, documents or generated files has no size limit. Every other rule still holds for it: the agreed plan, the owner paths, the folders of the role, the review and the cases of `origin/main`. The refusal and the owner's card name the changed lines of code, the limit and the lines that do not count. For a binary file both name its path, and the refusal the limit too.
 
 The default comes from the sizes of merged tasks that change code, measured on two projects that use the kit, the kit itself and a Flutter app:
 
