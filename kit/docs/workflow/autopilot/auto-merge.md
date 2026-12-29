@@ -16,7 +16,7 @@ A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/,
 
 ## The agreement
 
-Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too.
+Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too. When the owner was shown some of them as [security paths](#agreed-security-paths), the record ends with one more line that names those, `Security paths: kit/svc/`.
 
 - In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session is refused ([why](#why-a-hosted-session-is-refused)). The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session. When a task names owner paths, the plan goes to the bot first, and the agreement is recorded only after the bot took its whole text.
 - In the bot: `plan <parent> --propose --ru-file <file>` sends the whole plan in Russian, each task's title and Done when with it, and a card with each task's role, slug and title; the file holds the translation and the hashes of the English texts it was made from. The owner's Agree posts the record over the English texts, and `next` lists it in `plansAgreed`. Not yet comes back in `plansDeclined`.
@@ -48,7 +48,7 @@ Known limit: the refusal holds a session that keeps the rules, it is not a wall.
 | `planChanged` | the Plan section of the parent is as it was agreed |
 | `criteriaChanged` | the Done when of the task is as it was agreed |
 | `taskChanged` | the Role, Slug and Owner paths lines of the task are as they were agreed |
-| `ownerPath` | no changed path is an owner path (below), but for the paths of `autoMerge.ownerPaths`, and with `autoMerge.agreedSecurityPaths` those of `securityPaths`, agreed for this task with its plan |
+| `ownerPath` | no changed path is an owner path (below), but for the paths of `autoMerge.ownerPaths`, and with `autoMerge.agreedSecurityPaths` those of `securityPaths` the owner was shown as such, agreed for this task with its plan |
 | `outsideRole` | every changed path is inside the folders of the task's role in the configuration on `origin/main` |
 | `tooLarge` | the added and deleted lines of code are at most `autoMerge.maxChangedLines` ([the size limit](#the-size-limit)), and no file is binary |
 | `openQuestion` | no question of the task is open |
@@ -93,7 +93,7 @@ A path only the owner merges is any of these, on `origin/main`'s configuration a
 - every path of the `securityPaths` of the configuration;
 - every entry of `autoMerge.ownerPaths`.
 
-An agreement lifts the last kind, and with [`autoMerge.agreedSecurityPaths`](#agreed-security-paths) the second too, only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor after the agreement waits for the owner's press, and so does one that joined `securityPaths`, without `autoMerge.agreedSecurityPaths`.
+An agreement lifts the last kind, and with [`autoMerge.agreedSecurityPaths`](#agreed-security-paths) the second too, only for the task it names: an agreed folder covers every file inside it, an agreed file only itself, in exactly the letter case agreed. The lists of `origin/main` at the merge decide, so a path that joined the floor after the agreement waits for the owner's press, and so does one that joined `securityPaths` and that the owner was not shown as a security path.
 
 ## Agreed security paths
 
@@ -103,13 +103,13 @@ An agreement lifts the last kind, and with [`autoMerge.agreedSecurityPaths`](#ag
 - An entry that only holds a security path is refused at the plan. When several entries of `securityPaths` name a file, each of them has to hold the agreed entry: `kit/svc/` does not lift `kit/svc/a.pem` while `**/*.pem` is a security path too.
 - The floor is never lifted, also when `securityPaths` lists a path of it.
 - The notices and the card start the title of such a task with a mark, and a line of its own under the title names the security paths the session will merge without a press.
+- The record names in its line `Security paths:` the paths the owner was shown so, in the notices and on the card, and the merge lifts a security path only by an entry of that line. A path agreed as an ordinary owner path that joins `securityPaths` later, or that `origin/main` listed there before this computer fetched it, waits for the press: agree the plan again, which writes a new version with the line. A new plan the owner has not agreed, or has declined, changes nothing.
 - The review stays the strong one: `securityPaths` itself does not change, so `reviewer N` and the tiers of the author and the test designer are as without the key, and a verdict of the Lead does not count for a merge by the session.
 
 Known limits:
 
 - The verdict comment does not say which model reviewed, so `merge` proves a pass of the reviewer, not that the reviewer was the strong one.
 - A kit older than the key refuses a configuration that holds it, so a project updates the kit first and sets the key after.
-- The agreement record does not say which of its paths the owner saw as security paths. With the key on, a path agreed as an ordinary owner path that joins `securityPaths` later is merged by the session, and so is a security path that an earlier record names. Propose the plan again after such a change of `securityPaths`.
 
 ## The step `merge N <pr>`
 
