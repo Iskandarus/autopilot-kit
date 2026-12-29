@@ -9,6 +9,9 @@ export const PATHS = ['kit/.claude/skills/', 'kit/.github/pr.md'];
 export const LINE = PATHS.join(', ');
 export const LISTED = ['kit/.claude/', 'kit/.github/', 'autopilot-kit.json'];
 export const SECURITY = 'the service';
+export const SVC = 'kit/svc/';
+export const SVC_FILE = 'kit/svc/a.mjs';
+export const MAY_AGREE = { agreedSecurityPaths: true };
 export const HASHES = { plan: sha256(planText()), tasks: { [ISSUE]: sha256(D1), 502: sha256(D2) } };
 export const SOURCE = { ...HASHES, ownerPaths: { [ISSUE]: PATHS } };
 
@@ -30,11 +33,11 @@ export const recordWith = (ending, version = 1) => [
   `Task: 502 docs/x-docs ${HASHES.tasks[502]}`,
 ].join('\n');
 
-/** The world with `line` in 501 and `other` in 502, agreed in the chat unless `agreed` is false; `listed` is autoMerge.ownerPaths on origin/main. */
-export async function pathsWorld({ line = LINE, other = null, listed = LISTED, bodies = {}, ...options } = {}) {
+/** The world with `line` in 501 and `other` in 502, agreed in the chat unless `agreed` is false; `listed` is autoMerge.ownerPaths on origin/main and `setting` the other keys of autoMerge there. */
+export async function pathsWorld({ line = LINE, other = null, listed = LISTED, setting = {}, bodies = {}, ...options } = {}) {
   const world = await mergeWorld({
-    autoMerge: { ...ON, ownerPaths: listed },
-    config: { securityPaths: [{ name: SECURITY, paths: ['kit/svc/'] }] },
+    autoMerge: { ...ON, ownerPaths: listed, ...setting },
+    config: { securityPaths: [{ name: SECURITY, paths: [SVC] }] },
     bodies: { [ISSUE]: body501(line), 502: body502(other), ...bodies },
     ...options,
   });

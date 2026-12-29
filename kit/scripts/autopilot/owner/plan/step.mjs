@@ -35,23 +35,28 @@ async function tellAgreement(service, notices) {
   return told ? { told } : { told, toldReason: first ? toldReason : `${missed}: ${toldReason}` };
 }
 
-/** The reason a task of `snapshot` names an owner path the owner cannot agree with the plan, or null; the configuration on origin/main is read only when some task names one. */
-function ownerPathsReason(root, { tasks }) {
+/** The `snapshot` with the `securityPaths` among the owner paths of each task that names some, or the `reason` the owner cannot agree one of them with the plan; the configuration on origin/main is read only when some task names an owner path. */
+function withSecurityPaths(root, snapshot) {
+  const { tasks } = snapshot;
   const named = tasks.flatMap(({ number, ownerPaths = [] }) => ownerPaths.map((entry) => ({ number, entry })));
-  if (named.length === 0) return null;
+  if (named.length === 0) return snapshot;
   const checkOf = mergedEntryCheck(root);
   const checked = named.map(({ number, entry }) => ({ number, entry, ...checkOf(entry) }));
   const kept = checked.find(({ ownerOnly }) => ownerOnly);
-  if (kept) return `Issue ${kept.number} names the owner path ${kept.entry}, which is or holds a path only the owner merges (${kept.ownerOnly.group}: ${kept.ownerOnly.entry}): take it out of its Owner paths line`;
+  if (kept) return { reason: `Issue ${kept.number} names the owner path ${kept.entry}, which is or holds a path only the owner merges (${kept.ownerOnly.group}: ${kept.ownerOnly.entry}): take it out of its Owner paths line` };
   const uncovered = checked.find(({ covered }) => !covered);
-  return uncovered ? `Issue ${uncovered.number} names the owner path ${uncovered.entry}, which no entry of autoMerge.ownerPaths on origin/main covers: name an entry of that list or a path inside one` : null;
+  if (uncovered) return { reason: `Issue ${uncovered.number} names the owner path ${uncovered.entry}, which no entry of autoMerge.ownerPaths on origin/main covers: name an entry of that list or a path inside one` };
+  const securityOf = (task) => checked.filter(({ number, security }) => number === task.number && security).map(({ entry }) => entry);
+  return { ...snapshot, tasks: tasks.map((task) => (securityOf(task).length > 0 ? { ...task, securityPaths: securityOf(task) } : task)) };
 }
 
 async function agreedInChat(context, number, file) {
   if (context.host) return refusal(`The kit cannot tell the owner's words in a hosted session from the prompt of its host, so no agreement is recorded from this chat: send the plan with plan ${number} --propose, and the owner agrees it in the bot.`);
-  const snapshot = snapshotOf(context.root, number);
-  const unfit = snapshot.reason ?? outsideReason(number, snapshot.plan.text) ?? ownerPathsReason(context.root, snapshot);
+  const plan = snapshotOf(context.root, number);
+  const unfit = plan.reason ?? outsideReason(number, plan.plan.text);
   if (unfit) return refusal(unfit);
+  const snapshot = withSecurityPaths(context.root, plan);
+  if (snapshot.reason) return refusal(snapshot.reason);
   const russian = russianOf(snapshot, file);
   if (russian.reason) return { ok: false, ...russian };
   const records = agreementsOf(context.root, number);
@@ -70,9 +75,11 @@ async function agreedInChat(context, number, file) {
 }
 
 async function propose(context, number, file) {
-  const snapshot = snapshotOf(context.root, number);
-  const unfit = snapshot.reason ?? tooManyTasks(snapshot) ?? outsideReason(number, snapshot.plan.text) ?? ownerPathsReason(context.root, snapshot);
+  const plan = snapshotOf(context.root, number);
+  const unfit = plan.reason ?? tooManyTasks(plan) ?? outsideReason(number, plan.plan.text);
   if (unfit) return refusal(unfit);
+  const snapshot = withSecurityPaths(context.root, plan);
+  if (snapshot.reason) return refusal(snapshot.reason);
   const russian = russianForCard(snapshot, file);
   return russian.reason ? { ok: false, ...russian } : proposePlan(context, russian, proposalNotices(russian));
 }

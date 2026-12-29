@@ -90,8 +90,8 @@ function longTitleReason({ number, title }) {
 }
 
 function cardReason({ tasks }) {
-  for (const [index, { number, title, doneWhen }] of tasks.entries()) {
-    if (lengthOf(title) > TITLE_LIMIT) return `${CARD_REFUSED}tasks[${index}].title: the Russian title of ${number} has ${lengthOf(title)} characters, and a card shows ${TITLE_LIMIT}.`;
+  for (const [index, { number, title, doneWhen, securityPaths }] of tasks.entries()) {
+    if (lengthOf(title) > TITLE_LIMIT) return `${CARD_REFUSED}tasks[${index}].title: the Russian title of ${number}${securityPaths ? ' with the mark of its security paths' : ''} has ${lengthOf(title)} characters, and a card shows ${TITLE_LIMIT}.`;
     if (lengthOf(doneWhen) > DONE_WHEN_LIMIT) return `${CARD_REFUSED}tasks[${index}].doneWhen: the title and Done when of ${number} in Russian have ${lengthOf(doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
   }
   return null;
@@ -99,13 +99,21 @@ function cardReason({ tasks }) {
 
 const shownEntry = (path) => text(path.endsWith('/') ? 'planOwnerFolder' : 'planOwnerFile', { path });
 
-/** The line that names the owner paths of a task the session merges without the owner's press; none for a task without them. */
-const ownerPathsLine = ({ ownerPaths }) => (ownerPaths ? [text('planTaskOwnerPaths', { paths: ownerPaths.map(shownEntry).join(', ') })] : []);
+const pathsLine = (key, entries) => (entries.length > 0 ? [text(key, { paths: entries.map(shownEntry).join(', ') })] : []);
+
+/** The lines that name the security paths and the other owner paths of a task the session merges without the owner's press; none for a task without them. */
+const pathLines = ({ ownerPaths = [], securityPaths = [] }) => [
+  ...pathsLine('planTaskSecurityPaths', securityPaths),
+  ...pathsLine('planTaskOwnerPaths', ownerPaths.filter((entry) => !securityPaths.includes(entry))),
+];
+
+/** The Russian title of a task in one line, after the mark of a task that changes security paths. */
+const shownTitle = ({ securityPaths }, title) => (securityPaths ? `${text('planTaskSecurityTitle')} ${oneLine(title)}` : oneLine(title));
 
 function translated(snapshot, given) {
   const tasks = snapshot.tasks.map((task) => {
-    const title = oneLine(given.tasks[task.number].title);
-    return { ...task, title, doneWhen: [title, ...ownerPathsLine(task), given.tasks[task.number].doneWhen.trim()].join('\n') };
+    const title = shownTitle(task, given.tasks[task.number].title);
+    return { ...task, title, doneWhen: [title, ...pathLines(task), given.tasks[task.number].doneWhen.trim()].join('\n') };
   });
   const parts = PLAN_PARTS.map((part) => `${text(PART_KEYS[part])}\n\n${given.plan[part].trim()}`);
   const listed = tasks.map(({ number, role, slug, doneWhen }) => `#${number} ${role}/${slug}: ${doneWhen}`);

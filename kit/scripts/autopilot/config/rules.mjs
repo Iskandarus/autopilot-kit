@@ -89,15 +89,16 @@ function ownerPath(value, field) {
   return value;
 }
 
-/** The optional `autoMerge`: off, at most 800 changed lines of code and no owner paths of the project's own unless set, with `generated`, the paths of generated files, there only when it is written. */
+/** The optional `autoMerge`: off, at most 800 changed lines of code and no owner paths of the project's own unless set, with `generated`, the paths of generated files, and `agreedSecurityPaths`, whether a plan may agree security paths, each there only when it is written. */
 export function autoMerge(value) {
   if (value === undefined) return { ...AUTO_MERGE_OFF, ownerPaths: [] };
-  object(value, 'autoMerge', ['enabled', 'maxChangedLines', 'ownerPaths', 'generated']);
+  object(value, 'autoMerge', ['enabled', 'maxChangedLines', 'ownerPaths', 'generated', 'agreedSecurityPaths']);
   return {
     enabled: value.enabled === undefined ? AUTO_MERGE_OFF.enabled : flag(value.enabled, 'autoMerge.enabled'),
     maxChangedLines: value.maxChangedLines === undefined ? AUTO_MERGE_OFF.maxChangedLines : whole(value.maxChangedLines, 'autoMerge.maxChangedLines'),
     ownerPaths: list(value.ownerPaths ?? [], 'autoMerge.ownerPaths', ownerPath, { empty: true }),
     ...(value.generated === undefined ? {} : { generated: list(value.generated, 'autoMerge.generated', pattern, { empty: true }) }),
+    ...(value.agreedSecurityPaths === undefined ? {} : { agreedSecurityPaths: flag(value.agreedSecurityPaths, 'autoMerge.agreedSecurityPaths') }),
   };
 }
 

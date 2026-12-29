@@ -36,3 +36,38 @@ test('a pattern with a suffix refuses a file it matches and no folder, and a fil
   assert.deepEqual(check('a.json'), { covered: true });
   for (const entry of ['a.json/', 'a.jsonx', 'kit', 'b/']) assert.deepEqual(check(entry), { covered: false }, entry);
 });
+
+const withSecurity = (ownerPaths, securityPaths, more = { agreedSecurityPaths: true }) => ({ ...lists(ownerPaths, securityPaths), autoMerge: { ownerPaths, ...more } });
+
+test('with agreedSecurityPaths an entry inside a security path lifts what it covers, letter case and all, also when autoMerge.ownerPaths holds that path', () => {
+  for (const listed of [[], ['kit/']]) {
+    const match = ownerPaths(withSecurity(listed, ['kit/svc/', 'kit/one.mjs']), [], ['kit/svc/api/', 'kit/one.mjs']);
+
+    for (const path of ['kit/svc/api/a.mjs', 'kit/svc/api/deep/b.mjs', 'kit/one.mjs']) assert.equal(match(path), null, path);
+    for (const path of ['kit/svc/b.mjs', 'kit/svc/api', 'kit/svc/API/a.mjs', 'kit/svc/apis/a.mjs']) assert.deepEqual(match(path), { group: 'svc', entry: 'kit/svc/' }, path);
+    assert.deepEqual(match('kit/svc/api/../b.mjs'), { group: FLOOR, entry: NOT_PLAIN });
+  }
+});
+
+test('with agreedSecurityPaths every security path that names a file has to hold the agreed entry', () => {
+  const config = withSecurity([], ['kit/', 'kit/svc/', '**/*.pem']);
+
+  assert.deepEqual(ownerPaths(config, [], ['kit/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'kit/svc/' });
+  assert.deepEqual(entryCheck(config)('kit/'), { ownerOnly: { group: 'svc', entry: 'kit/svc/' } });
+  assert.deepEqual(ownerPaths(config, [], ['kit/svc/'])('kit/svc/a.pem'), { group: 'svc', entry: '**/*.pem' });
+  assert.equal(ownerPaths(config, [], ['kit/svc/a.pem'])('kit/svc/a.pem'), null);
+  for (const entry of ['kit/svc/', 'KIT/svc/a.mjs', 'kit/svc/a.pem', 'certs/a.pem']) assert.deepEqual(entryCheck(config)(entry), { covered: true, security: true }, entry);
+  assert.deepEqual(entryCheck(config)('kit/svc'), { ownerOnly: { group: 'svc', entry: 'kit/svc/' } });
+});
+
+test('with agreedSecurityPaths a security path that is no plain pattern never lifts, and nothing but true turns it on', () => {
+  const broken = withSecurity([], ['kit/svc/', 'notes/ ']);
+  assert.deepEqual(ownerPaths(broken, [], ['kit/svc/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'notes/ ' });
+  assert.deepEqual(entryCheck(broken)('kit/svc/'), { ownerOnly: { group: 'svc', entry: 'notes/ ' } });
+
+  for (const agreedSecurityPaths of [undefined, false, 'true', 1]) {
+    const config = withSecurity(['kit/'], ['kit/svc/'], { agreedSecurityPaths });
+    assert.deepEqual(ownerPaths(config, [], ['kit/svc/'])('kit/svc/a.mjs'), { group: 'svc', entry: 'kit/svc/' }, String(agreedSecurityPaths));
+    assert.deepEqual(entryCheck(config)('kit/svc/'), { ownerOnly: { group: 'svc', entry: 'kit/svc/' } }, String(agreedSecurityPaths));
+  }
+});
