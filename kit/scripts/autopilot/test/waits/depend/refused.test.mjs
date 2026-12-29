@@ -1,0 +1,65 @@
+import { BODY, LINK, otherReads, READ_LINE, world, writes } from './support.mjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { steps } from '../../../skill.mjs';
+
+const OUTSIDER = { author: 'outsider', association: 'NONE' };
+const RELEASED = { ...OUTSIDER, labels: ['owner-released'], releasedAt: '2026-12-15T10:00:00Z' };
+const UNTIL = ['--until', '2099-01-01T00:00:00Z'];
+
+const HELD = [
+  { name: 'an issue by an outsider', fields: OUTSIDER },
+  { name: 'a released issue an outsider edited after the label', fields: { ...RELEASED, editor: 'outsider', editedAt: '2026-12-15T11:00:00Z' } },
+];
+
+for (const { name, fields } of HELD) {
+  for (const args of [[LINK], UNTIL]) {
+    test(`TC-outside-waits-record-04 depend with ${args[0]} refuses ${name}, writes nothing and asks no other repository`, async () => {
+      const { github, context } = world(fields);
+
+      const result = await steps.depend(context, ['7501', ...args]);
+
+      assert.equal(result.ok, false);
+      assert.match(result.reason, /Issue 7501 is held/);
+      assert.equal(writes(github).length, 0);
+      assert.equal(otherReads(github).length, 0);
+      assert.equal(github.issues[7501].body, BODY);
+    });
+  }
+}
+
+test('a released issue nobody else edited since is written', async () => {
+  const { github, context } = world(RELEASED);
+
+  const result = await steps.depend(context, ['7501', LINK]);
+
+  assert.equal(result.ok, true);
+  assert.ok(github.issues[7501].body.includes(LINK));
+});
+
+const CASES = [
+  { name: 'the address of a pull request', args: [LINK.replace('issues', 'pull')], reason: /not the address of a GitHub issue/ },
+  { name: 'an address of another tracker', args: ['https://example.org/T-1'], reason: /not the address of a GitHub issue/ },
+  { name: 'an issue number GitHub answers as a pull request', args: [LINK], elsewhere: { state: 'open', pull: true }, reason: /pull request/ },
+  { name: 'a 404 on the other issue', args: [LINK], elsewhere: null, reason: /404/ },
+  { name: 'a spent rate limit on the other issue', args: [LINK], failure: 'gh: API rate limit already exceeded (HTTP 403)', reason: /API rate limit/, retry: true },
+  { name: 'an address together with --until', args: [LINK, ...UNTIL], reason: /one thing to wait for/ },
+  { name: 'its own issue being a pull request', args: [LINK], fields: { pull: true }, reason: /7501 is a pull request/ },
+  { name: 'its own issue being a pull request, with --until', args: UNTIL, fields: { pull: true }, reason: /7501 is a pull request/ },
+];
+
+for (const { name, args, fields, elsewhere, failure, reason, retry } of CASES) {
+  test(`TC-outside-waits-record-04 depend refuses ${name} and writes nothing`, async () => {
+    const { github, context } = world(fields, failure ? { restFailures: { [READ_LINE]: [failure] } } : {});
+    if (elsewhere !== undefined) github.elsewhere = elsewhere ? { 'other-owner/other-repo#593': elsewhere } : {};
+
+    const result = await steps.depend(context, ['7501', ...args]);
+
+    assert.equal(result.ok, false);
+    assert.match(result.reason, reason);
+    assert.equal(result.retry, retry);
+    assert.equal(writes(github).length, 0);
+    assert.ok(otherReads(github).length <= 1);
+    assert.equal(github.issues[7501].body, BODY);
+  });
+}
