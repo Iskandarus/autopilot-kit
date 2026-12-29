@@ -48,7 +48,7 @@ function ownerPathsReason(root, { tasks }) {
 }
 
 async function agreedInChat(context, number, file) {
-  if (context.host) return refusal(`A hosted session has no owner in its chat: send the plan with plan ${number} --propose.`);
+  if (context.host) return refusal(`The kit cannot tell the owner's words in a hosted session from the prompt of its host, so no agreement is recorded from this chat: send the plan with plan ${number} --propose, and the owner agrees it in the bot.`);
   const snapshot = snapshotOf(context.root, number);
   const unfit = snapshot.reason ?? outsideReason(number, snapshot.plan.text) ?? ownerPathsReason(context.root, snapshot);
   if (unfit) return refusal(unfit);

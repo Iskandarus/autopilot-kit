@@ -13,7 +13,7 @@ import { childEnvironment } from '../../support/cli-shim.mjs';
 import { fakeService } from '../../support/fake-service.mjs';
 
 const SKILL = fileURLToPath(new URL('../../../skill.mjs', import.meta.url));
-const HOSTED = 'A hosted session has no owner in its chat: send the plan with plan 500 --propose.';
+const HOSTED = "The kit cannot tell the owner's words in a hosted session from the prompt of its host, so no agreement is recorded from this chat: send the plan with plan 500 --propose, and the owner agrees it in the bot.";
 const { 'Trade-offs': _, ...WITHOUT_TRADE_OFFS } = PLAN_PARTS;
 
 let world;
