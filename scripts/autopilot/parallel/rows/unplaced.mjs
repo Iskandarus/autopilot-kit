@@ -11,7 +11,8 @@ import { relativesOf } from '../links/children.mjs';
 import { noCard } from '../links/no-card.mjs';
 import { STATUS, boardItems } from '../project.mjs';
 import { stepOf } from '../tasks.mjs';
-import { filesOf, openBlockers } from './conflicts.mjs';
+import { openNumbers } from '../waits/recorded.mjs';
+import { filesOf, markWaits, readBlockers } from './conflicts.mjs';
 import { isPlainParent } from './parent.mjs';
 
 const FINISHED = [STATUS.done, STATUS.cancelled];
@@ -46,11 +47,13 @@ function listed(root, item, { questions, judge, warnings }) {
     warnings.push(`sub-issues of issue ${number} not readable: ${firstLine(error)}`);
   }
   if (isPlainParent(body, relatives.openChildren)) return { skip: 'parent' };
-  const blockedBy = openBlockers(root, number);
-  if (blockedBy === null) warnings.push(`dependencies of issue ${number} not readable`);
+  const blockers = readBlockers(root, number);
+  if (blockers === null) warnings.push(`dependencies of issue ${number} not readable`);
   const title = item.content.title ?? issue.title;
   const held = hold.held ? { bodyHeld: true } : {};
-  return { missing: { issue: number, title, author, association, body, ...held, status, rowStatus: rowStatusOf(status), labels: issue.labels, parent: relatives.parent, blockedBy, files: filesOf(body) ?? [] } };
+  const missing = { issue: number, title, author, association, body, ...held, status, rowStatus: rowStatusOf(status), labels: issue.labels, parent: relatives.parent, blockedBy: blockers && openNumbers(blockers), files: filesOf(body) ?? [] };
+  markWaits(missing, blockers?.outside ?? []);
+  return { missing };
 }
 
 export async function unplacedStep(context) {

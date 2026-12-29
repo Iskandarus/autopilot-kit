@@ -7,10 +7,13 @@ import { effectiveAtOnce } from '../places/at-once.mjs';
 import { syncRows } from '../tasks.mjs';
 import { testCardsOfRows } from '../testing/cards.mjs';
 import { testersOfNext } from '../testing/resume.mjs';
+import { freeRows } from '../waits/free.mjs';
+import { withRecorded } from '../waits/recorded.mjs';
+import { waitsReader } from '../waits/state.mjs';
 import { actionNamer } from './action/actions.mjs';
-import { blockersReader, markRows } from './conflicts.mjs';
+import { blockersReader, markRows, markWaits } from './conflicts.mjs';
 import { queue } from './queue.mjs';
-import { readRows } from './read.mjs';
+import { readIssue, readRows } from './read.mjs';
 
 function queueOrReason(root, rows, read) {
   try {
@@ -20,7 +23,7 @@ function queueOrReason(root, rows, read) {
   }
 }
 
-async function listRows(context, boardWarnings, done, ended) {
+async function listRows(context, boardWarnings, done, { freed, ...ended }) {
   const rows = await context.service.roadmap();
   const read = readRows(context.root, rows);
   const testers = await testersOfNext(context, rows, read);
@@ -34,23 +37,28 @@ async function listRows(context, boardWarnings, done, ended) {
   const { atOnce, source, warning: atOnceWarning } = effectiveAtOnce(context);
   const held = lists.inFlight.length;
   const places = { atOnce, source, held, free: Math.max(0, atOnce - held) };
-  const reads = { read: currentRead, blockersOf: blockersReader(context.root) };
+  const waitsOf = waitsReader(context.root, (number) => readIssue(currentRead, number), context.clock?.now() ?? Date.now());
+  const reads = { read: currentRead, blockersOf: blockersReader(context.root), waitsOf };
+  const stuck = await freeRows(context, lists, { ...reads, rows: current }, freed);
   const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads, cards: () => testCardsOfRows(currentRead, current), byBoard: !lists.warning }) : null;
-  const marked = markRows(context.root, lists, { ...reads, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
+  const marked = markRows(context.root, lists, { ...reads, freed, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
   namer?.nameRest();
-  const warnings = [...boardWarnings, lists.warning, authorWarning, ...marked, atOnceWarning].filter(Boolean);
+  for (const row of lists.blocked) markWaits(row, withRecorded(waitsOf(row.issue), reads.blockersOf.alreadyRead(row.issue)));
+  const warnings = [...boardWarnings, lists.warning, authorWarning, ...stuck, ...marked, atOnceWarning].filter(Boolean);
   return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
 }
 
-/** The lists of rows, or `ok: false` with the `reason` and no list when any read or write on the way fails; both with the `valuesLeft` on disk and, in `merged` and `failed`, the tasks merged on GitHub. `done` is what the owner's events did about merges, `{merged, mergesLeft}`. */
+/** The lists of rows, or `ok: false` with the `reason` and no list when any read or write on the way fails; both with the `valuesLeft` on disk and, in `merged` and `failed`, the tasks merged on GitHub, and in `freed` those moved out of Blocked, when any was. `done` is what the owner's events did about merges, `{merged, mergesLeft}`. */
 export async function gatherRows(context, done) {
   let valuesLeft = {};
   const ended = { merged: [], failed: [] };
+  const freed = [];
+  const acts = () => ({ ...ended, ...(freed.length > 0 ? { freed } : {}), ...valuesLeft });
   try {
     const board = finishWaiting(context.root);
     if (board.valuesLeft.length > 0) valuesLeft = { valuesLeft: board.valuesLeft };
-    return { ...(await listRows(context, board.warnings, done, ended)), ...ended, ...valuesLeft };
+    return { ...(await listRows(context, board.warnings, done, { ...ended, freed })), ...acts() };
   } catch (error) {
-    return { ok: false, reason: `The rows of the roadmap could not be gathered: ${error.message.replace(/\s+/g, ' ').slice(0, 500)}`, ...ended, ...valuesLeft };
+    return { ok: false, reason: `The rows of the roadmap could not be gathered: ${error.message.replace(/\s+/g, ' ').slice(0, 500)}`, ...acts() };
   }
 }

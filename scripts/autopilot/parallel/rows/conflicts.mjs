@@ -1,7 +1,8 @@
 // What stands in the way of a roadmap row: the files it shares with the tasks in flight and the open issues that block it.
 
-import { run } from '../../shell.mjs';
-import { issueBody } from '../issues.mjs';
+import { blockersOf as recordedBlockers, issueBody } from '../issues.mjs';
+import { isLeft, openNumbers, withRecorded } from '../waits/recorded.mjs';
+import { cutTodo } from './queue.mjs';
 import { bodyFromRead } from './read.mjs';
 
 const SECTION = /^##\s+Files \/ modules\s*$/im;
@@ -36,29 +37,24 @@ function overlapsOf(files, flight) {
   return result;
 }
 
-/** The first page of the recorded blockers of the issue, each `{number, state}` as GitHub gives it, a closed one too, or null when it cannot be read. */
-function readBlockers(root, number) {
-  const found = run('gh', ['api', `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`], { cwd: root });
-  if (!found.ok) return null;
+/** The recorded blockers of the issue as `{own, outside}`, or null when one of them cannot be read. */
+export function readBlockers(root, number) {
   try {
-    return JSON.parse(found.stdout).map((blocker) => ({ number: blocker.number, state: blocker.state }));
+    return recordedBlockers(root, number);
   } catch {
     return null;
   }
 }
 
-/** A reader of the blockers of an issue, as `readBlockers` answers them, that asks GitHub once for each. */
+/** A reader of the blockers of an issue, as `readBlockers` answers them, that asks GitHub once for each; its `alreadyRead` answers only from what was asked before, undefined for the rest. */
 export function blockersReader(root) {
   const known = new Map();
-  return (number) => {
+  const read = (number) => {
     if (!known.has(number)) known.set(number, readBlockers(root, number));
     return known.get(number);
   };
+  return Object.assign(read, { alreadyRead: (number) => known.get(number) });
 }
-
-const openOf = (blockers) => blockers?.filter(({ state }) => state === 'open').map(({ number }) => number) ?? null;
-
-export const openBlockers = (root, number) => openOf(readBlockers(root, number));
 
 function bodyOf(root, number, read) {
   const known = bodyFromRead(read, number);
@@ -80,25 +76,34 @@ function flightOf(root, inFlight, warnings, read) {
   });
 }
 
-const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0;
+const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0 && !row.waitsFor;
 
-function markRow(root, row, flight, warnings, { read, blockersOf }) {
+/** Sets `waitsFor` on the row to its waits that are not done, when it has any, and answers whether it has. */
+export function markWaits(row, waits) {
+  const left = waits.filter(isLeft);
+  if (left.length > 0) row.waitsFor = left;
+  return left.length > 0;
+}
+
+function markRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
   const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
-  const blockers = openOf(blockersOf(row.issue));
+  const blockers = blockersOf(row.issue);
+  markWaits(row, withRecorded(waitsOf(row.issue), blockers));
   if (blockers === null) warnings.push(`dependencies of issue ${row.issue} not readable`);
-  else row.blockedBy = blockers;
+  else row.blockedBy = openNumbers(blockers);
 }
 
-function markBacklogRow(root, row, flight, warnings, { read, blockersOf }) {
-  const blockers = openOf(blockersOf(row.issue));
+/** Marks a row that is shown only when it can start, and answers whether it can. */
+function markStartingRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
+  const blockers = blockersOf(row.issue);
   if (blockers === null) {
     warnings.push(`dependencies of issue ${row.issue} not readable`);
     return false;
   }
-  row.blockedBy = blockers;
-  if (blockers.length > 0) return false;
+  row.blockedBy = openNumbers(blockers);
+  if (row.blockedBy.length > 0 || markWaits(row, blockers.outside) || markWaits(row, waitsOf(row.issue))) return false;
   const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
@@ -107,18 +112,21 @@ function markBacklogRow(root, row, flight, warnings, { read, blockersOf }) {
 
 const noneCanStart = ({ reopened, todo }) => ![...reopened, ...todo].some(canStart);
 
-/** Marks the rows to take with `overlaps` and `blockedBy`, and keeps `backlog` only when `opensBacklog` answers true for the marked lists, by default when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
-export function markRows(root, lists, { read = null, blockersOf = blockersReader(root), opensBacklog = noneCanStart } = {}) {
+/** Marks the rows to take with `overlaps`, `blockedBy` and `waitsFor`, cuts `todo` to what next shows beside the rows just `freed`, and keeps `backlog` only when `opensBacklog` answers true for the marked lists, by default when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
+export function markRows(root, lists, { read = null, blockersOf = blockersReader(root), waitsOf = () => [], freed = [], opensBacklog = noneCanStart } = {}) {
   const { reopened, todo, backlog, inFlight } = lists;
   const warnings = [];
   const flight = flightOf(root, inFlight, warnings, read);
-  const reads = { read, blockersOf };
-  for (const row of [...reopened, ...todo]) markRow(root, row, flight, warnings, reads);
+  const reads = { read, blockersOf, waitsOf };
+  const mark = (row) => markRow(root, row, flight, warnings, reads);
+  const markStarting = (row) => markStartingRow(root, row, flight, warnings, reads);
+  reopened.forEach(mark);
+  cutTodo(todo, { read, freed, mark, canStart, markStarting });
   const candidates = backlog.splice(0);
   if (!opensBacklog(lists)) return warnings;
   for (const row of candidates) {
     if (backlog.length >= BACKLOG_SHOWN) break;
-    if (markBacklogRow(root, row, flight, warnings, reads)) backlog.push(row);
+    if (markStarting(row)) backlog.push(row);
   }
   return warnings;
 }

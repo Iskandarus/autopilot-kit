@@ -8,7 +8,7 @@ import { boardReadReason } from '../graphql-limit/reason.mjs';
 import { HOLD_LABEL, REOPENED_LABEL } from '../issues.mjs';
 import { STATUS, STATUS_FIELD } from '../project.mjs';
 import { stepOf } from '../tasks.mjs';
-import { readRows, rowIssue } from './read.mjs';
+import { readIssue, readRows, rowIssue } from './read.mjs';
 
 const TODO_SHOWN = 5;
 export const WORKED_ON = [STATUS.progress, STATUS.review, STATUS.readytest, STATUS.test];
@@ -31,18 +31,38 @@ function listFor(status, labels) {
   return 'todo';
 }
 
-/** True for a row that takes one of the places `todo` shows: any, or with `flow.next` on any without the label `on-hold`. */
-const takesShown = (labels) => !(config().flow.next && labels.includes(HOLD_LABEL));
+const isOnHold = (read, { issue }) => readIssue(read, issue)?.labels.includes(HOLD_LABEL) ?? false;
 
-/** Sorts the rows by the read of their issues, made here when none is given, with `authorWarning` when the signed-in account, or the last edit or release time of a released issue, could not be read; throws when an issue is not readable. */
-export function queue(root, rows, read = readRows(root, rows)) {
+/** Cuts `todo` to what next shows, marked by `mark`: its first five rows, those just `freed` beside them, and while fewer than five of all these pass `canStart` the rows beyond that `markStarting` marks and answers true for; with `flow.next` on a row with the label `on-hold` is not one of the five. */
+export function cutTodo(todo, { read, freed, mark, canStart, markStarting }) {
+  const takesPlace = (row) => !(config().flow.next && isOnHold(read, row));
+  const justFreed = new Set(freed.map(({ issue }) => issue));
+  const shown = new Set();
+  let places = 0;
+  for (const row of todo) {
+    const beside = justFreed.has(row.issue);
+    if (!beside && places >= TODO_SHOWN) continue;
+    if (!beside && takesPlace(row)) places += 1;
+    shown.add(row);
+  }
+  shown.forEach(mark);
+  let starting = [...shown].filter((row) => takesPlace(row) && canStart(row)).length;
+  for (const row of todo) {
+    if (starting >= TODO_SHOWN) break;
+    if (shown.has(row) || isOnHold(read, row) || !markStarting(row)) continue;
+    shown.add(row);
+    starting += 1;
+  }
+  todo.splice(0, todo.length, ...todo.filter((row) => shown.has(row)));
+}
+
+/** Sorts the rows by the read of their issues, made here when none is given, with every Todo row in `todo`, and with `authorWarning` when the signed-in account, or the last edit or release time of a released issue, could not be read; throws when an issue is not readable. */
+export function queue(root, rows, read = readRows(root, rows), judge = authorJudge(root)) {
   const warning = boardWarning(root, read);
   const byBoard = warning === null;
-  const judge = authorJudge(root);
   const result = { reopened: [], todo: [], backlog: [], held: [], blocked: [], noCard: [], inFlight: [], waiting: [], removed: [], warning };
   const changes = [];
   const releaseWarnings = [];
-  let shown = 0;
   for (const row of rows) {
     const issue = rowIssue(root, read, row.issue);
     if (!issue.open) {
@@ -59,8 +79,7 @@ export function queue(root, rows, read = readRows(root, rows)) {
       result.held.push({ issue: row.issue, title: row.title, author: issue.author ?? null, association: issue.association ?? null });
       continue;
     }
-    if (!list || (list === 'todo' && shown >= TODO_SHOWN)) continue;
-    if (list === 'todo' && takesShown(issue.labels)) shown += 1;
+    if (!list) continue;
     result[list].push({ issue: row.issue, title: row.title, status });
   }
   const authorWarning = [judge.warning(), ...releaseWarnings].filter(Boolean).join(' ') || null;

@@ -5,6 +5,8 @@ import { applyThresholdArgs, readLimits } from '../parallel/limits.mjs';
 import { setDependency } from '../parallel/issues.mjs';
 import { assignAgent, moveTask } from '../parallel/tasks.mjs';
 import { queueForTest } from '../parallel/testing/cards.mjs';
+import { isAddress } from '../parallel/waits/lines.mjs';
+import { recordUntil, recordWait } from '../parallel/waits/record.mjs';
 import { reportLimits } from './report-limits.mjs';
 
 export const ARCHIVED_REASON = 'The card of this issue is archived, so nothing was changed. Bring it back with gh project item-archive --undo, or tell the owner.';
@@ -27,9 +29,15 @@ export async function status(context, [number, name, ...flags]) {
   return { ok: moved.board, row: moved.row, ...ledger, ...(moved.archived ? { archived: true, reason: ARCHIVED_REASON } : {}), ...(moved.agent ? { agent: moved.agent } : {}), ...(testOn.value ? { testOn: assignTestOn(context, number, testOn.value, moved.opened) } : {}) };
 }
 
-export async function depend(context, [issue, blocker]) {
+export async function depend(context, [issue, blocker, ...rest]) {
   const number = (text) => /^[1-9]\d*$/.test(text ?? '');
-  return !number(issue) || !number(blocker) || issue === blocker ? { ok: false, reason: 'Name two different issues: depend <issue> <blocking issue>.' } : setDependency(context.root, issue, blocker);
+  const usage = { ok: false, reason: 'Name two different issues: depend <issue> <blocking issue>.' };
+  if (!number(issue)) return usage;
+  const oneWait = { ok: false, reason: 'Name one thing to wait for: depend <issue> <issue address> or depend <issue> --until "<date and time>".' };
+  if (blocker === '--until') return rest.length === 1 ? recordUntil(context, issue, rest[0]) : oneWait;
+  if (isAddress(blocker)) return rest.length === 0 ? recordWait(context, issue, blocker) : oneWait;
+  if (!number(blocker) || issue === blocker) return usage;
+  return rest.length === 0 ? setDependency(context.root, issue, blocker) : oneWait;
 }
 
 export async function limit(context, args) {

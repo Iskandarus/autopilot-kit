@@ -6,6 +6,7 @@ import { config } from '../config/active.mjs';
 import { authorOf } from '../issues/authors.mjs';
 import { gh } from '../shell.mjs';
 import { graphql } from './fields/graphql.mjs';
+import { recordedIn } from './waits/recorded.mjs';
 
 export const HOLD_LABEL = 'on-hold';
 export const REOPENED_LABEL = 'reopened';
@@ -35,11 +36,11 @@ export function comment(root, number, text) {
   restWrite(root, 'POST', issuePath(number, '/comments'), { body: text });
 }
 
-/** Posts the comment unless the issue already carries one with the same hidden `mark`, so a retry never repeats it. */
-export function commentOnce(root, number, text, mark) {
+/** Posts the comment unless the issue already carries one with the same hidden `mark` that `counts`, so a retry never repeats it. */
+export function commentOnce(root, number, text, mark, counts = () => true) {
   const marker = `<!-- autopilot ${mark} -->`;
   const comments = restPages(root, issuePath(number, '/comments'));
-  if (comments.some((existing) => (existing.body ?? '').includes(marker))) return false;
+  if (comments.some((existing) => (existing.body ?? '').includes(marker) && counts(existing))) return false;
   comment(root, number, `${text}\n\n${marker}`);
   return true;
 }
@@ -90,12 +91,11 @@ export function closingPullOf(root, number) {
 
 const blockedByPath = (number) => `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`;
 
-export function blockersOf(root, issue) {
-  return JSON.parse(gh(['api', blockedByPath(issue)], root)).map((item) => item.number);
-}
+/** The first page of the recorded blockers of the issue, as `recordedIn` answers them; throws when one cannot be read. */
+export const blockersOf = (root, issue) => recordedIn(JSON.parse(gh(['api', blockedByPath(issue)], root)));
 
 export function setDependency(root, issue, blocker) {
-  if (blockersOf(root, issue).includes(Number(blocker))) return { ok: true, issue: Number(issue), blockedBy: Number(blocker), already: true };
+  if (blockersOf(root, issue).own.some(({ number }) => number === Number(blocker))) return { ok: true, issue: Number(issue), blockedBy: Number(blocker), already: true };
   const id = gh(['api', `repos/{owner}/{repo}/issues/${blocker}`, '--jq', '.id'], root);
   gh(['api', '--method', 'POST', blockedByPath(issue), '-F', `issue_id=${id}`], root);
   return { ok: true, issue: Number(issue), blockedBy: Number(blocker), already: false };

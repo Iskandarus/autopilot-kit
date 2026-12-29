@@ -12,31 +12,32 @@ const CYRILLIC = /\p{Script=Cyrillic}/u;
 const LINE_BREAKS = /[\n-\r\x1c-\x1e\x85\u2028\u2029]+/g;
 const PART_KEYS = { Implementation: 'planPartImplementation', Limits: 'planPartLimits', Decisions: 'planPartDecisions', 'Trade-offs': 'planPartTradeOffs' };
 
-const entryOf = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
+export const entryOf = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
-const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
+export const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
 
 const isGiven = (value) => value !== undefined && value !== null;
 
-const isRussian = (value) => typeof value === 'string' && CYRILLIC.test(value);
+export const isRussian = (value) => typeof value === 'string' && CYRILLIC.test(value);
 
 const lengthOf = (value) => [...value].length;
 
-const oneLine = (value) => value.trim().replace(LINE_BREAKS, ' ');
+export const oneLine = (value) => value.trim().replace(LINE_BREAKS, ' ');
 
 const byNumber = (tasks) => [...tasks].sort((a, b) => a.number - b.number);
 
-function readGiven(file) {
+/** `{given}`, the JSON object in the `file` of `option`, or the `reason` it cannot be read. */
+export function readGiven(file, option) {
   let bytes;
   try {
     bytes = readFileSync(file);
   } catch (error) {
-    return { reason: `The file ${file} of --ru-file is not readable: ${error.code ?? error.message}.` };
+    return { reason: `The file ${file} of ${option} is not readable: ${error.code ?? error.message}.` };
   }
   try {
     return { given: entryOf(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))) };
   } catch {
-    return { reason: `The file ${file} of --ru-file is not JSON, so nothing was sent.` };
+    return { reason: `The file ${file} of ${option} is not JSON, so nothing was sent.` };
   }
 }
 
@@ -85,13 +86,14 @@ function staleReason({ plan, tasks }, given) {
   return `The Russian text was made for another version of ${stale.join(', ')}, so nothing was sent: translate the changed text again and take its hash from source.`;
 }
 
-function longTitleReason({ number, title }) {
+/** The reason the Russian title of a plan does not fit a notice, or null. */
+export function longTitleReason({ number, title }) {
   return lengthOf(title) > PARENT_TITLE_LIMIT ? `The Russian title of plan ${number} has ${lengthOf(title)} characters, and a notice takes ${PARENT_TITLE_LIMIT}, so nothing was sent.` : null;
 }
 
 function cardReason({ tasks }) {
-  for (const [index, { number, title, doneWhen }] of tasks.entries()) {
-    if (lengthOf(title) > TITLE_LIMIT) return `${CARD_REFUSED}tasks[${index}].title: the Russian title of ${number} has ${lengthOf(title)} characters, and a card shows ${TITLE_LIMIT}.`;
+  for (const [index, { number, title, doneWhen, securityPaths }] of tasks.entries()) {
+    if (lengthOf(title) > TITLE_LIMIT) return `${CARD_REFUSED}tasks[${index}].title: the Russian title of ${number}${securityPaths ? ' with the mark of its security paths' : ''} has ${lengthOf(title)} characters, and a card shows ${TITLE_LIMIT}.`;
     if (lengthOf(doneWhen) > DONE_WHEN_LIMIT) return `${CARD_REFUSED}tasks[${index}].doneWhen: the title and Done when of ${number} in Russian have ${lengthOf(doneWhen)} characters, and a card takes 1 to ${DONE_WHEN_LIMIT}.`;
   }
   return null;
@@ -99,13 +101,21 @@ function cardReason({ tasks }) {
 
 const shownEntry = (path) => text(path.endsWith('/') ? 'planOwnerFolder' : 'planOwnerFile', { path });
 
-/** The line that names the owner paths of a task the session merges without the owner's press; none for a task without them. */
-const ownerPathsLine = ({ ownerPaths }) => (ownerPaths ? [text('planTaskOwnerPaths', { paths: ownerPaths.map(shownEntry).join(', ') })] : []);
+const pathsLine = (key, entries) => (entries.length > 0 ? [text(key, { paths: entries.map(shownEntry).join(', ') })] : []);
+
+/** The lines that name the security paths and the other owner paths of a task the session merges without the owner's press; none for a task without them. */
+export const pathLines = ({ ownerPaths = [], securityPaths = [] }) => [
+  ...pathsLine('planTaskSecurityPaths', securityPaths),
+  ...pathsLine('planTaskOwnerPaths', ownerPaths.filter((entry) => !securityPaths.includes(entry))),
+];
+
+/** The Russian title of a task in one line, after the mark of a task that changes security paths. */
+export const shownTitle = ({ securityPaths }, title) => (securityPaths ? `${text('planTaskSecurityTitle')} ${oneLine(title)}` : oneLine(title));
 
 function translated(snapshot, given) {
   const tasks = snapshot.tasks.map((task) => {
-    const title = oneLine(given.tasks[task.number].title);
-    return { ...task, title, doneWhen: [title, ...ownerPathsLine(task), given.tasks[task.number].doneWhen.trim()].join('\n') };
+    const title = shownTitle(task, given.tasks[task.number].title);
+    return { ...task, title, doneWhen: [title, ...pathLines(task), given.tasks[task.number].doneWhen.trim()].join('\n') };
   });
   const parts = PLAN_PARTS.map((part) => `${text(PART_KEYS[part])}\n\n${given.plan[part].trim()}`);
   const listed = tasks.map(({ number, role, slug, doneWhen }) => `#${number} ${role}/${slug}: ${doneWhen}`);
@@ -114,7 +124,7 @@ function translated(snapshot, given) {
 
 function checked(snapshot, file) {
   if (file === null) return { reason: `Plan ${snapshot.number} goes to the bot in Russian, so nothing was sent: give its text with --ru-file <file>. Missing: ${gapsOf(snapshot, {}).join(', ')}.` };
-  const { reason: unread, given } = readGiven(file);
+  const { reason: unread, given } = readGiven(file, '--ru-file');
   if (unread) return { reason: unread };
   const gaps = gapsOf(snapshot, given);
   if (gaps.length > 0) return { reason: `The Russian text of plan ${snapshot.number} is not complete, so nothing was sent. Missing: ${gaps.join(', ')}.` };
