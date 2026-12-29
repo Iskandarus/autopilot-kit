@@ -157,6 +157,18 @@ test('a Todo row with an open link is not taken when the read that lets the link
   assert.deepEqual(answer.warnings, ['issue 601 is not counted as a task that can be taken: whether the lines of its body count could not be read']);
 });
 
+test('under a stop a Blocked row whose link is done and whose blockers are not readable is named in one warning', async () => {
+  const { context, writes, hostTasks } = await hosted({ issues: { 594: waiting([LINE]) }, failing: [blockersRead(594)] });
+  mkdirSync(context.stateDir, { recursive: true });
+  writeFileSync(join(context.stateDir, 'STOP'), '');
+
+  const answer = await hostTasks();
+
+  assert.deepEqual([answer.takeable, answer.freed, answer.waiting], [[], [], []]);
+  assert.deepEqual(answer.warnings, ['issue 594 is not counted as a task that can be taken: the blockers are not readable']);
+  assert.deepEqual(writes(), []);
+});
+
 test('TC-host-waits-for-tasks-03 a stop is carried in the answer and no card moves', async () => {
   const { github, context, writes, hostTasks } = await hosted({ issues: { ...oneWaitOver(), 595: waiting([`Blocked by: ${linkOf(700)}`]) }, elsewhere: { 593: { state: 'closed', reason: 'completed' }, 700: { state: 'open' } } });
   mkdirSync(context.stateDir, { recursive: true });

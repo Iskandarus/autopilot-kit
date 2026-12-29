@@ -67,7 +67,10 @@ function keptBack(reads, task) {
   if (left.length > 0) return { waitsFor: left };
   if (issue.labels.includes(HOLD_LABEL)) return {};
   const byRecorded = () => byBlockers(reads.blockersOf(row.issue), blocked);
-  if (blocked && waits.length > 0) return { waitsFor: byRecorded()?.waitsFor };
+  if (blocked && waits.length > 0) {
+    const { waitsFor, problem } = byRecorded() ?? {};
+    return reads.stopped ? { waitsFor, problem } : { waitsFor };
+  }
   return notTrusted(reads, task, waits) ?? byRecorded();
 }
 
@@ -108,9 +111,10 @@ export async function hostTasksStep(context, args) {
   if (reason) return refused(reason);
   const { rows, read, lists } = found;
   const waitsOf = waitsReader(root, (number) => readIssue(read, number), context.clock?.now() ?? Date.now());
-  const reads = { root, judge, read, blockersOf: blockersReader(root), waitsOf };
+  const stopped = Boolean(withStop(context, {}).stop);
+  const reads = { root, judge, read, blockersOf: blockersReader(root), waitsOf, stopped };
   const freed = [];
-  const stuck = withStop(context, {}).stop ? [] : await freeRows(context, lists, { ...reads, rows }, freed);
+  const stuck = stopped ? [] : await freeRows(context, lists, { ...reads, rows }, freed);
   const { takeable, waiting, warnings } = sorted(reads, tasksInOrder(found));
   const accountUnread = lists.authorWarning?.includes(judge.warning()) ? null : judge.warning();
   const noCard = lists.noCard.map((row) => withNoCard(read, row));
