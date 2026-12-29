@@ -27,7 +27,7 @@ Both ways post the same record on the parent, `Plan agreed: version <n>`, with w
 
 The owner can write into the chat of a hosted session, but nothing a step can read there proves that the words are the owner's:
 
-- Claude Code records the prompt a host gives on the command line like one typed in the window: `origin.kind: human` and `promptSource: typed` in the transcript, as measured on 2.1.310. The entries of agents and tool results can be told apart, the host's prompt cannot.
+- Claude Code records the prompt a host gives on the command line like one typed in the window, with `origin.kind: human` in the transcript, as measured on 2.1.310. The entries of agents and tool results can be told apart by their origin, the host's prompt cannot.
 - The transcript is a plain file of the same user, and no entry of the kit's deny list keeps the session from writing it.
 - The host contract has no message that carries the owner's words, and what a host puts into the environment of a session is there for the session to read and copy.
 
