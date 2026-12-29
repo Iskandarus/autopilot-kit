@@ -18,10 +18,22 @@ A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/,
 
 Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins or leaves the plan only through a new agreement, which is a new version. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too.
 
-- In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session has no owner in its chat and is refused. The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session. When a task names owner paths, the plan goes to the bot first, and the agreement is recorded only after the bot took its whole text.
+- In the chat: `plan <parent> --agreed-in-chat --ru-file <file>`, run only on the owner's own words in the session's chat that agree that plan. A hosted session is refused ([why](#why-a-hosted-session-is-refused)). The step then sends the whole plan in Russian to the bot, from the same file as `--propose` and with no card, so every agreement is seen outside the session. When a task names owner paths, the plan goes to the bot first, and the agreement is recorded only after the bot took its whole text.
 - In the bot: `plan <parent> --propose --ru-file <file>` sends the whole plan in Russian, each task's title and Done when with it, and a card with each task's role, slug and title; the file holds the translation and the hashes of the English texts it was made from. The owner's Agree posts the record over the English texts, and `next` lists it in `plansAgreed`. Not yet comes back in `plansDeclined`.
 
 `plan --task N` says whether task N is in the newest agreed version. The details of both steps, their refusals and their known limits are in [owner.md](../../../.claude/skills/autopilot/references/steps/owner.md).
+
+### Why a hosted session is refused
+
+The owner can write into the chat of a hosted session, but nothing a step can read there proves that the words are the owner's:
+
+- Claude Code records the prompt a host gives on the command line like one typed in the window, with `origin.kind: human` in the transcript, as measured on 2.1.310. The entries of agents and tool results can be told apart by their origin, the host's prompt cannot.
+- The transcript is a plain file of the same user, and no entry of the kit's deny list keeps the session from writing it.
+- The host contract has no message that carries the owner's words, and what a host puts into the environment of a session is there for the session to read and copy.
+
+So `plan <parent> --agreed-in-chat` under `AUTOPILOT_HOST` always refuses, before it reads the plan, the file or anything of the chat, and names the way that works: `plan <parent> --propose --ru-file <file>` sends the whole plan to the bot, the owner presses Agree there, the service keeps the press, and `next` records it. Words of agreement in such a chat are a reason to send the plan to the bot, never an agreement.
+
+Known limit: the refusal holds a session that keeps the rules, it is not a wall. `AUTOPILOT_HOST` is a variable of the session's own environment, and a step run with it empty counts as the editor chat's.
 
 ## The rules of `merge`
 
