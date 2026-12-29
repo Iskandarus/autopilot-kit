@@ -14,7 +14,10 @@ function orNull(look) {
   }
 }
 
-const isOf = (number) => ({ issue }) => Number(issue) === Number(number);
+/** The questions the owner has not answered, or null when they cannot be read. */
+export const unanswered = ({ stateDir, stateLock }) => orNull(() => openQuestions(stateDir, stateLock).filter(({ answeredBy }) => answeredBy === undefined));
+
+export const isOf = (number) => ({ issue }) => Number(issue) === Number(number);
 
 const partOf = ({ agents, ended, launches, odd, ...events }, number) => ({
   ...events,
@@ -25,9 +28,10 @@ const partOf = ({ agents, ended, launches, odd, ...events }, number) => ({
   odd: odd.filter(({ issues }) => issues.includes(Number(number))).map(({ line }) => line),
 });
 
-/** The reader of one row's facts, with the main folder as `root`, each null when it cannot be read: `issue` with its labels and body, `files` the paths it names, null without the section too, `questions` the unanswered ones on it, `blockers()` read when asked for, and `journal` with its `agents` at work, the `ended` ones, its waiting `launches`, its `odd` lines, `everyAgent` at work on any task and the `events` of the run. */
-export function factsReader({ root, stateDir, stateLock }, { read, blockersOf }) {
-  const questions = orNull(() => openQuestions(stateDir, stateLock).filter(({ answeredBy }) => answeredBy === undefined));
+/** The reader of one row's facts, with the main folder as `root`, each null when it cannot be read: `issue` with its labels and body, `files` the paths it names, null without the section too, `questions` the unanswered ones on it, `blockers()` and `waits()` read when asked for, and `journal` with its `agents` at work, the `ended` ones, its waiting `launches`, its `odd` lines, `everyAgent` at work on any task and the `events` of the run. */
+export function factsReader(context, { read, blockersOf, waitsOf }) {
+  const { root } = context;
+  const questions = unanswered(context);
   const journal = orNull(() => readJournal(root));
   return (row) => {
     const issue = read.issues?.get(Number(row.issue)) ?? orNull(() => issueRead(root, row.issue));
@@ -38,6 +42,7 @@ export function factsReader({ root, stateDir, stateLock }, { read, blockersOf })
       files: issue && pathsOf(issue.body),
       questions: questions && questions.filter(isOf(row.issue)),
       blockers: () => blockersOf(row.issue),
+      waits: () => waitsOf(row.issue),
       journal: journal && partOf(journal, row.issue),
     };
   };

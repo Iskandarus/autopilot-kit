@@ -36,12 +36,12 @@ function overlapsOf(files, flight) {
   return result;
 }
 
-/** The first page of the recorded blockers of the issue, each `{number, state}` as GitHub gives it, a closed one too, or null when it cannot be read. */
+/** The first page of the recorded blockers of the issue, each `{number, state, reason}` as GitHub gives it, a closed one too with why it was closed, or null when it cannot be read. */
 function readBlockers(root, number) {
   const found = run('gh', ['api', `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`], { cwd: root });
   if (!found.ok) return null;
   try {
-    return JSON.parse(found.stdout).map((blocker) => ({ number: blocker.number, state: blocker.state }));
+    return JSON.parse(found.stdout).map((blocker) => ({ number: blocker.number, state: blocker.state, reason: blocker.state_reason ?? null }));
   } catch {
     return null;
   }
@@ -80,9 +80,17 @@ function flightOf(root, inFlight, warnings, read) {
   });
 }
 
-const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0;
+const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0 && !row.waitsFor;
 
-function markRow(root, row, flight, warnings, { read, blockersOf }) {
+/** Sets `waitsFor` on the row to its waits that are not done, when it has any, and answers whether it has. */
+export function markWaits(row, waits) {
+  const left = waits.filter(({ state }) => state !== 'done');
+  if (left.length > 0) row.waitsFor = left;
+  return left.length > 0;
+}
+
+function markRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
+  markWaits(row, waitsOf(row.issue));
   const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
@@ -91,14 +99,14 @@ function markRow(root, row, flight, warnings, { read, blockersOf }) {
   else row.blockedBy = blockers;
 }
 
-function markBacklogRow(root, row, flight, warnings, { read, blockersOf }) {
+function markBacklogRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
   const blockers = openOf(blockersOf(row.issue));
   if (blockers === null) {
     warnings.push(`dependencies of issue ${row.issue} not readable`);
     return false;
   }
   row.blockedBy = blockers;
-  if (blockers.length > 0) return false;
+  if (blockers.length > 0 || markWaits(row, waitsOf(row.issue))) return false;
   const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
@@ -107,12 +115,12 @@ function markBacklogRow(root, row, flight, warnings, { read, blockersOf }) {
 
 const noneCanStart = ({ reopened, todo }) => ![...reopened, ...todo].some(canStart);
 
-/** Marks the rows to take with `overlaps` and `blockedBy`, and keeps `backlog` only when `opensBacklog` answers true for the marked lists, by default when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
-export function markRows(root, lists, { read = null, blockersOf = blockersReader(root), opensBacklog = noneCanStart } = {}) {
+/** Marks the rows to take with `overlaps`, `blockedBy` and `waitsFor`, and keeps `backlog` only when `opensBacklog` answers true for the marked lists, by default when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
+export function markRows(root, lists, { read = null, blockersOf = blockersReader(root), waitsOf = () => [], opensBacklog = noneCanStart } = {}) {
   const { reopened, todo, backlog, inFlight } = lists;
   const warnings = [];
   const flight = flightOf(root, inFlight, warnings, read);
-  const reads = { read, blockersOf };
+  const reads = { read, blockersOf, waitsOf };
   for (const row of [...reopened, ...todo]) markRow(root, row, flight, warnings, reads);
   const candidates = backlog.splice(0);
   if (!opensBacklog(lists)) return warnings;

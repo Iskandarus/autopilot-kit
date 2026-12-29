@@ -52,19 +52,23 @@ export function readRows(root, rows) {
   const issues = new Map();
   try {
     for (let start = 0; start < numbers.length; start += BATCH_SIZE) readBatch(root, numbers.slice(start, start + BATCH_SIZE), issues);
-    return { issues, refusal: null };
+    return { issues, alone: new Map(), refusal: null };
   } catch (error) {
-    return { issues: null, refusal: error };
+    return { issues: null, alone: new Map(), refusal: error };
   }
 }
 
-/** The row's issue from the read, or read on its own as before when the batch was refused or did not resolve it; throws when that read fails. */
+/** The row's issue from the read, or read on its own and kept in `alone` of the read when the batch was refused or did not resolve it; throws when that read fails. */
 export function rowIssue(root, read, number) {
   const found = read.issues?.get(Number(number));
   if (found) return found;
-  const { open, labels, author, association } = issueRead(root, number);
+  const { open, labels, author, association, body } = issueRead(root, number);
+  read.alone?.set(Number(number), { labels, author, association, body });
   return { open, labels, author, association, body: null, card: read.issues ? graphqlCard(root, number) : null };
 }
 
 /** The body of the row's issue from the read, or null when it holds none. */
 export const bodyFromRead = (read, number) => read?.issues?.get(Number(number))?.body ?? null;
+
+/** What was read of the row's issue, with its body, in the batch or on its own; undefined when neither read it. */
+export const readIssue = (read, number) => read.issues?.get(Number(number)) ?? read.alone?.get(Number(number));

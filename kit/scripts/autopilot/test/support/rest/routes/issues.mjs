@@ -55,6 +55,6 @@ export default ({ issue, model, journal }) => [
   ['GET', /^issues\/(\d+)\/events$/, ([, number], { query }) => json(pageOf(eventsOf(issue(Number(number))), query))],
   ['GET', /^issues$/, (match, { query }) => {
     const open = Object.keys(model.issues).map(Number).filter((number) => model.issues[number].state === 'OPEN').sort((a, b) => b - a);
-    return json(pageOf(open, query).map((number) => ({ number, state: 'open', title: model.issues[number].title ?? `Task ${number}`, body: model.issues[number].body ?? null, ...restAuthor(model.issues[number]), html_url: issueUrl(number), sub_issues_summary: summaryOf(model, number), ...(model.issues[number].pull ? { pull_request: { url: issueUrl(number) } } : {}) })));
+    return json(pageOf(open, query).map((number) => ({ number, state: 'open', title: model.issues[number].title ?? `Task ${number}`, body: model.issues[number].body ?? null, labels: model.issues[number].labels.map((name) => ({ name })), ...restAuthor(model.issues[number]), html_url: issueUrl(number), sub_issues_summary: summaryOf(model, number), ...(model.issues[number].pull ? { pull_request: { url: issueUrl(number) } } : {}) })));
   }],
 ];

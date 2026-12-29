@@ -2,6 +2,7 @@
 
 import { capHolds, roundUnused, roundsOf } from '../../../../shift/rounds.mjs';
 import { agentOptions } from '../../../agent.mjs';
+import { resetAtText } from '../../../graphql-limit/local-time.mjs';
 import { HOLD_LABEL } from '../../../issues.mjs';
 import { groupsOfAgent } from '../../../testing/groups.mjs';
 import { REVIEWER, TEST_DESIGNER, ask, toLead, waitFor, waitForOwner } from '../names.mjs';
@@ -33,6 +34,22 @@ export function openQuestion({ questions }) {
   if (questions.length === 0) return null;
   if (questions.some(({ asked }) => asked !== false)) return waitForOwner('the owner has not answered its question');
   return toLead('its question was not asked yet: the owner has not seen it');
+}
+
+const waitsIn = (task, ...states) => task.waits().filter(({ state }) => states.includes(state));
+
+const lostText = ({ link, until, state, reason }) => (link === undefined ? `the moment "${until}" cannot be read` : `${link} is ${state}${reason ? `, ${reason}` : ''}`);
+
+/** A wait outside the repository that will not end by itself or cannot be read, for the Lead unless a question on the task is open. */
+export function lostWait(task) {
+  const lost = waitsIn(task, 'cancelled', 'unknown');
+  return lost.length > 0 ? openQuestion(task) ?? toLead(`it waits for what needs a decision: ${lost.map(lostText).join('; ')}`) : null;
+}
+
+/** What the task still waits for outside the repository, or null for nothing. */
+export function openWaits(task) {
+  const open = waitsIn(task, 'open');
+  return open.length > 0 ? `waits for ${open.map(({ link, until }) => (link === undefined ? resetAtText(until) : `the open ${link}`)).join(', ')}` : null;
 }
 
 export const unreadJournal = ({ journal }) => (journal ? null : toLead('the run journal is not readable'));
