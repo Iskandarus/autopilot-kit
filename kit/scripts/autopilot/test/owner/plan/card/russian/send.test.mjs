@@ -4,7 +4,7 @@ import { D1, D2, PARENT, planText, sha256 } from '../../support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, or plan --task <issue>.';
+const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, plan <parent> --refined --judged <file> --ru-file <file>, or plan --task <issue>.';
 
 let world;
 

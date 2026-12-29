@@ -9,8 +9,8 @@ export const AGREED_BY = { chat: 'the owner in the chat', bot: 'the owner in the
 const VERSION = /^Plan agreed: version ([1-9]\d{0,8})$/;
 const BY_BOT = /^the owner in the bot, version ([1-9]\d{0,8}) of the service$/;
 const BY = /^By: (.+)$/;
-const AT = /^At: (\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(\d{2}:\d{2} UTC\))$/;
-const PLAN = /^Plan: ([0-9a-f]{64})$/;
+export const AT_LINE = /^At: (\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(\d{2}:\d{2} UTC\))$/;
+export const PLAN_LINE = /^Plan: ([0-9a-f]{64})$/;
 const TASK = /^Task: ([1-9]\d{0,8}) ([a-z][a-z0-9-]*)\/([a-z0-9]+(?:-[a-z0-9]+)*) ([0-9a-f]{64})(?: (.+))?$/;
 const SECURITY_PATHS = /^Security paths: (.+)$/;
 const BETWEEN_PATHS = ', ';
@@ -66,7 +66,7 @@ function tasksOf(lines) {
 export function parseRecord(body) {
   if (typeof body !== 'string') return null;
   const [version, by, at, plan, ...rest] = body.split('\n');
-  const found = [VERSION.exec(version ?? ''), BY.exec(by ?? ''), AT.exec(at ?? ''), PLAN.exec(plan ?? '')];
+  const found = [VERSION.exec(version ?? ''), BY.exec(by ?? ''), AT_LINE.exec(at ?? ''), PLAN_LINE.exec(plan ?? '')];
   if (found.some((match) => !match)) return null;
   const tasks = tasksOf(rest);
   const agreedBy = byOf(found[1][1]);
@@ -84,14 +84,16 @@ export function signedInLogin(root) {
   return login;
 }
 
-/** The records that count on issue `number`, oldest first. */
-export function agreementsOf(root, number) {
+/** The bodies of the comments on issue `number` a record may be read from, oldest first: unedited ones of the signed-in account. */
+export function recordBodies(root, number) {
   const login = signedInLogin(root);
   return restPages(root, issuePath(number, '/comments'))
     .filter((comment) => comment.user?.login === login && !edited(comment))
-    .map((comment) => parseRecord(comment.body))
-    .filter(Boolean);
+    .map((comment) => comment.body);
 }
+
+/** The records that count on issue `number`, oldest first. */
+export const agreementsOf = (root, number) => recordBodies(root, number).map(parseRecord).filter(Boolean);
 
 /** True when `record` agrees exactly the plan hash and tasks of `snapshot`, with the same paths shown as security paths. */
 export const agreesWith = (record, snapshot) => record.plan === snapshot.plan.hash && agreedLines(record.tasks).join('\n') === agreedLines(snapshot.tasks).join('\n');

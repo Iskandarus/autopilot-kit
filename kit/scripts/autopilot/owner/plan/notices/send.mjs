@@ -12,3 +12,9 @@ export async function sendInOrder(service, notices) {
   }
   return { told: true };
 }
+
+/** `{told: true}` once the bot took all the `notices`, else `{told: false, toldReason}`, which names the part it did not take when an earlier one came through. */
+export async function tellWhole(service, notices) {
+  const { told, toldReason, first, missed } = await sendInOrder(service, notices);
+  return told ? { told } : { told, toldReason: first ? toldReason : `${missed}: ${toldReason}` };
+}

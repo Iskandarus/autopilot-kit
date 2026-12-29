@@ -1,22 +1,24 @@
-// The step `plan`: `plan <parent> --agreed-in-chat --ru-file <file>` records the owner's agreement given in the chat on the parent and sends the plan in Russian to the bot, before the record when a task names owner paths, `plan <parent> --propose --ru-file <file>` sends the plan in Russian to the owner to agree in the bot, and `plan --task N` says whether task N is inside the newest agreed version.
+// The step `plan`: `plan <parent> --agreed-in-chat --ru-file <file>` records the owner's agreement given in the chat on the parent and sends the plan in Russian to the bot, before the record when a task names owner paths, `plan <parent> --propose --ru-file <file>` sends the plan in Russian to the owner to agree in the bot, `plan <parent> --refined --judged <file> --ru-file <file>` keeps tasks made more exact before their work in the agreed plan, and `plan --task N` says whether task N is inside the newest agreed version.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { text } from '../../service/texts.mjs';
 import { mergedEntryCheck } from '../merge/setting.mjs';
 import { proposePlan, tooManyTasks } from './card.mjs';
-import { sendInOrder } from './notices/send.mjs';
+import { tellWhole } from './notices/send.mjs';
 import { noticesOf } from './notices/split.mjs';
 import { agreedAt, agreementsOf, agreesWith, recordText } from './record.mjs';
+import { refine } from './refined/step.mjs';
 import { russianForCard, russianOf } from './russian.mjs';
 import { outsideReason } from './sections.mjs';
 import { snapshotOf } from './snapshot.mjs';
 import { taskInPlan } from './task.mjs';
 
-const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, or plan --task <issue>.';
+const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, plan <parent> --refined --judged <file> --ru-file <file>, or plan --task <issue>.';
 const NUMBER = /^[1-9]\d{0,8}$/;
 const RU_FILE = '--ru-file';
-const WITH_FILE = ['--agreed-in-chat', '--propose'];
+const JUDGED = '--judged';
+const FILES = { '--agreed-in-chat': [RU_FILE], '--propose': [RU_FILE], '--refined': [RU_FILE, JUDGED] };
 
 const refusal = (reason) => ({ ok: false, reason });
 
@@ -29,11 +31,6 @@ function noticesUnder(russian, { alone, inParts, ...more }) {
 const proposalNotices = (russian) => noticesUnder(russian, { alone: 'planProposed', inParts: 'planProposedPart' });
 
 const agreementNotices = (russian, version) => noticesUnder(russian, { alone: 'planAgreedInChat', inParts: 'planAgreedInChatPart', version });
-
-async function tellAgreement(service, notices) {
-  const { told, toldReason, first, missed } = await sendInOrder(service, notices);
-  return told ? { told } : { told, toldReason: first ? toldReason : `${missed}: ${toldReason}` };
-}
 
 /** The `snapshot` with the `securityPaths` among the owner paths of each task that names some, or the `reason` the owner cannot agree one of them with the plan; the configuration on origin/main is read only when some task names an owner path. */
 function withSecurityPaths(root, snapshot) {
@@ -62,16 +59,16 @@ async function agreedInChat(context, number, file) {
   const records = agreementsOf(context.root, number);
   const newest = records.at(-1);
   if (newest && agreesWith(newest, snapshot)) {
-    const { told, toldReason } = await tellAgreement(context.service, agreementNotices(russian, newest.version));
+    const { told, toldReason } = await tellWhole(context.service, agreementNotices(russian, newest.version));
     return { ok: true, version: newest.version, again: true, ...(told ? {} : { told, toldReason }) };
   }
   const version = Math.max(0, ...records.map((record) => record.version)) + 1;
   const notices = agreementNotices(russian, version);
-  const toldBefore = snapshot.tasks.some(({ ownerPaths }) => ownerPaths) ? await tellAgreement(context.service, notices) : null;
+  const toldBefore = snapshot.tasks.some(({ ownerPaths }) => ownerPaths) ? await tellWhole(context.service, notices) : null;
   if (toldBefore?.told === false) return refusal(`The plan names owner paths and the bot did not take its whole text, so the agreement is not recorded: ${toldBefore.toldReason}`);
   const at = agreedAt((context.now ?? Date.now)());
   restWrite(context.root, 'POST', issuePath(number, '/comments'), { body: recordText({ version, by: 'chat', at, plan: snapshot.plan.hash, tasks: snapshot.tasks }) });
-  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(toldBefore ?? (await tellAgreement(context.service, notices))) };
+  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(toldBefore ?? (await tellWhole(context.service, notices))) };
 }
 
 async function propose(context, number, file) {
@@ -84,25 +81,36 @@ async function propose(context, number, file) {
   return russian.reason ? { ok: false, ...russian } : proposePlan(context, russian, proposalNotices(russian));
 }
 
-/** `{words, file}`: `args` without `--ru-file <file>` and its file, null when it is not given, or null when the flag has no value or comes twice. */
-function splitRuFile(args) {
-  const at = args.indexOf(RU_FILE);
+/** `{words, file}`: `args` without the `option` and its file, null when it is not given, or null when the option has no value or comes twice. */
+function splitFile(args, option) {
+  const at = args.indexOf(option);
   if (at === -1) return { words: args, file: null };
   const file = args[at + 1] ?? '';
   const words = args.toSpliced(at, 2);
-  return file.trim() === '' || file.startsWith('--') || words.includes(RU_FILE) ? null : { words, file };
+  return file.trim() === '' || file.startsWith('--') || words.includes(option) ? null : { words, file };
+}
+
+/** `{flag, number, russian, judged}`, the way of the step, its issue and its two files, null for one not given, or null when `args` are no usage of the step. */
+function parsed(args) {
+  const russian = splitFile(args, RU_FILE);
+  const judged = russian && splitFile(russian.words, JUDGED);
+  if (!judged || judged.words.length !== 2) return null;
+  const { words } = judged;
+  const isTask = words[0] === '--task';
+  const [number, flag] = isTask ? words.toReversed() : words;
+  const taken = isTask ? [] : Object.hasOwn(FILES, flag) && FILES[flag];
+  const given = [...(russian.file === null ? [] : [RU_FILE]), ...(judged.file === null ? [] : [JUDGED])];
+  return NUMBER.test(number) && taken && given.every((option) => taken.includes(option)) ? { flag, number: Number(number), russian: russian.file, judged: judged.file } : null;
 }
 
 export async function planStep(context, args) {
   try {
-    const split = splitRuFile(args);
-    if (!split || (split.file !== null && !WITH_FILE.includes(split.words[1]))) return refusal(USAGE);
-    const { words, file } = split;
-    if (words[0] === '--task') return words.length === 2 && NUMBER.test(words[1]) ? taskInPlan(context.root, Number(words[1])) : refusal(USAGE);
-    const [number, flag, ...rest] = words;
-    if (!NUMBER.test(number ?? '') || rest.length > 0) return refusal(USAGE);
-    if (flag === '--propose') return await propose(context, Number(number), file);
-    return flag === '--agreed-in-chat' ? await agreedInChat(context, Number(number), file) : refusal(USAGE);
+    const given = parsed(args);
+    if (!given) return refusal(USAGE);
+    const { flag, number, russian } = given;
+    if (flag === '--task') return taskInPlan(context.root, number);
+    if (flag === '--refined') return await refine(context, number, given);
+    return flag === '--propose' ? await propose(context, number, russian) : await agreedInChat(context, number, russian);
   } catch (error) {
     return refusal(reasonOf(error));
   }

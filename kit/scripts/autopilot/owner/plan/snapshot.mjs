@@ -11,7 +11,7 @@ export function issueOf(root, number) {
   return issue;
 }
 
-/** `{number, title, url, milestone, plan: {text, hash}, tasks: [{number, role, slug, hash, doneWhen, ownerPaths}]}` of the parent `number`, or `{reason}` when it is not a complete plan. */
+/** `{number, title, url, milestone, plan: {text, hash}, tasks: [{number, open, role, slug, hash, doneWhen, ownerPaths}]}` of the parent `number`, or `{reason}` when it is not a complete plan. */
 export function snapshotOf(root, number) {
   const parent = issueOf(root, number);
   const plan = planOf(number, parent.body);
@@ -22,9 +22,10 @@ export function snapshotOf(root, number) {
   if (foreign) return { reason: `Issue ${number} has the sub-issue ${foreign.number} of ${foreign.repository ?? 'an unknown repository'}: a plan holds tasks of this repository only` };
   const tasks = [];
   for (const child of children) {
-    const task = taskOf(child.number, issueOf(root, child.number).body);
+    const issue = issueOf(root, child.number);
+    const task = taskOf(child.number, issue.body);
     if (task.reason) return task;
-    tasks.push({ number: child.number, ...task });
+    tasks.push({ number: child.number, open: issue.state === 'open', ...task });
   }
   return { number, title: parent.title, url: parent.html_url, milestone: parent.milestone?.title ?? null, plan, tasks };
 }
