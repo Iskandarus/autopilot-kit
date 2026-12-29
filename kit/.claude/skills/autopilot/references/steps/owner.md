@@ -87,21 +87,67 @@ Known limit: a heading indented by spaces or underlined with `---`, and a line t
 
 Known limit: a record of the bot on the parent with the same version of the service counts as that press done, whatever it holds, so after a service whose versions start again (a restore from an old backup) a press can be answered as recorded with the record of another card; `plan --task` then refuses its tasks, and `plan <parent> --propose --ru-file <file>` again puts it right.
 
-`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), `ownerPaths` when the plan was agreed with some for the task, and `securityPaths`, those of them the owner was shown as security paths, when there are any, or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
+`plan --task N` answers `inPlan: true` with `plan`, `version` and `by` (`chat` or `bot`), `change` when a refinement below holds its Done when, `ownerPaths` when the plan was agreed with some for the task, and `securityPaths`, those of them the owner was shown as security paths, when there are any, or `inPlan: false` with `reason`, and `plan` and `version` when an agreed plan was found:
 
 - `noPlan`: no parent of this repository with an agreed record holds the task.
 - `notInPlan`: the newest agreed version does not list it: it was linked after the agreement or unlinked since.
 - `planChanged`: the parent's Plan section changed after the agreement.
-- `criteriaChanged`: the task's Done when changed; ticked boxes, line ends and trailing spaces do not count.
+- `criteriaChanged`: the task's Done when is neither the agreed one nor that of its newest refinement; ticked boxes, line ends and trailing spaces do not count.
 - `taskChanged`: its `Role:`, `Slug:` or `Owner paths:` line changed: an entry, their order, the line added, taken out, doubled or malformed.
 
-A task out of the plan comes back into it only by the owner's new agreement: show the owner what changed, translate it in the file and run `plan <parent> --agreed-in-chat --ru-file <file>` again on their words, or `--propose` with the file in a hosted session.
+A task out of the plan comes back into it only by the agreed text put back, by a refinement below, or by the owner's new agreement: show the owner what changed, translate it in the file and run `plan <parent> --agreed-in-chat --ru-file <file>` again on their words, or `--propose` with the file in a hosted session.
 
 Known limit: an unlink is read from the `parent_issue_removed` event of the task's timeline, whose shape is taken from the event of a link, as no real unlink has confirmed it yet; if GitHub words it otherwise, an unlinked task answers `noPlan` where `notInPlan` is meant, never a wrong `inPlan`.
 
 Known limit: inside a fenced block, a fence line with an info string (three backticks and `js`) is read as its end, so a heading in the rest of that block can end the Plan section or a Done when early.
 
 Known limit: a parent is read with its first 100 sub-issues; the record lists those, and a task past them answers `notInPlan`.
+
+## `plan <parent> --refined --judged <file> --ru-file <file>`
+
+A Done when the owner agreed may be made more exact before the work on its task with no new press. Edit the issue, have a fresh reviewer compare the texts (see Refining an agreed task in [quality.md](../quality.md)), and call the step once for the parent, before `begin`: it takes every open task of the plan that reads otherwise. A hosted session runs it as well: it records no word of the owner, who is told in the bot. In order it
+
+1. refuses what no refinement carries, before any file is read: a changed Plan section, a changed `Role:`, `Slug:` or `Owner paths:` line, a task of the parent the plan does not list, and a task whose work has begun, which is when the branch `<role>/<slug>` exists here or as `origin/<role>/<slug>`, or a pull request in any state came from it. What cannot be read is refused too. A closed task is left as it is;
+2. reads the file of `--judged` and refuses a judgement that is missing, starts from another text than the agreed one, is of another text than the issue holds now, says anything but `"same": true`, or lets the task have fewer `- [ ]` items than agreed. An earlier refinement is never the start, so small steps cannot drift;
+3. sends the owner the old text, the new text and the reason in Russian from the file of `--ru-file`, in as many notices as they take;
+4. posts one fixed comment on the parent, only after the bot took all of them. Otherwise the answer is `ok: false` with `the refinement is not recorded`, and the same call again sends every part again.
+
+The file of `--judged` is what the reviewer wrote; both files are JSON in UTF-8, outside git:
+
+```json
+{ "tasks": { "501": { "was": "<the agreed Done when, word for word>", "to": "<to of source>", "same": true, "why": "<the reason>" } } }
+```
+
+```json
+{
+  "title": "<title of the parent in Russian>",
+  "tasks": {
+    "501": { "agreed": "<agreed of source>", "to": "<to of source>", "title": "<title of the task>", "was": "<the agreed Done when>", "doneWhen": "<the new one>", "why": "<the reason>" }
+  }
+}
+```
+
+The texts of the second are all in Russian, each whole. A refusal over a file carries `source`, `{"version": 1, "tasks": {"501": {"agreed": "<hash>", "to": "<hash>"}}}`, the hashes of the agreed and the present Done when, so call the step without a file first to get them. Neither file holds a task that is not refined.
+
+`ok: true` comes with `plan`, `version`, `change`, `reworded`, `split` and `told: true`. The comment is
+
+```text
+Plan refined: version 1, change 1
+By: the reviewer
+At: 2026-12-21 14:30 (09:30 UTC)
+Plan: <hash>
+Reworded: 501 <agreed hash> <new hash>
+```
+
+- It counts by the rule of an agreement: an unedited comment of the signed-in account in exactly that form, whose every line fits the agreement. A doubtful one counts for nothing, and `comment` and `edit-body` refuse its text.
+- It belongs to the agreement it follows: a new one ends it, whatever its version.
+- Each `change` names only the tasks it refined, and the newest one that names a task holds for it. So a task refined earlier and begun since needs nothing when another is refined.
+- It lifts no path: the owner paths and the security paths of the task stay those of the agreement, as the owner was shown them.
+- When the owner objects, put the agreed text back into the issue: the agreement then holds as it was.
+
+Known limit: the step cannot tell who wrote the judgement. That the reviewer is fresh is a rule of the session, and the notice is how the owner sees a wrong one.
+
+Known limit: a branch pushed from another computer is seen once `git fetch` brought it, or once it has a pull request.
 
 Known limits of owner paths agreed with a plan:
 
