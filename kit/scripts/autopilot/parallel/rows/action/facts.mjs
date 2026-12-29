@@ -2,6 +2,7 @@
 
 import { openQuestions } from '../../../service/state/questions.mjs';
 import { issueRead } from '../../issues.mjs';
+import { withRecorded } from '../../waits/recorded.mjs';
 import { pathsOf } from './files.mjs';
 import { readJournal } from './journal.mjs';
 
@@ -28,7 +29,7 @@ const partOf = ({ agents, ended, launches, odd, ...events }, number) => ({
   odd: odd.filter(({ issues }) => issues.includes(Number(number))).map(({ line }) => line),
 });
 
-/** The reader of one row's facts, with the main folder as `root`, each null when it cannot be read: `issue` with its labels and body, `files` the paths it names, null without the section too, `questions` the unanswered ones on it, `blockers()` and `waits()` read when asked for, and `journal` with its `agents` at work, the `ended` ones, its waiting `launches`, its `odd` lines, `everyAgent` at work on any task and the `events` of the run. */
+/** The reader of one row's facts, with the main folder as `root`, each null when it cannot be read: `issue` with its labels and body, `files` the paths it names, null without the section too, `questions` the unanswered ones on it, `blockers()`, the waits its `lines()` name and all its `waits()`, the blockers outside among them, read when asked for, and `journal` with its `agents` at work, the `ended` ones, its waiting `launches`, its `odd` lines, `everyAgent` at work on any task and the `events` of the run. */
 export function factsReader(context, { read, blockersOf, waitsOf }) {
   const { root } = context;
   const questions = unanswered(context);
@@ -42,7 +43,8 @@ export function factsReader(context, { read, blockersOf, waitsOf }) {
       files: issue && pathsOf(issue.body),
       questions: questions && questions.filter(isOf(row.issue)),
       blockers: () => blockersOf(row.issue),
-      waits: () => waitsOf(row.issue),
+      lines: () => waitsOf(row.issue),
+      waits: () => withRecorded(waitsOf(row.issue), blockersOf(row.issue)),
       journal: journal && partOf(journal, row.issue),
     };
   };

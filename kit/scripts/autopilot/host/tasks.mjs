@@ -8,12 +8,13 @@ import { isHeld } from '../parallel/fields/held-values.mjs';
 import { boardReadReason } from '../parallel/graphql-limit/reason.mjs';
 import { HOLD_LABEL } from '../parallel/issues.mjs';
 import { STATUS_FIELD } from '../parallel/project.mjs';
-import { openAmong, unreadBlockers } from '../parallel/rows/action/rules/shared.mjs';
+import { unreadBlockers } from '../parallel/rows/action/rules/shared.mjs';
 import { blockersReader } from '../parallel/rows/conflicts.mjs';
 import { queue } from '../parallel/rows/queue.mjs';
 import { readIssue, readRows } from '../parallel/rows/read.mjs';
 import { freeRows } from '../parallel/waits/free.mjs';
 import { waitsOf as linesOfWaits } from '../parallel/waits/lines.mjs';
+import { countOf, isLeft, openAmong } from '../parallel/waits/recorded.mjs';
 import { waitsReader } from '../parallel/waits/state.mjs';
 import { mainFolderRefusal } from '../solo/guard.mjs';
 import { hostReason } from './step.mjs';
@@ -54,16 +55,16 @@ function notTrusted({ root, judge }, { row, blocked, issue }, waits) {
 function byBlockers(blockers, blocked) {
   const unread = unreadBlockers({ blockers: () => blockers });
   if (unread) return { problem: unread.reason };
-  const open = openAmong(blockers);
-  if (open.length > 0) return { waitsFor: open.map(linkOf) };
-  return blocked && blockers.length === 0 ? {} : null;
+  const left = [...openAmong(blockers).map(linkOf), ...blockers.outside.filter(isLeft)];
+  if (left.length > 0) return { waitsFor: left };
+  return blocked && countOf(blockers) === 0 ? {} : null;
 }
 
 /** What keeps a session from taking the task now: `waitsFor`, a `problem` for the log or neither; null when nothing does. */
 function keptBack(reads, task) {
   const { row, blocked, issue } = task;
   const waits = reads.waitsOf(row.issue);
-  const left = waits.filter(({ state }) => state !== 'done');
+  const left = waits.filter(isLeft);
   if (left.length > 0) return { waitsFor: left };
   if (issue.labels.includes(HOLD_LABEL)) return {};
   const byRecorded = () => byBlockers(reads.blockersOf(row.issue), blocked);

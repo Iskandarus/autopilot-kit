@@ -6,7 +6,8 @@ import { authorJudge, authorOf } from '../../issues/authors.mjs';
 import { waitsIn } from '../waits/state.mjs';
 import { boardItems, STATUS } from '../project.mjs';
 import { refusalLine } from './parents-done.mjs';
-import { openBlockers } from '../rows/conflicts.mjs';
+import { readBlockers } from '../rows/conflicts.mjs';
+import { hasOpen } from '../waits/recorded.mjs';
 
 const LIST = 'repos/{owner}/{repo}/issues';
 
@@ -28,9 +29,9 @@ export function blockedWithoutBlocker(root) {
     const listed = [];
     const unread = [];
     for (const number of cards.filter((card) => issues.has(card))) {
-      const blockers = openBlockers(root, number);
+      const blockers = readBlockers(root, number);
       if (blockers === null) unread.push(number);
-      else if (blockers.length === 0 && !namesWait(root, issues.get(number), judge)) listed.push({ number, title: issues.get(number).title });
+      else if (!hasOpen(blockers) && !namesWait(root, issues.get(number), judge)) listed.push({ number, title: issues.get(number).title });
     }
     return {
       ...(listed.length > 0 ? { blockedWithoutBlocker: listed } : {}),

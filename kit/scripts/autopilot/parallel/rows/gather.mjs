@@ -8,9 +8,10 @@ import { syncRows } from '../tasks.mjs';
 import { testCardsOfRows } from '../testing/cards.mjs';
 import { testersOfNext } from '../testing/resume.mjs';
 import { freeRows } from '../waits/free.mjs';
+import { withRecorded } from '../waits/recorded.mjs';
 import { waitsReader } from '../waits/state.mjs';
 import { actionNamer } from './action/actions.mjs';
-import { blockersReader, markRows } from './conflicts.mjs';
+import { blockersReader, markRows, markWaits } from './conflicts.mjs';
 import { queue } from './queue.mjs';
 import { readIssue, readRows } from './read.mjs';
 
@@ -42,6 +43,7 @@ async function listRows(context, boardWarnings, done, { freed, ...ended }) {
   const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads, cards: () => testCardsOfRows(currentRead, current), byBoard: !lists.warning }) : null;
   const marked = markRows(context.root, lists, { ...reads, freed, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
   namer?.nameRest();
+  for (const row of lists.blocked) markWaits(row, withRecorded(waitsOf(row.issue), reads.blockersOf.alreadyRead(row.issue)));
   const warnings = [...boardWarnings, lists.warning, authorWarning, ...stuck, ...marked, atOnceWarning].filter(Boolean);
   return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
 }

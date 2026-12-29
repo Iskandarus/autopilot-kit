@@ -14,6 +14,7 @@ import { readIssue } from '../rows/read.mjs';
 import { setRow } from '../tasks.mjs';
 import { pastCount } from './lines.mjs';
 import { markPast } from './record.mjs';
+import { withRecorded } from './recorded.mjs';
 
 const nameOf = ({ link, until }) => link ?? until;
 const sentenceOf = ({ link, until }) => (link === undefined ? `${resetAtText(until)} has come.` : `${link} is closed as completed.`);
@@ -56,7 +57,7 @@ function endWaits(root, number, waits) {
 /** Why the task stays in Blocked with every wait of its lines done, as an action, or null. */
 function keptBy(context, row, { issue, waits, blockersOf }) {
   const questions = unanswered(context);
-  const task = { issue, row, questions: questions && questions.filter(isOf(row.issue)), blockers: () => blockersOf(row.issue), waits: () => waits };
+  const task = { issue, row, questions: questions && questions.filter(isOf(row.issue)), blockers: () => blockersOf(row.issue), lines: () => waits, waits: () => withRecorded(waits, blockersOf(row.issue)) };
   return KEEPS_BLOCKED.reduce((found, rule) => found ?? rule(task), null);
 }
 
