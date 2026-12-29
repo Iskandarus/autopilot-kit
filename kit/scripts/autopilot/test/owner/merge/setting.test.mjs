@@ -9,7 +9,7 @@ import { FLOOR } from '../../../owner/merge/paths.mjs';
 import { MERGED_REF, mergedAutoMerge, mergedOwnerPaths } from '../../../owner/merge/setting.mjs';
 import { sandboxConfig, writeConfig, writeFiles } from '../../config/support.mjs';
 
-const OFF = { enabled: false, maxChangedLines: 200, ownerPaths: [] };
+const OFF = { enabled: false, maxChangedLines: 800, ownerPaths: [] };
 const ON = { enabled: true, maxChangedLines: 60, ownerPaths: ['autopilot-kit.json'] };
 
 const withAutoMerge = (autoMerge) => ({ ...sandboxConfig(), ...(autoMerge === undefined ? {} : { autoMerge }) });
@@ -51,7 +51,7 @@ function repository({ main, branch }) {
 
 const configFile = (autoMerge) => ({ 'autopilot.config.json': JSON.stringify(withAutoMerge(autoMerge)) });
 
-test('TC-auto-merge-setting-01 a config with no autoMerge loads it off, at 200 lines and with no owner paths', () => {
+test('TC-auto-merge-setting-01 a config with no autoMerge loads it off, at 800 lines of code and with no owner paths', () => {
   assert.deepEqual(loaded(withAutoMerge(undefined)).autoMerge, OFF);
 });
 
@@ -71,6 +71,17 @@ test('a wrong autoMerge of another form is refused with the field named too', ()
   assert.equal(refusedField({ ownerPaths: 'autopilot-kit.json' }), 'autoMerge.ownerPaths');
   assert.equal(refusedField({ ownerPaths: ['../x'] }), 'autoMerge.ownerPaths[0]');
   assert.equal(refusedField({ ownerPaths: ['kit/**/*.json'] }), 'autoMerge.ownerPaths[0]');
+});
+
+test('TC-code-line-limit-06 a wrong autoMerge.generated is refused with the field named', () => {
+  assert.equal(refusedField({ generated: 'kit/gen/' }), 'autoMerge.generated');
+  assert.equal(refusedField({ generated: ['../x'] }), 'autoMerge.generated[0]');
+});
+
+test('TC-code-line-limit-06 autoMerge.generated loads as written, and is absent when it is not written', () => {
+  assert.deepEqual(loaded(withAutoMerge({ ...ON, generated: ['kit/gen/'] })).autoMerge, { ...ON, generated: ['kit/gen/'] });
+  assert.equal(Object.hasOwn(loaded(withAutoMerge(ON)).autoMerge, 'generated'), false);
+  assert.equal(Object.hasOwn(loaded(withAutoMerge(undefined)).autoMerge, 'generated'), false);
 });
 
 test('TC-auto-merge-setting-03 the setting is read from origin/main: off there and on in the worktree is off', () => {

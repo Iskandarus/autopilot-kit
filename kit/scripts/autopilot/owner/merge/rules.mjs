@@ -15,7 +15,7 @@ import { namesOf } from '../plan/sections.mjs';
 import { taskInPlan } from '../plan/task.mjs';
 import { ownerPathsChanged } from './paths.mjs';
 import { reviewOf } from './review.mjs';
-import { MERGED_REF, localMain, mergedAutoMerge, mergedOwnerPaths, mergedRoles, mergedTestFolders } from './setting.mjs';
+import { MERGED_REF, localMain, mergedAutoMerge, mergedOwnerPaths, mergedRoles, mergedSizeLimit, mergedTestFolders } from './setting.mjs';
 
 const REMOTE_DIFFERS = 'the local origin/main differs from the remote: fetch and call ready again';
 
@@ -70,12 +70,16 @@ function roleRule({ root }, { names, change }) {
   return outside ? refusal('outsideRole', `${outside.path} is outside the folders of the role ${names.role}`, 'sessionMergeOutsideRole', { path: outside.path, role: names.role }) : null;
 }
 
+const linesOf = (change) => change.reduce((sum, { lines }) => sum + lines, 0);
+
 function sizeRule({ root }, { change }) {
-  const limit = mergedAutoMerge(root).maxChangedLines;
+  const { limit, isCode } = mergedSizeLimit(root);
   const binary = change.find(({ lines }) => lines === null);
-  const total = change.reduce((sum, { lines }) => sum + (lines ?? 0), 0);
-  if (!binary && total <= limit) return null;
-  return refusal('tooLarge', binary ? `${binary.path} is a binary file, which the limit of ${limit} changed lines cannot count` : `the change has ${total} changed lines, over the limit of ${limit}`, 'sessionMergeTooLarge', { limit });
+  if (binary) return refusal('tooLarge', `${binary.path} is a binary file, which the limit of ${limit} changed lines cannot count`, 'sessionMergeBinary', { path: binary.path });
+  const code = linesOf(change.filter(({ path }) => isCode(path)));
+  if (code <= limit) return null;
+  const other = linesOf(change) - code;
+  return refusal('tooLarge', `the change has ${code} changed lines of code, over the limit of ${limit}, and ${other} lines of tests, documents and generated files, which do not count`, 'sessionMergeTooLarge', { code, limit, other });
 }
 
 function questionRule({ stateDir, stateLock }, { number }) {
