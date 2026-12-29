@@ -13,9 +13,21 @@ import { mayPass, readState } from './state.mjs';
 
 const refusal = (reason, retry = false) => ({ ok: false, ...(retry ? { retry } : {}), reason: `${reason}, so nothing was written.` });
 
+/** The issue as REST answers it, or null for an answer that is no issue in JSON; throws when the call fails. */
+function ownIssue(root, number) {
+  try {
+    const issue = restRead(root, issuePath(number));
+    return Array.isArray(issue?.labels) ? issue : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 /** The body of the issue that may be written, or the `refused` answer. */
 function writable(root, number) {
-  const issue = restRead(root, issuePath(number));
+  const issue = ownIssue(root, number);
+  if (!issue) return { refused: refusal(`GitHub answered no readable JSON for issue ${number}`, true) };
   if (issue.pull_request) return { refused: refusal(`${number} is a pull request and not an issue`) };
   const judge = authorJudge(root);
   const hold = holdOf(root, judge, number, { ...authorOf(issue), labels: issue.labels.map(({ name }) => name) });

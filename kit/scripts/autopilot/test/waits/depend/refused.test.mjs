@@ -86,6 +86,43 @@ test('a held issue whose label event cannot be found is refused with no retry', 
   assert.equal(result.retry, undefined);
 });
 
+const EVENTS_READ = 'gh api --method GET repos/{owner}/{repo}/issues/7501/events -F per_page=100 -F page=1';
+const EDITED = { ...RELEASED, editor: 'outsider', editedAt: '2026-12-15T09:00:00Z' };
+
+const HELD_UNREAD = [
+  { name: 'last edit', fail: (github) => { github.rowsReadRefusal = 'gh: Bad Gateway (HTTP 502)'; }, reason: /its last edit could not be read/ },
+  { name: 'time of the label', fail: (github) => { github.restFailures[EVENTS_READ] = ['gh: Bad Gateway (HTTP 502)']; }, reason: /the time of that label could not be read/ },
+];
+
+for (const { name, fail, reason } of HELD_UNREAD) {
+  test(`depend refuses an issue held since the ${name} could not be read, with a later call to work`, async () => {
+    const { github, context } = world(EDITED);
+    fail(github);
+
+    const result = await steps.depend(context, ['7501', LINK]);
+
+    assert.equal(result.ok, false);
+    assert.match(result.reason, reason);
+    assert.equal(result.retry, true);
+    assert.equal(writes(github).length, 0);
+    assert.equal(otherReads(github).length, 0);
+  });
+}
+
+for (const stdout of ['<html>Sign in to the network</html>', '', 'null', '[]']) {
+  test(`depend refuses with a plain reason when its own issue is answered "${stdout}"`, async (t) => {
+    const { github, context } = world();
+    const answer = replaceRunner(null);
+    replaceRunner((command, args, options) => (args.at(-1) === 'repos/{owner}/{repo}/issues/7501' ? { ok: true, status: 0, timedOut: false, stdout, stderr: '' } : answer(command, args, options)));
+    t.after(() => replaceRunner(null));
+
+    const result = await steps.depend(context, ['7501', LINK]);
+
+    assert.deepEqual(result, { ok: false, retry: true, reason: 'GitHub answered no readable JSON for issue 7501, so nothing was written.' });
+    assert.equal(writes(github).length, 0);
+  });
+}
+
 const LOST = 'error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com';
 const PASSING = [
   { name: 'a lost connection on the other issue', read: READ_LINE, failure: LOST },
