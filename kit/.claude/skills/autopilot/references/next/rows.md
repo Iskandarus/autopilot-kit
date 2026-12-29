@@ -23,10 +23,13 @@ A task waits for an issue of another repository or for a moment by a line of its
 - `freed: [{issue, title, why}]`: tasks `next` moved from Blocked to Todo, present only when a card moved. A Blocked row is freed when all its lines are done, no recorded blocker of this repository is open or closed as not planned or duplicate, and neither `on-hold` nor an unanswered question is on it. `next` moves the card and the roadmap row, comments on the issue why, and begins the lines with `Was blocked`, so they count no more. The task stands in `todo` of the same answer, or in `reopened` with that label: take it like any other row, and do not comment on it again. A row with no such line is never freed.
 - `warning` names a task that stays in Blocked though its lines are done, when that needs you (a blocker that cannot be read or was dropped, an archived card, a refused move, which the next `next` tries again), and one that was moved without its comment or with its lines left as they were: comment or correct the lines yourself. A line inside `## Done when` is never changed; move it out with `edit-body`.
 
-Known limits:
+Known limit: a Blocked card with no roadmap row is not freed, and `blockedWithoutBlocker` of `start` does not name it either. Give it a row with `place`.
 
-- A Blocked card with no roadmap row is not freed, and `blockedWithoutBlocker` of `start` does not name it either. Give it a row with `place`.
-- When the edit of the lines fails after the move, or `next` is cut before it, a later return to Blocked without a new line is undone once. The comment is not posted twice; one that a cut kept from being posted comes only then.
+Known limit: when the edit of the lines fails after the move, or `next` is cut before it, a later return to Blocked without a new line is undone once. The comment is not posted twice; one that a cut kept from being posted comes only then.
+
+Known limit: only a move out of Blocked by `next` marks the lines as past. When a wait ended while the task stood in another column, or you moved the card yourself, a later return to Blocked without a new line is undone once: set it to Blocked again, or begin the old line with `Was blocked` by `edit-body`.
+
+Known limit: the same address written twice in different letter case gets one of its lines marked as past, so a later return to Blocked can be undone once more: take the second line out with `edit-body`.
 
 ## The held rows
 
