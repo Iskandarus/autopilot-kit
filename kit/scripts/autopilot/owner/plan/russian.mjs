@@ -10,7 +10,7 @@ const TITLE_LIMIT = 100;
 const DONE_WHEN_LIMIT = 3000;
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 const LINE_BREAKS = /[\n-\r\x1c-\x1e\x85\u2028\u2029]+/g;
-const PART_KEYS = { Implementation: 'planPartImplementation', Limits: 'planPartLimits', Decisions: 'planPartDecisions', 'Trade-offs': 'planPartTradeOffs' };
+export const PART_KEYS = { Implementation: 'planPartImplementation', Limits: 'planPartLimits', Decisions: 'planPartDecisions', 'Trade-offs': 'planPartTradeOffs' };
 
 export const entryOf = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
@@ -20,11 +20,11 @@ const isGiven = (value) => value !== undefined && value !== null;
 
 export const isRussian = (value) => typeof value === 'string' && CYRILLIC.test(value);
 
-const lengthOf = (value) => [...value].length;
+export const lengthOf = (value) => [...value].length;
 
 export const oneLine = (value) => value.trim().replace(LINE_BREAKS, ' ');
 
-const byNumber = (tasks) => [...tasks].sort((a, b) => a.number - b.number);
+export const byNumber = (tasks) => [...tasks].sort((a, b) => a.number - b.number);
 
 /** `{given}`, the JSON object in the `file` of `option`, or the `reason` it cannot be read. */
 export function readGiven(file, option) {
@@ -99,15 +99,25 @@ function cardReason({ tasks }) {
   return null;
 }
 
-const shownEntry = (path) => text(path.endsWith('/') ? 'planOwnerFolder' : 'planOwnerFile', { path });
+const shownEntry = (path, written) => text(path.endsWith('/') ? 'planOwnerFolder' : 'planOwnerFile', { path: written(path) });
 
-const pathsLine = (key, entries) => (entries.length > 0 ? [text(key, { paths: entries.map(shownEntry).join(', ') })] : []);
+const pathsLine = (key, entries, written) => (entries.length > 0 ? [text(key, { paths: entries.map((entry) => shownEntry(entry, written)).join(', ') })] : []);
 
-/** The lines that name the security paths and the other owner paths of a task the session merges without the owner's press; none for a task without them. */
-export const pathLines = ({ ownerPaths = [], securityPaths = [] }) => [
-  ...pathsLine('planTaskSecurityPaths', securityPaths),
-  ...pathsLine('planTaskOwnerPaths', ownerPaths.filter((entry) => !securityPaths.includes(entry))),
+const otherPathsOf = ({ ownerPaths = [], securityPaths = [] }) => ownerPaths.filter((entry) => !securityPaths.includes(entry));
+
+/** The lines that name the security paths and the other owner paths of a task the session merges without the owner's press, each path as `written` gives it; none for a task without them. */
+export const pathLines = (task, written = (path) => path) => [
+  ...pathsLine('planTaskSecurityPaths', task.securityPaths ?? [], written),
+  ...pathsLine('planTaskOwnerPaths', otherPathsOf(task), written),
 ];
+
+const markedLine = (key, tasks) => (tasks.length > 0 ? [text(key, { tasks: tasks.map(({ number }) => number).join(', ') })] : []);
+
+/** The line that names the tasks with security paths and the one that names those with other owner paths, each in a list that is empty when no task has any. */
+export const markedLines = ({ tasks }) => ({
+  security: markedLine('planPageSecurity', tasks.filter(({ securityPaths = [] }) => securityPaths.length > 0)),
+  owner: markedLine('planPageOwner', tasks.filter((task) => otherPathsOf(task).length > 0)),
+});
 
 /** The Russian title of a task in one line, after the mark of a task that changes security paths. */
 export const shownTitle = ({ securityPaths }, title) => (securityPaths ? `${text('planTaskSecurityTitle')} ${oneLine(title)}` : oneLine(title));
@@ -119,7 +129,7 @@ function translated(snapshot, given) {
   });
   const parts = PLAN_PARTS.map((part) => `${text(PART_KEYS[part])}\n\n${given.plan[part].trim()}`);
   const listed = tasks.map(({ number, role, slug, doneWhen }) => `#${number} ${role}/${slug}: ${doneWhen}`);
-  return { ...snapshot, title: oneLine(given.title), plan: { ...snapshot.plan, text: [...parts, ...listed].join('\n\n') }, tasks };
+  return { ...snapshot, title: oneLine(given.title), plan: { ...snapshot.plan, text: [...parts, ...listed].join('\n\n') }, tasks, given };
 }
 
 function checked(snapshot, file) {
@@ -135,7 +145,8 @@ function checked(snapshot, file) {
   return reason ? { reason } : russian;
 }
 
-function sourceOf({ plan, tasks }) {
+/** The hashes of the English texts of a plan and the owner paths of its tasks, as a refusal over a file names them. */
+export function sourceOf({ plan, tasks }) {
   const withPaths = tasks.filter(({ ownerPaths }) => ownerPaths);
   return {
     plan: plan.hash,
@@ -144,7 +155,7 @@ function sourceOf({ plan, tasks }) {
   };
 }
 
-/** `snapshot` with the texts of the Russian `file` for the bot and the hashes of the English ones, or `{reason, source}` when the file does not fit it; a null `file` was not given. */
+/** `snapshot` with the texts of the Russian `file` for the bot, the hashes of the English ones and the file as `given`, or `{reason, source}` when the file does not fit it; a null `file` was not given. */
 export function russianOf(snapshot, file) {
   const russian = checked(snapshot, file);
   return russian.reason ? { reason: russian.reason, source: sourceOf(snapshot) } : russian;

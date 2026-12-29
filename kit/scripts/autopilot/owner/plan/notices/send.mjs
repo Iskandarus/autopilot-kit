@@ -13,8 +13,8 @@ export async function sendInOrder(service, notices) {
   return { told: true };
 }
 
-/** `{told: true}` once the bot took all the `notices`, else `{told: false, toldReason}`, which names the part it did not take when an earlier one came through. */
-export async function tellWhole(service, notices) {
-  const { told, toldReason, first, missed } = await sendInOrder(service, notices);
-  return told ? { told } : { told, toldReason: first ? toldReason : `${missed}: ${toldReason}` };
-}
+/** The answer of `sendInOrder` as a step gives it: `{told: true}`, or `{told: false, toldReason}`, which names the part the bot did not take unless it was the first. */
+export const toldAs = ({ told, toldReason, first, missed }) => (told ? { told } : { told, toldReason: first ? toldReason : `${missed}: ${toldReason}` });
+
+/** `{told: true}` once the bot took all the `notices`, else `{told: false, toldReason}`. */
+export const tellWhole = async (service, notices) => toldAs(await sendInOrder(service, notices));
