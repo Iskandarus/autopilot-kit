@@ -38,6 +38,18 @@ for (const [what, path] of LOST) {
   });
 }
 
+test('a whole own card counts from the batch that lost the card of another project beside it, and no read of the row alone is sent', async () => {
+  const beside = (status) => task(status, { nulled: [CARD] });
+  const issues = { 600: beside('Todo'), 601: beside('In progress'), 602: beside('Ready for test') };
+  const foreignCards = Object.fromEntries(Object.keys(issues).map((number) => [number, [{ project: 7, status: 'Done' }]]));
+  const { github, hostTasks } = await hosted({ issues, foreignCards, failing: Object.keys(issues).map(cardRead) });
+
+  const answer = await hostTasks();
+
+  assert.deepEqual(answer, { ok: true, takeable: [600], freed: [], waiting: [], nextUntil: null, warnings: [] });
+  assert.deepEqual(cardReads(github), []);
+});
+
 test('a card that has no status counts as one in Todo, read whole or on its own', async () => {
   const whole = await hosted({ issues: { 600: task('') } });
   const partial = await hosted({ issues: { 600: task(''), 601: task('Done', { nulled: ['labels'] }) } });

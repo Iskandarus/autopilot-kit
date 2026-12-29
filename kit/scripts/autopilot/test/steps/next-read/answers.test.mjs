@@ -116,6 +116,25 @@ test('next reads the card of its own for a row the failed batch answers without 
   assert.deepEqual(calls.filter((line) => line.includes('graphql')), ALONE_READ.filter((line) => line.includes('graphql')));
 });
 
+test('next answers as from a whole batch when the failed one lost only the cards of another project, and reads no row alone', async () => {
+  const numbers = [8401, 8402, 8403];
+  const answered = (nulled) => {
+    const issues = open(...numbers);
+    for (const number of numbers) issues[number].nulled = nulled;
+    const foreignCards = Object.fromEntries(numbers.map((number) => [number, [{ project: 7, status: 'Done' }]]));
+    const rows = todoRows(...numbers).map((item) => (item.issue === 8403 ? { ...item, status: 'readytest' } : item));
+    return runNext({ rows, issues, foreignCards, board: { 8401: 'Todo', 8402: 'In progress', 8403: 'Ready for test' }, testOn: { 8403: 'Desktop' } });
+  };
+  const whole = await answered([]);
+  await closeService();
+
+  const { result, calls } = await answered(['projectItems.nodes.0']);
+
+  assert.deepEqual(result, whole.result);
+  assert.deepEqual([listed(result.todo), listed(result.inFlight), result.testersToStart], [[[8401, 'Todo']], [[8402, 'In progress'], [8403, 'Ready for test']], ['desktop']]);
+  assert.deepEqual(calls, ['gh api graphql --input -', 'gh api repos/{owner}/{repo}/issues/8401/dependencies/blocked_by']);
+});
+
 test('next takes a card with no status from a whole batch as one in Todo and reads nothing more for it', async () => {
   const { result, calls } = await runNext({ rows: todoRows(8401), issues: open(8401), board: { 8401: '' } });
 
