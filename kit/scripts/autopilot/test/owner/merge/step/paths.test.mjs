@@ -17,7 +17,7 @@ const OTHER_PATCH = '0'.repeat(40);
 const EXAMPLES = [
   { name: 'CLAUDE.md changed', options: { files: { [DOC]: docChange(), 'CLAUDE.md': '# Rules of the work' } }, code: 'ownerPath', key: 'sessionMergeOwnerPath', values: { path: 'CLAUDE.md' } },
   { name: 'docs/x.md changed on a core/ branch', options: { files: { [DOC]: docChange(), 'docs/x.md': '# X of the docs' } }, code: 'outsideRole', key: 'sessionMergeOutsideRole', values: { path: 'docs/x.md', role: 'core' } },
-  { name: '61 changed lines', options: { files: { [DOC]: docChange(53) } }, code: 'tooLarge', key: 'sessionMergeTooLarge', values: { limit: 60 }, reason: 'the change has 61 changed lines, over the limit of 60' },
+  { name: '61 changed lines', options: { files: { [DOC]: docChange(53) } }, code: 'tooLarge', key: 'sessionMergeTooLarge', values: { code: 61, limit: 60, other: 0 }, reason: 'the change has 61 changed lines of code, over the limit of 60, and 0 lines of tests, documents and generated files, which do not count' },
   {
     name: 'a question of 501 open',
     change: (world) => updateState(world.context.stateDir, (data) => keepQuestion(data, { issue: ISSUE, title: 'X one', question: 'Which way?', options: ['A', 'B'], at: new Date().toISOString() })),
