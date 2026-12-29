@@ -87,4 +87,4 @@ export function rowIssue(root, read, number) {
 export const bodyFromRead = (read, number) => read?.issues?.get(Number(number))?.body ?? null;
 
 /** What was read of the row's issue, with its body, in the batch or on its own; undefined when neither read it. */
-export const readIssue = (read, number) => read.issues?.get(Number(number)) ?? read.alone?.get(Number(number));
+export const readIssue = (read, number) => read?.issues?.get(Number(number)) ?? read?.alone?.get(Number(number));
