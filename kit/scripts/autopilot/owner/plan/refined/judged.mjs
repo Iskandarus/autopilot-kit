@@ -3,7 +3,7 @@
 import { entryOf, isFilled, readGiven } from '../russian.mjs';
 import { hashOf, linesOf, normalized } from '../sections.mjs';
 import { splitTasks } from './split.mjs';
-import { agreedIn, isAsRecorded, partsOf, refinementOf, standingOf } from './standing.mjs';
+import { agreedIn, isAsRecorded, isHeldPart, partsOf, standingOf } from './standing.mjs';
 import { droppedReason } from './work.mjs';
 
 const CRITERION = /^[ \t]*- \[ \]/;
@@ -23,8 +23,8 @@ function entryReason(parent, { number, agreed, hash, whole }, entry) {
   return now < before ? refuse(`Issue ${number} has ${now} criteria where the owner agreed ${before}, and only the owner drops one, with plan ${parent} --propose`) : null;
 }
 
-/** True when one of the `parts` was not split out before. */
-const joins = (agreement, parts) => parts.some(({ number }) => !refinementOf(agreement, number));
+/** True when one of the `parts` is not split out yet, or was dropped since. */
+const joins = (agreement, parts) => parts.some(({ number }) => !isHeldPart(agreement, number));
 
 /** The agreed tasks the judgement has to hold: those of `outside` and the source of each of the `split` tasks, each with the hash `agreed`, the `whole` text it is now with what was split out of it, or the `reason` nothing is split out of one. */
 function rewordedTasks({ agreement, tasks, outside, readTask }, split) {
@@ -32,7 +32,7 @@ function rewordedTasks({ agreement, tasks, outside, readTask }, split) {
   const judged = tasks.filter((task) => agreedIn(agreement, task.number) && (outside.includes(task) || partsOf(task).length > 0));
   const asAgreed = judged.find(({ number, hash }) => hash === agreedIn(agreement, number).hash);
   if (asAgreed) return { reason: refuse(`Issue ${asAgreed.number} still reads as the owner agreed it, and nothing is split out of a task that keeps all of its text`) };
-  const asBefore = judged.find((task) => joins(agreement, partsOf(task)) && [task, ...partsOf(task).filter((part) => refinementOf(agreement, part.number))].every((each) => isAsRecorded(agreement, each)));
+  const asBefore = judged.find((task) => joins(agreement, partsOf(task)) && [task, ...partsOf(task).filter((part) => isHeldPart(agreement, part.number))].every((each) => isAsRecorded(agreement, each)));
   if (asBefore) return { reason: refuse(`Issue ${asBefore.number} still reads as its refinement holds it, and nothing is split out of a task that keeps all of its text`) };
   const over = judged.find((task) => !task.open && standingOf(agreement, task, readTask).reason);
   if (over) return { reason: refuse(`Issue ${over.number} is closed and reads otherwise than agreed, and nothing is split out of a task whose work is over`) };

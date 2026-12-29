@@ -24,6 +24,12 @@ export function refinementOf({ refinements }, number) {
 /** The newest line of each task the refinements ever split out of task `from`, whatever became of the task since. */
 export const partsOf = ({ refinements }, from) => [...new Map(refinements.flatMap(({ split }) => split).filter((line) => line.from === from).map((line) => [line.number, line])).values()];
 
+/** True when task `number` was split out and the newest refinement of its source names it too, so that it was not dropped since. */
+export function isHeldPart(agreement, number) {
+  const line = refinementOf(agreement, number);
+  return line?.from !== undefined && line.change === refinementOf(agreement, line.from).change;
+}
+
 export const agreedIn = (agreement, number) => agreement.tasks.find((task) => task.number === number);
 
 function agreedStanding(agreement, agreed, task) {

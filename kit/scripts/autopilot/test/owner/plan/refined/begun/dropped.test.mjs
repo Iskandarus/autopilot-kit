@@ -119,3 +119,41 @@ test('504 is reworded while the work on 501 and 503 is over only with 503 named 
 
   assert.deepEqual([answer.ok, answer.change, answer.split], [true, 2, [503, 504]]);
 });
+
+async function droppedAndBack() {
+  await recordedSplit();
+  close(503);
+  assert.equal((await world.refine(backInSource())).change, 2);
+  world.github.issues[503].state = 'OPEN';
+}
+
+test('503 dropped by change 2 does not come back with the text of change 1 once its work has begun', async () => {
+  await droppedAndBack();
+  begin('core/x-three');
+  world.setBody(501, body501(S1));
+
+  await assertRefused(await world.refine(splitFiles()), /^The work on issue 503 has begun \(pull request .7 comes from core\/x-three\)/, 2);
+
+  assert.deepEqual(await world.task(503), outside('notInPlan'));
+});
+
+test('503 dropped by change 2 comes back before its work, only out of a source whose text changes', async () => {
+  await droppedAndBack();
+
+  for (const text of [HALF, S3]) {
+    world.setBody(503, body503(text));
+    await assertRefused(await world.refine(splitFiles({ first: D1R, others: { 503: text } })), /^Issue 501 still reads as its refinement holds it/, 2);
+  }
+  world.setBody(501, body501(S1));
+
+  assert.deepEqual([(await world.refine(splitFiles())).change, await world.task(503)], [3, inPlan({ change: 3 })]);
+});
+
+test('501 unlinked after its work began gives no part to the plan', async () => {
+  await recordedSplit();
+  begin('core/x-one');
+  await unlink(501);
+  world.setBody(502, world.github.issues[502].body.replace('docs name', 'pages name'));
+
+  await assertRefused(await world.refine(splitFiles()), /judges issue 501, which plan 500 does not have to refine/);
+});

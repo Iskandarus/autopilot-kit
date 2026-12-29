@@ -9,7 +9,7 @@ import { judgedTasks } from './judged.mjs';
 import { refinedAgreementOf, refinedText } from './record.mjs';
 import { refinedNotices, sourceOf } from './russian.mjs';
 import { noSource } from './split.mjs';
-import { agreedIn, isAsRecorded, refinementOf, sameLines, standingOf } from './standing.mjs';
+import { agreedIn, isAsRecorded, isHeldPart, refinementOf, sameLines, standingOf } from './standing.mjs';
 import { workReason } from './work.mjs';
 
 const refusal = (reason) => ({ ok: false, reason });
@@ -41,7 +41,7 @@ function scopeOf(root, snapshot, agreement) {
     if (!agreed && !hasSource) return { reason: noSource(parent, task.number) };
     const held = agreed ?? refinementOf(agreement, task.number);
     if (held && !sameLines(task, held)) return { reason: goesToOwner(`The Role, Slug or Owner paths line of issue ${task.number}`, parent, version) };
-    const begun = isAsRecorded(agreement, task) ? null : workReason(root, parent, task);
+    const begun = isHeldPart(agreement, task.number) && isAsRecorded(agreement, task) ? null : workReason(root, parent, task);
     if (begun) return { reason: begun };
   }
   const scope = { root, agreement, tasks, readTask, outside };
