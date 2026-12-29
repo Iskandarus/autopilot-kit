@@ -8,6 +8,8 @@ import { afterEach, test } from 'node:test';
 import { steps } from '../../../../skill.mjs';
 import { parseRefined } from '../../../../owner/plan/refined/record.mjs';
 
+const COMMENT = `gh api --method POST repos/{owner}/{repo}/issues/${PARENT}/comments --input -`;
+
 let world = null;
 
 afterEach(async () => {
@@ -76,6 +78,19 @@ test('TC-refined-plan-tasks-06 a notice the bot does not take leaves no record',
   assert.match(answer.reason, /the refinement is not recorded/);
   assert.deepEqual(world.recorded(), []);
   assert.deepEqual(await world.task(), outside('criteriaChanged'));
+});
+
+test('a record GitHub refuses after the notice names what the bot got and is made by the same call again', async () => {
+  world = await refinedWorld();
+  world.github.restFailures[COMMENT] = ['gh: Service Unavailable (HTTP 503)'];
+
+  const answer = await world.refine();
+
+  assert.equal(answer.ok, false);
+  assert.match(answer.reason, /^The bot got the whole text, but GitHub did not take the comment, so the refinement is not recorded: make the same call again.*HTTP 503/s);
+  assert.deepEqual([world.sent().length, world.recorded().length], [1, 0]);
+  assert.equal((await world.refine()).change, 1);
+  assert.deepEqual([world.sent().length, world.recorded()], [2, [RECORD]]);
 });
 
 test('a part of the text the bot does not take after an earlier one is named, and leaves no record', async () => {

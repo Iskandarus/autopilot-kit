@@ -1,6 +1,7 @@
 // The way `plan <parent> --refined --judged <file> --ru-file <file>`: the tasks of an agreed plan whose Done when was made more exact before their work stay in it, and those split out of one join it, once a fresh reviewer found the new texts the same as the agreed one and the bot took them all with the reason.
 
 import { issuePath, restWrite } from '../../../gh-rest/rest.mjs';
+import { reasonOf } from '../../../issues/args.mjs';
 import { tellWhole } from '../notices/send.mjs';
 import { agreedAt } from '../record.mjs';
 import { snapshotOf } from '../snapshot.mjs';
@@ -64,6 +65,10 @@ export async function refine(context, number, files) {
   const { told, toldReason } = await tellWhole(service, notices);
   if (!told) return refusal(`The bot did not take the whole text, so the refinement is not recorded: ${toldReason}`);
   const at = agreedAt((context.now ?? Date.now)());
-  restWrite(root, 'POST', issuePath(number, '/comments'), { body: refinedText({ version, change, at, plan, reworded, split }) });
+  try {
+    restWrite(root, 'POST', issuePath(number, '/comments'), { body: refinedText({ version, change, at, plan, reworded, split }) });
+  } catch (error) {
+    return refusal(`The bot got the whole text, but GitHub did not take the comment, so the refinement is not recorded: make the same call again, which sends the text again too. ${reasonOf(error)}`);
+  }
   return { ok: true, plan: number, version, change, reworded: numbersOf(reworded), split: numbersOf(split), told };
 }
