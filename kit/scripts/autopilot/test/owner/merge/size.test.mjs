@@ -2,6 +2,8 @@ import { ON, assertCardAndRefusal, mergeWorld } from './step/support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../../config/active.mjs';
+import { MERGED_REF } from '../../../owner/merge/setting.mjs';
+import { wrapRunner } from '../../../shell.mjs';
 
 const CODE = 'kit/lib/x.mjs';
 const TESTS = 'kit/scripts/x-one.test.mjs';
@@ -98,6 +100,35 @@ test('TC-code-line-limit-05 the lists of the working copy leave nothing out of t
   useConfig({ ...config(), testCases: { ...config().testCases, folders: ['kit/lib/'] }, form: { ...config().form, docs: { ...config().form.docs, folder: 'kit/lib/' } }, autoMerge: { ...ON, ownerPaths: [], generated: ['kit/lib/'] } });
 
   await assertTooLarge(61, 60, 0);
+});
+
+/** Answers merge with the read number `failing` of the configuration on origin/main failed, and whether merge came to that read. */
+async function mergeWithFailedRead(failing) {
+  let reads = 0;
+  const unwrap = wrapRunner((next, command, args, options) => {
+    const isRead = command === 'git' && args[0] === 'show' && args[1] === `${MERGED_REF}:autopilot.config.json`;
+    if (isRead) reads += 1;
+    return isRead && reads === failing ? { ok: false, status: 128, timedOut: false, stdout: '', stderr: 'fatal: unable to read' } : next(command, args, options);
+  });
+  try {
+    return { answer: await world.merge(), reached: reads >= failing };
+  } finally {
+    unwrap();
+  }
+}
+
+test('a configuration on origin/main that cannot be read for the size limit answers unread, never the default limit', async () => {
+  world = await sized({ [CODE]: lines(61) });
+  const answers = [];
+  for (let failing = 1, reached = true; reached; failing += 1) {
+    const run = await mergeWithFailedRead(failing);
+    reached = run.reached;
+    answers.push(run.answer);
+  }
+
+  assert.equal(answers.pop().code, 'tooLarge');
+  assert.deepEqual(answers.pop(), { ok: false, code: 'unread', reason: 'The size limit of the configuration on origin/main cannot be read.' });
+  assert.deepEqual(world.puts(), []);
 });
 
 test('TC-code-line-limit-05 a binary file refuses also among the documents, with its path on the card', async () => {

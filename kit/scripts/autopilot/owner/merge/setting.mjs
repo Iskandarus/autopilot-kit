@@ -54,9 +54,11 @@ function mergedLockFiles(root) {
 /** The `autoMerge` section of the configuration on origin/main; off when that configuration is missing or refused. */
 export const mergedAutoMerge = (root) => mergedConfig(root)?.autoMerge ?? off();
 
-/** The size limit of the configuration on origin/main: `limit`, the changed lines of code a merge may have, and `isCode`, false for the paths of its tests, documents and generated files, whose lines do not count. */
+/** The size limit of the configuration on origin/main: `limit`, the changed lines of code a merge may have, and `isCode`, false for the paths of its tests, documents and generated files, whose lines do not count; throws when that configuration cannot be read. */
 export function mergedSizeLimit(root) {
-  const { autoMerge = off(), testCases, form } = mergedConfig(root) ?? {};
+  const settings = mergedConfig(root);
+  if (settings === null) throw new Error('The size limit of the configuration on origin/main cannot be read.');
+  const { autoMerge, testCases, form } = settings;
   const patterns = [...(testCases?.folders ?? []), ...(autoMerge.generated ?? [])];
   const docs = form ? `${form.docs.folder.replace(/\/$/, '')}/` : null;
   const isDocument = (path) => docs !== null && path.startsWith(docs);
