@@ -104,6 +104,9 @@ export function finishCard({ root }, number) {
   return { agent: trySetAgent(root, number, NO_AGENT, opened) };
 }
 
+/** Sets the status of the task's row to `step`; false when the service refused it. */
+export const setRow = ({ service }, number, step) => tryRow(() => service.setRowStatus(number, step));
+
 /** Takes the row of the issue off the roadmap; false when the service refused it. */
 export const dropRow = ({ service }, number) => tryRow(async () => {
   await service.removeRow(number);

@@ -1,6 +1,6 @@
 # The rows `next` returns
 
-Read this when an answer of `next` holds `held`, `backlog` or `requeued`, or when `begin` refuses a row `next` listed. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when an answer of `next` holds `held`, `backlog`, `requeued`, `freed` or `waitsFor`, or when `begin` refuses a row `next` listed. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## The places
 
@@ -10,9 +10,36 @@ Fill the free places, reopened rows before new ones: as many tasks as `places.fr
 
 ## The rows to take
 
-- `backlog`: filled only when no `reopened` or `todo` row can start (no open blocker, no overlap with a task in flight): at most the first 5 Backlog rows of the roadmap that can start, in its order, each with `overlaps` and `blockedBy`. A Backlog row with an open blocker or `on-hold` (the owner's label for an issue the autopilot must not touch) is never listed; a blocker lookup that fails keeps the row out and names it in `warning`. Take the first row like a Todo row; `begin` moves it to In progress and comments on the issue that it came from Backlog. With `flow.next` on it is filled when a place is free and no `reopened` or `todo` row got `begin` or `design`, whatever their marks say.
-- `todo` shows at most 5 rows; with `flow.next` on a row with `on-hold` is not one of the 5.
-- `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides. With `flow.next` on `action` says what follows from them (see [actions.md](actions.md)).
+- `backlog`: filled only when no `reopened` or `todo` row can start (no open blocker, in this repository or another, no `waitsFor`, no overlap with a task in flight): at most the first 5 Backlog rows of the roadmap that can start, in its order, each with `overlaps` and `blockedBy`. A Backlog row with an open blocker, a wait outside that is not done or `on-hold` (the owner's label for an issue the autopilot must not touch) is never listed; a blocker lookup that fails keeps the row out and names it in `warning`. Take the first row like a Todo row; `begin` moves it to In progress and comments on the issue that it came from Backlog. With `flow.next` on it is filled when a place is free and no `reopened` or `todo` row got `begin` or `design`, whatever their marks say.
+- `todo` shows the first 5 Todo rows of the roadmap, the waiting ones too, and the tasks just freed beside them; with `flow.next` on a row with `on-hold` is not one of the 5. While fewer than 5 of the rows shown can start (as for `backlog`), it also shows the Todo rows beyond them that can, in the order of the roadmap, until 5 that can start are shown. A row beyond the first 5 that cannot start or has `on-hold` is not shown, and one whose blocker lookup fails is named in `warning`.
+- `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue in this repository, by number; one of another repository is in `waitsFor`. They only mark; the rule below decides. With `flow.next` on `action` says what follows from them (see [actions.md](actions.md)).
+
+## The waits outside the repository
+
+A task waits for an issue of another repository or for a moment by a line of its issue body, `Blocked by: <link>` or `Blocked until: <UTC>`, which `depend` writes (see [github.md](../steps/github.md)). Only the body counts, never a comment, and only while it is not held (see The held rows): a line in a held body frees nothing and causes no request.
+
+An issue of another repository recorded as a blocker in GitHub's own field is such a wait too. It is named by its link, never by its number, its state comes with the read of the blockers and no other repository is asked. A blocker whose repository cannot be read makes the blockers of its task unreadable.
+
+- `waitsFor: [{link, state, reason?} | {until, state}]` on a row of `blocked`, `reopened` or `todo`: its waits that are not done, and only those. `state` is `open` (the issue is open, the moment is ahead), `cancelled` (closed as not planned or duplicate) or `unknown` (a refused or failed read, closed with no reason, a pull request, an address that is no GitHub issue, a moment that cannot be read or has no zone; `reason` says which for a link). An issue that a line and a blocker both name is there once. A row without the key has no such wait. A row to take that has it cannot start, and a Backlog row that has it is not listed.
+- `cancelled` and `unknown` free nothing and are for you to decide: look at the link with `read` where you can, and correct the line with `edit-body` (a recorded blocker has no line: the owner removes it on GitHub), or `ask N` the owner. An `unknown` whose `reason` is a limit, a timeout or a lost connection needs nothing: every `next` asks each link once, with no pause, and the next one asks again.
+- `freed: [{issue, title, why}]`: tasks `next` moved from Blocked to Todo, present only when a card moved. A Blocked row is freed when all its lines are done, every recorded blocker of another repository is closed as completed, none of this repository is open or closed as not planned or duplicate, and neither `on-hold` nor an unanswered question is on it. `next` moves the card and the roadmap row, comments on the issue why, and begins the lines with `Was blocked`, so they count no more. The task stands in `todo` of the same answer, or in `reopened` with that label: take it like any other row, and do not comment on it again. Between two sessions of a run's host the host's own step frees tasks the same way: each is then a row of `todo` or `reopened` like any other, with no `freed`, and rows above it that wait do not hide it. A row with no such line is never freed, not for a blocker of another repository either: with `flow.next` on its action is `unblock`.
+- `warning` names a task that stays in Blocked though its lines are done, when that needs you (a blocker that cannot be read or was dropped, an archived card, a refused move, which the next `next` tries again), and one that was moved without its comment or with its lines left as they were: comment or correct the lines yourself. A line inside `## Done when` is never changed; move it out with `edit-body`.
+
+Known limit: with `flow.next` off a row with `on-hold` counts as one that can start, as it does for `backlog`, so 5 of them at the top of Todo hide the rows below them: move a row that can start above them.
+
+Known limit: while the blockers cannot be read and the first five Todo rows wait, `next` tries to read the blockers of every further Todo row and names each in `warning`. It makes no more calls than a `next` whose rows all wait.
+
+Known limit: with `flow.next` off the blockers of a Blocked row are read only when all its lines are done, so a Blocked row with no line has no `waitsFor` for its blocker of another repository.
+
+Known limit: while a repository renamed on GitHub is not yet under its new name in `autopilot.config.json`, its own blockers count as those of another repository, for `settled` and `depend` too. Write the new name into `repository`.
+
+Known limit: a Blocked card with no roadmap row is not freed, and `blockedWithoutBlocker` of `start` does not name it either. Give it a row with `place`.
+
+Known limit: when the edit of the lines fails after the move, or `next` is cut before it, a later return to Blocked without a new line is undone once. The comment is not posted twice; one that a cut kept from being posted comes only then.
+
+Known limit: only a move out of Blocked by `next` marks the lines as past. When a wait ended while the task stood in another column, or you moved the card yourself, a later return to Blocked without a new line is undone once: set it to Blocked again, or begin the old line with `Was blocked` by `edit-body`.
+
+Known limit: the same address written twice in different letter case gets one of its lines marked as past, so a later return to Blocked can be undone once more: take the second line out with `edit-body`.
 
 ## The held rows
 

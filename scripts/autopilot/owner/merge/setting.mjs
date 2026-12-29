@@ -1,8 +1,9 @@
-// The setting of merges without the owner's press, the owner paths, the roles and the test case folders as committed on origin/main, never as a branch has them, whether the verdict of a review is required, and whether that origin/main is the one the remote has.
+// The setting of merges without the owner's press, the owner paths, the size limit, the roles and the test case folders as committed on origin/main, never as a branch has them, whether the verdict of a review is required, and whether that origin/main is the one the remote has.
 
 import { config } from '../../config/active.mjs';
 import { CONFIG_FILE } from '../../config/fields.mjs';
 import { validConfig } from '../../config/load.mjs';
+import { matchesPattern } from '../../config/patterns.mjs';
 import { AUTO_MERGE_OFF } from '../../config/rules.mjs';
 import { LOCK_FILE } from '../../kit/project.mjs';
 import { run } from '../../shell.mjs';
@@ -53,6 +54,17 @@ function mergedLockFiles(root) {
 /** The `autoMerge` section of the configuration on origin/main; off when that configuration is missing or refused. */
 export const mergedAutoMerge = (root) => mergedConfig(root)?.autoMerge ?? off();
 
+/** The size limit of the configuration on origin/main: `limit`, the changed lines of code a merge may have, and `isCode`, false for the paths of its tests, documents and generated files, whose lines do not count; throws when that configuration cannot be read. */
+export function mergedSizeLimit(root) {
+  const settings = mergedConfig(root);
+  if (settings === null) throw new Error('The size limit of the configuration on origin/main cannot be read.');
+  const { autoMerge, testCases, form } = settings;
+  const patterns = [...(testCases?.folders ?? []), ...(autoMerge.generated ?? [])];
+  const docs = form ? `${form.docs.folder.replace(/\/$/, '')}/` : null;
+  const isDocument = (path) => docs !== null && path.startsWith(docs);
+  return { limit: autoMerge.maxChangedLines, isCode: (path) => !isDocument(path) && !patterns.some((pattern) => matchesPattern(pattern, path)) };
+}
+
 /** The configuration on origin/main as written there, also when it is refused; null when it is no JSON object. */
 function mergedRaw(root) {
   try {
@@ -90,9 +102,12 @@ export function mergedTestFolders(root) {
   return folders;
 }
 
+/** The result of `git ls-remote` of `ref` on the remote, with no prompt and a time limit. */
+export const listRemote = (root, ref) => run('git', ['ls-remote', 'origin', ref], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeoutMs: LS_REMOTE_MS });
+
 /** The commit of main on the remote as `git ls-remote` reads it, or null when it cannot be read. */
 export function remoteMain(root) {
-  const listed = run('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeoutMs: LS_REMOTE_MS });
+  const listed = listRemote(root, 'refs/heads/main');
   return (listed.ok && REMOTE_MAIN.exec(listed.stdout)?.[1]) || null;
 }
 
@@ -109,10 +124,10 @@ function mergedLists(root) {
   return lockFiles === null ? { unread: { group: FLOOR, entry: config === null ? CONFIG_FILE : LOCK_FILE } } : { config, lockFiles };
 }
 
-/** The owner path matcher of the configuration and the kit lock on origin/main, with the entries `agreed` for a task lifted as `ownerPaths` lifts them; every path is an owner path when either cannot be read. */
-export function mergedOwnerPaths(root, agreed = []) {
+/** The owner path matcher of the configuration and the kit lock on origin/main, with the entries `agreed` for a task, those `shown` as security paths among them, lifted as `ownerPaths` lifts them; every path is an owner path when either cannot be read. */
+export function mergedOwnerPaths(root, agreed = [], shown = []) {
   const { unread, config, lockFiles } = mergedLists(root);
-  return unread ? () => unread : ownerPaths(config, lockFiles, agreed);
+  return unread ? () => unread : ownerPaths(config, lockFiles, agreed, shown);
 }
 
 /** The `entryCheck` of the configuration and the kit lock on origin/main; no entry can be agreed when either cannot be read. */

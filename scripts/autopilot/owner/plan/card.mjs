@@ -47,6 +47,10 @@ const milestoneOf = ({ milestone }) => {
 /** The reason a card cannot hold as many `tasks` as the plan has, or null. */
 export const tooManyTasks = ({ tasks }) => (tasks.length > TASK_LIMIT ? `${CARD_REFUSED}tasks: the plan has ${tasks.length} tasks, and a card takes at most ${TASK_LIMIT}.` : null);
 
+const takesNoPlans = ({ host }, plan) => (host
+  ? `The service does not take plans yet, and a hosted session records no agreement from its chat: ask the owner to update the service and then run plan ${plan} --propose again, or to agree the plan in the editor chat.`
+  : `The service does not take plans yet: agree the plan in the chat with plan ${plan} --agreed-in-chat.`);
+
 /** The version an Agree on the card just answered stores: one past the newest agreed version, read once the older cards of the plan are stale, or null when it cannot be read. */
 async function versionOfCard(service, plan) {
   try {
@@ -57,7 +61,7 @@ async function versionOfCard(service, plan) {
   }
 }
 
-/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, `shown`, that of its text on the card, and its `ownerPaths`. */
+/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, `shown`, that of its text on the card, its `ownerPaths` and those of them the card showed as `securityPaths`. */
 export async function proposePlan(context, snapshot, notices) {
   const { told, toldReason, missed } = await sendInOrder(context.service, notices);
   if (!told) return { ok: false, reason: `${missed}, so no card was sent: ${toldReason}` };
@@ -67,12 +71,12 @@ export async function proposePlan(context, snapshot, notices) {
   try {
     posted = await context.service.postPlan({ plan: snapshot.number, ...milestoneOf(snapshot), tasks });
   } catch (error) {
-    if (error.status === 404) return { ok: false, reason: `The service does not take plans yet: agree the plan in the chat with plan ${snapshot.number} --agreed-in-chat.` };
+    if (error.status === 404) return { ok: false, reason: takesNoPlans(context, snapshot.number) };
     throw error;
   }
   const version = await versionOfCard(context.service, snapshot.number);
   if (version === null) return { ok: false, reason: `The card of plan ${snapshot.number} was sent, but the service did not say which version it agreed last, so a press on the card will not be recorded: propose it again with plan ${snapshot.number} --propose.` };
-  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash, doneWhen, ownerPaths }) => ({ number, role, slug, hash, shown: hashOf(doneWhen), ...(ownerPaths ? { ownerPaths } : {}) })) });
+  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash, doneWhen, ownerPaths, securityPaths }) => ({ number, role, slug, hash, shown: hashOf(doneWhen), ...(ownerPaths ? { ownerPaths } : {}), ...(securityPaths ? { securityPaths } : {}) })) });
   return { ok: true, plan: snapshot.number, version, card: posted.card };
 }
 

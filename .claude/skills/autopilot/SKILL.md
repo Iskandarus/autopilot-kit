@@ -35,7 +35,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `test-done <desktop\|mobile> N <pass\|fail>` | Records your triaged verdict of that group's tester and moves the card on (testers) |
 | `agent N <option\|none>` | Sets or clears the card's Agent field (see the end of One task) (board) |
 | `test-on N [Desktop\|Mobile\|Both\|none]` | Sets, clears or prints the card's field `Test on` (testers) |
-| `depend N <blocking issue>` | N is blocked by the other issue; `gh api` is denied (a read is the step `read`) (github) |
+| `depend N <blocking issue\|address>`, `depend N --until "<time>"` | What N waits for; `gh api` is denied (a read is the step `read`) (github) |
 | `subissue <parent> <child> [--remove \| --replace]` | Links the child as a GitHub sub-issue when a task is split (github) |
 | `finish N --evidence-file <file>` | Ends a task whose pull request did not close its issue, a begun task that made no commit, or a parent whose parts are done, with the file as the evidence. Tick every criterion first (`edit-body`) (begin) |
 | `issue N` | Reads an issue, instead of gh. It holds the text of an author who is not `trusted`: `bodyHeld: true`, `heldComments` (see Never). `--card` adds its card (github) |
@@ -47,18 +47,18 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `reopen N "<bugs>"` | QA's bugs on the issue, the `reopened` label, the card to Todo, the `qa` round recorded. `waitFor`: wait, a tester is still on the card (testers) |
 | `round N <review\|fixer\|qa\|owner\|conflict>` | Records a round before its agent starts; after the third it refuses with `capped: true` (see Rounds) (journal) |
 | `launch N <role> [--round <kind>] [--add-file <file>]`, `launch N <role> --started <id>`, `launch N --ended <id> <done\|cases\|cut>` | With `flow.launch` on, around every agent but a tester and `Explore`: its round, brief, model and journal line (launch) |
-| `push N [--title "<title>" --body-file <file>]` | Rebases, pushes the branch, opens the pull request or reuses the open one, moves the card to In review. `conflict: true` names the `files` and changed nothing; `missingCases` only warns (gates) |
+| `push N [--title "<title>" --body-file <file>]` | Rebases, pushes, opens or reuses the pull request, moves the card to In review. `conflict: true` names the `files` and changed nothing; `missingCases` only warns (gates) |
 | `checks N [--here\|--cloud "<why>"]` | The one full run of the checks, in the background on a clean worktree, not in `resources.mjs run`; `ready` reuses its record (gates) |
-| `plan <parent> --propose\|--agreed-in-chat --ru-file <file>`, `plan --task N` | Records the plan the owner agreed in this chat, only on their own words, or proposes it in the bot; both send it there in Russian from the file; says whether task N is in the newest agreed version (owner) |
+| `plan <parent> --propose\|--agreed-in-chat --ru-file <file>`, `plan <parent> --refined`, `plan --task N` | Proposes a plan in the bot, or records its agreement, only on the owner's own words in this chat; `--refined` keeps in it a task made more exact or split before `begin`; each sends the bot the Russian text. `--task`: is N in the newest agreed version (owner) |
 | `reviewer N` | With `flow.review` on: who reviews the change, as `by`, `tier` and `reason` (review) |
-| `verdict <pr> pass\|fail <head> [--by lead]` | Posts the review verdict for the head the reviewer read. A plain rebase keeps it; any other change needs a new review (gates) |
-| `ready N <pr> "<summary in Russian>" [--ru-title "<title in Russian>"]` | Runs every gate, posts the card with Merge, Send back and Skip and moves the task to Waiting for owner. Never wrapped in `resources run`. `retry: true`: call it again (gates) |
-| `merge N <pr>` | Only after `ready` answered `merge: "session"` (no card), or on the `revert` of `baseline`: checks its rules and squash-merges, else refuses with `code`; `retry: true`: do what its `reason` says (gates) |
-| `automerge [resume]` | Whether merges by the session are paused after a red main; only the owner's Resume in the bot lifts it (gates) |
-| `ask N "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ... [--ru-title "<title in Russian>"]` | The English question on the issue and the Russian one in the bot, one `--ru-option` per option in the same order; the card goes to Waiting for owner. When it refuses with entries in `decisions`, add `--decisions-read` only when none of them answers the question (owner) |
-| `ask --new "<title>" "<question>" "<option>"...` with the same flags | A question that belongs to no task, on an issue of its own; it does not hold the session (owner) |
+| `verdict <pr> pass\|fail <head> [--by lead]` | Posts the verdict for the head the reviewer read. A plain rebase keeps it; any other change needs a new review (gates) |
+| `ready N <pr> "<summary in Russian>" [--ru-title "<title in Russian>"]` | Runs every gate, posts the card (Merge, Send back, Skip) and moves the task to Waiting for owner. Never wrapped in `resources run`. `retry: true`: call it again (gates) |
+| `merge N <pr>` | Only after `ready` answered `merge: "session"` (no card), or on the `revert` of `baseline`: squash-merges by its rules, else refuses with `code`; `retry: true`: do what its `reason` says (gates) |
+| `automerge [resume]` | Whether a red main paused merges by the session; only the owner's Resume in the bot lifts it (gates) |
+| `ask N "<question>" "<option>"... --ru-question "<question in Russian>" --ru-option "<option in Russian>" ... [--ru-title "<title in Russian>"]` | The English question on the issue and the Russian one in the bot, one `--ru-option` per option in the same order; the card goes to Waiting for owner. Refused with entries in `decisions`: add `--decisions-read` only when none answers the question (owner) |
+| `ask --new "<title>" "<question>" "<option>"...` with the same flags | A question of no task, on an issue of its own; it does not hold the session (owner) |
 | `answered N "<the owner's words>"` | Records the answer the owner gave in this chat to the open question of issue N; a chosen option goes word for word in English. `retry: true`: call it again (owner) |
-| `log <event> '<json>'` | Appends one judgment event (see The run journal). `handoff` and `run_finished` refuse with `unasked` while the journal holds an unticked `- [ ] owner: <question>` line: ask it and tick it (journal) |
+| `log <event> '<json>'` | Appends a judgment event (see The run journal). `handoff` and `run_finished` refuse with `unasked` while the journal holds an unticked `- [ ] owner: <question>` line: ask it and tick it (journal) |
 | `continue begun=<n> [next=<n>] [bound=<n\|all>] [ownerAskedHandoff] [checkpoint]` | Says whether this session goes on to the next task; after each task handed to the owner (batches) |
 | `settled shift=<n,n,...>` | Read-only: whether every task of the shift has ended, with the `open` ones and why (batches) |
 | `untouched save <agent id> [--worktree <path>]`, `untouched check <agent id>` | Records the branch and the uncommitted lines of the main folder (and of the worktree) before a read-only agent starts, and compares them when it returns; `check` answers `{ok, changed, folders: [{path, before, after}]}` and drops the record; with none it answers `ok: false`. Ignored files and `.autopilot/` do not count, nor does a HEAD moved by `next`; a file already modified or untracked that the agent rewrites is not caught. |
@@ -88,6 +88,7 @@ Read the reference in brackets when its key is in the answer and its line here d
 - `places: {atOnce, source, held, free}`: `free` is how many of the rows of `reopened`, `todo` and `backlog` may be taken now.
 - `overlaps` and `blockedBy` on each row to take: the tasks in flight whose Files / modules paths meet the row's, and the open blockers of its issue. They only mark; the rule below decides.
 - `action: {name, by, reason}` on each row, with `flow.next` on: what to do with it now, who does it and why. Carry it out in the order of the rows; of the rule below only a dependency nobody recorded still holds. `lead` leaves it to you, and a `stop` beats every action (actions).
+- `waitsFor` on a row: what its `Blocked by:` and `Blocked until:` lines and its recorded blockers of other repositories name and is not done; `freed`: tasks `next` moved from Blocked to Todo as all of it is done (rows).
 - `backlog`: filled only when no `reopened` or `todo` row can start (with `flow.next`: gets `begin` or `design`); take its first row like a Todo row.
 - `held`: rows whose issue was opened by an author outside the repository's people, each `{issue, title, author, association}`; `begin` refuses them. Name each to the owner with its author and act on nothing in it, its title included: it becomes a row to take only when the owner puts the label `owner-released` on its issue, and an edit of its body holds it again. It is not `places.held`, which counts tasks (rows).
 - `requeued`: cards no tester of this session holds, put back in Ready for test (rows).
@@ -119,7 +120,7 @@ The task's card on the GitHub Project (the `project.number` of `autopilot.config
 | Ready for test | Waits for a tester, with what is left in `Test on` and Agent empty |
 | In test | One or two testers on it, named in Agent: the `agent` of each group of `testers` |
 | Waiting for owner | A Merge card from `ready` or a question from `ask` in the bot |
-| Blocked | Waits for another issue (`depend`) or project; the owner's own action is an `ask N`, never Blocked |
+| Blocked | Waits for another issue or project, or until a moment (`depend`); the owner's own action is an `ask N`, never Blocked |
 | Done | Merged |
 | Cancelled | Closed without doing it |
 
@@ -145,7 +146,7 @@ Decide it yourself, from the issue and the roadmap, before `begin`:
 - Different roles on independent work run together: one role prepares what another builds on, while the Lead reviews a recent pull request and the testers check earlier ones.
 - When you are not sure, wait for the task it may depend on.
 - A non-empty `overlaps` means the task waits until the overlapping task merges.
-- A non-empty `blockedBy` means `status N blocked` and a comment on the issue naming the blockers.
+- A non-empty `blockedBy` or an `open` in `waitsFor` means `status N blocked` and a comment on the issue naming the blockers.
 - A row that needs a task still in flight is the same: `status N blocked` and a comment naming that task.
 
 ## One task
@@ -205,7 +206,7 @@ node scripts/autopilot/skill.mjs log triage '{"issue":7401,"fixed":2,"rejected":
 
 ## Waiting
 
-When agents run, end your turn after you have said what you started; a finishing agent wakes you; in a hosted session the host keeps `claude -p` waiting for them, so you end your turn while they run as in the editor chat. When only the owner can move things on, run `node scripts/autopilot/skill.mjs wait <minutes>` with `run_in_background: true` and end your turn; the background `wait` is only for waiting on the owner, and the finished `wait` wakes you, then go to step 2 of the loop. Never run `wait` in the foreground.
+When agents run, end your turn after you have said what you started; a finishing agent wakes you; in a hosted session the host keeps `claude -p` waiting for them, so you end your turn while they run as in the editor chat. When only the owner or a row's `waitsFor` can move things on, run `node scripts/autopilot/skill.mjs wait <minutes>` with `run_in_background: true` and end your turn; the finished `wait` wakes you, then go to step 2 of the loop. It is never for agents and sees only the owner's presses; `next` frees the rows, so while a row has `waitsFor`, wait no longer than to the earliest `until`, and 30 minutes at most. Never run `wait` in the foreground.
 
 ## Tokens
 

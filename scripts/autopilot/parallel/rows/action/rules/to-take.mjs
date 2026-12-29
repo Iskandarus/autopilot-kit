@@ -1,15 +1,21 @@
 // The rules of a row that could start (Reopened, Todo and Backlog), in their order: the first that answers decides.
 
+import { openAmong } from '../../../waits/recorded.mjs';
 import { hasCases, isSmall, onlySubissues, roleFor, slugOf } from '../body.mjs';
 import { overlapsWith } from '../files.mjs';
 import { begin, block, design, toLead, waitFor } from '../names.mjs';
-import { agentsAtWork, linesUnread, numbersOf, oddJournal, onHold, openAmong, openQuestion, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
+import { agentsAtWork, linesUnread, lostWait, numbersOf, oddJournal, onHold, openQuestion, openWaits, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
 
 const SHOWS_WORK = ['round', 'begin'];
 
 function openBlocker(task) {
   const open = openAmong(task.blockers());
   return open.length > 0 ? block(`blocked by the open ${numbersOf(open)}`) : null;
+}
+
+function openWait(task) {
+  const open = openWaits(task);
+  return open ? block(open) : null;
 }
 
 const agentAtWork = ({ journal: { agents } }) => agentsAtWork(agents);
@@ -71,6 +77,6 @@ function toBegin({ issue: { body } }) {
 }
 
 export const TO_TAKE = [
-  unreadIssue, onHold, unreadBlockers, openBlocker, openQuestion, unreadJournal, agentAtWork, oddJournal, unknownFiles, overlapInFlight, overlapWithBegun,
+  unreadIssue, onHold, unreadBlockers, lostWait, openBlocker, openWait, openQuestion, unreadJournal, agentAtWork, oddJournal, unknownFiles, overlapInFlight, overlapWithBegun,
   subissuesAlone, unreadEvents, spentRounds, noPlace, unknownFlight, oddSlug, toDesign, noRole, toBegin,
 ];

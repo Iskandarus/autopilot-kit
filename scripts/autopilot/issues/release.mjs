@@ -44,7 +44,7 @@ function releasedAt(root, number) {
   return times.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null;
 }
 
-const heldWith = (number, why, error) => ({ held: true, warning: `Issue ${number} is held although it has the label ${RELEASE_LABEL}, since ${why}${error ? `: ${refusalLine(error)}` : '.'}` });
+const heldWith = (number, why, error) => ({ held: true, warning: `Issue ${number} is held although it has the label ${RELEASE_LABEL}, since ${why}${error ? `: ${refusalLine(error)}` : '.'}`, ...(error ? { unread: true } : {}) });
 
 function editHold(root, judge, number, edit) {
   if (edit.refusal) return heldWith(number, 'its last edit could not be read', edit.refusal);
@@ -59,7 +59,7 @@ function editHold(root, judge, number, edit) {
   return { held: !(seconds(edit.editedAt) < seconds(at)), warning: null };
 }
 
-/** `{held, warning}` of an issue `{author, association, labels}`: held for an author the judge does not trust, unless released and not edited since by an editor not trusted; `edit` is read when not given. */
+/** `{held, warning, unread}` of an issue `{author, association, labels}`, `unread` when a failed read holds it: held for an author the judge does not trust, unless released and not edited since by an editor not trusted; `edit` is read when not given. */
 export function holdOf(root, judge, number, issue, edit) {
   if (judge.trusts(issue)) return { held: false, warning: null };
   if (!isReleased(issue.labels)) return { held: true, warning: null };
