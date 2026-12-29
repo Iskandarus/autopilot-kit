@@ -1,7 +1,7 @@
 // A stand-in for git, gh, adb and the checks: answers the commands the autopilot runs from a small model of the issues, the pull requests and the board.
 // With lsRemote = {stdout, status, timedOut}, git ls-remote answers that and its calls are kept in lsRemoteCalls; with realLsRemote only git ls-remote runs on the system, under the cut of its caller or, when realLsRemote is a number, under that many ms.
 // The REST calls are answered by ./rest/dispatch.mjs, with restFailures as it says, and kept with their stdin in restCalls; the REST of Projects is in ./rest/routes/projects.mjs, which says what projectsOn, searchOmits and extraItems do.
-// A recorded blocker is `[number, state, state_reason]`, the last null when left out.
+// A recorded blocker is `[number, state, state_reason, repository]`, the reason null and the repository (owner/name, null for an entry that names none) this one when left out.
 // With probe = {exit, stdout, stderr, timedOut} the probe gh api graphql -i answers that, a refusal without headers by default; the lookup of the git common dir is not kept in commands.
 // With limitOut every GraphQL and gh project call is refused and REST answers; writesRefused refuses the writes of both, a PATCH of a project item with 403.
 // The GraphQL read of the issues a pull request closes answers from its closes, each a number or {number, repository}; a gh issue or gh pr command is refused, as no step sends one.
@@ -25,7 +25,7 @@ import { keptEnvironment } from './environment/kept.mjs';
 import { fakeBoard } from './board/fake-board.mjs';
 import { fakeRows, isRowsRead } from './board/fake-rows.mjs';
 import { NORMAL } from './rate-limit.mjs';
-import { DEFAULT_HEAD, ISSUE_ID_BASE, issueUrl, json, ok, planted, pullUrl } from './rest/answers.mjs';
+import { blockerAnswer, DEFAULT_HEAD, ISSUE_ID_BASE, issueUrl, json, ok, planted, pullUrl } from './rest/answers.mjs';
 import { fakeRest } from './rest/dispatch.mjs';
 
 export { DEFAULT_HEAD, issueUrl, pullUrl };
@@ -259,7 +259,7 @@ export function fakeGitHub({ journal = [], issues = {}, board = {}, pulls = {}, 
       model.restCalls.push({ line, input });
       const failure = model.restFailures[line]?.shift();
       if (failure) return planted(failure);
-      return json((model.blockers[found[1]] ?? []).map(([number, state, reason = null]) => ({ number, state, state_reason: reason })));
+      return json((model.blockers[found[1]] ?? []).map(blockerAnswer));
     }
     const blocker = Number(args.at(-1).replace('issue_id=', '')) - ISSUE_ID_BASE;
     model.blockers[found[1]] = [...(model.blockers[found[1]] ?? []), [blocker, 'open']];
