@@ -130,6 +130,12 @@
       "held": "scripts/autopilot/skill.mjs: text host-session"
     },
     {
+      "name": "Host tasks",
+      "sentence": "For the program that hosts the sessions of a project, never for an agent: frees the tasks whose wait is over and names those a session could take now and what the others wait for.",
+      "run": "node scripts/autopilot/skill.mjs host-tasks",
+      "held": "scripts/autopilot/skill.mjs: text host-tasks"
+    },
+    {
       "name": "Feature plan agreed in the chat",
       "sentence": "Records on the parent issue the plan of a feature the owner agreed in the chat, and says whether a task is inside the newest agreed version.",
       "run": "node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat --ru-file <file>",
