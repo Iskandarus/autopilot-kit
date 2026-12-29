@@ -1,9 +1,10 @@
 // The rules of a row that could start (Reopened, Todo and Backlog), in their order: the first that answers decides.
 
+import { openAmong } from '../../../waits/recorded.mjs';
 import { hasCases, isSmall, onlySubissues, roleFor, slugOf } from '../body.mjs';
 import { overlapsWith } from '../files.mjs';
 import { begin, block, design, toLead, waitFor } from '../names.mjs';
-import { agentsAtWork, linesUnread, lostWait, numbersOf, oddJournal, onHold, openAmong, openQuestion, openWaits, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
+import { agentsAtWork, linesUnread, lostWait, numbersOf, oddJournal, onHold, openQuestion, openWaits, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
 
 const SHOWS_WORK = ['round', 'begin'];
 

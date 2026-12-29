@@ -31,14 +31,20 @@ function parsed(text) {
   }
 }
 
+/** The state of an issue GitHub answered. */
+function stateOf(issue) {
+  if (issue.pull_request) return unread('it is a pull request');
+  const state = String(issue.state).toLowerCase();
+  if (state === 'open') return { state };
+  return state === 'closed' ? { state: CLOSED_STATES[issue.state_reason] ?? 'unknown' } : unread('it is neither open nor closed');
+}
+
 function issueState(root, { owner, repo, number }) {
   const found = run('gh', readArgs(`repos/${owner}/${repo}/issues/${number}`), { cwd: root, once: true, timeoutMs: READ_TIMEOUT_MS });
   if (found.timedOut) return unread('GitHub did not answer in time', true);
   if (!found.ok) return unread(lastLine(found), mayPass(found));
   const issue = parsed(found.stdout);
-  if (!issue) return unread('GitHub answered no readable JSON', true);
-  if (issue.pull_request) return unread('it is a pull request');
-  return { state: issue.state === 'open' ? 'open' : CLOSED_STATES[issue.state_reason] ?? 'unknown' };
+  return issue ? stateOf(issue) : unread('GitHub answered no readable JSON', true);
 }
 
 /** `{state}` of one wait at `now`, the issue of a `by` wait read with one try; `why` says what kept it from being read as a GitHub issue, `retry` that a later read may answer. */
@@ -51,6 +57,9 @@ function shownOf(wait, name, { state, why }) {
   if (wait.kind === 'until') return { until: name, state };
   return { link: name, state, ...(state === 'unknown' ? { reason: why ?? 'it is closed with no reason that says whether it was done' } : {}) };
 }
+
+/** `{link, state, reason?}` of an issue GitHub answered, as a wait for it is shown. */
+export const shownIssue = (link, issue) => shownOf({ kind: 'by' }, link, stateOf(issue));
 
 /** The reader of the waits of a task at `now`, each once as `{link, state, reason?}` or `{until, state}`, from the issues `issueOf` answers; a link is asked once however many tasks name it. */
 export function waitsReader(root, issueOf, now) {

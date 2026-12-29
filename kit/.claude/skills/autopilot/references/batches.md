@@ -77,7 +77,7 @@ When `ask` is true, put one line in Russian to the owner in the chat (the tasks 
 
 ### `settled shift=<n,n,...>`
 
-Read-only: says whether every task of the shift (see Batches) has ended: `{"ok", "settled", "open": [{"issue", "status", "reason"}]}`. A task has ended in Done, in Cancelled, or in Blocked with every blocker outside the shift, or with no blocker and a `Blocked by:` or `Blocked until:` line in a body that is not held; `reason` is `in_progress`, `in_review`, `ready_for_test`, `in_test`, `waiting_owner`, `todo`, `backlog`, `no_status`, `blocked_by_shift` or `blocked_without_blocker`.
+Read-only: says whether every task of the shift (see Batches) has ended: `{"ok", "settled", "open": [{"issue", "status", "reason"}]}`. A task has ended in Done, in Cancelled, or in Blocked with every blocker outside the shift (an issue of another repository always is, whatever its number), or with no blocker and a `Blocked by:` or `Blocked until:` line in a body that is not held; `reason` is `in_progress`, `in_review`, `ready_for_test`, `in_test`, `waiting_owner`, `todo`, `backlog`, `no_status`, `blocked_by_shift` or `blocked_without_blocker`.
 
 ### `stalled [minutes]`
 

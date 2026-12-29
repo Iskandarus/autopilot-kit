@@ -36,9 +36,9 @@ Carry the actions out in the order of the rows: `reopened`, `todo`, `backlog`, `
 The first line that holds decides:
 
 1. the label `on-hold`: `wait`, owner
-2. its blockers cannot be read, one is neither open nor closed, or there are 30 or more, a full first page: `lead`
-3. a wait of its lines `cancelled` or `unknown` (see The waits outside the repository in [rows.md](rows.md)): `lead`, naming the link; while a question is open on the task, what line 5 says
-4. an open blocker, or a wait of its lines still `open`: `block`
+2. its blockers cannot be read, one of this repository is neither open nor closed, or there are 30 or more, a full first page: `lead`
+3. a wait outside the repository, of its lines or its recorded blockers, `cancelled` or `unknown` (see The waits outside the repository in [rows.md](rows.md)): `lead`, naming the link; while a question is open on the task, what line 5 says
+4. an open blocker, or a wait outside the repository still `open`: `block`
 5. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
 6. an agent of the task whose `- agent:` line in State does not end in `| ended`, a note without `|` after it aside: `wait`, that agent. When no such agent runs any more, end its line and run `next` again. A role that no configuration names there, or a run journal that is empty or has no `## State`: `lead`
 7. a line on an agent of the task, or a heading of State that holds its number, in another form than `- agent: <id> | <role> | ...` and `### N <title>`, or an ended line that names two agents: `lead`, for every task of a heading that names several (`### 12 and 13`). Write the line in that form, one heading for each task, and run `next` again
@@ -65,10 +65,10 @@ The first line that holds decides:
 
 1. the label `on-hold`: `wait`, owner; its blockers are not read
 2. its blockers cannot be read, as in line 2 above: `lead`
-3. a wait of its lines `cancelled` or `unknown`: `lead`, naming the link; while a question is open on the task, what line 5 says
-4. an open blocker, or a wait of its lines still `open`: `wait`
+3. a wait outside the repository, of its lines or its recorded blockers, `cancelled` or `unknown`: `lead`, naming the link; while a question is open on the task, what line 5 says
+4. an open blocker, or a wait outside the repository still `open`: `wait`
 5. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
-6. its lines name a wait and a recorded blocker is closed as not planned or duplicate: `lead`
+6. its lines name a wait and a recorded blocker of this repository is closed as not planned or duplicate: `lead`
 7. no blocker is recorded and no line names a wait: `lead`, never `unblock`, since nothing says its wait is over. Record one with `depend`, or go by the comments of the issue
 8. every recorded blocker is closed and every wait of its lines is done: `unblock`. With such lines `next` frees the task itself, so this is left only for a card it could not move
 

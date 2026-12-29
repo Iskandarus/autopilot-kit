@@ -1,7 +1,7 @@
 // What stands in the way of a roadmap row: the files it shares with the tasks in flight and the open issues that block it.
 
-import { run } from '../../shell.mjs';
-import { issueBody } from '../issues.mjs';
+import { blockersOf as recordedBlockers, issueBody } from '../issues.mjs';
+import { isLeft, openNumbers, withRecorded } from '../waits/recorded.mjs';
 import { cutTodo } from './queue.mjs';
 import { bodyFromRead } from './read.mjs';
 
@@ -37,29 +37,24 @@ function overlapsOf(files, flight) {
   return result;
 }
 
-/** The first page of the recorded blockers of the issue, each `{number, state, reason}` as GitHub gives it, a closed one too with why it was closed, or null when it cannot be read. */
-function readBlockers(root, number) {
-  const found = run('gh', ['api', `repos/{owner}/{repo}/issues/${number}/dependencies/blocked_by`], { cwd: root });
-  if (!found.ok) return null;
+/** The recorded blockers of the issue as `{own, outside}`, or null when one of them cannot be read. */
+export function readBlockers(root, number) {
   try {
-    return JSON.parse(found.stdout).map((blocker) => ({ number: blocker.number, state: blocker.state, reason: blocker.state_reason ?? null }));
+    return recordedBlockers(root, number);
   } catch {
     return null;
   }
 }
 
-/** A reader of the blockers of an issue, as `readBlockers` answers them, that asks GitHub once for each. */
+/** A reader of the blockers of an issue, as `readBlockers` answers them, that asks GitHub once for each; its `alreadyRead` answers only from what was asked before, undefined for the rest. */
 export function blockersReader(root) {
   const known = new Map();
-  return (number) => {
+  const read = (number) => {
     if (!known.has(number)) known.set(number, readBlockers(root, number));
     return known.get(number);
   };
+  return Object.assign(read, { alreadyRead: (number) => known.get(number) });
 }
-
-const openOf = (blockers) => blockers?.filter(({ state }) => state === 'open').map(({ number }) => number) ?? null;
-
-export const openBlockers = (root, number) => openOf(readBlockers(root, number));
 
 function bodyOf(root, number, read) {
   const known = bodyFromRead(read, number);
@@ -85,30 +80,30 @@ const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.l
 
 /** Sets `waitsFor` on the row to its waits that are not done, when it has any, and answers whether it has. */
 export function markWaits(row, waits) {
-  const left = waits.filter(({ state }) => state !== 'done');
+  const left = waits.filter(isLeft);
   if (left.length > 0) row.waitsFor = left;
   return left.length > 0;
 }
 
 function markRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
-  markWaits(row, waitsOf(row.issue));
   const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
-  const blockers = openOf(blockersOf(row.issue));
+  const blockers = blockersOf(row.issue);
+  markWaits(row, withRecorded(waitsOf(row.issue), blockers));
   if (blockers === null) warnings.push(`dependencies of issue ${row.issue} not readable`);
-  else row.blockedBy = blockers;
+  else row.blockedBy = openNumbers(blockers);
 }
 
 /** Marks a row that is shown only when it can start, and answers whether it can. */
 function markStartingRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
-  const blockers = openOf(blockersOf(row.issue));
+  const blockers = blockersOf(row.issue);
   if (blockers === null) {
     warnings.push(`dependencies of issue ${row.issue} not readable`);
     return false;
   }
-  row.blockedBy = blockers;
-  if (blockers.length > 0 || markWaits(row, waitsOf(row.issue))) return false;
+  row.blockedBy = openNumbers(blockers);
+  if (row.blockedBy.length > 0 || markWaits(row, blockers.outside) || markWaits(row, waitsOf(row.issue))) return false;
   const files = filesOf(bodyOf(root, row.issue, read));
   if (files === null) warnings.push(`issue ${row.issue} has no Files / modules`);
   row.overlaps = files === null ? null : overlapsOf(files, flight);
