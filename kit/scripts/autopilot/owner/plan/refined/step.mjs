@@ -78,7 +78,7 @@ export async function refine(context, number, files) {
   try {
     restWrite(root, 'POST', issuePath(number, '/comments'), { body: refinedText({ version, change, at, plan, reworded, split }) });
   } catch (error) {
-    return refusal(`The bot got the whole text, but GitHub did not take the comment, so the refinement is not recorded: make the same call again, which sends the text again too. ${reasonOf(error)}`);
+    return refusal(`The bot got the whole text, but GitHub did not confirm the comment, so whether the refinement is recorded is not known: make the same call again. When the comment is there, it answers that there is nothing to record; when it is not, it sends the text again and posts it. ${reasonOf(error)}`);
   }
   return { ok: true, plan: number, version, change, reworded: numbersOf(reworded), split: numbersOf(split), told };
 }
