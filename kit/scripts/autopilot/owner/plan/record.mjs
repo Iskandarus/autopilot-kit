@@ -13,14 +13,17 @@ export const AT_LINE = /^At: (\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(\d{2}:\d{2} UTC\))
 export const PLAN_LINE = /^Plan: ([0-9a-f]{64})$/;
 const TASK = /^Task: ([1-9]\d{0,8}) ([a-z][a-z0-9-]*)\/([a-z0-9]+(?:-[a-z0-9]+)*) ([0-9a-f]{64})(?: (.+))?$/;
 const SECURITY_PATHS = /^Security paths: (.+)$/;
-const BETWEEN_PATHS = ', ';
+export const BETWEEN_PATHS = ', ';
 
 /** The time of an agreement as the record words it: the machine's local time with the UTC time in brackets. */
 export const agreedAt = (ms) => `${localTime(new Date(ms))} (${new Date(ms).toISOString().slice(11, 16)} UTC)`;
 
 const byWords = (by, serviceVersion) => (by === 'bot' ? `${AGREED_BY.bot}, version ${serviceVersion} of the service` : AGREED_BY[by]);
 
-const taskWords = ({ number, role, slug, hash, ownerPaths = [] }) => `${number} ${role}/${slug} ${hash}${ownerPaths.length > 0 ? ` ${ownerPaths.join(BETWEEN_PATHS)}` : ''}`;
+/** The owner paths of a task as a line of a record ends with them; nothing for a task without any. */
+export const pathsEnding = ({ ownerPaths = [] }) => (ownerPaths.length > 0 ? ` ${ownerPaths.join(BETWEEN_PATHS)}` : '');
+
+const taskWords = (task) => `${task.number} ${task.role}/${task.slug} ${task.hash}${pathsEnding(task)}`;
 
 const byNumber = (tasks) => [...tasks].sort((a, b) => a.number - b.number);
 

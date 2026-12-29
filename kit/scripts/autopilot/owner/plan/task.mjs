@@ -4,7 +4,7 @@ import { issuePath, restPages } from '../../gh-rest/rest.mjs';
 import { familyOf, isOwnRepository } from '../../parallel/links/children.mjs';
 import { agreementsOf } from './record.mjs';
 import { refinedAgreementOf } from './refined/record.mjs';
-import { standingOf, taskAsRead } from './refined/standing.mjs';
+import { agreedIn, refinementOf, standingOf, taskAsRead } from './refined/standing.mjs';
 import { planOf } from './sections.mjs';
 import { issueOf } from './snapshot.mjs';
 
@@ -26,14 +26,15 @@ function unlinked(root, number) {
 
 function checked(root, number, parent, agreement) {
   const { version, by } = agreement;
-  if (!agreement.tasks.some((task) => task.number === number)) return outside('notInPlan', parent, version);
+  if (!agreedIn(agreement, number) && !refinementOf(agreement, number)) return outside('notInPlan', parent, version);
   if (planOf(parent, issueOf(root, parent).body).hash !== agreement.plan) return outside('planChanged', parent, version);
-  const { reason, change, ownerPaths, securityPaths } = standingOf(agreement, taskAsRead(number, issueOf(root, number).body));
+  const readTask = (each) => taskAsRead(each, issueOf(root, each).body);
+  const { reason, change, ownerPaths, securityPaths } = standingOf(agreement, readTask(number), readTask);
   if (reason) return outside(reason, parent, version);
   return { ok: true, inPlan: true, plan: parent, version, by, ...(change ? { change } : {}), ...(ownerPaths.length > 0 ? { ownerPaths } : {}), ...(securityPaths.length > 0 ? { securityPaths } : {}) };
 }
 
-/** The answer of `plan --task N`, with the `change` of the refinement that holds its Done when, if one does, `ownerPaths` when the plan was agreed with some for the task, and `securityPaths` when the owner was shown some of them as such. */
+/** The answer of `plan --task N`, with the `change` of the refinement that holds its Done when or split it out, if one does, `ownerPaths` when the plan was agreed with some for the task, and `securityPaths` when the owner was shown some of them as such. */
 export function taskInPlan(root, number) {
   const { parent } = familyOf(root, number);
   if (!parent) return unlinked(root, number);

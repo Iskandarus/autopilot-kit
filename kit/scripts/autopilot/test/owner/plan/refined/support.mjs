@@ -1,6 +1,6 @@
 // The agreed plan of 500 whose task 501 is reworded from D1 to D1R before its work: the judgement of the reviewer and the Russian text as files, the step called with both, what the bot and the parent got, and the exact record of the first change.
 
-import { fileOf, LINK, T, T1, W1 } from '../card/support.mjs';
+import { fileOf, LINK, T, T1, T2, W1, W2 } from '../card/support.mjs';
 import { agreeInChat } from '../chat/support.mjs';
 import { D1, PARENT, planText, planWorld, sha256, taskBody } from '../support.mjs';
 import assert from 'node:assert/strict';
@@ -12,6 +12,10 @@ export const WHY = 'Both criteria name the same behaviour, now with its code.';
 export const NOW = W1.replace(/\.$/, ' badInput.');
 export const WHY_RU = '\u0421\u043c\u044b\u0441\u043b \u0442\u043e\u0442 \u0436\u0435.';
 export const HEAD_OF_501 = `#${501} core/x-one: ${T1}`;
+
+export const [S1, S3] = D1.split('\n');
+export const HEAD_OF_503 = `#${503} core/x-three: ${T2}`;
+export const SPLIT_LINE = `Split: 503 core/x-three ${sha256(S3)} from 501`;
 
 export const SOURCE = { version: 1, tasks: { 501: { agreed: sha256(D1), to: sha256(D1R) } } };
 
@@ -27,13 +31,25 @@ export const russianFile = (more = {}) => fileOf({ title: T, tasks: { 501: { ...
 
 export const refineWith = (plan, { judged = judgedFile(), russian = russianFile() } = {}) => plan(String(PARENT), '--refined', ...(judged === null ? [] : ['--judged', judged]), ...(russian === null ? [] : ['--ru-file', russian]));
 
+export const body503 = (doneWhen = S3, more = {}) => taskBody({ role: 'core', slug: 'x-three', doneWhen, ...more });
+
+/** The two files of a split: 501 keeps `first`, and `others`, 503 with S3 unless told otherwise, hold the rest; `entry` changes the judgement of 501. */
+export const splitFiles = ({ first = S1, others = { 503: S3 }, entry = {} } = {}) => {
+  const numbers = Object.keys(others);
+  const hashes = numbers.map((number) => [number, { to: sha256(others[number]) }]);
+  return {
+    judged: fileOf({ tasks: { 501: { ...JUDGED, to: sha256(first), with: numbers.map(Number), ...entry }, ...Object.fromEntries(hashes) } }),
+    russian: fileOf({ title: T, tasks: { 501: { ...RUSSIAN, to: sha256(first) }, ...Object.fromEntries(hashes.map(([number, hash]) => [number, { ...hash, title: T2, doneWhen: W2 }])) } }),
+  };
+};
+
 /** The text one notice of `change` carries for 501. */
-export const noticeOf = (change = 1, { was = W1, doneWhen = NOW, why = WHY_RU } = {}) => text('planRefined', {
+export const noticeOf = (change = 1, { was = W1, doneWhen = NOW, split = [], why = WHY_RU } = {}) => text('planRefined', {
   link: LINK,
   title: T,
   version: 1,
   change,
-  plan: [HEAD_OF_501, `${text('planRefinedWas')}\n${was}`, `${text('planRefinedNow')}\n${doneWhen}`, `${text('planRefinedWhy')}\n${why}`].join('\n\n'),
+  plan: [HEAD_OF_501, `${text('planRefinedWas')}\n${was}`, `${text('planRefinedNow')}\n${doneWhen}`, ...split, `${text('planRefinedWhy')}\n${why}`].join('\n\n'),
 });
 
 export const inPlan = (more = {}) => ({ ok: true, inPlan: true, plan: PARENT, version: 1, by: 'chat', ...more });
@@ -61,6 +77,17 @@ export async function refinedWorld({ doneWhen = D1R, ...options } = {}) {
       world.github.realGit = true;
     },
   };
+}
+
+/** The refined world where 501 keeps S1 and the sub-issue 503 of 500 reads as `body`. */
+export async function splitWorld(body = body503()) {
+  const world = await refinedWorld({ doneWhen: S1 });
+  const add = (number, text) => {
+    world.github.issues[number] = { state: 'OPEN', labels: [], title: `Issue ${number}`, body: text };
+    world.github.parents[number] = PARENT;
+  };
+  add(503, body);
+  return { ...world, add };
 }
 
 /** Asserts that the step refused with `reason`, sent and recorded nothing, and left 501 answering `standing`. */

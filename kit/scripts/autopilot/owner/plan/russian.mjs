@@ -104,13 +104,13 @@ const shownEntry = (path) => text(path.endsWith('/') ? 'planOwnerFolder' : 'plan
 const pathsLine = (key, entries) => (entries.length > 0 ? [text(key, { paths: entries.map(shownEntry).join(', ') })] : []);
 
 /** The lines that name the security paths and the other owner paths of a task the session merges without the owner's press; none for a task without them. */
-const pathLines = ({ ownerPaths = [], securityPaths = [] }) => [
+export const pathLines = ({ ownerPaths = [], securityPaths = [] }) => [
   ...pathsLine('planTaskSecurityPaths', securityPaths),
   ...pathsLine('planTaskOwnerPaths', ownerPaths.filter((entry) => !securityPaths.includes(entry))),
 ];
 
 /** The Russian title of a task in one line, after the mark of a task that changes security paths. */
-const shownTitle = ({ securityPaths }, title) => (securityPaths ? `${text('planTaskSecurityTitle')} ${oneLine(title)}` : oneLine(title));
+export const shownTitle = ({ securityPaths }, title) => (securityPaths ? `${text('planTaskSecurityTitle')} ${oneLine(title)}` : oneLine(title));
 
 function translated(snapshot, given) {
   const tasks = snapshot.tasks.map((task) => {

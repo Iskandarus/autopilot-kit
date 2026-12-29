@@ -13,19 +13,45 @@ const sameEntries = (written, agreed) => written?.length === agreed.length && wr
 /** True when the Role, Slug and Owner paths lines of `task` are those of `agreed`. */
 export const sameLines = ({ role, slug, ownerPaths = [] }, agreed) => role === agreed.role && slug === agreed.slug && sameEntries(ownerPaths, agreed.ownerPaths ?? []);
 
-/** The newest line of the refinements that rewords task `number`, with its `change`, or null. */
-export function rewordingOf({ refinements }, number) {
-  const found = refinements.findLast(({ reworded }) => reworded.some((line) => line.number === number));
-  return found ? { ...found.reworded.find((line) => line.number === number), change: found.change } : null;
+const lineOf = ({ reworded, split }, number) => [...reworded, ...split].find((line) => line.number === number);
+
+/** The newest line of the refinements that names task `number`, reworded or split out, with its `change`, or null. */
+export function refinementOf({ refinements }, number) {
+  const found = refinements.findLast((record) => lineOf(record, number));
+  return found ? { ...lineOf(found, number), change: found.change } : null;
 }
 
-/** `{ownerPaths, securityPaths, change}` of a `task` inside `agreement`, `change` only when a refinement holds its Done when, or the `reason` it is outside: notInPlan, criteriaChanged or taskChanged. */
-export function standingOf(agreement, task) {
-  const agreed = agreement.tasks.find(({ number }) => number === task.number);
-  if (!agreed) return { reason: 'notInPlan' };
-  const rewording = task.hash === agreed.hash ? null : rewordingOf(agreement, task.number);
-  if (task.hash !== (rewording ?? agreed).hash) return { reason: 'criteriaChanged' };
+export const agreedIn = (agreement, number) => agreement.tasks.find((task) => task.number === number);
+
+function agreedStanding(agreement, agreed, task) {
+  const refined = task.hash === agreed.hash ? null : refinementOf(agreement, task.number);
+  if (task.hash !== (refined ?? agreed).hash) return { reason: 'criteriaChanged' };
   if (!sameLines(task, agreed)) return { reason: 'taskChanged' };
   const { ownerPaths = [], securityPaths = [] } = agreed;
-  return { ownerPaths, securityPaths, ...(rewording ? { change: rewording.change } : {}) };
+  return { ownerPaths, securityPaths, ...(refined ? { change: refined.change } : {}) };
+}
+
+/** A task split out stands only beside its source as the same refinement holds it, with the security paths the owner was shown for that source. */
+function splitStanding(agreement, task, readTask) {
+  const split = refinementOf(agreement, task.number);
+  if (!split) return { reason: 'notInPlan' };
+  const source = agreedStanding(agreement, agreedIn(agreement, split.from), readTask(split.from));
+  if (source.change !== split.change) return { reason: 'notInPlan' };
+  if (task.hash !== split.hash) return { reason: 'criteriaChanged' };
+  if (!sameLines(task, split)) return { reason: 'taskChanged' };
+  const { ownerPaths = [], change } = split;
+  return { ownerPaths, securityPaths: source.securityPaths.filter((entry) => ownerPaths.includes(entry)), change };
+}
+
+/** `{ownerPaths, securityPaths, change}` of a `task` inside `agreement`, `change` only when a refinement holds it, or the `reason` it is outside: notInPlan, criteriaChanged or taskChanged; `readTask(number)` gives another task as it reads now. */
+export function standingOf(agreement, task, readTask) {
+  const agreed = agreedIn(agreement, task.number);
+  return agreed ? agreedStanding(agreement, agreed, task) : splitStanding(agreement, task, readTask);
+}
+
+/** True when `task` reads as the newest line of the refinements that names it, or as it was agreed without one. */
+export function isAsRecorded(agreement, task) {
+  const agreed = agreedIn(agreement, task.number);
+  const recorded = refinementOf(agreement, task.number) ?? agreed;
+  return recorded !== undefined && task.hash === recorded.hash && sameLines(task, agreed ?? recorded);
 }
