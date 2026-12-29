@@ -1,4 +1,4 @@
-// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, last edit, labels and cards, the author as restAuthor gives it and the edit from the issue's editedAt and editor (null by default); the single read of the last edit, by issue or issueOrPullRequest, is answered the same way, where issue finds no issue marked `pull`, as on GitHub. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields answers them null with an error each; then the call exits 1 with the data it has, as gh does.
+// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, last edit, labels and cards, the author as restAuthor gives it and the edit from the issue's editedAt and editor (null by default); the single read of the last edit, by issue or issueOrPullRequest, is answered the same way, where issue finds no issue marked `pull`, as on GitHub. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields, each a name or a path such as `projectItems.nodes.0.status`, answers them null with an error each; then the call exits 1 with the data it has, as gh does.
 
 import { config } from '../../../config/active.mjs';
 import { restAuthor } from '../rest/routes/issues.mjs';
@@ -43,8 +43,9 @@ export function fakeRows(model, issueOf) {
       repository[`i${index}`] = missing ? null : issueAnswer(Number(number));
       if (missing) errors.push({ type: 'NOT_FOUND', path: ['repository', `i${index}`], message: `Could not resolve to an Issue with the number of ${number}.` });
       for (const nulled of missing ? [] : model.issues[number]?.nulled ?? []) {
-        repository[`i${index}`][nulled] = null;
-        errors.push({ path: ['repository', `i${index}`, nulled], message: `Something went wrong while executing your query on ${nulled}.` });
+        const path = nulled.split('.');
+        path.slice(0, -1).reduce((holder, key) => holder[key], repository[`i${index}`])[path.at(-1)] = null;
+        errors.push({ path: ['repository', `i${index}`, ...path], message: `Something went wrong while executing your query on ${nulled}.` });
       }
     }
     const stdout = JSON.stringify({ data: { repository }, ...(errors.length > 0 ? { errors } : {}) });

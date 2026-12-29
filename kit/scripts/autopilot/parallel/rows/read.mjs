@@ -33,7 +33,14 @@ function entryOf(issue, partial) {
   return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', author: issue.author?.login ?? null, association: issue.authorAssociation ?? null, edit: partial ? undefined : editOf(issue), card: cardOf(issue.projectItems?.nodes ?? []) };
 }
 
-const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(issue.labels?.nodes) && Array.isArray(issue.projectItems?.nodes);
+/** Whether every card of an issue in an answer with an error was read, and the one on this project with its status. */
+function hasCardsRead(nodes) {
+  if (!Array.isArray(nodes) || !nodes.every((item) => item?.project)) return false;
+  const card = nodes.find(({ project }) => isOwnProject(project));
+  return !card || typeof card.status?.name === 'string';
+}
+
+const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(issue.labels?.nodes) && hasCardsRead(issue.projectItems?.nodes);
 
 function readBatch(root, numbers, issues) {
   const [owner, name] = config().repository.split('/');
