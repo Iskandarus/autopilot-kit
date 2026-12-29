@@ -5,6 +5,9 @@ import { agreeInChat } from '../chat/support.mjs';
 import { D1, PARENT, planText, planWorld, sha256, taskBody } from '../support.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { text } from '../../../../service/texts.mjs';
 
 export const D1R = '- [ ] AC1: the first part answers ok with exit code 0.\n- [ ] AC2: the first part refuses an empty input with the code badInput.';
@@ -55,6 +58,15 @@ export const noticeOf = (change = 1, { was = W1, doneWhen = NOW, split = [], why
 export const inPlan = (more = {}) => ({ ok: true, inPlan: true, plan: PARENT, version: 1, by: 'chat', ...more });
 export const outside = (reason, version = 1) => ({ ok: true, inPlan: false, reason, plan: PARENT, version });
 
+/** The main folder of `world` made a repository with one commit no ref names, which git answers for from then on. */
+function startedRepository(world) {
+  const git = (...args) => execFileSync('git', args, { cwd: world.context.root, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }).trim();
+  git('init', '-q');
+  const tree = git('hash-object', '-t', 'tree', '-w', '--stdin');
+  world.github.realGit = true;
+  return { git, commit: git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit-tree', tree, '-m', 'Start') };
+}
+
 /** The plan world agreed in the chat as version 1, then 501 set to `doneWhen`; `sent` holds the notices and `recorded` the comments since. */
 export async function refinedWorld({ doneWhen = D1R, ...options } = {}) {
   const world = await planWorld(options);
@@ -69,12 +81,16 @@ export async function refinedWorld({ doneWhen = D1R, ...options } = {}) {
     task: (number = 501) => world.plan('--task', String(number)),
     sent: () => world.notices().slice(notices),
     recorded: () => world.posted().slice(comments),
-    realBranch(ref) {
-      const git = (...args) => execFileSync('git', args, { cwd: world.context.root, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }).trim();
-      git('init', '-q');
-      const tree = git('hash-object', '-t', 'tree', '-w', '--stdin');
-      git('update-ref', ref, git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit-tree', tree, '-m', 'Start'));
-      world.github.realGit = true;
+    realBranch: (ref) => {
+      const { git, commit } = startedRepository(world);
+      git('update-ref', ref, commit);
+    },
+    pushedElsewhere: (branch) => {
+      const { git, commit } = startedRepository(world);
+      const origin = join(mkdtempSync(join(tmpdir(), 'refined-')), 'origin.git');
+      git('init', '-q', '--bare', origin);
+      git('remote', 'add', 'origin', origin);
+      git('push', '-q', origin, `${commit}:refs/heads/${branch}`);
     },
   };
 }

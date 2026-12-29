@@ -40,12 +40,13 @@ for (const host of ['', '4242']) {
 
 test('TC-refined-plan-tasks-01 with the branch made after the record ready answers merge session', async () => {
   world = await mergeWorld();
-  const { root, worktree, github, head } = world;
+  const { root, origin, worktree, github, head } = world;
   const pull = github.pulls[PR];
   delete github.pulls[PR];
   gitIn(worktree, 'checkout', '-q', '--detach');
   gitIn(root, 'branch', '-q', '-D', BRANCH);
   gitIn(root, 'update-ref', '-d', `refs/remotes/origin/${BRANCH}`);
+  gitIn(origin, 'update-ref', '-d', `refs/heads/${BRANCH}`);
   github.issues[ISSUE].body = body501(D1R);
 
   assert.deepEqual(await refineWith((...args) => world.call('plan', ...args)), DONE);

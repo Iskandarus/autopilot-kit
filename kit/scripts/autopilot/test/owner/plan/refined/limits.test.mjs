@@ -38,6 +38,9 @@ const FENCED = `${ONE}\n\`\`\`text\n- [ ] AC2: the first part refuses a bad inpu
 const MORE = [
   { name: 'a criterion was moved into a fenced block', change: () => world.setBody(501, body501(FENCED)), files: () => only(FENCED), reason: /1 criteria where the owner agreed 2/ },
   { name: 'a merged pull request came from its branch', change: () => { world.github.pulls[7] = { branch: 'core/x-one', state: 'MERGED' }; }, reason: /has begun \(pull request .7 comes from core\/x-one\)/ },
+  { name: 'its branch was pushed from another computer and nothing here has it', change: () => world.pushedElsewhere('core/x-one'), reason: /has begun \(the branch core\/x-one exists on the remote\)/ },
+  { name: 'the remote refuses to list its branch', change: () => { world.github.lsRemote = { status: 128 }; }, reason: /cannot be told, as the branch core\/x-one on the remote cannot be read/ },
+  { name: 'the remote does not answer in time', change: () => { world.github.lsRemote = { timedOut: true }; }, reason: /cannot be told, as the branch core\/x-one on the remote cannot be read/ },
   { name: 'the branches cannot be read', change: () => world.github.failing.add('git for-each-ref'), reason: /cannot be told, as the branches named core\/x-one cannot be read/ },
   { name: 'the pull requests cannot be read', change: () => world.github.failing.add('gh api --method GET repos/{owner}/{repo}/pulls'), reason: /cannot be told, as the pull requests of core\/x-one cannot be read/ },
   { name: 'the role of 501 changed though its Done when is the agreed one', change: () => world.setBody(501, body501(D1, { role: 'docs' })), reason: /The Role, Slug or Owner paths line/, standing: outside('taskChanged') },
@@ -51,6 +54,16 @@ for (const { name, change, files = () => ({}), reason, standing } of MORE) {
     await assertNothingRecorded(world, await world.refine(files()), reason, standing);
   });
 }
+
+test('the remote is asked for the branch with no prompt and a time limit', async () => {
+  world = await refinedWorld();
+  world.github.lsRemote = { stdout: '' };
+
+  assert.equal((await world.refine()).ok, true);
+
+  assert.deepEqual(world.github.lsRemoteCalls, [{ env: { GIT_TERMINAL_PROMPT: '0' }, timeoutMs: 30_000 }]);
+  assert.ok(world.github.commands.includes('git ls-remote origin refs/heads/core/x-one'));
+});
 
 test('a plan nobody agreed and a plan that reads as agreed have nothing to refine', async () => {
   world = await refinedWorld({ doneWhen: D1 });

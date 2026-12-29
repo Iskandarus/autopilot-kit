@@ -102,9 +102,12 @@ export function mergedTestFolders(root) {
   return folders;
 }
 
+/** The result of `git ls-remote` of `ref` on the remote, with no prompt and a time limit. */
+export const listRemote = (root, ref) => run('git', ['ls-remote', 'origin', ref], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeoutMs: LS_REMOTE_MS });
+
 /** The commit of main on the remote as `git ls-remote` reads it, or null when it cannot be read. */
 export function remoteMain(root) {
-  const listed = run('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeoutMs: LS_REMOTE_MS });
+  const listed = listRemote(root, 'refs/heads/main');
   return (listed.ok && REMOTE_MAIN.exec(listed.stdout)?.[1]) || null;
 }
 

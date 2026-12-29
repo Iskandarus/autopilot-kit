@@ -2,11 +2,15 @@
 
 import { branchPulls } from '../../../gh-rest/pulls.mjs';
 import { run } from '../../../shell.mjs';
+import { listRemote } from '../../merge/setting.mjs';
 
 function signOf(root, branch) {
   const refs = run('git', ['for-each-ref', '--format=%(refname)', `refs/heads/${branch}`, `refs/remotes/origin/${branch}`], { cwd: root });
   if (!refs.ok) return { unread: `the branches named ${branch} cannot be read` };
   if (refs.stdout.trim() !== '') return { begun: `the branch ${branch} exists` };
+  const remote = listRemote(root, `refs/heads/${branch}`);
+  if (!remote.ok) return { unread: `the branch ${branch} on the remote cannot be read` };
+  if (remote.stdout.trim() !== '') return { begun: `the branch ${branch} exists on the remote` };
   const pulls = branchPulls(root, branch);
   if (pulls === null) return { unread: `the pull requests of ${branch} cannot be read` };
   return pulls.length > 0 ? { begun: `pull request #${pulls[0].number} comes from ${branch}` } : {};
