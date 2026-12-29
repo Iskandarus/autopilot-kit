@@ -44,7 +44,7 @@ function scopeOf(root, snapshot, agreement) {
     const begun = isAsRecorded(agreement, task) ? null : workReason(root, parent, task);
     if (begun) return { reason: begun };
   }
-  const scope = { agreement, tasks, readTask, outside };
+  const scope = { root, agreement, tasks, readTask, outside };
   return { ...scope, source: sourceOf(agreement, judgeable(scope).map((task) => ({ ...task, agreed: agreedIn(agreement, task.number)?.hash }))) };
 }
 

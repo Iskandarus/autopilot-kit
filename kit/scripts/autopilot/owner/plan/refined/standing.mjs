@@ -21,6 +21,9 @@ export function refinementOf({ refinements }, number) {
   return found ? { ...lineOf(found, number), change: found.change } : null;
 }
 
+/** The newest line of each task the refinements ever split out of task `from`, whatever became of the task since. */
+export const partsOf = ({ refinements }, from) => [...new Map(refinements.flatMap(({ split }) => split).filter((line) => line.from === from).map((line) => [line.number, line])).values()];
+
 export const agreedIn = (agreement, number) => agreement.tasks.find((task) => task.number === number);
 
 function agreedStanding(agreement, agreed, task) {

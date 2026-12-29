@@ -16,9 +16,18 @@ function signOf(root, branch) {
   return pulls.length > 0 ? { begun: `pull request #${pulls[0].number} comes from ${branch}` } : {};
 }
 
+const unreadReason = (number, unread) => `Whether the work on issue ${number} has begun cannot be told, as ${unread}, so nothing was sent.`;
+
 /** The reason the task may not be refined because its work has begun or that cannot be told, or null. */
 export function workReason(root, parent, { number, role, slug }) {
   const { begun, unread } = signOf(root, `${role}/${slug}`);
   if (begun) return `The work on issue ${number} has begun (${begun}), so only the owner agrees its Done when as it reads now: put the agreed text back, or send the plan with plan ${parent} --propose.`;
-  return unread ? `Whether the work on issue ${number} has begun cannot be told, as ${unread}, so nothing was sent.` : null;
+  return unread ? unreadReason(number, unread) : null;
+}
+
+/** The reason what the refinement line `part` split out of an agreed task may not go to another text because its work has begun or that cannot be told, or null. */
+export function droppedReason(root, parent, { number, role, slug, from }) {
+  const { begun, unread } = signOf(root, `${role}/${slug}`);
+  if (begun) return `The work on issue ${number}, split out of issue ${from} before, has begun (${begun}), so only the owner agrees another text for what it took over: put issue ${from} and the tasks split out of it back as the newest refinement holds them, or send the plan with plan ${parent} --propose.`;
+  return unread ? unreadReason(number, unread) : null;
 }

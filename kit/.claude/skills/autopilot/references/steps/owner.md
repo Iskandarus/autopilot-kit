@@ -108,7 +108,7 @@ Known limit: a parent is read with its first 100 sub-issues; the record lists th
 A Done when the owner agreed may be made more exact, and a part of it may move to a new sub-issue of the parent, before the work with no new press. Edit the issues, have a fresh reviewer compare the texts (see Refining an agreed task in [quality.md](../quality.md)), and call the step once for the parent, before `begin`: it takes every open task of the plan that reads otherwise. A hosted session runs it as well: it records no word of the owner, who is told in the bot. In order it
 
 1. refuses what no refinement carries, before any file is read: a changed Plan section, a changed `Role:`, `Slug:` or `Owner paths:` line of an agreed task or of one split out before, a new sub-issue while no agreed task reads otherwise, and a reworded or new task whose work has begun, which is when the branch `<role>/<slug>` exists here, as `origin/<role>/<slug>` or on the remote, which `git ls-remote origin` is asked for, or a pull request in any state came from it. What cannot be read is refused too. A closed task is left as it is;
-2. reads the file of `--judged` and refuses a judgement that is missing, starts from another text than the agreed one, is of another text than the issue holds now, says anything but `"same": true`, or lets the task have fewer `- [ ]` items than agreed, counted with those split out of it. An earlier refinement is never the start, so small steps cannot drift. It refuses a new task that may not join too (below);
+2. reads the file of `--judged` and refuses a judgement that is missing, starts from another text than the agreed one, is of another text than the issue holds now, says anything but `"same": true`, or lets the task have fewer `- [ ]` items than agreed, counted with those split out of it. An earlier refinement is never the start, so small steps cannot drift. It refuses a new task that may not join too (below), and another text for a task while the work on a part split out of it by any refinement of this agreement has begun, or that cannot be told, and `with` does not name that part, be it closed or no longer a sub-issue. A part dropped before any work lets its criterion go back or into another part;
 3. sends the owner the old text, the new text and the reason in Russian from the file of `--ru-file`, in as many notices as they take;
 4. posts one fixed comment on the parent, only after the bot took all of them. Otherwise the answer is `ok: false` with `the refinement is not recorded`, and the same call again sends every part again. That holds too when GitHub refuses the comment after the bot took the text; when only its answer was lost, the same call says there is nothing to record.
 
@@ -155,7 +155,7 @@ Known limit: the step cannot tell who wrote the judgement. That the reviewer is 
 
 Known limit: work begun on another computer and not pushed yet is not seen.
 
-Known limit: once a task split out is merged and closed, its source is no longer refined, as the closed one cannot be judged with it: the owner agrees another wording with `plan <parent> --propose`.
+Known limit: once the work on a task split out has begun and that task is closed or unlinked from the parent, its source is no longer refined, as the part cannot be judged with it: the owner agrees another wording with `plan <parent> --propose`. While a closed part is still a sub-issue and the source reads as recorded, another part of it can be refined with the closed one named in `with`.
 
 Known limits of owner paths agreed with a plan:
 

@@ -3,7 +3,8 @@
 import { entryOf, isFilled, readGiven } from '../russian.mjs';
 import { hashOf, linesOf, normalized } from '../sections.mjs';
 import { splitTasks } from './split.mjs';
-import { agreedIn, isAsRecorded, refinementOf, standingOf } from './standing.mjs';
+import { agreedIn, isAsRecorded, partsOf, refinementOf, standingOf } from './standing.mjs';
+import { droppedReason } from './work.mjs';
 
 const CRITERION = /^[ \t]*- \[ \]/;
 
@@ -38,6 +39,16 @@ function rewordedTasks({ agreement, tasks, outside, readTask }, split) {
   return { reworded: judged.map((task) => ({ ...task, agreed: agreedIn(agreement, task.number).hash, whole: [task, ...partsOf(task)].map(({ doneWhen }) => doneWhen).join('\n\n') })) };
 }
 
+/** Why a task split out of a `reworded` one before may not be left out of `split`, or null. */
+function leftOutReason(parent, { root, agreement }, reworded, split) {
+  const leftOut = reworded.flatMap(({ number }) => partsOf(agreement, number)).filter((part) => !split.some(({ number }) => number === part.number));
+  for (const part of leftOut) {
+    const reason = droppedReason(root, parent, part);
+    if (reason) return reason;
+  }
+  return null;
+}
+
 /** The `reworded` tasks and the `split` ones the `file` of `--judged` lets stay in plan `parent` or join it, or the `reason` it does not; `scope` is the plan as it stands and a null file was not given. */
 export function judgedTasks(parent, scope, file) {
   if (file === null) return { reason: refuse(`The Done when of issue ${scope.outside.map(({ number }) => number).join(', ')} is not one the owner agreed: give the judgement of a fresh reviewer with --judged <file>`) };
@@ -54,5 +65,6 @@ export function judgedTasks(parent, scope, file) {
     const reason = entryReason(parent, task, entries[task.number]);
     if (reason) return { reason };
   }
-  return { reworded, split };
+  const begun = leftOutReason(parent, scope, reworded, split);
+  return begun ? { reason: begun } : { reworded, split };
 }
