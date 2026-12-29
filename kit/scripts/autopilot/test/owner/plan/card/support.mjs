@@ -1,6 +1,6 @@
 // The plan world of the plan step with the card in the bot: the Russian file of a propose, what the state file keeps of a proposed card, the text its notices carried, the owner's press as the service records it, and `next` run on the same context.
 
-import { PARENT, planWorld } from '../support.mjs';
+import { PARENT, planWorld, sha256 } from '../support.mjs';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,17 +25,51 @@ export const RU_PARTS = {
   'Trade-offs': '- \u0423\u0434\u0430\u043b\u0438\u0442\u044c \u043c\u043e\u0436\u043d\u043e.',
 };
 
+export const LEAD = '\u041f\u043b\u0430\u043d \u0432\u0438\u0434\u0435\u043d \u0446\u0435\u043b\u0438\u043a\u043e\u043c.';
+export const TRADE_OFF = { sentence: '\u041f\u043b\u0430\u0442\u0438\u043c \u0432\u0440\u0435\u043c\u0435\u043d\u0435\u043c.', points: ['\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u043c\u043e\u0436\u043d\u043e.'] };
+export const DECISION = { sentence: '\u0417\u0430\u043f\u0438\u0441\u044c \u043e\u0434\u043d\u0430.', points: ['\u041e\u043d\u0430 \u0432 \u0437\u0430\u0434\u0430\u0447\u0435.'] };
+export const LIMIT = { sentence: '\u0417\u0430\u0434\u0430\u0447\u0438 \u043c\u0430\u043b\u044b\u0435.', points: ['\u041d\u0435 \u0431\u043e\u043b\u044c\u0448\u0435 60 \u0441\u0442\u0440\u043e\u043a.'] };
+export const S1 = { outcome: '\u0427\u0430\u0441\u0442\u044c \u0440\u0430\u0431\u043e\u0442\u0430\u0435\u0442.', points: ['\u041e\u0442\u0432\u0435\u0447\u0430\u0435\u0442.', '\u041e\u0442\u043a\u0430\u0437\u044b\u0432\u0430\u0435\u0442.'] };
+export const S2 = { outcome: '\u0427\u0430\u0441\u0442\u044c \u043e\u043f\u0438\u0441\u0430\u043d\u0430.', points: ['\u041d\u0430\u0437\u0432\u0430\u043d\u0430.'] };
+
+/** The short texts for the tasks `numbers`, 502 with its own and any other with those of 501, and the texts of `more` in place of the usual ones. */
+export const shortFor = (numbers, { tasks = {}, ...more } = {}) => ({
+  lead: LEAD,
+  'Trade-offs': TRADE_OFF,
+  Decisions: DECISION,
+  Limits: LIMIT,
+  ...more,
+  tasks: Object.fromEntries(numbers.map((number) => [number, { ...(String(number) === '502' ? S2 : S1), ...tasks[number] }])),
+});
+
 const PART_KEYS = { Implementation: 'planPartImplementation', Limits: 'planPartLimits', Decisions: 'planPartDecisions', 'Trade-offs': 'planPartTradeOffs' };
 
 /** The content of the Russian file made of the English texts whose hashes `source` holds, with the texts of `more` in place of the usual ones. */
-export const russianText = (source, { title = T, plan = {}, tasks = {} } = {}) => ({
+export const russianText = (source, { title = T, plan = {}, tasks = {}, short = {} } = {}) => ({
   title,
   plan: { hash: source.plan, ...RU_PARTS, ...plan },
   tasks: {
     501: { hash: source.tasks[501], title: T1, doneWhen: W1, ...tasks[501] },
     502: { hash: source.tasks[502], title: T2, doneWhen: W2, ...tasks[502] },
   },
+  short: shortFor([501, 502], short),
 });
+
+/** The hash of the texts of a complete Russian file `given` of the plan of 500, as the interface of the judgement counts it. */
+export function textsOf({ title, plan, tasks, short }) {
+  const numbers = Object.keys(tasks).map(Number).sort((a, b) => a - b);
+  return sha256(JSON.stringify([
+    PARENT,
+    title,
+    [plan.hash, plan.Implementation, plan.Limits, plan.Decisions, plan['Trade-offs']],
+    numbers.map((number) => [number, tasks[number].hash, tasks[number].title, tasks[number].doneWhen, tasks[number].ownerPaths ?? []]),
+    [short.lead, ...['Trade-offs', 'Decisions', 'Limits'].map((part) => [short[part].sentence, short[part].points])],
+    numbers.map((number) => [number, short.tasks[number]?.outcome, short.tasks[number]?.points]),
+  ]));
+}
+
+/** The file of a judgement of the texts of `given` that found them the same, with the keys of `more` in place of its own. */
+export const judgedFile = (given, more = {}) => fileOf({ texts: textsOf(given), same: true, why: 'Every trade-off, limit and decision stands in both.', ...more });
 
 /** A task as the notices name it: its number, `<role>/<slug>`, Russian title and whole Done when. */
 export const taskShown = (number, name, { title, doneWhen }) => `#${number} ${name}: ${title}\n${doneWhen}`;
@@ -67,7 +101,8 @@ export function fileOf(content) {
 export async function cardWorld(options) {
   const world = await planWorld(options);
   const stateFile = join(world.context.stateDir, 'service.json');
-  const proposeFile = (file) => world.plan(String(PARENT), '--propose', '--ru-file', file);
+  const judgedOf = (file) => (existsSync(file) ? judgedFile(JSON.parse(readFileSync(file, 'utf8').replace(/^\ufeff/, ''))) : file);
+  const proposeFile = (file) => world.plan(String(PARENT), '--propose', '--ru-file', file, '--judged', judgedOf(file));
   const source = async () => (await world.plan(String(PARENT), '--propose')).source;
   return {
     ...world,

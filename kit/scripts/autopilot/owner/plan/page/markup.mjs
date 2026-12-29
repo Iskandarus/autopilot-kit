@@ -3,7 +3,7 @@
 const CODE_SPAN = /(?<!`)`([^`\n]+)`(?!`)/;
 const LINE_END = /\r\n|\r|\n/;
 const ITEM = /^\s*- (?:\[[ x]\](?:\s+|$))?(.*)$/s;
-const ESCAPED = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const ESCAPED = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
 
 const escaped = (value) => value.replace(/[&<>"']/g, (character) => ESCAPED[character]);
 

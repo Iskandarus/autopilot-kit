@@ -1,6 +1,6 @@
 process.env.TZ = 'Asia/Tashkent';
 import { D1, D2, PARENT, planText, planWorld, sha256 } from './support.mjs';
-import { LINK, carriedText, fileOf } from './card/support.mjs';
+import { LINK, carriedText, fileOf, judgedFile } from './card/support.mjs';
 import { agreedShown, russianFor } from './chat/support.mjs';
 import { SOURCE, ofLength } from './notices/support.mjs';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ afterEach(async () => {
   world = null;
 });
 
-const agreeWith = (given) => world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given));
+const agreeWith = (given) => world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given), '--judged', judgedFile(given));
 
 test('TC-feature-plan-in-chat-01 the agreement in the chat posts one record of six lines and tells the bot the whole plan in Russian', async () => {
   world = await planWorld();

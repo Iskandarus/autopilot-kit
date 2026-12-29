@@ -1,5 +1,5 @@
 process.env.TZ = 'Asia/Tashkent';
-import { carriedText, fileOf } from '../card/support.mjs';
+import { carriedText, fileOf, judgedFile } from '../card/support.mjs';
 import { PARENT, planWorld, recordOfVersion1 } from '../support.mjs';
 import { SOURCE } from '../notices/support.mjs';
 import { agreedShown, russianFor } from './support.mjs';
@@ -19,7 +19,7 @@ test('TC-chat-plan-in-russian-04 a second notice the bot does not take leaves th
   let tried = 0;
   world.context.service = { ...service, notify: (notice) => (++tried === 2 ? Promise.resolve('failed') : service.notify(notice)) };
   const given = russianFor(SOURCE);
-  const agree = () => world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given));
+  const agree = () => world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given), '--judged', judgedFile(given));
 
   const answer = await agree();
 
@@ -42,7 +42,7 @@ test('a second notice not taken on a repeated call is named in its answer', asyn
   let tried = 0;
   world.context.service = { ...service, notify: (notice) => (++tried === 2 ? Promise.resolve('failed') : service.notify(notice)) };
 
-  const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(russianFor(SOURCE)));
+  const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(russianFor(SOURCE)), '--judged', judgedFile(russianFor(SOURCE)));
 
   assert.deepEqual(answer, { ok: true, version: 1, again: true, told: false, toldReason: "Part 2 of 3 of the plan's text did not reach the bot: The service did not take the notice." });
 });

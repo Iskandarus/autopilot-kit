@@ -32,7 +32,10 @@ export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 /** The six lines of the record of version 1 of the plan as it stands. */
 export const recordOfVersion1 = () => ['Plan agreed: version 1', 'By: the owner in the chat', 'At: 2026-12-21 14:30 (09:30 UTC)', `Plan: ${sha256(planText())}`, `Task: 501 core/x-one ${sha256(D1)}`, `Task: 502 docs/x-docs ${sha256(D2)}`].join('\n');
 
-export async function planWorld({ issues = {}, parents = { 501: PARENT, 502: PARENT } } = {}) {
+/** The `client` of the service, one that takes no files unless `takesFiles`. */
+export const clientFor = (client, takesFiles) => (takesFiles ? client : { ...client, sendFile: async () => 'missing' });
+
+export async function planWorld({ issues = {}, parents = { 501: PARENT, 502: PARENT }, takesFiles = false } = {}) {
   const service = await fakeService();
   const github = fakeGitHub({
     issues: {
@@ -43,7 +46,7 @@ export async function planWorld({ issues = {}, parents = { 501: PARENT, 502: PAR
     },
     parents,
   });
-  const context = { ...mainFolder(), service: service.client(), now: () => AGREED_AT };
+  const context = { ...mainFolder(), service: clientFor(service.client(), takesFiles), now: () => AGREED_AT };
   return {
     service,
     github,

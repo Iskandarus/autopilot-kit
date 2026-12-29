@@ -1,12 +1,16 @@
-// The step `plan`: `plan <parent> --agreed-in-chat --ru-file <file>` records the owner's agreement given in the chat on the parent and sends the plan in Russian to the bot, before the record when a task names owner paths, `plan <parent> --propose --ru-file <file>` sends the plan in Russian to the owner to agree in the bot, `plan <parent> --refined --judged <file> --ru-file <file>` keeps tasks made more exact before their work in the agreed plan, and `plan --task N` says whether task N is inside the newest agreed version.
+// The step `plan`: `plan <parent> --agreed-in-chat --ru-file <file> --judged <file>` records the owner's agreement given in the chat on the parent and sends the page of the plan in Russian to the bot, before the record when a task names owner paths, `plan <parent> --propose --ru-file <file> --judged <file>` sends that page to the owner to agree in the bot, `plan <parent> --refined --judged <file> --ru-file <file>` keeps tasks made more exact before their work in the agreed plan, and `plan --task N` says whether task N is inside the newest agreed version.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { text } from '../../service/texts.mjs';
 import { mergedEntryCheck } from '../merge/setting.mjs';
 import { proposePlan, tooManyTasks } from './card.mjs';
-import { tellWhole } from './notices/send.mjs';
+import { toldAs } from './notices/send.mjs';
 import { noticesOf } from './notices/split.mjs';
+import { captionOf } from './page/caption.mjs';
+import { refusedPage } from './page/judged.mjs';
+import { pageOf } from './page/render.mjs';
+import { sendPlan } from './page/send.mjs';
 import { agreedAt, agreementsOf, agreesWith, recordText } from './record.mjs';
 import { refinedAgreementOf } from './refined/record.mjs';
 import { refine } from './refined/step.mjs';
@@ -15,11 +19,11 @@ import { outsideReason } from './sections.mjs';
 import { snapshotOf } from './snapshot.mjs';
 import { taskInPlan } from './task.mjs';
 
-const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, plan <parent> --refined --judged <file> --ru-file <file>, or plan --task <issue>.';
+const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file> --judged <file>, plan <parent> --propose --ru-file <file> --judged <file>, plan <parent> --refined --judged <file> --ru-file <file>, or plan --task <issue>.';
 const NUMBER = /^[1-9]\d{0,8}$/;
 const RU_FILE = '--ru-file';
 const JUDGED = '--judged';
-const FILES = { '--agreed-in-chat': [RU_FILE], '--propose': [RU_FILE], '--refined': [RU_FILE, JUDGED] };
+const FILES = { '--agreed-in-chat': [RU_FILE, JUDGED], '--propose': [RU_FILE, JUDGED], '--refined': [RU_FILE, JUDGED] };
 
 const refusal = (reason) => ({ ok: false, reason });
 
@@ -32,6 +36,12 @@ function noticesUnder(russian, { alone, inParts, ...more }) {
 const proposalNotices = (russian) => noticesUnder(russian, { alone: 'planProposed', inParts: 'planProposedPart' });
 
 const agreementNotices = (russian, version) => noticesUnder(russian, { alone: 'planAgreedInChat', inParts: 'planAgreedInChatPart', version });
+
+/** A plan as the bot gets it: its `page` with the `caption` and the `notices` for a service that takes no files, or the `reason` the caption has no room; a null `version` is one to agree. */
+function shownPlan(russian, version = null) {
+  const { reason, caption } = captionOf(russian, version);
+  return reason ? { reason } : { number: russian.number, page: pageOf(russian, version), caption, notices: version === null ? proposalNotices(russian) : agreementNotices(russian, version) };
+}
 
 /** The `snapshot` with the `securityPaths` among the owner paths of each task that names some, or the `reason` the owner cannot agree one of them with the plan; the configuration on origin/main is read only when some task names an owner path. */
 function withSecurityPaths(root, snapshot) {
@@ -48,37 +58,45 @@ function withSecurityPaths(root, snapshot) {
   return { ...snapshot, tasks: tasks.map((task) => (securityOf(task).length > 0 ? { ...task, securityPaths: securityOf(task) } : task)) };
 }
 
-async function agreedInChat(context, number, file) {
+async function agreedInChat(context, number, files) {
   if (context.host) return refusal(`The kit cannot tell the owner's words in a hosted session from the prompt of its host, so no agreement is recorded from this chat: send the plan with plan ${number} --propose, and the owner agrees it in the bot.`);
   const plan = snapshotOf(context.root, number);
   const unfit = plan.reason ?? outsideReason(number, plan.plan.text);
   if (unfit) return refusal(unfit);
   const snapshot = withSecurityPaths(context.root, plan);
   if (snapshot.reason) return refusal(snapshot.reason);
-  const russian = russianOf(snapshot, file);
-  if (russian.reason) return { ok: false, ...russian };
+  const russian = russianOf(snapshot, files.russian);
+  const refused = russian.reason ? russian : refusedPage(russian, files.judged);
+  if (refused) return { ok: false, ...refused };
   const newest = refinedAgreementOf(context.root, number);
   if (newest?.refinements.length === 0 && agreesWith(newest, snapshot)) {
-    const { told, toldReason } = await tellWhole(context.service, agreementNotices(russian, newest.version));
+    const shown = shownPlan(russian, newest.version);
+    if (shown.reason) return refusal(shown.reason);
+    const { told, toldReason } = toldAs(await sendPlan(context.service, shown));
     return { ok: true, version: newest.version, again: true, ...(told ? {} : { told, toldReason }) };
   }
   const version = Math.max(0, ...agreementsOf(context.root, number).map((record) => record.version)) + 1;
-  const notices = agreementNotices(russian, version);
-  const toldBefore = snapshot.tasks.some(({ ownerPaths }) => ownerPaths) ? await tellWhole(context.service, notices) : null;
+  const shown = shownPlan(russian, version);
+  if (shown.reason) return refusal(shown.reason);
+  const tell = async () => toldAs(await sendPlan(context.service, shown));
+  const toldBefore = snapshot.tasks.some(({ ownerPaths }) => ownerPaths) ? await tell() : null;
   if (toldBefore?.told === false) return refusal(`The plan names owner paths and the bot did not take its whole text, so the agreement is not recorded: ${toldBefore.toldReason}`);
   const at = agreedAt((context.now ?? Date.now)());
   restWrite(context.root, 'POST', issuePath(number, '/comments'), { body: recordText({ version, by: 'chat', at, plan: snapshot.plan.hash, tasks: snapshot.tasks }) });
-  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(toldBefore ?? (await tellWhole(context.service, notices))) };
+  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(toldBefore ?? (await tell())) };
 }
 
-async function propose(context, number, file) {
+async function propose(context, number, files) {
   const plan = snapshotOf(context.root, number);
   const unfit = plan.reason ?? tooManyTasks(plan) ?? outsideReason(number, plan.plan.text);
   if (unfit) return refusal(unfit);
   const snapshot = withSecurityPaths(context.root, plan);
   if (snapshot.reason) return refusal(snapshot.reason);
-  const russian = russianForCard(snapshot, file);
-  return russian.reason ? { ok: false, ...russian } : proposePlan(context, russian, proposalNotices(russian));
+  const russian = russianForCard(snapshot, files.russian);
+  const refused = russian.reason ? russian : refusedPage(russian, files.judged);
+  if (refused) return { ok: false, ...refused };
+  const shown = shownPlan(russian);
+  return shown.reason ? refusal(shown.reason) : proposePlan(context, russian, shown);
 }
 
 /** `{words, file}`: `args` without the `option` and its file, null when it is not given, or null when the option has no value or comes twice. */
@@ -107,10 +125,10 @@ export async function planStep(context, args) {
   try {
     const given = parsed(args);
     if (!given) return refusal(USAGE);
-    const { flag, number, russian } = given;
+    const { flag, number } = given;
     if (flag === '--task') return taskInPlan(context.root, number);
     if (flag === '--refined') return await refine(context, number, given);
-    return flag === '--propose' ? await propose(context, number, russian) : await agreedInChat(context, number, russian);
+    return flag === '--propose' ? await propose(context, number, given) : await agreedInChat(context, number, given);
   } catch (error) {
     return refusal(reasonOf(error));
   }

@@ -1,6 +1,6 @@
 // The plan of 500 agreed in the chat: a Russian file for whatever tasks the step names, the agreement with it, and the text its notices carried.
 
-import { LINK, T, T1, T2, W1, W2, fileOf, russianText } from '../card/support.mjs';
+import { LINK, T, T1, T2, W1, W2, fileOf, judgedFile, russianText, shortFor } from '../card/support.mjs';
 import { PARENT } from '../support.mjs';
 import { text } from '../../../../service/texts.mjs';
 
@@ -8,12 +8,15 @@ import { text } from '../../../../service/texts.mjs';
 export const russianFor = (source, more = {}) => ({
   ...russianText({ plan: source.plan, tasks: {} }, more),
   tasks: Object.fromEntries(Object.entries(source.tasks).map(([number, hash]) => [number, { hash, ...(number === '502' ? { title: T2, doneWhen: W2 } : { title: T1, doneWhen: W1 }), ...(source.ownerPaths?.[number] ? { ownerPaths: source.ownerPaths[number] } : {}), ...more.tasks?.[number] }])),
+  short: shortFor(Object.keys(source.tasks), more.short),
 });
 
 /** Agrees the plan of 500 in the chat through `plan`, with a Russian file made of the hashes the step names; answers the refusal when it names none. */
 export async function agreeInChat(plan, more) {
   const refused = await plan(String(PARENT), '--agreed-in-chat');
-  return refused.source ? plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(russianFor(refused.source, more))) : refused;
+  if (!refused.source) return refused;
+  const given = russianFor(refused.source, more);
+  return plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given), '--judged', judgedFile(given));
 }
 
 /** The text the notices of an agreement carried, joined in their order, or null when a notice lacks the head that names its place. */
