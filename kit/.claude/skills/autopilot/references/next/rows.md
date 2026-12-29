@@ -25,6 +25,8 @@ A task waits for an issue of another repository or for a moment by a line of its
 
 Known limit: with `flow.next` off a row with `on-hold` counts as one that can start, as it does for `backlog`, so 5 of them at the top of Todo hide the rows below them: move a row that can start above them.
 
+Known limit: while the blockers cannot be read and the first five Todo rows wait, `next` tries to read the blockers of every further Todo row and names each in `warning`. It makes no more calls than a `next` whose rows all wait.
+
 Known limit: a Blocked card with no roadmap row is not freed, and `blockedWithoutBlocker` of `start` does not name it either. Give it a row with `place`.
 
 Known limit: when the edit of the lines fails after the move, or `next` is cut before it, a later return to Blocked without a new line is undone once. The comment is not posted twice; one that a cut kept from being posted comes only then.
