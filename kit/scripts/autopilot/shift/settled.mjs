@@ -1,7 +1,8 @@
-// Whether every task a session took is merged, cancelled or blocked only by tasks outside the session.
+// Whether every task a session took is merged, cancelled or blocked only by tasks outside the session, or by what a line of its body names.
 
-import { blockersOf } from '../parallel/issues.mjs';
+import { blockersOf, issueRead } from '../parallel/issues.mjs';
 import { STATUS, statusByIssue } from '../parallel/project.mjs';
+import { waitsIn } from '../parallel/waits/state.mjs';
 
 const OPEN_REASON = {
   [STATUS.backlog]: 'backlog',
@@ -25,7 +26,7 @@ export function parseShift(args) {
 function reasonOpen(root, issue, status, shift) {
   if (status === STATUS.blocked) {
     const blockers = blockersOf(root, issue);
-    if (blockers.length === 0) return 'blocked_without_blocker';
+    if (blockers.length === 0) return waitsIn(root, issue, issueRead(root, issue)).length > 0 ? null : 'blocked_without_blocker';
     return blockers.some((blocker) => shift.includes(blocker)) ? 'blocked_by_shift' : null;
   }
   if (SETTLED.includes(status)) return null;
