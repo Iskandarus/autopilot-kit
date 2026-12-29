@@ -33,12 +33,12 @@ export const refineWith = (plan, { judged = judgedFile(), russian = russianFile(
 
 export const body503 = (doneWhen = S3, more = {}) => taskBody({ role: 'core', slug: 'x-three', doneWhen, ...more });
 
-/** The two files of a split: 501 keeps `first`, and `others`, 503 with S3 unless told otherwise, hold the rest; `entry` changes the judgement of 501. */
-export const splitFiles = ({ first = S1, others = { 503: S3 }, entry = {} } = {}) => {
+/** The two files of a split: 501 keeps `first`, and `others`, 503 with S3 unless told otherwise, hold the rest; `entry` changes the judgement of 501 and `part` that of every other. */
+export const splitFiles = ({ first = S1, others = { 503: S3 }, entry = {}, part = {} } = {}) => {
   const numbers = Object.keys(others);
   const hashes = numbers.map((number) => [number, { to: sha256(others[number]) }]);
   return {
-    judged: fileOf({ tasks: { 501: { ...JUDGED, to: sha256(first), with: numbers.map(Number), ...entry }, ...Object.fromEntries(hashes) } }),
+    judged: fileOf({ tasks: { 501: { ...JUDGED, to: sha256(first), with: numbers.map(Number), ...entry }, ...Object.fromEntries(hashes.map(([number, hash]) => [number, { ...hash, ...part }])) } }),
     russian: fileOf({ title: T, tasks: { 501: { ...RUSSIAN, to: sha256(first) }, ...Object.fromEntries(hashes.map(([number, hash]) => [number, { ...hash, title: T2, doneWhen: W2 }])) } }),
   };
 };

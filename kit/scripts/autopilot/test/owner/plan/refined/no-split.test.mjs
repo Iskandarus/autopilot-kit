@@ -63,6 +63,8 @@ const MORE = [
   { name: 'the reviewer read another text of it', change: () => world.setBody(503, body503(`${S3} Fast.`)), reason: /^The judgement of issue 501 does not hold in "to" of issue 503/ },
   { name: 'the reviewer judged no text of it', files: () => ({ ...splitFiles(), judged: fileOf({ tasks: { 501: { ...JUDGED, to: sha256(S1), with: [503] } } }) }), reason: /does not hold in "to" of issue 503/ },
   { name: 'the reviewer found the parts not the same', files: () => splitFiles({ entry: { same: false } }), reason: /did not find the new Done when of issue 501 the same/ },
+  { name: 'the reviewer found its own text not the same', files: () => splitFiles({ part: { same: false, why: 'AC2 now refuses a good input.' } }), reason: /^The reviewer did not find the text of issue 503 .*: AC2 now refuses a good input\. .*plan 500 --propose/ },
+  { name: 'the reviewer left "same" of it open', files: () => splitFiles({ part: { same: null } }), reason: /^The reviewer did not find the text of issue 503 / },
   { name: 'the parts together hold a criterion fewer', change: () => world.setBody(503, body503('It refuses.')), files: () => splitFiles({ others: { 503: 'It refuses.' } }), reason: /1 criteria where the owner agreed 2/ },
   { name: 'it is named twice', files: () => splitFiles({ entry: { with: [503, 503] } }), reason: /names issue 503 in "with" twice/ },
   { name: 'with is no list of numbers', files: () => splitFiles({ entry: { with: ['503'] } }), reason: /"with" that is no list/ },

@@ -1,6 +1,6 @@
 // The tasks a judgement names as split out of agreed ones with `with`, each with its source, or why one of them may not join the plan.
 
-import { entryOf } from '../russian.mjs';
+import { entryOf, isFilled } from '../russian.mjs';
 import { isWithin } from './record.mjs';
 import { agreedIn, refinementOf, standingOf } from './standing.mjs';
 
@@ -22,6 +22,14 @@ function namedIn(entries) {
   return { named };
 }
 
+/** Why the judgement of the `task` split out of issue `from` does not let it join, or null; `same` is only there when the reviewer judged that text alone too. */
+function judgementReason(parent, task, from, entry) {
+  if (entry.to !== task.hash) return `The judgement of issue ${from} does not hold in "to" of issue ${task.number} the hash of its Done when as it reads now, so nothing was sent: have it judged again.`;
+  if (!Object.hasOwn(entry, 'same') || entry.same === true) return null;
+  const why = isFilled(entry.why) ? entry.why.trim() : 'It gives no reason in "why".';
+  return `The reviewer did not find the text of issue ${task.number} the same as what was split out of issue ${from}, so nothing was sent: ${why} The owner agrees the change with plan ${parent} --propose, or the text the reviewer found the same goes back into the issue.`;
+}
+
 function splitReason(parent, { agreement, tasks, readTask }, { number, from }, entries) {
   const source = agreedIn(agreement, from);
   if (!source) return `Issue ${number} is split out of issue ${from}, which the owner did not agree itself: ${toOwner(parent)}`;
@@ -30,7 +38,7 @@ function splitReason(parent, { agreement, tasks, readTask }, { number, from }, e
   if (!task) return `Issue ${number} is no sub-issue of issue ${parent}, so it does not join the plan, and nothing was sent.`;
   if (!task.open && standingOf(agreement, task, readTask).reason) return `Issue ${number} is closed, so it does not join the plan: ${toOwner(parent)}`;
   if (!isWithin(source)(task)) return `Issue ${number} has another role than issue ${from} or an owner path that one was not agreed with, so it does not join the plan with it: ${toOwner(parent)}`;
-  return entryOf(entries[number]).to === task.hash ? null : `The judgement of issue ${from} does not hold in "to" of issue ${number} the hash of its Done when as it reads now, so nothing was sent: have it judged again.`;
+  return judgementReason(parent, task, from, entryOf(entries[number]));
 }
 
 /** The `split` tasks the `entries` of a judgement name, each with its source `from`, or the `reason` one may not join or a task outside the plan is named by none. */

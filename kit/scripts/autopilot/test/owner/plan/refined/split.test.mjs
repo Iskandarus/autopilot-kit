@@ -1,8 +1,8 @@
 process.env.TZ = 'Asia/Tashkent';
 import { W2, fileOf } from '../card/support.mjs';
 import { MAY_AGREE, SVC, body501 as withPaths, pathsWorld, recordWith } from '../paths/support.mjs';
-import { D1, PARENT, sha256 } from '../support.mjs';
-import { D1R, HEAD_OF_503, RECORD, S1, S3, SPLIT_LINE, body501, body503, inPlan, noticeOf, outside, refineWith, splitFiles, splitWorld } from './support.mjs';
+import { D1, D2, PARENT, sha256 } from '../support.mjs';
+import { D1R, HEAD_OF_503, RECORD, S1, S3, SPLIT_LINE, WHY, body501, body503, inPlan, noticeOf, outside, refineWith, splitFiles, splitWorld } from './support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { text } from '../../../../service/texts.mjs';
@@ -29,6 +29,12 @@ test('TC-refined-plan-tasks-04 503 split out of 501 joins the plan through the s
   assert.deepEqual(await world.task(503), inPlan({ change: 1 }));
   assert.deepEqual(await world.task(501), inPlan({ change: 1 }));
   assert.deepEqual(await world.task(502), inPlan());
+});
+
+test('503 joins when the reviewer judged its own text the same too', async () => {
+  world = await splitWorld();
+
+  assert.deepEqual(await world.refine(splitFiles({ part: { same: true, why: WHY } })), DONE);
 });
 
 test('the refusal over a missing file names the hash of every text the files need', async () => {
