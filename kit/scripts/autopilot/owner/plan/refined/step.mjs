@@ -14,9 +14,20 @@ import { workReason } from './work.mjs';
 
 const refusal = (reason) => ({ ok: false, reason });
 
+const isChanged = (agreement, { number, hash }) => hash !== agreedIn(agreement, number)?.hash;
+
 const goesToOwner = (what, parent, version) => `${what} changed after version ${version} was agreed, which no refinement carries: put it back, or the owner agrees it with plan ${parent} --propose.`;
 
-/** The plan `snapshot` against its `agreement`: `outside`, its open tasks the plan does not hold as they read now, and `source`, the hashes of those and of every task they can be split out of or beside, or the `reason` one of them may not be refined. */
+/** Those of the plan's tasks a judgement can hold: the ones `outside` it, and the ones that stand but belong with a part outside, as its source or as another part of that. */
+function judgeable({ agreement, tasks, outside, readTask }) {
+  const sourceOfPart = ({ number }) => refinementOf(agreement, number)?.from;
+  const sources = outside.map(sourceOfPart).filter(Boolean);
+  const belongs = (task) => sources.includes(task.number) || sources.includes(sourceOfPart(task));
+  const stands = (task) => !standingOf(agreement, task, readTask).reason;
+  return tasks.filter((task) => outside.includes(task) || (isChanged(agreement, task) && belongs(task) && stands(task)));
+}
+
+/** The plan `snapshot` against its `agreement`: `outside`, its open tasks the plan does not hold as they read now, and `source`, the hashes of the tasks a judgement of them can hold, or the `reason` one of them may not be refined. */
 function scopeOf(root, snapshot, agreement) {
   const { number: parent, tasks } = snapshot;
   const { version } = agreement;
@@ -24,8 +35,7 @@ function scopeOf(root, snapshot, agreement) {
   const readTask = (number) => tasks.find((task) => task.number === number) ?? { number };
   const outside = tasks.filter((task) => task.open && standingOf(agreement, task, readTask).reason);
   if (outside.length === 0) return { reason: `Version ${version} of plan ${parent} or a refinement of it holds every open task as it reads now, so there is nothing to record.` };
-  const isChanged = ({ number, hash }) => hash !== agreedIn(agreement, number)?.hash;
-  const hasSource = tasks.some((task) => agreedIn(agreement, task.number) && isChanged(task));
+  const hasSource = tasks.some((task) => agreedIn(agreement, task.number) && isChanged(agreement, task));
   for (const task of outside) {
     const agreed = agreedIn(agreement, task.number);
     if (!agreed && !hasSource) return { reason: noSource(parent, task.number) };
@@ -34,8 +44,8 @@ function scopeOf(root, snapshot, agreement) {
     const begun = isAsRecorded(agreement, task) ? null : workReason(root, parent, task);
     if (begun) return { reason: begun };
   }
-  const listed = outside.every(({ number }) => agreedIn(agreement, number)) ? outside : tasks.filter(isChanged);
-  return { agreement, tasks, readTask, outside, source: sourceOf(agreement, listed.map((task) => ({ ...task, agreed: agreedIn(agreement, task.number)?.hash }))) };
+  const scope = { agreement, tasks, readTask, outside };
+  return { ...scope, source: sourceOf(agreement, judgeable(scope).map((task) => ({ ...task, agreed: agreedIn(agreement, task.number)?.hash }))) };
 }
 
 /** The `split` tasks with those of their owner paths the owner was shown as security paths for their source. */

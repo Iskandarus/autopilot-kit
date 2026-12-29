@@ -102,6 +102,23 @@ test('503 divided further with 504 keeps 501 as it is, and leaving 503 out of th
   assert.deepEqual([await world.task(501), await world.task(503), await world.task(504)], Array(3).fill(inPlan({ change: 2 })));
 });
 
+test('source names a task that stands as recorded only when a part split out of it reads otherwise', async () => {
+  const [half, rest, docs] = ['- [ ] AC2: the first part refuses an empty input.', '- [ ] AC3: the first part refuses a wrong type.', '- [ ] AC1: the page x.md names the first part.'];
+  world = await splitWorld();
+  world.add(504, body503(rest, { slug: 'x-four' }));
+  assert.equal((await world.refine(splitFiles({ others: { 503: S3, 504: rest } }))).ok, true);
+  world.setBody(502, world.github.issues[502].body.replace(D2, docs));
+  world.add(505, body503(rest, { role: 'docs', slug: 'x-five' }));
+  const listed = async () => Object.keys((await world.refine({ judged: null, russian: null })).source.tasks);
+
+  assert.deepEqual(await listed(), ['502', '505']);
+  world.setBody(503, body503(half));
+  assert.deepEqual(await listed(), ['501', '502', '503', '504', '505']);
+  world.setBody(504, body503(`${rest} Fast.`, { slug: 'x-four' }));
+  world.github.issues[504].state = 'CLOSED';
+  assert.deepEqual(await listed(), ['501', '502', '503', '505']);
+});
+
 const SKILLS = 'kit/.claude/skills/';
 
 async function pathsSplit({ line, record, paths }) {
