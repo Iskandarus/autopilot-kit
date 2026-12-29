@@ -10,7 +10,7 @@ With the address of an issue of another repository it reads that issue once and 
 
 With `--until` it writes one line `Blocked until: <UTC>`, which a later call replaces, and answers `{ok, issue, until, local, already}`. A value with no zone is local time of this machine, a bare date is 00:00; a moment that has passed or cannot be read is refused.
 
-A held issue, a pull request, an address that is no readable GitHub issue and N named as its own blocker are refused with a `reason`, `retry: true` when a later call may work, and nothing is written. A line counts when it starts in the first column, with or without `- ` or `* `, outside a fence; a link or a moment is written by this step, not by hand.
+With an address of another repository or with `--until`, a held issue or a pull request as N is refused; so are an address that is no readable GitHub issue, N named as its own blocker and `--until` given beside a blocking issue or an address. These are refused with a `reason`, `retry: true` when a later call may work, and nothing is written. A line counts when it starts in the first column, with or without `- ` or `* `, outside a fence; a link or a moment is written by this step, not by hand.
 
 ## `subissue <parent> <child> [--remove | --replace]`
 

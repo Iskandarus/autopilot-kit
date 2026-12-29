@@ -63,3 +63,14 @@ for (const { name, args, fields, elsewhere, failure, reason, retry } of CASES) {
     assert.equal(github.issues[7501].body, BODY);
   });
 }
+
+test('depend with a blocking issue and --until is refused and calls nothing', async () => {
+  const { github, journal, context } = world();
+
+  const result = await steps.depend(context, ['7501', '7500', ...UNTIL]);
+
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /one thing to wait for/);
+  assert.deepEqual(github.commands, []);
+  assert.deepEqual(journal, []);
+});

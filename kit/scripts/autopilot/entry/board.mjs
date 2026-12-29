@@ -36,7 +36,8 @@ export async function depend(context, [issue, blocker, ...rest]) {
   const oneWait = { ok: false, reason: 'Name one thing to wait for: depend <issue> <issue address> or depend <issue> --until "<date and time>".' };
   if (blocker === '--until') return rest.length === 1 ? recordUntil(context, issue, rest[0]) : oneWait;
   if (isAddress(blocker)) return rest.length === 0 ? recordWait(context, issue, blocker) : oneWait;
-  return !number(blocker) || issue === blocker ? usage : setDependency(context.root, issue, blocker);
+  if (!number(blocker) || issue === blocker) return usage;
+  return rest.length === 0 ? setDependency(context.root, issue, blocker) : oneWait;
 }
 
 export async function limit(context, args) {
