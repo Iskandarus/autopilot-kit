@@ -53,6 +53,8 @@
   "planPartLimits": "Ограничения:",
   "planPartDecisions": "Решения:",
   "planPartTradeOffs": "Компромиссы:",
+  "planTaskSecurityTitle": "Меняет пути безопасности:",
+  "planTaskSecurityPaths": "Без вашего нажатия сессия сольёт изменения в путях безопасности: {paths}",
   "planTaskOwnerPaths": "Без вашего нажатия сессия сольёт изменения здесь: {paths}",
   "planOwnerFolder": "вся папка {path}",
   "planOwnerFile": "файл {path}",

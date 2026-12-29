@@ -9,6 +9,9 @@ export const PATHS = ['kit/.claude/skills/', 'kit/.github/pr.md'];
 export const LINE = PATHS.join(', ');
 export const LISTED = ['kit/.claude/', 'kit/.github/', 'autopilot-kit.json'];
 export const SECURITY = 'the service';
+export const SVC = 'kit/svc/';
+export const SVC_FILE = 'kit/svc/a.mjs';
+export const MAY_AGREE = { agreedSecurityPaths: true };
 export const HASHES = { plan: sha256(planText()), tasks: { [ISSUE]: sha256(D1), 502: sha256(D2) } };
 export const SOURCE = { ...HASHES, ownerPaths: { [ISSUE]: PATHS } };
 
@@ -20,21 +23,22 @@ export const body502 = (line = null) => taskBody({ role: 'docs', slug: 'x-docs',
 /** The body of 501 whose one Owner paths line stands inside a fenced block. */
 export const bodyFenced = () => `${body501(null)}\n\`\`\`text\nOwner paths: ${LINE}\n\`\`\`\n`;
 
-/** A record of `version` agreed in the chat over the plan as it stands, whose line of 501 ends with `ending`. */
-export const recordWith = (ending, version = 1) => [
+/** A record of `version` agreed in the chat over the plan as it stands, whose line of 501 ends with `ending`, and whose last line names the entries `shown` as security paths when there are any. */
+export const recordWith = (ending, { version = 1, shown = null } = {}) => [
   `Plan agreed: version ${version}`,
   'By: the owner in the chat',
   'At: 2026-12-21 14:30 (09:30 UTC)',
   `Plan: ${HASHES.plan}`,
   `Task: 501 core/x-one ${HASHES.tasks[ISSUE]}${ending}`,
   `Task: 502 docs/x-docs ${HASHES.tasks[502]}`,
+  ...(shown === null ? [] : [`Security paths: ${shown}`]),
 ].join('\n');
 
-/** The world with `line` in 501 and `other` in 502, agreed in the chat unless `agreed` is false; `listed` is autoMerge.ownerPaths on origin/main. */
-export async function pathsWorld({ line = LINE, other = null, listed = LISTED, bodies = {}, ...options } = {}) {
+/** The world with `line` in 501 and `other` in 502, agreed in the chat unless `agreed` is false; `listed` is autoMerge.ownerPaths on origin/main and `setting` the other keys of autoMerge there. */
+export async function pathsWorld({ line = LINE, other = null, listed = LISTED, setting = {}, bodies = {}, ...options } = {}) {
   const world = await mergeWorld({
-    autoMerge: { ...ON, ownerPaths: listed },
-    config: { securityPaths: [{ name: SECURITY, paths: ['kit/svc/'] }] },
+    autoMerge: { ...ON, ownerPaths: listed, ...setting },
+    config: { securityPaths: [{ name: SECURITY, paths: [SVC] }] },
     bodies: { [ISSUE]: body501(line), 502: body502(other), ...bodies },
     ...options,
   });
@@ -47,7 +51,7 @@ export async function pathsWorld({ line = LINE, other = null, listed = LISTED, b
     withFile,
     agree: async (more) => withFile('--agreed-in-chat', russianFor((await plan(PARENT, '--agreed-in-chat')).source, more)),
     setBody: (number, body) => { github.issues[number].body = body; },
-    say: (body) => github.comments.push({ issue: PARENT, body, text: body }),
+    say: (body, more = {}) => github.comments.push({ issue: PARENT, body, text: body, ...more }),
     records: () => github.comments.filter((comment) => comment.issue === PARENT).map((comment) => comment.body),
     sent: () => service.state.requests.filter((request) => request.startsWith('POST ')),
     press(version = 1) {

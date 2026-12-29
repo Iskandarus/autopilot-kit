@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { config, useConfig } from '../../../config/active.mjs';
 import { MERGED_REF } from '../../../owner/merge/setting.mjs';
+import { text } from '../../../service/texts.mjs';
 import { wrapRunner } from '../../../shell.mjs';
 
 const CODE = 'kit/lib/x.mjs';
@@ -102,8 +103,8 @@ test('TC-code-line-limit-05 the lists of the working copy leave nothing out of t
   await assertTooLarge(61, 60, 0);
 });
 
-/** Answers merge with the read number `failing` of the configuration on origin/main failed, and whether merge came to that read. */
-async function mergeWithFailedRead(failing) {
+/** Answers `step` with the read number `failing` of the configuration on origin/main failed, none for 0, and the number of its reads. */
+async function withFailedRead(step, failing) {
   let reads = 0;
   const unwrap = wrapRunner((next, command, args, options) => {
     const isRead = command === 'git' && args[0] === 'show' && args[1] === `${MERGED_REF}:autopilot.config.json`;
@@ -111,7 +112,7 @@ async function mergeWithFailedRead(failing) {
     return isRead && reads === failing ? { ok: false, status: 128, timedOut: false, stdout: '', stderr: 'fatal: unable to read' } : next(command, args, options);
   });
   try {
-    return { answer: await world.merge(), reached: reads >= failing };
+    return { answer: await step(), reads };
   } finally {
     unwrap();
   }
@@ -121,13 +122,27 @@ test('a configuration on origin/main that cannot be read for the size limit answ
   world = await sized({ [CODE]: lines(61) });
   const answers = [];
   for (let failing = 1, reached = true; reached; failing += 1) {
-    const run = await mergeWithFailedRead(failing);
-    reached = run.reached;
+    const run = await withFailedRead(world.merge, failing);
+    reached = run.reads >= failing;
     answers.push(run.answer);
   }
 
   assert.equal(answers.pop().code, 'tooLarge');
   assert.deepEqual(answers.pop(), { ok: false, code: 'unread', reason: 'The size limit of the configuration on origin/main cannot be read.' });
+  assert.deepEqual(world.puts(), []);
+});
+
+test('a configuration on origin/main that cannot be read for the size limit makes ready post the card with unread', async () => {
+  world = await sized({ [CODE]: lines(61) });
+  const { answer: whole, reads } = await withFailedRead(world.ready, 0);
+  assert.equal(whole.sessionMerge.code, 'tooLarge');
+
+  let answer = whole;
+  for (let failing = reads; failing > 0 && answer.sessionMerge?.code !== 'unread'; failing -= 1) ({ answer } = await withFailedRead(world.ready, failing));
+
+  assert.equal(answer.ok, true, answer.reason);
+  assert.deepEqual(answer.sessionMerge, { code: 'unread', reason: 'The size limit of the configuration on origin/main cannot be read.' });
+  assert.equal(world.cards().at(-1).summary, `Adds x.\n${text('sessionMergeUnread')}`);
   assert.deepEqual(world.puts(), []);
 });
 
