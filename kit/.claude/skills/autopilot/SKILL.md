@@ -35,7 +35,7 @@ A row gives the usage and what you need every time. The word in brackets at its 
 | `test-done <desktop\|mobile> N <pass\|fail>` | Records your triaged verdict of that group's tester and moves the card on (testers) |
 | `agent N <option\|none>` | Sets or clears the card's Agent field (see the end of One task) (board) |
 | `test-on N [Desktop\|Mobile\|Both\|none]` | Sets, clears or prints the card's field `Test on` (testers) |
-| `depend N <blocking issue>` | N is blocked by the other issue; `gh api` is denied (a read is the step `read`) (github) |
+| `depend N <blocking issue\|address>`, `depend N --until "<time>"` | What N waits for; `gh api` is denied (a read is the step `read`) (github) |
 | `subissue <parent> <child> [--remove \| --replace]` | Links the child as a GitHub sub-issue when a task is split (github) |
 | `finish N --evidence-file <file>` | Ends a task whose pull request did not close its issue, a begun task that made no commit, or a parent whose parts are done, with the file as the evidence. Tick every criterion first (`edit-body`) (begin) |
 | `issue N` | Reads an issue, instead of gh. It holds the text of an author who is not `trusted`: `bodyHeld: true`, `heldComments` (see Never). `--card` adds its card (github) |
@@ -119,7 +119,7 @@ The task's card on the GitHub Project (the `project.number` of `autopilot.config
 | Ready for test | Waits for a tester, with what is left in `Test on` and Agent empty |
 | In test | One or two testers on it, named in Agent: the `agent` of each group of `testers` |
 | Waiting for owner | A Merge card from `ready` or a question from `ask` in the bot |
-| Blocked | Waits for another issue (`depend`) or project; the owner's own action is an `ask N`, never Blocked |
+| Blocked | Waits for another issue or project, or until a moment (`depend`); the owner's own action is an `ask N`, never Blocked |
 | Done | Merged |
 | Cancelled | Closed without doing it |
 
