@@ -40,7 +40,7 @@ async function listRows(context, boardWarnings, done, { freed, ...ended }) {
   const reads = { read: currentRead, blockersOf: blockersReader(context.root), waitsOf };
   const stuck = await freeRows(context, lists, { ...reads, rows: current }, freed);
   const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads, cards: () => testCardsOfRows(currentRead, current), byBoard: !lists.warning }) : null;
-  const marked = markRows(context.root, lists, { ...reads, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
+  const marked = markRows(context.root, lists, { ...reads, freed, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
   namer?.nameRest();
   const warnings = [...boardWarnings, lists.warning, authorWarning, ...stuck, ...marked, atOnceWarning].filter(Boolean);
   return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };

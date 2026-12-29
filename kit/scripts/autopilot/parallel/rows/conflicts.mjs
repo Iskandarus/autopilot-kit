@@ -2,6 +2,7 @@
 
 import { run } from '../../shell.mjs';
 import { issueBody } from '../issues.mjs';
+import { cutTodo } from './queue.mjs';
 import { bodyFromRead } from './read.mjs';
 
 const SECTION = /^##\s+Files \/ modules\s*$/im;
@@ -99,7 +100,8 @@ function markRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
   else row.blockedBy = blockers;
 }
 
-function markBacklogRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
+/** Marks a row that is shown only when it can start, and answers whether it can. */
+function markStartingRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
   const blockers = openOf(blockersOf(row.issue));
   if (blockers === null) {
     warnings.push(`dependencies of issue ${row.issue} not readable`);
@@ -115,18 +117,21 @@ function markBacklogRow(root, row, flight, warnings, { read, blockersOf, waitsOf
 
 const noneCanStart = ({ reopened, todo }) => ![...reopened, ...todo].some(canStart);
 
-/** Marks the rows to take with `overlaps`, `blockedBy` and `waitsFor`, and keeps `backlog` only when `opensBacklog` answers true for the marked lists, by default when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
-export function markRows(root, lists, { read = null, blockersOf = blockersReader(root), waitsOf = () => [], opensBacklog = noneCanStart } = {}) {
+/** Marks the rows to take with `overlaps`, `blockedBy` and `waitsFor`, cuts `todo` to what next shows beside the rows just `freed`, and keeps `backlog` only when `opensBacklog` answers true for the marked lists, by default when no Todo row can start; returns the warnings for what could not be read; bodies come from `read` when it holds them. */
+export function markRows(root, lists, { read = null, blockersOf = blockersReader(root), waitsOf = () => [], freed = [], opensBacklog = noneCanStart } = {}) {
   const { reopened, todo, backlog, inFlight } = lists;
   const warnings = [];
   const flight = flightOf(root, inFlight, warnings, read);
   const reads = { read, blockersOf, waitsOf };
-  for (const row of [...reopened, ...todo]) markRow(root, row, flight, warnings, reads);
+  const mark = (row) => markRow(root, row, flight, warnings, reads);
+  const markStarting = (row) => markStartingRow(root, row, flight, warnings, reads);
+  reopened.forEach(mark);
+  cutTodo(todo, { read, freed, mark, canStart, markStarting });
   const candidates = backlog.splice(0);
   if (!opensBacklog(lists)) return warnings;
   for (const row of candidates) {
     if (backlog.length >= BACKLOG_SHOWN) break;
-    if (markBacklogRow(root, row, flight, warnings, reads)) backlog.push(row);
+    if (markStarting(row)) backlog.push(row);
   }
   return warnings;
 }

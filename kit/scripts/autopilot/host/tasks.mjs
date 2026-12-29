@@ -36,7 +36,7 @@ async function gathered({ root, service }) {
     const rows = await service.roadmap();
     const read = readRows(root, rows);
     const reason = columnsUnread(root, read);
-    return reason ? { reason } : { rows, read, lists: queue(root, rows, read, { todoShown: Infinity }) };
+    return reason ? { reason } : { rows, read, lists: queue(root, rows, read) };
   } catch (error) {
     return { reason: `The rows of the roadmap are not readable: ${error.message}` };
   }
