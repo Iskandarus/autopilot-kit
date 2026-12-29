@@ -155,6 +155,10 @@ Known limit: the step cannot tell who wrote the judgement. That the reviewer is 
 
 Known limit: work begun on another computer and not pushed yet is not seen.
 
+Known limit: a part whose work has begun may be named in `with` as it reads, and the code cannot see that a criterion of it stands in other words in its source or in another part too. The reviewer refuses that.
+
+Known limit: a refinement counts again when its text comes back into the issue after the agreed one was put back, even if the work began in between. The agreement recorded once more on the owner's words, with `--agreed-in-chat`, ends it for good.
+
 Known limit: once the work on a task split out has begun and that task is closed or unlinked from the parent, its source is no longer refined, as the part cannot be judged with it: the owner agrees another wording with `plan <parent> --propose`. While a closed part is still a sub-issue and the source reads as recorded, another part of it can be refined with the closed one named in `with`.
 
 Known limits of owner paths agreed with a plan:
