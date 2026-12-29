@@ -10,6 +10,7 @@ import { waitsOf } from './lines.mjs';
 const READ_TIMEOUT_MS = 30_000;
 const CLOSED_STATES = { completed: 'done', not_planned: 'cancelled', duplicate: 'cancelled' };
 const SERVER_ERROR = /\(HTTP 5\d\d\)/;
+const LOST_CONNECTION = /error connecting to |dial tcp|TLS handshake timeout/i;
 
 /** The waits of the issue `{body, author, association, labels}`, none when its body is held. */
 export function waitsIn(root, number, issue, judge = authorJudge(root)) {
@@ -19,10 +20,13 @@ export function waitsIn(root, number, issue, judge = authorJudge(root)) {
 
 const unread = (why, retry = false) => ({ state: 'unknown', why, ...(retry ? { retry } : {}) });
 
+/** True when a failed gh call may succeed when made again later: a burst refusal, an error of GitHub's server or a lost connection. */
+export const mayPass = (result) => isBurstRefusal(result) || SERVER_ERROR.test(result.stderr) || LOST_CONNECTION.test(result.stderr);
+
 function issueState(root, { owner, repo, number }) {
   const found = run('gh', readArgs(`repos/${owner}/${repo}/issues/${number}`), { cwd: root, once: true, timeoutMs: READ_TIMEOUT_MS });
   if (found.timedOut) return unread('GitHub did not answer in time', true);
-  if (!found.ok) return unread(lastLine(found), isBurstRefusal(found) || SERVER_ERROR.test(found.stderr));
+  if (!found.ok) return unread(lastLine(found), mayPass(found));
   const issue = JSON.parse(found.stdout);
   if (issue.pull_request) return unread('it is a pull request');
   return { state: issue.state === 'open' ? 'open' : CLOSED_STATES[issue.state_reason] ?? 'unknown' };

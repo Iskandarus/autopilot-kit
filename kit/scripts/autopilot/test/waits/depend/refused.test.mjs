@@ -74,3 +74,30 @@ test('depend with a blocking issue and --until is refused and calls nothing', as
   assert.deepEqual(github.commands, []);
   assert.deepEqual(journal, []);
 });
+
+test('a held issue whose label event cannot be found is refused with no retry', async () => {
+  const { context } = world({ ...OUTSIDER, labels: ['owner-released'], editor: 'outsider', editedAt: '2026-12-15T11:00:00Z' });
+
+  const result = await steps.depend(context, ['7501', ...UNTIL]);
+
+  assert.match(result.reason, /no event of that label/);
+  assert.equal(result.retry, undefined);
+});
+
+const LOST = 'error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com';
+const PASSING = [
+  { name: 'a lost connection on the other issue', read: READ_LINE, failure: LOST },
+  { name: 'a lost connection on its own issue', read: 'gh api repos/{owner}/{repo}/issues/7501', failure: LOST },
+];
+
+for (const { name, read, failure } of PASSING) {
+  test(`depend says a later call may work after ${name}`, async () => {
+    const { github, context } = world({}, { restFailures: { [read]: [failure] } });
+
+    const result = await steps.depend(context, ['7501', LINK]);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.retry, true);
+    assert.equal(writes(github).length, 0);
+  });
+}

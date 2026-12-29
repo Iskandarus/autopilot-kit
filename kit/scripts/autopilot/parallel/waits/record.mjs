@@ -1,7 +1,6 @@
 // Writes what a task waits for into its issue body for the step `depend`: a `Blocked by:` or `Blocked until:` line under Dependencies, every other byte kept; a held issue is not written.
 
 import { config } from '../../config/active.mjs';
-import { isBurstRefusal } from '../../gh-burst/refusal.mjs';
 import { issuePath, restRead, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
 import { authorJudge, authorOf, RELEASE_LABEL } from '../../issues/authors.mjs';
@@ -10,7 +9,7 @@ import { linesOf } from '../../owner/plan/sections.mjs';
 import { localTime } from '../graphql-limit/local-time.mjs';
 import { setDependency } from '../issues.mjs';
 import { addressOf, momentOf, waitsOf } from './lines.mjs';
-import { readState } from './state.mjs';
+import { mayPass, readState } from './state.mjs';
 
 const refusal = (reason, retry = false) => ({ ok: false, ...(retry ? { retry } : {}), reason: `${reason}, so nothing was written.` });
 
@@ -23,7 +22,7 @@ function writable(root, number) {
   if (!hold.held) return { body: issue.body ?? '' };
   const warning = [judge.warning(), hold.warning].filter(Boolean).join(' ');
   const why = warning || `Its author is not trusted and it is not released by the label ${RELEASE_LABEL}, or it was changed after that`;
-  return { refused: refusal(`Issue ${number} is held. ${why.replace(/\.$/, '')}`, warning !== '') };
+  return { refused: refusal(`Issue ${number} is held. ${why.replace(/\.$/, '')}`, Boolean(judge.warning() || hold.unread)) };
 }
 
 const segmentsOf = (body) => body.split(/(?<=\n)/);
@@ -80,8 +79,8 @@ function answered(act) {
   try {
     return act();
   } catch (error) {
-    const limited = isBurstRefusal({ ok: false, timedOut: false, stdout: '', stderr: error.message });
-    return { ok: false, ...(limited ? { retry: true } : {}), reason: reasonOf(error) };
+    const passing = mayPass({ ok: false, timedOut: false, stdout: '', stderr: error.message });
+    return { ok: false, ...(passing ? { retry: true } : {}), reason: reasonOf(error) };
   }
 }
 
