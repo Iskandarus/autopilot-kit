@@ -23,11 +23,20 @@ const unread = (why, retry = false) => ({ state: 'unknown', why, ...(retry ? { r
 /** True when a failed gh call may succeed when made again later: a burst refusal, an error of GitHub's server or a lost connection. */
 export const mayPass = (result) => isBurstRefusal(result) || SERVER_ERROR.test(result.stderr) || LOST_CONNECTION.test(result.stderr);
 
+function parsed(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 function issueState(root, { owner, repo, number }) {
   const found = run('gh', readArgs(`repos/${owner}/${repo}/issues/${number}`), { cwd: root, once: true, timeoutMs: READ_TIMEOUT_MS });
   if (found.timedOut) return unread('GitHub did not answer in time', true);
   if (!found.ok) return unread(lastLine(found), mayPass(found));
-  const issue = JSON.parse(found.stdout);
+  const issue = parsed(found.stdout);
+  if (!issue) return unread('GitHub answered no readable JSON', true);
   if (issue.pull_request) return unread('it is a pull request');
   return { state: issue.state === 'open' ? 'open' : CLOSED_STATES[issue.state_reason] ?? 'unknown' };
 }

@@ -2,6 +2,8 @@ import { BODY, LINK, otherReads, READ_LINE, world, writes } from './support.mjs'
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { steps } from '../../../skill.mjs';
+import { readState } from '../../../parallel/waits/state.mjs';
+import { replaceRunner } from '../../../shell.mjs';
 
 const OUTSIDER = { author: 'outsider', association: 'NONE' };
 const RELEASED = { ...OUTSIDER, labels: ['owner-released'], releasedAt: '2026-12-15T10:00:00Z' };
@@ -99,5 +101,18 @@ for (const { name, read, failure } of PASSING) {
     assert.equal(result.ok, false);
     assert.equal(result.retry, true);
     assert.equal(writes(github).length, 0);
+  });
+}
+
+for (const stdout of ['<html>Sign in to the network</html>', '', 'null']) {
+  test(`readState of an answer "${stdout}" is unknown with a reason`, (t) => {
+    const before = replaceRunner(() => ({ ok: true, status: 0, timedOut: false, stdout, stderr: '' }));
+    t.after(() => replaceRunner(before));
+
+    const read = readState(process.cwd(), { kind: 'by', issue: { owner: 'other-owner', repo: 'other-repo', number: 593 } });
+
+    assert.equal(read.state, 'unknown');
+    assert.match(read.why, /no readable JSON/);
+    assert.equal(read.retry, true);
   });
 }
