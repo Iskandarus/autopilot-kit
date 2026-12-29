@@ -2,18 +2,26 @@
 
 import { issuePath, restWrite } from '../gh-rest/rest.mjs';
 import { parseRecord } from '../owner/plan/record.mjs';
+import { parseRefined } from '../owner/plan/refined/record.mjs';
 import { bodyOf, issueNumber, reasonOf } from './args.mjs';
 
 const RECORD_REFUSED = 'The text reads as a plan agreement record, and only the step plan writes one: use plan <parent> --agreed-in-chat after the owner agreed in the chat, or plan <parent> --propose to send the plan to the bot.';
 
-const readsAsRecord = (text) => parseRecord(text.replace(/\r\n/g, '\n').trim()) !== null;
+const REFINED_REFUSED = 'The text reads as a record of a refined plan, and only the step plan writes one: use plan <parent> --refined --judged <file> --ru-file <file>.';
+
+function recordReason(text) {
+  const body = text.replace(/\r\n/g, '\n').trim();
+  if (parseRecord(body)) return RECORD_REFUSED;
+  return parseRefined(body) ? REFINED_REFUSED : null;
+}
 
 function send(context, args, usage, method, endpoint) {
   const { number, reason } = issueNumber(args, usage);
   if (reason) return { reason };
   const { text, reason: unreadable } = bodyOf(args[2]);
   if (unreadable) return { reason: unreadable };
-  if (readsAsRecord(text)) return { reason: RECORD_REFUSED };
+  const typed = recordReason(text);
+  if (typed) return { reason: typed };
   try {
     return { number, answer: JSON.parse(restWrite(context.root, method, endpoint(number), { body: text })) };
   } catch (error) {
