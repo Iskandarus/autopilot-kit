@@ -158,6 +158,16 @@ test('when git cannot list the branches of a task in no plan begin answers retry
   assert.deepEqual(world.made(), NOTHING);
 });
 
+test('a refusal of GitHub that ends with a full stop is followed by one full stop', async () => {
+  world = await todoWorld();
+  world.github.restFailures[COMMENTS_READ] = Array(10).fill('gh: Must have admin rights to Repository.');
+
+  const answer = await world.begin();
+
+  assert.equal(answer.retry, true);
+  assert.match(answer.reason, /: gh: Must have admin rights to Repository\. Call begin again\.$/);
+});
+
 test('a held author is named before the plan is read', async () => {
   world = await todoWorld({ agreed: false });
   Object.assign(world.github.issues[ISSUE], { author: 'outsider', association: 'NONE' });

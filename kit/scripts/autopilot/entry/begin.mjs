@@ -47,7 +47,7 @@ function planRefusal(root, number, branch, { labels }) {
     const unplanned = unplannedOf(taskInPlan(root, Number(number)));
     return unplanned && { ok: false, unplanned, reason: unplannedReason(number, unplanned) };
   } catch (error) {
-    return { ok: false, retry: true, reason: `Whether issue ${number} is in a plan the owner agreed could not be read, so it was not begun and nothing changed: ${lastLine(error)}. Call begin again.` };
+    return { ok: false, retry: true, reason: `Whether issue ${number} is in a plan the owner agreed could not be read, so it was not begun and nothing changed: ${lastLine(error).replace(/\.$/, '')}. Call begin again.` };
   }
 }
 
