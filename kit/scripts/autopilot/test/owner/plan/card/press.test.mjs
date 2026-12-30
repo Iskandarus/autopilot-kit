@@ -1,8 +1,9 @@
 process.env.TZ = 'Asia/Tashkent';
 import { PRESSED_AT, cardWorld } from './support.mjs';
+import { agreeInChat } from '../chat/support.mjs';
 import { D1, D2, PARENT, PLAN_PARTS, parentBody, planText, sha256 } from '../support.mjs';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { takeAgreement, takeDecline } from '../../../../owner/plan/card.mjs';
@@ -105,6 +106,47 @@ test('a declined card is forgotten, so a later plan_agreed of its version record
 
   assert.deepEqual(answer.plansAgreed, [{ plan: 500, serviceVersion: 1, recorded: false, reason: 'No card of version 1 of plan 500 was proposed from here: propose it again with plan 500 --propose.' }]);
   assert.deepEqual(world.posted(), []);
+});
+
+const declinedCards = () => JSON.parse(readFileSync(world.stateFile, 'utf8')).planDeclines;
+
+/** The plan of 500 proposed and declined; answers the card as it was kept while it waited. */
+async function declinedCard() {
+  await proposed();
+  const { 500: card } = world.kept();
+  world.decline();
+  await world.next();
+  return card;
+}
+
+test('a declined card is kept with what it showed until the plan is agreed in the chat', async () => {
+  const card = await declinedCard();
+  assert.deepEqual(declinedCards(), { 500: card });
+
+  assert.equal((await agreeInChat(world.plan)).version, 1);
+
+  assert.equal(declinedCards(), undefined);
+});
+
+test('a second Not yet with no card waiting leaves the declined one as it is', async () => {
+  const card = await declinedCard();
+  world.decline();
+
+  await world.next();
+
+  assert.deepEqual(declinedCards(), { 500: card });
+});
+
+test('a declined card stays when the service refuses the next one and goes when it takes it', async () => {
+  const card = await declinedCard();
+  world.service.state.planAnswers.push([422, { detail: 'refused by the test' }]);
+  assert.equal((await world.propose()).ok, false);
+  assert.deepEqual([declinedCards(), world.kept()], [{ 500: card }, undefined]);
+
+  assert.equal((await world.propose()).ok, true);
+
+  assert.equal(declinedCards(), undefined);
+  assert.deepEqual(Object.keys(world.kept()), ['500']);
 });
 
 test('a plan_agreed whose tasks differ from the card kept here records nothing', async () => {
