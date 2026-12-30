@@ -1,9 +1,10 @@
 // The rules of a row that could start (Reopened, Todo and Backlog), in their order: the first that answers decides.
 
+import { unplannedInShort } from '../../../../owner/plan/gate/refusal.mjs';
 import { openAmong } from '../../../waits/recorded.mjs';
 import { hasCases, isSmall, onlySubissues, roleFor, slugOf } from '../body.mjs';
 import { overlapsWith } from '../files.mjs';
-import { begin, block, design, toLead, waitFor } from '../names.mjs';
+import { begin, block, design, plan, toLead, waitFor, waitForOwner } from '../names.mjs';
 import { agentsAtWork, linesUnread, lostWait, numbersOf, oddJournal, onHold, openQuestion, openWaits, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
 
 const SHOWS_WORK = ['round', 'begin'];
@@ -19,6 +20,13 @@ function openWait(task) {
 }
 
 const agentAtWork = ({ journal: { agents } }) => agentsAtWork(agents);
+
+/** A row that waits for a plan the owner was not asked about, declined or that cannot be read. */
+function toPlan({ row: { unplanned } }) {
+  if (!unplanned || unplanned.state === 'proposed') return null;
+  if (unplanned.code === 'unread') return toLead('whether it is in a plan the owner agreed could not be read');
+  return unplanned.state === 'declined' ? toLead(`the owner declined the card of plan ${unplanned.plan}`) : plan(unplannedInShort(unplanned));
+}
 
 function unknownFiles({ files }) {
   if (files === null) return toLead('it has no Files / modules, so what it overlaps is not known');
@@ -70,6 +78,8 @@ function noRole({ issue }) {
   return lack ? toLead(lack) : null;
 }
 
+const proposedPlan = ({ row: { unplanned } }) => (unplanned ? waitForOwner(`the card of plan ${unplanned.plan} waits for the owner`) : null);
+
 function toBegin({ issue: { body } }) {
   const slug = slugOf(body).has ? [] : ['write its Slug line first'];
   const cases = hasCases(body) ? [] : ['it is small, so its author writes the cases first'];
@@ -77,6 +87,6 @@ function toBegin({ issue: { body } }) {
 }
 
 export const TO_TAKE = [
-  unreadIssue, onHold, unreadBlockers, lostWait, openBlocker, openWait, openQuestion, unreadJournal, agentAtWork, oddJournal, unknownFiles, overlapInFlight, overlapWithBegun,
-  subissuesAlone, unreadEvents, spentRounds, noPlace, unknownFlight, oddSlug, toDesign, noRole, toBegin,
+  unreadIssue, onHold, unreadBlockers, lostWait, openBlocker, openWait, openQuestion, unreadJournal, agentAtWork, oddJournal, toPlan, unknownFiles, overlapInFlight, overlapWithBegun,
+  subissuesAlone, unreadEvents, spentRounds, noPlace, unknownFlight, oddSlug, toDesign, noRole, proposedPlan, toBegin,
 ];

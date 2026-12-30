@@ -1,6 +1,8 @@
 // The rows next answers with: the roadmap brought in step with the board, sorted by what can be taken, with the groups of testers to start.
 
 import { config } from '../../config/active.mjs';
+import { authorJudge } from '../../issues/authors.mjs';
+import { markUnplanned } from '../../owner/plan/gate/rows.mjs';
 import { finishWaiting } from '../fields/board.mjs';
 import { endMergedOnGitHub } from '../finish/on-github.mjs';
 import { effectiveAtOnce } from '../places/at-once.mjs';
@@ -15,9 +17,9 @@ import { blockersReader, markRows, markWaits } from './conflicts.mjs';
 import { queue } from './queue.mjs';
 import { readIssue, readRows } from './read.mjs';
 
-function queueOrReason(root, rows, read) {
+function queueOrReason(root, rows, read, judge) {
   try {
-    return { listed: queue(root, rows, read) };
+    return { listed: queue(root, rows, read, judge) };
   } catch (error) {
     return { reason: `The issues of the roadmap rows are not readable: ${error.message.trim().split('\n').at(-1)}` };
   }
@@ -29,7 +31,8 @@ async function listRows(context, boardWarnings, done, { freed, ...ended }) {
   const testers = await testersOfNext(context, rows, read);
   const current = testers.requeued ? await context.service.roadmap() : rows;
   const currentRead = testers.requeued ? readRows(context.root, current) : read;
-  const { listed, reason } = queueOrReason(context.root, current, currentRead);
+  const judge = authorJudge(context.root);
+  const { listed, reason } = queueOrReason(context.root, current, currentRead, judge);
   if (!listed) return { ok: false, reason };
   const { changes, authorWarning, held: heldRows, ...lists } = listed;
   lists.removed = await endMergedOnGitHub(context, lists.removed, done, ended);
@@ -40,12 +43,14 @@ async function listRows(context, boardWarnings, done, { freed, ...ended }) {
   const waitsOf = waitsReader(context.root, (number) => readIssue(currentRead, number), context.clock?.now() ?? Date.now());
   const reads = { read: currentRead, blockersOf: blockersReader(context.root), waitsOf };
   const stuck = await freeRows(context, lists, { ...reads, rows: current }, freed);
+  const plans = markUnplanned(context, lists, { rows: current, read: currentRead, judge });
+  const accountWarning = authorWarning?.includes(judge.warning()) ? null : judge.warning();
   const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads, cards: () => testCardsOfRows(currentRead, current), byBoard: !lists.warning }) : null;
   const marked = markRows(context.root, lists, { ...reads, freed, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });
   namer?.nameRest();
   for (const row of lists.blocked) markWaits(row, withRecorded(waitsOf(row.issue), reads.blockersOf.alreadyRead(row.issue)));
-  const warnings = [...boardWarnings, lists.warning, authorWarning, ...stuck, ...marked, atOnceWarning].filter(Boolean);
-  return { ...lists, ...(heldRows.length > 0 ? { held: heldRows } : {}), places, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
+  const warnings = [...boardWarnings, lists.warning, authorWarning, accountWarning, ...stuck, ...plans.warnings, ...marked, atOnceWarning].filter(Boolean);
+  return { ...lists, ...plans.listed, ...(heldRows.length > 0 ? { held: heldRows } : {}), places, warning: warnings.length > 0 ? warnings.join(' ') : null, ...testers };
 }
 
 /** The lists of rows, or `ok: false` with the `reason` and no list when any read or write on the way fails; both with the `valuesLeft` on disk and, in `merged` and `failed`, the tasks merged on GitHub, and in `freed` those moved out of Blocked, when any was. `done` is what the owner's events did about merges, `{merged, mergesLeft}`. */
