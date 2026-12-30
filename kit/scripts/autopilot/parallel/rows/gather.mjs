@@ -1,8 +1,10 @@
 // The rows next answers with: the roadmap brought in step with the board, sorted by what can be taken, with the groups of testers to start.
 
 import { config } from '../../config/active.mjs';
+import { once } from '../../gh-rest/once.mjs';
 import { authorJudge } from '../../issues/authors.mjs';
 import { markUnplanned } from '../../owner/plan/gate/rows.mjs';
+import { signedInLogin } from '../../owner/plan/record.mjs';
 import { finishWaiting } from '../fields/board.mjs';
 import { endMergedOnGitHub } from '../finish/on-github.mjs';
 import { effectiveAtOnce } from '../places/at-once.mjs';
@@ -31,7 +33,8 @@ async function listRows(context, boardWarnings, done, { freed, ...ended }) {
   const testers = await testersOfNext(context, rows, read);
   const current = testers.requeued ? await context.service.roadmap() : rows;
   const currentRead = testers.requeued ? readRows(context.root, current) : read;
-  const judge = authorJudge(context.root);
+  const login = once(() => signedInLogin(context.root));
+  const judge = authorJudge(context.root, login);
   const { listed, reason } = queueOrReason(context.root, current, currentRead, judge);
   if (!listed) return { ok: false, reason };
   const { changes, authorWarning, held: heldRows, ...lists } = listed;
@@ -43,7 +46,7 @@ async function listRows(context, boardWarnings, done, { freed, ...ended }) {
   const waitsOf = waitsReader(context.root, (number) => readIssue(currentRead, number), context.clock?.now() ?? Date.now());
   const reads = { read: currentRead, blockersOf: blockersReader(context.root), waitsOf };
   const stuck = await freeRows(context, lists, { ...reads, rows: current }, freed);
-  const plans = markUnplanned(context, lists, { rows: current, read: currentRead, judge });
+  const plans = markUnplanned(context, lists, { rows: current, read: currentRead, judge, login });
   const accountWarning = authorWarning?.includes(judge.warning()) ? null : judge.warning();
   const namer = config().flow.next ? actionNamer(context, lists, { places, ...reads, cards: () => testCardsOfRows(currentRead, current), byBoard: !lists.warning }) : null;
   const marked = markRows(context.root, lists, { ...reads, freed, ...(namer ? { opensBacklog: namer.opensBacklog } : {}) });

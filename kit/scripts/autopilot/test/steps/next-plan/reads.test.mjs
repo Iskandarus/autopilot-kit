@@ -49,6 +49,35 @@ test('TC-plan-marks-in-next-06 rows with no parent add no read, and merges off g
   assert.deepEqual([marksOf(off.answer), 'toPlan' in off.answer], [{ 601: undefined, 602: undefined }, false]);
 });
 
+const OUTSIDER = { status: 'Blocked', author: 'outsider', association: 'NONE' };
+const readsOfAccount = (reads) => reads.filter((line) => line === 'gh api user').length;
+
+test('the account is read for a Blocked row only when its author is outside and it would get a mark, and once in all', async () => {
+  const blockers = Object.fromEntries([601, 602].map((number) => [number, [[8199, 'open']]]));
+  const own = await readsOf({ tasks: [[601, { status: 'Blocked' }], [602, { ...OUTSIDER, labels: ['reopened'] }]], blockers });
+  const outside = await readsOf({ tasks: [[601, OUTSIDER], [602, OUTSIDER]], blockers });
+  const underParents = await readsOf({ ...EIGHT, tasks: [...EIGHT.tasks, [601, OUTSIDER], [602, { ...OUTSIDER, parent: 500 }]], blockers });
+
+  assert.deepEqual([own, outside, underParents].map(({ reads }) => readsOfAccount(reads)), [0, 1, 1]);
+  assert.deepEqual(marksOf(own.answer), { 601: NO_PLAN, 602: undefined });
+  assert.deepEqual(marksOf(outside.answer), { 601: undefined, 602: undefined });
+  assert.deepEqual(underParents.answer.toPlan, [{ issue: 514, code: 'notInPlan', parent: 510 }]);
+});
+
+test('an outside author in Todo and the plans of the other rows share one read of the account', async () => {
+  const { answer, reads } = await readsOf({ ...EIGHT, tasks: [...EIGHT.tasks, [601, { ...OUTSIDER, status: 'Todo' }]] });
+
+  assert.equal(readsOfAccount(reads), 1);
+  assert.deepEqual(numbersOf(answer.held), [601]);
+});
+
+test('a Blocked row of an outside author whose plan cannot be read is held and not named as unread', async () => {
+  const { answer } = await readsOf({ tasks: [[501, { parent: 500 }], [601, { ...OUTSIDER, parent: 500 }]], blockers: { 601: [[8199, 'open']] }, restFailures: { [COMMENTS_READ]: FORBIDDEN } });
+
+  assert.deepEqual(marksOf(answer), { 501: { code: 'unread' }, 601: undefined });
+  assert.match(answer.warning, /whether 501 is in a plan/);
+});
+
 test('TC-plan-marks-in-next-06 with the comments of 500 refused 501 is unread, named in the warning and left to the Lead', async () => {
   const { answer } = await readsOf({ flow: NEXT_ON, tasks: [...under(500, [501]), [601, {}]], agreed: { 500: [501, 502] }, restFailures: { [COMMENTS_READ]: FORBIDDEN } });
 

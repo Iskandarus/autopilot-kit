@@ -38,14 +38,13 @@ function stateOf(number, { reads, cards }) {
   return kept && readsAsShown(kept.card, parent, number, reads) ? { state: kept.state, plan: parent } : { state: OPEN };
 }
 
-/** The mark of a row, null for one `begin` takes, or `{code: 'unread'}` with why the plan could not be read given to `onUnread`. */
-function markOf(root, number, { labels, body }, shared, onUnread) {
+/** The `mark` of a row, `{code: 'unread'}` with `why` when its plan could not be read; null for one `begin` takes. */
+function markOf(root, number, { labels, body }, shared) {
   try {
     const refused = refusedByPlan(root, number, { branch: branchOf(body ?? ''), labels }, shared);
-    return refused && { ...refused, ...stateOf(number, shared) };
+    return refused && { mark: { ...refused, ...stateOf(number, shared) } };
   } catch (error) {
-    onUnread(number, lastLine(error));
-    return { code: UNREAD };
+    return { mark: { code: UNREAD }, why: lastLine(error) };
   }
 }
 
@@ -74,22 +73,23 @@ function heldAmong(root, blocked, judge, warnings) {
   };
 }
 
-/** With merges by the session on, sets `unplanned: {code, state, plan, version}` on each row of `todo`, `backlog` and `blocked` that `begin` would refuse for its plan; answers `listed`, the `toPlan` and `toPlanLeft` of the answer in the order of the roadmap `rows`, and the `warnings` for what could not be read. */
-export function markUnplanned(context, { todo, backlog, blocked }, { rows, read, judge }) {
+/** With merges by the session on, sets `unplanned: {code, state, plan, version}` on each row of `todo`, `backlog` and `blocked` that `begin` would refuse for its plan; answers `listed`, the `toPlan` and `toPlanLeft` of the answer in the order of the roadmap `rows`, and the `warnings` for what could not be read. The author of a `blocked` row is judged by `judge` only when it would get a mark, and `login()` reads the account the agreements are trusted by. */
+export function markUnplanned(context, { todo, backlog, blocked }, { rows, read, judge, login }) {
   const { root } = context;
   if (!mergedAutoMerge(root).enabled) return { listed: {}, warnings: [] };
   const positions = new Map(rows.map(({ issue }, at) => [issue, at]));
   const inOrder = [...todo, ...backlog, ...blocked].sort((first, second) => positions.get(first.issue) - positions.get(second.issue));
   const issueOf = (row) => readIssue(read, row.issue);
-  const shared = { ...sharedReads(root, read), cards: once(() => cardsKept(context)) };
+  const shared = { ...sharedReads(root, read, login), cards: once(() => cardsKept(context)) };
   const unread = [];
   const warnings = [];
   const isHeld = heldAmong(root, blocked, judge, warnings);
   for (const row of inOrder) {
     const issue = issueOf(row);
-    if (isHeld(row, issue)) continue;
-    const mark = markOf(root, Number(row.issue), issue, shared, (number, why) => unread.push({ number, why }));
-    if (mark) row.unplanned = mark;
+    const found = markOf(root, Number(row.issue), issue, shared);
+    if (!found || isHeld(row, issue)) continue;
+    row.unplanned = found.mark;
+    if (found.why) unread.push({ number: Number(row.issue), why: found.why });
   }
   return { listed: toPlanOf(inOrder, issueOf, shared), warnings: [...warnings, ...unreadWarnings(unread)] };
 }

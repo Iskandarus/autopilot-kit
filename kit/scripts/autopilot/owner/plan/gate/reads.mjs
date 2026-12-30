@@ -3,7 +3,6 @@
 import { once } from '../../../gh-rest/once.mjs';
 import { familyOf } from '../../../parallel/links/children.mjs';
 import { readIssue } from '../../../parallel/rows/read.mjs';
-import { signedInLogin } from '../record.mjs';
 import { refinedAgreementOf } from '../refined/record.mjs';
 import { issueOf } from '../snapshot.mjs';
 import { listRefs } from './begun.mjs';
@@ -26,9 +25,8 @@ function parentOf(root, read, number) {
   return known === undefined ? familyOf(root, number).parent : known;
 }
 
-/** The `reads` of `taskInPlan` and the `refs` of `isBegun` for the rows `read` holds; a row with no parent counts as never linked, since its timeline is not read. */
-export function sharedReads(root, read) {
-  const login = once(() => signedInLogin(root));
+/** The `reads` of `taskInPlan` and the `refs` of `isBegun` for the rows `read` holds, the signed-in account from `login()`; a row with no parent counts as never linked, since its timeline is not read. */
+export function sharedReads(root, read, login) {
   return {
     reads: {
       parentOf: onceEach((number) => parentOf(root, read, number)),
