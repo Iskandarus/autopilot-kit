@@ -111,6 +111,50 @@ test('a parent lost in a batched read that came with an error is read alone, nev
   assert.deepEqual([marksOf(answer), answer.warning, 'toPlan' in answer], [{ 501: undefined, 502: undefined }, null, false]);
 });
 
+const graphqlOf = (reads) => reads.filter((line) => line.startsWith('gh api graphql'));
+const twelve = (first) => [[601, first], ...Array.from({ length: 11 }, (_, at) => [602 + at, {}])];
+
+for (const [name, first, more] of [
+  ['a card of another project that cannot be read', { nulled: ['projectItems.nodes.0'] }, { foreignCards: { 601: [{ project: 99, status: 'Todo' }] } }],
+  ['the last edit of one row lost', { nulled: ['lastEditedAt'] }, {}],
+]) {
+  test(`twelve rows with no parent and ${name} are read in one GraphQL call`, async () => {
+    const { answer, reads } = await readsOf({ tasks: twelve(first), ...more });
+
+    assert.equal(graphqlOf(reads).length, 1);
+    assert.equal(answer.toPlan.length, 12);
+    assert.equal(answer.warning, null);
+  });
+}
+
+test('a row the batched read did not find is the only one whose parent is read alone', async () => {
+  const tasks = [...twelve({}), [620, { missing: true }]];
+  const on = await readsOf({ tasks });
+  const off = await readsOf({ tasks, merges: false });
+
+  assert.equal(graphqlOf(on.reads).length, graphqlOf(off.reads).length + 1);
+  assert.equal(on.answer.toPlan.length, 13);
+});
+
+const UNPLACED = [['with no path', undefined], ['with an empty path', []], ['that names the whole answer', ['repository']], ['that names the row', ['repository', 'i0']], ['that names the repository of the parent', ['repository', 'i0', 'parent', 'repository']]];
+
+for (const [name, path] of UNPLACED) {
+  test(`a parent lost with an error ${name} is read alone, never taken for none`, async () => {
+    const world = await planWorld({ tasks: [[501, { parent: 500, nulled: ['parent'] }]], agreed: { 500: [501, 502] } });
+    const unwrap = wrapRunner((next, command, args, options) => {
+      const answer = next(command, args, options);
+      const { errors, ...rest } = args[1] === 'graphql' ? JSON.parse(answer.stdout) : {};
+      return errors ? { ...answer, stdout: JSON.stringify({ ...rest, errors: errors.map((error) => ({ ...error, path })) }) } : answer;
+    });
+    try {
+      const answer = await world.next();
+      assert.deepEqual([marksOf(answer), answer.warning], [{ 501: undefined }, null]);
+    } finally {
+      unwrap();
+    }
+  });
+}
+
 test('branches git cannot list leave every row unread', async () => {
   const world = await planWorld({ tasks: [[601, {}], [602, {}]] });
   const unwrap = wrapRunner((next, command, args, options) => (args[0] === 'for-each-ref' ? { ok: false, status: 128, timedOut: false, stdout: '', stderr: 'fatal: no refs\n' } : next(command, args, options)));

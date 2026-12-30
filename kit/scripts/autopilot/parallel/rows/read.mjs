@@ -24,14 +24,28 @@ function cardOf(nodes) {
   return { itemId: card.id, status: card.status?.name ?? '', agent: card.agent?.name ?? null, testOn: card.testOn?.name ?? null, archived: card.isArchived === true };
 }
 
-/** The parent of an issue as `{number, repository}` or null, undefined when an answer with an error does not hold it whole. */
-function parentOf({ parent }, partial) {
-  const link = parent ? linkOf(parent) : null;
-  return partial && !link?.repository ? undefined : link;
+const ALIAS = /^i\d+$/;
+
+/** Whether an answer that failed may have lost the parent of the issue under `alias`: one of its `errors` names that parent or the whole issue, or names no issue at all. */
+function mayLoseParent({ failure, errors }, alias) {
+  if (!failure) return false;
+  const reaches = (error) => {
+    const [top, issue, field = 'parent'] = Array.isArray(error?.path) ? error.path : [];
+    return top !== 'repository' || !ALIAS.test(issue) || (issue === alias && field === 'parent');
+  };
+  return errors.length === 0 || errors.some(reaches);
 }
 
-function entryOf(issue, partial) {
-  return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', author: issue.author?.login ?? null, association: issue.authorAssociation ?? null, parent: parentOf(issue, partial), edit: partial ? undefined : editOf(issue), card: cardOf(issue.projectItems?.nodes ?? []) };
+/** The parent of an issue as `{number, repository}` or null, undefined when the answer may have lost it or does not hold it whole. */
+function parentOf({ parent }, answer, alias) {
+  const link = parent ? linkOf(parent) : null;
+  const isWhole = link ? !answer.failure || link.repository !== null : !mayLoseParent(answer, alias);
+  return isWhole ? link : undefined;
+}
+
+function entryOf(issue, answer, alias) {
+  const partial = Boolean(answer.failure);
+  return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', author: issue.author?.login ?? null, association: issue.authorAssociation ?? null, parent: parentOf(issue, answer, alias), edit: partial ? undefined : editOf(issue), card: cardOf(issue.projectItems?.nodes ?? []) };
 }
 
 /** Whether an answer with an error holds this project's card of an issue with its status, or, with no such card, every card it names. */
@@ -45,12 +59,14 @@ const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(i
 
 function readBatch(root, numbers, issues) {
   const [owner, name] = config().repository.split('/');
-  const { data, failure } = graphqlPartial(root, queryOf(numbers), { owner, name });
+  const answer = graphqlPartial(root, queryOf(numbers), { owner, name });
+  const { data, failure } = answer;
   const repository = data?.repository;
   if (!repository || typeof repository !== 'object') throw new Error(`gh api graphql failed: ${failure ?? 'the answer holds no repository'}`);
   numbers.forEach((number, index) => {
-    const issue = repository[`i${index}`];
-    if (issue && (!failure || isComplete(issue))) issues.set(Number(number), entryOf(issue, Boolean(failure)));
+    const alias = `i${index}`;
+    const issue = repository[alias];
+    if (issue && (!failure || isComplete(issue))) issues.set(Number(number), entryOf(issue, answer, alias));
   });
 }
 
