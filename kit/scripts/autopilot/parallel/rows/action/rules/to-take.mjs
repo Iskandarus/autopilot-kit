@@ -8,6 +8,7 @@ import { begin, block, design, plan, toLead, waitFor, waitForOwner } from '../na
 import { agentsAtWork, linesUnread, lostWait, numbersOf, oddJournal, onHold, openQuestion, openWaits, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
 
 const SHOWS_WORK = ['round', 'begin'];
+const SUBISSUES_ALONE = 'its only criterion names its sub-issues';
 
 function openBlocker(task) {
   const open = openAmong(task.blockers());
@@ -22,10 +23,11 @@ function openWait(task) {
 const agentAtWork = ({ journal: { agents } }) => agentsAtWork(agents);
 
 /** A row that waits for a plan the owner was not asked about, declined or that cannot be read. */
-function toPlan({ row: { unplanned } }) {
+function toPlan({ row: { unplanned }, issue: { body } }) {
   if (!unplanned || unplanned.state === 'proposed') return null;
   if (unplanned.code === 'unread') return toLead('whether it is in a plan the owner agreed could not be read');
-  return unplanned.state === 'declined' ? toLead(`the owner declined the card of plan ${unplanned.plan}`) : plan(unplannedInShort(unplanned));
+  if (unplanned.state === 'declined') return toLead(`the owner declined the card of plan ${unplanned.plan}`);
+  return plan(onlySubissues(body) ? SUBISSUES_ALONE : unplannedInShort(unplanned));
 }
 
 function unknownFiles({ files }) {
@@ -43,7 +45,7 @@ const overlapInFlight = ({ files }, { flight }) => overlapAmong(files, flight, '
 
 const overlapWithBegun = ({ files }, { begun }) => overlapAmong(files, begun, 'which begins first');
 
-const subissuesAlone = ({ issue }) => (onlySubissues(issue.body) ? toLead('its only criterion names its sub-issues') : null);
+const subissuesAlone = ({ issue }) => (onlySubissues(issue.body) ? toLead(SUBISSUES_ALONE) : null);
 
 /** Broken lines of the event log may be a round, its use or an act of the owner, so the rounds of a task that was worked on are not known. */
 function unreadEvents({ row, journal: { events, skippedLines, eventsFile } }) {

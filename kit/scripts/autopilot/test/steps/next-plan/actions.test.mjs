@@ -18,6 +18,7 @@ const STATES = [
   { name: 'proposed with cases and a slug', task: [621, { parent: 620 }], prepare: proposed, action: ['wait', 'owner'], reason: /\b620\b/ },
   { name: 'declined', task: [621, { parent: 620 }], prepare: declined, action: ['lead', 'lead'], reason: /\b620\b/ },
   { name: 'open beside an open blocker', task: [601, {}], blockers: { 601: [[8199, 'open']] }, action: ['block', 'lead'], reason: /8199/ },
+  { name: 'open with its sub-issues as the only criterion', task: [601, { parts: { doneWhen: '- Every sub-issue is closed.' } }], action: ['plan', 'lead'], reason: /^its only criterion names its sub-issues$/ },
   { name: 'agreed', task: [501, { parent: 500 }], action: ['begin', 'core'], reason: /nothing stands in its way/ },
 ];
 
