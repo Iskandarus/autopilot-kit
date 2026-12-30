@@ -1,9 +1,10 @@
-// The plan cards sent from here as the run state keeps them, each with the hashes of what it showed: under `planProposals` one that waits for the owner, under `planDeclines` one the owner declined; a plan has at most one of them.
+// The plan cards sent from here as the run state keeps them, each with the hashes of what it showed: under `planProposals` one that waits for the owner, under `planDeclines` one the owner declined; a plan has at most one of them. `planCardsOut` names the plans with a card forgotten here that the owner may still press on.
 
 import { openState, updateState } from '../../../service/state.mjs';
 
 const PROPOSED = 'planProposals';
 const DECLINED = 'planDeclines';
+const OUT = 'planCardsOut';
 
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -24,18 +25,35 @@ function drop(data, key, plan) {
 
 const change = (context, action) => updateState(context.stateDir, action, context.stateLock);
 
-/** Keeps `proposal`, `{version, plan, tasks}`, as the card of `plan` that waits for the owner, in place of any other. */
+/** Keeps `proposal`, `{version, plan, tasks, olderDecline}`, as the card of `plan` that waits for the owner, in place of any other; `olderDecline` is the event id of the newest Not yet on a card before it, when one was still to be taken. */
 export const keepProposal = (context, plan, proposal) => change(context, (data) => {
   put(data, PROPOSED, plan, proposal);
   drop(data, DECLINED, plan);
+  drop(data, OUT, plan);
 });
 
-export const forgetProposal = (context, plan) => change(context, (data) => drop(data, PROPOSED, plan));
+/** Whether the owner may still press on a card of `plan` sent from here. */
+export function hasCardOut(context, plan) {
+  const { data } = openState(context.stateDir, context.stateLock);
+  return [PROPOSED, OUT].some((key) => cardIn(data, key, plan) !== null);
+}
 
-/** Forgets the card of `plan`, waiting or declined. */
-export const forgetCard = (context, plan) => change(context, (data) => {
+/** Forgets what the waiting card of `plan` showed before the next one is sent, and not that it is out. */
+export const forgetProposal = (context, plan) => change(context, (data) => {
+  if (cardIn(data, PROPOSED, plan)) put(data, OUT, plan, {});
+  drop(data, PROPOSED, plan);
+});
+
+/** Forgets the card of `plan`, waiting or declined, but for that one just sent is out. */
+export const forgetSentCard = (context, plan) => change(context, (data) => {
+  put(data, OUT, plan, {});
   drop(data, PROPOSED, plan);
   drop(data, DECLINED, plan);
+});
+
+/** Forgets every card of `plan`. */
+export const forgetCard = (context, plan) => change(context, (data) => {
+  for (const key of [PROPOSED, DECLINED, OUT]) drop(data, key, plan);
 });
 
 /** Forgets that the owner declined `plan`; writes nothing when no such card is kept. */
@@ -43,11 +61,13 @@ export function forgetDecline(context, plan) {
   if (cardIn(openState(context.stateDir, context.stateLock).data, DECLINED, plan)) change(context, (data) => drop(data, DECLINED, plan));
 }
 
-/** Keeps the waiting card of `plan` as declined; one declined before stays when none waits. */
-export const declineProposal = (context, plan) => change(context, (data) => {
+/** Keeps the waiting card of `plan` as declined by the event `id` and answers true, or false for a press on a card before it; one declined before stays when none waits. */
+export const declineProposal = (context, plan, id) => change(context, (data) => {
   const card = cardIn(data, PROPOSED, plan);
+  if (card && id <= card.olderDecline) return false;
   if (card) put(data, DECLINED, plan, card);
   drop(data, PROPOSED, plan);
+  return true;
 });
 
 /** The card of `plan` that waits for the owner, or null. */

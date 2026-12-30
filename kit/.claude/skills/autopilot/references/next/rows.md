@@ -1,6 +1,6 @@
 # The rows `next` returns
 
-Read this when an answer of `next` holds `held`, `backlog`, `requeued`, `freed`, `waitsFor`, `unplanned` or `toPlan`, or when `begin` refuses a row `next` listed. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when an answer of `next` holds `held`, `backlog`, `requeued`, `freed`, `waitsFor`, `unplanned` or `toPlan`, or an entry of `plansDeclined` with `recorded: false`, or when `begin` refuses a row `next` listed. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 ## The places
 
@@ -20,12 +20,17 @@ With merges by the session on (`autoMerge.enabled` true in the configuration on 
 
 - `unplanned: {code, state, plan?, version?}` on a row of `todo` or `blocked` that `begin` would refuse for its plan; a row without it is in an agreed plan or was begun before (the label `reopened`, or its branch `<role>/<slug>` stands here or on origin as last fetched). A row that has it cannot start, so rows in a plan beyond the first 5 and the backlog are shown, and a Backlog row that has it is not listed but stands in `toPlan`. `code` is that of `plan --task N` (see [owner.md](../steps/owner.md)), `plan` and `version` the agreed ones it names; for a `proposed` or `declined` row `plan` is the parent of its card.
 - `state` is `open` (the plan of the task was not sent as it reads now), `proposed` (its card waits for the owner) or `declined` (the owner pressed Not yet). The last two hold only while the Plan of the parent and the Role, Slug, Owner paths and Done when of the task read as the card showed them: after an edit the state is `open`, and with the text put back it holds again. A decline is forgotten with the next proposal or agreement of that plan.
+- `plansDeclined: [{plan, recorded: false, reason}]`: Not yet was pressed on an older card of the plan, before the newer one took its place. The newer card still waits, its rows stay `proposed` and its Agree is recorded, so there is nothing to do. An entry without `recorded` declines the card that waited.
 - `toPlan: [{issue, code, parent?}]`: the tasks in state `open` of Todo, Backlog and Blocked in the order of the roadmap, the first 20, whether their rows are shown or not, with `toPlanLeft`, the number of the others, when there are more. Rows that are held, `on-hold`, or whose only criterion names their sub-issues are left out. Gather the next plan from it: group the tasks that belong together under a parent with a Plan section, those that name a `parent` under that one, and send it with `plan <parent> --propose` (see [owner.md](../steps/owner.md)). Tasks whose text changed since the agreement may need less: `code` says what, and [begin.md](../steps/begin.md) what to do about it.
 - `unplanned: {code: "unread"}`, with no `state`: whether the task is in a plan could not be read. It is not in `toPlan`, and `warning` names the tasks and the reason; the next `next` reads again.
 
 Known limit: a task unlinked from its parent after the agreement is `noPlan` here and `notInPlan` in `begin` and `plan --task N`, since `next` does not read the timeline of a task with no parent. Both refuse it.
 
 Known limit: a proposal or a decline is known only to the run state it was sent from; from another one the state is `open`.
+
+Known limit: a Not yet on the newer card in the moment between its sending and the read of the presses right after it counts as one on the older card. The owner says it in the chat, or presses on the card of the next proposal.
+
+Known limit: a Not yet on a card sent from another run state, or before the state file was lost, counts as one on the card that waits here, so an Agree on that card is answered in `plansAgreed` with `recorded: false`: propose the plan again.
 
 Known limit: a Blocked row of an outside author has no `unplanned`, since `begin` refuses it for its author first, as The held rows says.
 

@@ -66,6 +66,8 @@ export async function planWorld({ tasks, agreed = {}, merges = true, flow = { re
   const propose = (plan, ...files) => steps.plan(context, [String(plan), '--propose', ...files]);
   return {
     root,
+    stateDir: context.stateDir,
+    client: context.service,
     service,
     github: model,
     async next() {
