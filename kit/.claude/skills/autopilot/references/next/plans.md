@@ -1,6 +1,6 @@
 # The plans before the work
 
-Read this when an answer of `next` holds `toPlan` or `plansDeclined`, when a row has the action `plan`, and when a task has to be worked on at once but is in no plan. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
+Read this when an answer of `next` holds `toPlan`, `plansAgreed` or `plansDeclined`, when a row has the action `plan`, and when a task has to be worked on at once but is in no plan. A heading named here with no file is one of [SKILL.md](../../SKILL.md).
 
 With merges by the session on (`autoMerge.enabled` true in the configuration on `origin/main`) new work begins only under a plan the owner agreed, so the tasks are gathered into plans and sent before they are begun. With merges off `next` gives no `toPlan` and no `unplanned`, `begin` asks for no plan and the work starts as The loop says: a feature plan can still be agreed, but no task waits for one. Work begun before and the revert of a red main need no plan.
 
@@ -11,10 +11,11 @@ Take the tasks from `toPlan` of `next` ([rows.md](rows.md) says what it lists).
 - A feature goes by its own plan: the tasks under its parent are sent with that parent. Write the parent's Plan section when it has none.
 - Single tasks go under one parent of the batch, made for it.
 - A plan holds at most 20 tasks, closed sub-issues counted, since the card takes no more. More tasks are several plans.
-- Never add to an agreed batch, nor to one whose card waits, and never move an agreed task. A task `toPlan` names under such a parent, and that was never agreed, goes into a new batch: `subissue <new parent> <task> --replace`.
+- Never add to an agreed batch, nor to one whose card waits, and never move an agreed task. A task `toPlan` names under such a parent, and that neither the agreement nor the waiting card held, goes into a new batch: `subissue <new parent> <task> --replace`. The one exception is a task split out of an agreed one before the work on it begins: it is linked under the same parent and joins its plan by `--refined` (see While it waits).
+- A task the waiting card held stands in `toPlan` again when its text or the parent's Plan was edited since. It is not moved: put the text back, or propose the same parent again.
 - A task whose text changed since its agreement is not moved: its `code` says what changed, and [begin.md](../steps/begin.md) what to do.
 
-Before a plan is sent, each of its tasks has a `Role:` line, a `Slug:` line, one `## Done when` section and, when it will change files of `autoMerge.ownerPaths`, an `Owner paths:` line ([owner.md](../steps/owner.md)). Write what is missing with `edit-body` after you read the issue, the slug of a small task too.
+Before a plan is sent, each of its tasks has a `Role:` line, a `Slug:` line, one `## Done when` section and, when it will change files of `autoMerge.ownerPaths`, or of `securityPaths` with `autoMerge.agreedSecurityPaths` on, an `Owner paths:` line that names them ([owner.md](../steps/owner.md)). Write what is missing with `edit-body` after you read the issue, the slug of a small task too.
 
 The parent of a batch is an issue with two sections and nothing the owner did not ask for:
 
@@ -23,7 +24,7 @@ The parent of a batch is an issue with two sections and nothing the owner did no
 
 Make it with `gh issue create --title "<English title>" --body-file <file>`, link each task with `subissue <parent> <task>`, and put its card on the board with `status <parent> backlog` (`row: false` is expected there). It gets a card and no roadmap row, so never `place` it, and no milestone.
 
-In Limits name the tasks that will come as a card all the same, though they are in the plan: a task that changes a file the kit always leaves to the owner (`autopilot.config.json`, the kit lock and the files it lists, `CLAUDE.md`, `.claude/`, `.github/`, `.mcp.json`, `.gitignore`, the hooks folder), a path of `securityPaths` while `autoMerge.agreedSecurityPaths` is off, or a file of `autoMerge.ownerPaths` that no `Owner paths:` line of it names, and a task you expect another rule of `merge` to stop, as one over the size limit or one that changes files outside the folders of its role.
+In Limits name the tasks that will come as a card all the same, though they are in the plan: a task that changes a file the kit always leaves to the owner (`autopilot.config.json`, the kit lock and the files it lists, `CLAUDE.md`, `.claude/`, `.github/`, `.mcp.json`, `.gitignore`, the hooks folder), a path of `securityPaths` while `autoMerge.agreedSecurityPaths` is off, or a file of `autoMerge.ownerPaths` or `securityPaths` that no `Owner paths:` line of it names, and a task you expect another rule of `merge` to stop, as one over the size limit or one that changes files outside the folders of its role.
 
 ## When it is sent
 

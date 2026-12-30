@@ -74,7 +74,7 @@ Then you weigh the output:
 
 An issue that already has cases and a slug goes straight to `begin`.
 
-With merges by the session on, a task goes into a plan first ([next/plans.md](next/plans.md)), and its test design comes after the proposal, while the plan waits. Its `Role:`, `Slug:` and `Owner paths:` lines and its Done when are written before the proposal and stay as proposed: a more exact Done when is a comment until the owner agrees.
+With merges by the session on, a task goes into a plan first ([next/plans.md](next/plans.md)), and its test design comes after the proposal, while the plan waits. Its `Role:`, `Slug:` and `Owner paths:` lines and its Done when are written before the proposal and stay as proposed: a more exact Done when is a comment until the owner agrees. After the agreement and before `begin` that comment goes into the issue and is recorded with `--refined` (see Refining an agreed task below).
 
 ### Refining an agreed task
 
@@ -213,3 +213,4 @@ An `ask` must make sense to someone who has not followed the run:
 - The question is as long as the four parts need; the only cap is the service's, on the text the bot gets, and `ask` names it when the text is over it.
 - The recommended option goes first and ends with `(recommended)`; the step refuses the question otherwise and posts nothing.
 - Each button is under 60 characters; `ask` refuses an option longer than the service takes and names the limit.
+- The Russian text of the bot is passed at run time and never committed.
