@@ -74,6 +74,8 @@ Then you weigh the output:
 
 An issue that already has cases and a slug goes straight to `begin`.
 
+With merges by the session on, a task goes into a plan first ([next/plans.md](next/plans.md)), and its test design comes after the proposal, while the plan waits. Its `Role:`, `Slug:` and `Owner paths:` lines and its Done when are written before the proposal and stay as proposed: a more exact Done when is a comment until the owner agrees.
+
 ### Refining an agreed task
 
 A task of an agreed feature plan whose Done when the design made more exact, or split into a second sub-issue, is out of the plan until the refinement is recorded. Do it before `begin`, for all such tasks of the parent at once; after `begin` only the owner agrees another wording, so the author of a small task writes cases and leaves the Done when as it is.
