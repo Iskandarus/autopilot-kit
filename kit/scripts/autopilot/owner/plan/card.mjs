@@ -1,8 +1,8 @@
-// The plan card in the bot: `plan <parent> --propose --ru-file <file>` sends the whole text of the plan in Russian in notices and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
+// The plan card in the bot: `plan <parent> --propose --ru-file <file> --judged <file>` sends the page of the plan in Russian and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { openState, updateState } from '../../service/state.mjs';
-import { sendInOrder } from './notices/send.mjs';
+import { sendPlan } from './page/send.mjs';
 import { agreedAt, agreementsOf, recordText } from './record.mjs';
 import { hashOf } from './sections.mjs';
 
@@ -61,9 +61,9 @@ async function versionOfCard(service, plan) {
   }
 }
 
-/** Sends the `notices` in order, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, `shown`, that of its text on the card, its `ownerPaths` and those of them the card showed as `securityPaths`. */
-export async function proposePlan(context, snapshot, notices) {
-  const { told, toldReason, missed } = await sendInOrder(context.service, notices);
+/** Sends the plan as `shown` has it, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, `shown`, that of its text on the card, its `ownerPaths` and those of them the card showed as `securityPaths`. */
+export async function proposePlan(context, snapshot, shown) {
+  const { told, toldReason, missed } = await sendPlan(context.service, shown);
   if (!told) return { ok: false, reason: `${missed}, so no card was sent: ${toldReason}` };
   const tasks = snapshot.tasks.map(({ number, role, slug, doneWhen }) => ({ issue: number, role, slug, doneWhen }));
   forgetProposal(context, snapshot.number);

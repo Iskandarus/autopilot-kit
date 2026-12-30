@@ -1,5 +1,5 @@
 process.env.TZ = 'Asia/Tashkent';
-import { cardWorld, carriedText, fileOf, planShown, russianText } from '../card/support.mjs';
+import { cardWorld, carriedText, fileOf, judgedFile, planShown, russianText } from '../card/support.mjs';
 import { agreedShown, russianFor } from '../chat/support.mjs';
 import { SOURCE } from '../notices/support.mjs';
 import { PARENT, recordOfVersion1 } from '../support.mjs';
@@ -42,7 +42,7 @@ test('TC-hosted-chat-agreement-04 with AUTOPILOT_HOST empty the plan is agreed i
   await worldUnder('');
   const given = russianFor(SOURCE);
 
-  const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given));
+  const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given), '--judged', judgedFile(given));
 
   assert.deepEqual(answer, { ok: true, plan: 500, version: 1, tasks: 2, told: true });
   assert.deepEqual(world.posted(), [recordOfVersion1()]);

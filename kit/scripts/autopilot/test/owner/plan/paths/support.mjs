@@ -1,7 +1,7 @@
 // The merge world whose origin/main leaves kit/.claude/, kit/.github/ and autopilot-kit.json to the owner and keeps kit/svc/ as a security path, with the owner paths of 501 and 502 in their issues, the plan told both ways, the owner's press and the record on 500.
 
 import { ISSUE, ON, mergeWorld } from '../../merge/step/support.mjs';
-import { PRESSED_AT, fileOf } from '../card/support.mjs';
+import { PRESSED_AT, fileOf, judgedFile } from '../card/support.mjs';
 import { russianFor } from '../chat/support.mjs';
 import { D1, D2, PARENT, planText, sha256, taskBody } from '../support.mjs';
 
@@ -44,7 +44,7 @@ export async function pathsWorld({ line = LINE, other = null, listed = LISTED, s
   });
   const { github, service } = world;
   const plan = (...args) => world.call('plan', ...args);
-  const withFile = (way, given) => plan(PARENT, way, '--ru-file', fileOf(given));
+  const withFile = (way, given) => plan(PARENT, way, '--ru-file', fileOf(given), '--judged', judgedFile(given));
   return {
     ...world,
     plan,

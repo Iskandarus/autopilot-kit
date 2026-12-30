@@ -1,5 +1,5 @@
 process.env.TZ = 'Asia/Tashkent';
-import { RU_PARTS, T, carriedText, fileOf } from '../card/support.mjs';
+import { RU_PARTS, T, carriedText, fileOf, judgedFile } from '../card/support.mjs';
 import { D1, D2, PARENT, planWorld, recordOfVersion1 } from '../support.mjs';
 import { SOURCE } from '../notices/support.mjs';
 import { agreedShown, russianFor } from './support.mjs';
@@ -21,7 +21,7 @@ test('TC-chat-plan-in-russian-01 the agreement posts the record of the English p
   const postedBefore = [];
   world.context.service = { ...service, notify: (notice) => { postedBefore.push(world.posted().length); return service.notify(notice); } };
 
-  const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given));
+  const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', fileOf(given), '--judged', judgedFile(given));
 
   assert.deepEqual(answer, { ok: true, plan: 500, version: 1, tasks: 2, told: true });
   assert.deepEqual(world.posted(), [recordOfVersion1()]);

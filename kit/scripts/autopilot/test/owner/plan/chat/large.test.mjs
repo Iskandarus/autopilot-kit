@@ -1,5 +1,5 @@
 process.env.TZ = 'Asia/Tashkent';
-import { T2, W2, carriedText, fileOf, taskShown } from '../card/support.mjs';
+import { T2, W2, carriedText, fileOf, judgedFile, taskShown } from '../card/support.mjs';
 import { D1, PARENT, planWorld, sha256, taskBody } from '../support.mjs';
 import { SOURCE } from '../notices/support.mjs';
 import { agreedShown, russianFor } from './support.mjs';
@@ -38,7 +38,7 @@ for (const { name, added = [], more, refused } of EXAMPLES) {
     assert.equal(proposed.reason, refused);
     assert.deepEqual(world.service.state.requests, []);
 
-    const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', file);
+    const answer = await world.plan(String(PARENT), '--agreed-in-chat', '--ru-file', file, '--judged', judgedFile(given));
 
     assert.deepEqual(answer, { ok: true, plan: 500, version: 1, tasks, told: true });
     assert.equal(world.posted().length, 1);

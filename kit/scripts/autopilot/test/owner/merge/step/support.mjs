@@ -17,7 +17,7 @@ import { fakeClock } from '../../../support/clock/fake-clock.mjs';
 import { fakeGitHub, pullUrl } from '../../../support/fake-github.mjs';
 import { fakeService } from '../../../support/fake-service.mjs';
 import { sandboxConfig } from '../../../config/support.mjs';
-import { D1, D2, PARENT, parentBody, taskBody } from '../../plan/support.mjs';
+import { D1, D2, PARENT, clientFor, parentBody, taskBody } from '../../plan/support.mjs';
 import { agreeInChat } from '../../plan/chat/support.mjs';
 
 export const ISSUE = 501;
@@ -121,8 +121,8 @@ function squashOnOrigin(worktree, head, pr) {
   return squashed;
 }
 
-/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run; `autoMerge` null leaves the section out, `testers` names tester groups, `config` sets sections of the configuration, `mainFiles` adds files to main and `pr` is the pull request, 412 by default. */
-export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {}, ux = null, testers = [], config = {}, mainFiles = {}, pr = PR } = {}) {
+/** The world of a merge by the session, as 01 gives it unless an option changes it, with its steps, its calls and what reached GitHub, the bot and the run; `autoMerge` null leaves the section out, `testers` names tester groups, `config` sets sections of the configuration, `mainFiles` adds files to main, `pr` is the pull request, 412 by default, and `takesFiles` lets the service take files. */
+export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [DOC]: docChange() }, parents = { [ISSUE]: PARENT, 502: PARENT }, bodies = {}, agreed = true, reviewed = true, pull = {}, ux = null, testers = [], config = {}, mainFiles = {}, pr = PR, takesFiles = false } = {}) {
   const settings = { ux, testers, config };
   const previous = useConfig(validConfig(raw(settings)));
   const repos = repositories({ autoMerge, branch, files, mainFiles, settings });
@@ -139,7 +139,7 @@ export async function mergeWorld({ autoMerge = ON, branch = BRANCH, files = { [D
     board: { [ISSUE]: 'In progress' },
     pulls: { [pr]: { branch, head: repos.head, files: Object.keys(files), title: TITLE, closes: [ISSUE], ...pull } },
   });
-  const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: service.client(), clock: fakeClock(), now: () => AGREED_AT };
+  const context = { root: repos.root, stateDir: join(repos.root, '.autopilot'), service: clientFor(service.client(), takesFiles), clock: fakeClock(), now: () => AGREED_AT };
   const journal = startJournal(repos.root);
   logEvent(repos.root, 'begin', { issue: ISSUE, branch, worktree: repos.worktree }, journal);
   const call = (step, ...args) => steps[step](context, args.map(String));

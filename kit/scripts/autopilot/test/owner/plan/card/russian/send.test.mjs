@@ -1,10 +1,10 @@
 process.env.TZ = 'Asia/Tashkent';
-import { T, T1, T2, W1, W2, cardWorld, carriedText, fileOf, planShown, russianText, taskShown } from '../support.mjs';
+import { T, T1, T2, W1, W2, cardWorld, carriedText, fileOf, judgedFile, planShown, russianText, taskShown } from '../support.mjs';
 import { D1, D2, PARENT, planText, sha256 } from '../../support.mjs';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file>, plan <parent> --propose --ru-file <file>, plan <parent> --refined --judged <file> --ru-file <file>, or plan --task <issue>.';
+const USAGE = 'Usage: plan <parent> --agreed-in-chat --ru-file <file> --judged <file>, plan <parent> --propose --ru-file <file> --judged <file>, plan <parent> --refined --judged <file> --ru-file <file>, or plan --task <issue>.';
 
 let world;
 
@@ -70,5 +70,5 @@ test('--ru-file with no value, given twice, or beside another form of the step a
 
   assert.deepEqual(world.service.state.requests, []);
   assert.deepEqual(world.posted(), []);
-  assert.equal((await world.plan(String(PARENT), '--ru-file', file, '--propose')).ok, true);
+  assert.equal((await world.plan(String(PARENT), '--ru-file', file, '--propose', '--judged', judgedFile(russianText(source)))).ok, true);
 });
