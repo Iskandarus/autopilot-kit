@@ -32,6 +32,8 @@ Known limit: a Not yet on the newer card in the moment between its sending and t
 
 Known limit: a Not yet on a card sent from another run state, or before the state file was lost, counts as one on the card that waits here, so an Agree on that card is answered in `plansAgreed` with `recorded: false`: propose the plan again.
 
+Known limit: work begun on a branch the body does not name (it has no Role or Slug line, or one changed after the begin) is marked as waiting for a plan, while `begin` on that branch goes on.
+
 Known limit: a Blocked row of an outside author has no `unplanned`, since `begin` refuses it for its author first, as The held rows says.
 
 ## The waits outside the repository
