@@ -22,7 +22,7 @@ a branch that stands only on origin, at the very commit its newest pull request 
 
 writes the task's `### N` block in State with its `- branch:` and `- worktree:` lines, and sets the card to In progress and its Agent to the role of the branch prefix when that is an option of the field; prints its `path` and, when it set the Agent, `agent`.
 
-With merges by the session on (`autoMerge.enabled` true in the configuration on `origin/main`), new work begins only under a plan the owner agreed. A task outside the newest agreed version of its plan is refused before the places are counted: `ok: false`, `unplanned: {code, plan, version}` (`plan` and `version` only when a version was agreed) and a `reason` that says what to do, with nothing made, moved or logged. The codes are those of `plan --task N`:
+With merges by the session on (`autoMerge.enabled` true in the configuration on `origin/main`), new work begins only under a plan the owner agreed. The tasks are gathered into plans before the work, as [plans.md](../next/plans.md) says. A task outside the newest agreed version of its plan is refused before the places are counted: `ok: false`, `unplanned: {code, plan, version}` (`plan` and `version` only when a version was agreed) and a `reason` that says what to do, with nothing made, moved or logged. The codes are those of `plan --task N`:
 
 - `noPlan`: the task has no parent of this repository with an agreed plan. Put it under a parent with a Plan section and send that with `plan <parent> --propose`.
 - `notInPlan`: it was linked, or unlinked, after the newest version was agreed. Propose the plan again, or put the task into another plan.
