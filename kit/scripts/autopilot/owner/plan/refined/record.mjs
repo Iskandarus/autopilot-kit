@@ -60,9 +60,9 @@ function isOf(agreement) {
     && split.every((task) => !agreedOf(task.number) && reworded.some(({ number }) => number === task.from) && isWithin(agreedOf(task.from))(task));
 }
 
-/** The newest agreement on issue `number` with `refinements`, the records after it that refine it, oldest first; null without an agreement. */
-export function refinedAgreementOf(root, number) {
-  const bodies = recordBodies(root, number);
+/** The newest agreement on issue `number` with `refinements`, the records after it that refine it, oldest first; null without an agreement; the signed-in `login` is read when not given. */
+export function refinedAgreementOf(root, number, login = undefined) {
+  const bodies = recordBodies(root, number, login);
   const at = bodies.findLastIndex((body) => parseRecord(body) !== null);
   if (at === -1) return null;
   const agreement = parseRecord(bodies[at]);

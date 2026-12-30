@@ -87,9 +87,8 @@ export function signedInLogin(root) {
   return login;
 }
 
-/** The bodies of the comments on issue `number` a record may be read from, oldest first: unedited ones of the signed-in account. */
-export function recordBodies(root, number) {
-  const login = signedInLogin(root);
+/** The bodies of the comments on issue `number` a record may be read from, oldest first: unedited ones of the signed-in account, its `login` read when not given. */
+export function recordBodies(root, number, login = signedInLogin(root)) {
   return restPages(root, issuePath(number, '/comments'))
     .filter((comment) => comment.user?.login === login && !edited(comment))
     .map((comment) => comment.body);
