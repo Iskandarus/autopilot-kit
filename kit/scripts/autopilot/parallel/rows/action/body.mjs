@@ -9,6 +9,7 @@ import { doneWhenBullets } from '../parent.mjs';
 import { namesFewFiles, namesTree, pathsOf } from './files.mjs';
 
 const SLUG = /^`?[a-z0-9]+(?:-[a-z0-9]+)*`?(?:\s|$)/;
+const SLUG_WORDS = /[a-z0-9]+(?:-[a-z0-9]+)*/;
 const PLACEHOLDER = /^`?</;
 const ROLE = /^`?([a-z][a-z0-9-]*)`?$/;
 const SUBISSUES = /\bsub-?issues?\b|\bchild(?:ren)?[ -](?:issues?|tasks?)\b|\bchildren\b.*\b(?:closed|done|finished|merged)\b/i;
@@ -68,4 +69,11 @@ export function roleFor(body) {
   if (value === undefined) return roleOfFiles(roles, body);
   const role = ROLE.exec(value)?.[1];
   return role && Object.hasOwn(roles, role) ? { role } : { lack: `no role fits: its Role line names no role of autopilot.config.json: ${line}` };
+}
+
+/** The branch a task is begun on, `<role>/<slug>`, or null when its body does not name both. */
+export function branchOf(body) {
+  const { role } = roleFor(body);
+  const slug = slugOf(body).has ? SLUG_WORDS.exec(lineOf(body, 'Slug').value)[0] : null;
+  return role && slug ? `${role}/${slug}` : null;
 }

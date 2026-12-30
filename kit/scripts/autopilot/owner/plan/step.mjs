@@ -2,9 +2,11 @@
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
 import { reasonOf } from '../../issues/args.mjs';
+import { keep } from '../../service/state.mjs';
 import { text } from '../../service/texts.mjs';
 import { mergedEntryCheck } from '../merge/setting.mjs';
 import { proposePlan, tooManyTasks } from './card.mjs';
+import { forgetDecline } from './gate/proposals.mjs';
 import { toldAs } from './notices/send.mjs';
 import { noticesOf } from './notices/split.mjs';
 import { captionOf } from './page/caption.mjs';
@@ -83,7 +85,8 @@ async function agreedInChat(context, number, files) {
   if (toldBefore?.told === false) return refusal(`The plan names owner paths and the bot did not take its whole text, so the agreement is not recorded: ${toldBefore.toldReason}`);
   const at = agreedAt((context.now ?? Date.now)());
   restWrite(context.root, 'POST', issuePath(number, '/comments'), { body: recordText({ version, by: 'chat', at, plan: snapshot.plan.hash, tasks: snapshot.tasks }) });
-  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(toldBefore ?? (await tell())) };
+  const kept = keep(() => forgetDecline(context, number));
+  return { ok: true, plan: number, version, tasks: snapshot.tasks.length, ...(toldBefore ?? (await tell())), ...kept };
 }
 
 async function propose(context, number, files) {

@@ -1,4 +1,4 @@
-// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, last edit, labels and cards, the author as restAuthor gives it and the edit from the issue's editedAt and editor (null by default); the single read of the last edit, by issue or issueOrPullRequest, is answered the same way, where issue finds no issue marked `pull`, as on GitHub. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields, each a name or a path such as `projectItems.nodes.0.status`, answers them null with an error each; then the call exits 1 with the data it has, as gh does.
+// The batched read of the roadmap rows' issues on the fake GitHub: one alias per issue with its state, body, author, last edit, labels and cards, the author as restAuthor gives it and the edit from the issue's editedAt and editor (null by default); the single read of the last edit, by issue or issueOrPullRequest, is answered the same way, where issue finds no issue marked `pull`, as on GitHub. An issue marked `missing` answers null with a NOT_FOUND error, and one with `nulled` fields, each a name or a path such as `projectItems.nodes.0.status`, answers them null with an error each, and its parent is that of model.parents in the repository model.linkRepositories names for it; then the call exits 1 with the data it has, as gh does.
 
 import { config } from '../../../config/active.mjs';
 import { restAuthor } from '../rest/routes/issues.mjs';
@@ -28,10 +28,12 @@ export function fakeRows(model, issueOf) {
     return (model.foreignCards[number] ?? []).map(({ project, status, owner = config().project.owner }) => ({ id: `OTHER-${number}-${project}`, isArchived: false, project: projectOf(project, owner), status: named(status), agent: null, testOn: null }));
   }
 
+  const parentAnswer = (number) => (number ? { number, repository: { nameWithOwner: model.linkRepositories?.[number] ?? config().repository } } : null);
+
   function issueAnswer(number) {
     const issue = issueOf(number);
     const cards = [...foreignCards(number), ...(onBoard(number) ? [ownCard(number)] : [])];
-    return { state: issue.state, body: issue.body, ...graphqlAuthor(issue), lastEditedAt: issue.editedAt ?? null, editor: issue.editor ? { login: issue.editor } : null, labels: { nodes: issue.labels.map((name) => ({ name })) }, projectItems: { nodes: cards } };
+    return { state: issue.state, body: issue.body, ...graphqlAuthor(issue), parent: parentAnswer(model.parents[number]), lastEditedAt: issue.editedAt ?? null, editor: issue.editor ? { login: issue.editor } : null, labels: { nodes: issue.labels.map((name) => ({ name })) }, projectItems: { nodes: cards } };
   }
 
   return function rowsRead(input) {

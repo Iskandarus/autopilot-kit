@@ -4,7 +4,7 @@ Read this when a row of `next` carries `action`. A heading named here with no fi
 
 ## The setting `flow.next`
 
-`next` in the section `flow` of `autopilot.config.json` is `true` or `false`, `false` when it is not set. With it on every row of `reopened`, `todo`, `backlog`, `blocked` and `inFlight` carries `action: {name, by, reason}`: what is to be done with the task now, who does it and why. With it off no row has the key, and you decide by The loop and Whether a task can run beside the others yourself. The rows to take do not depend on `flow.review` or `flow.launch`; a row in flight goes by what both record, so with one of them off the stages it records are `lead`.
+`next` in the section `flow` of `autopilot.config.json` is `true` or `false`, `false` when it is not set. With it on every row of `reopened`, `todo`, `backlog`, `blocked` and `inFlight` carries `action: {name, by, reason}`: what is to be done with the task now, who does it and why. With it off no row has the key, and you decide by The loop and Whether a task can run beside the others yourself. The rows to take depend on their plan (`unplanned`, see [rows.md](rows.md)) and not on `flow.review` or `flow.launch`; a row in flight goes by what both record, so with one of them off the stages it records are `lead`.
 
 `by` is a role, `lead`, `reviewer`, `test-designer`, `owner`, a tester group (`desktop, mobile` for both), another agent the run journal names, as `fixer`, or null when nobody acts.
 
@@ -18,6 +18,7 @@ Carry the actions out in the order of the rows: `reopened`, `todo`, `backlog`, `
 - `block`: run `status N blocked` and comment on the issue the blockers, or the waits outside the repository, the reason names.
 - `unblock`: run `status N todo`; the next `next` lists it with the rows to take.
 - `ask`: the rounds of the task are spent. Start no agent on it: `ask N` the owner with what keeps coming back, as Rounds says.
+- `plan`: the task waits for a plan the owner has not been sent; the reason says why. Gather it with the others of `toPlan` into one plan and send that with `plan <parent> --propose`, once for all the rows that say `plan`, as The rows that wait for a plan in [rows.md](rows.md) says. A row that `toPlan` leaves out because its only criterion names its sub-issues, as the reason then says, is itself the parent: send its plan, or take the row off the list when its plan is agreed.
 - `design`: start the `test-designer` for the cases, the `Slug:` line or both, as step 1 of One task says, and write its line under `### N` in State, adding that heading when the task has none (`launch` does both with `flow.launch` on): only there `next` sees that it works and names `wait` in place of a second `design`. The row is begun by a later answer.
 - `begin`: run `begin N <by>/<slug>` and start that role; for a reopened task name its existing branch, whatever its role or slug say now. For a task the owner sent back or answered after its author's first hand-back, run `round N owner` first, or with `flow.launch` on give `--round owner` to `launch`. When the reason says so, write the `Slug:` line first, or have the author write the cases first.
 - `author`: start the role `by` on the work in the worktree of the task, with `launch N <role>`; when the reason says its work was handed back before, name the round with `--round <kind>`.
@@ -29,7 +30,7 @@ Carry the actions out in the order of the rows: `reopened`, `todo`, `backlog`, `
 - `merge`: run `merge N <pr>`.
 - `lead`: decide yourself, by the rules of the skill. The reason says what could not be read, does not fit or needs judgment.
 
-`author`, `push`, `review`, `test`, `reopen`, `ready` and `merge` are given to the rows in flight alone, and `begin`, `block`, `unblock` and `design` never to them.
+`author`, `push`, `review`, `test`, `reopen`, `ready` and `merge` are given to the rows in flight alone, and `begin`, `block`, `unblock`, `plan` and `design` never to them.
 
 ## A row to take
 
@@ -42,22 +43,24 @@ The first line that holds decides:
 5. a question the owner has not answered: `wait`, owner; one that was not asked yet: `lead`
 6. an agent of the task whose `- agent:` line in State does not end in `| ended`, a note without `|` after it aside: `wait`, that agent. When no such agent runs any more, end its line and run `next` again. A role that no configuration names there, or a run journal that is empty or has no `## State`: `lead`
 7. a line on an agent of the task, or a heading of State that holds its number, in another form than `- agent: <id> | <role> | ...` and `### N <title>`, or an ended line that names two agents: `lead`, for every task of a heading that names several (`### 12 and 13`). Write the line in that form, one heading for each task, and run `next` again
-8. no Files / modules, or no file named in them: `lead`
-9. files shared with a task in flight: `wait`
-10. files shared with a row given `begin` above it: `wait`
-11. the only criterion is its sub-issues: `lead`
-12. lines of the event log that cannot be read, and a round or a `begin` of the task in the others: `lead`, since its rounds are not known. Go by its `- rounds:` line in State
-13. three or more rounds, no act of the owner since the last, and that round used: `ask`. A `review` or `fixer` round and a `conflict` round you recorded after `push` are worked in place, so they are used once recorded. A `qa` round, an `owner` round, the round of a revert and a `conflict` round of `test-take` (its event has `"by": "test-take"`, written with `flow.next` on) are used once a `begin`, `test_queue`, `test_take`, `qa`, `reopen`, `review` or `ready` event follows, all but the `qa` round also once `checks` does. So a round `reopen` or `test-take` has just recorded is still to be used, and the row is begun. Known limit: a third `qa` round worked in place with no `begin`, only `checks` after it, counts as still to be used, so the row is begun once more in place of `ask`. With `flow.launch` on and a launch of an author or the fixer recorded for the task, a round of any kind is used by its agent instead, as No round counted twice in [launch.md](../session/launch.md) says; with none recorded, an agent ended `done` with `launch N --ended` uses it too, unless it began before the round
-14. no free place, those of the rows given `begin` above it counted: `wait`
-15. a task in flight that names no file that can be read: `lead`, naming it
-16. a `Slug:` line in another form than `Slug: <slug>`: `lead`
-17. no cases or no `Slug:` line, and not small: `design`. Small is what The stages say, but never with a folder, a glob or a path whose last name has no dot; by the count of files a name such as `Makefile` is not small either, since it may be a folder
-18. no role fits: `lead`. The role is the one of the `Role: <role>` line, else the one whose folders hold every file; a line that names the role in another form is `lead`
-19. else `begin`
+8. `unplanned` with the state `open`: `plan`; with `declined`, or the code `unread`: `lead`, naming the plan the owner declined. Ask what to change, and propose it again
+9. no Files / modules, or no file named in them: `lead`
+10. files shared with a task in flight: `wait`
+11. files shared with a row given `begin` above it: `wait`
+12. the only criterion is its sub-issues: `lead`
+13. lines of the event log that cannot be read, and a round or a `begin` of the task in the others: `lead`, since its rounds are not known. Go by its `- rounds:` line in State
+14. three or more rounds, no act of the owner since the last, and that round used: `ask`. A `review` or `fixer` round and a `conflict` round you recorded after `push` are worked in place, so they are used once recorded. A `qa` round, an `owner` round, the round of a revert and a `conflict` round of `test-take` (its event has `"by": "test-take"`, written with `flow.next` on) are used once a `begin`, `test_queue`, `test_take`, `qa`, `reopen`, `review` or `ready` event follows, all but the `qa` round also once `checks` does. So a round `reopen` or `test-take` has just recorded is still to be used, and the row is begun. Known limit: a third `qa` round worked in place with no `begin`, only `checks` after it, counts as still to be used, so the row is begun once more in place of `ask`. With `flow.launch` on and a launch of an author or the fixer recorded for the task, a round of any kind is used by its agent instead, as No round counted twice in [launch.md](../session/launch.md) says; with none recorded, an agent ended `done` with `launch N --ended` uses it too, unless it began before the round
+15. no free place, those of the rows given `begin` above it counted: `wait`
+16. a task in flight that names no file that can be read: `lead`, naming it
+17. a `Slug:` line in another form than `Slug: <slug>`: `lead`
+18. no cases or no `Slug:` line, and not small: `design`. Small is what The stages say, but never with a folder, a glob or a path whose last name has no dot; by the count of files a name such as `Makefile` is not small either, since it may be a folder
+19. no role fits: `lead`. The role is the one of the `Role: <role>` line, else the one whose folders hold every file; a line that names the role in another form is `lead`
+20. `unplanned` with the state `proposed`: `wait`, owner, naming the plan whose card waits. So its cases are written while the owner reads
+21. else `begin`
 
 The action counts a file at the root of the project (`pubspec.yaml`, `Makefile`) as any other, a folder with or without its last slash as all it holds, and a glob or a `...` as all under the folder before it, so one at the root (`*.json`) as the whole project. A line number after a file (`lib/pause.js:12`) is left out. A code span longer than 300 characters is matched against no pattern: with no slash in it, it names no file. The marks `overlaps` count only paths with a slash, so an action can name an overlap the marks do not. The reason names the row's own paths, never the text of the other task.
 
-A `design` takes no place, and its files hold no other row back. `backlog` is filled when a place is free and no row of `reopened` or `todo` got `begin` or `design`.
+A `design` takes no place, and its files hold no other row back. `backlog` is filled when a place is free and no row of `reopened` or `todo` got `begin` or `design`, the `design` of a row with `unplanned` aside.
 
 ## A row in Blocked
 
@@ -96,7 +99,7 @@ Next, a line of the open run's event log, or of an older log with events of the 
 4. a `reopen` or a send back by the owner since then, so the card was moved by hand: `lead`. Go by `begin` in The names
 5. the last agent since then ended `cut`, `cases` or with no outcome, or nothing shows that it began since then: `lead`
 6. a push since then with no agent recorded: `lead`
-7. no agent since then: `ask` when three rounds are used and the owner has not acted since, as in line 13 of A row to take; `lead` when no role fits; else `author`
+7. no agent since then: `ask` when three rounds are used and the owner has not acted since, as in line 14 of A row to take; `lead` when no role fits; else `author`
 8. the last agent ended `done`: `push`; `lead` when the worktree holds uncommitted changes
 
 ### In review

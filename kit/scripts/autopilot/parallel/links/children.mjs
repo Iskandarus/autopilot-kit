@@ -19,7 +19,8 @@ export function relativesOf(root, number) {
   return { parent: issue.parent?.number ?? null, openChildren: (issue.subIssues?.nodes ?? []).filter((child) => child.state === 'OPEN').map((child) => child.number) };
 }
 
-const linkOf = (node) => ({ number: node.number, repository: node.repository?.nameWithOwner ?? null });
+/** An issue GraphQL answered as `{number, repository}`, the repository as owner/name or null. */
+export const linkOf = (node) => ({ number: node.number, repository: node.repository?.nameWithOwner ?? null });
 
 /** The issue's parent and every sub-issue, each `{number, repository}` with the repository as owner/name, the sub-issues by number. */
 export function familyOf(root, number) {

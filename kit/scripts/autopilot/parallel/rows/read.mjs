@@ -6,6 +6,7 @@ import { graphqlPartial } from '../fields/graphql.mjs';
 import { TEST_ON_FIELD } from '../fields/test-on.mjs';
 import { issueRead } from '../issues.mjs';
 import { EDIT_FIELDS, editOf } from '../../issues/release.mjs';
+import { linkOf } from '../links/children.mjs';
 import { PROJECT_OF_CARD, graphqlCardOrThrow, isOwnProject } from '../card/graphql.mjs';
 import { STATUS_FIELD } from '../project.mjs';
 
@@ -13,7 +14,7 @@ const BATCH_SIZE = 50;
 
 const value = (alias, field) => `${alias}: fieldValueByName(name: ${JSON.stringify(field)}) { ... on ProjectV2ItemFieldSingleSelectValue { name } }`;
 const CARD = `id isArchived ${PROJECT_OF_CARD} ${value('status', STATUS_FIELD)} ${value('agent', AGENT_FIELD)} ${value('testOn', TEST_ON_FIELD)}`;
-const ISSUE = `state body author { login } authorAssociation ${EDIT_FIELDS} labels(first: 100) { nodes { name } } projectItems(first: 20, includeArchived: true) { nodes { ${CARD} } }`;
+const ISSUE = `state body author { login } authorAssociation parent { number repository { nameWithOwner } } ${EDIT_FIELDS} labels(first: 100) { nodes { name } } projectItems(first: 20, includeArchived: true) { nodes { ${CARD} } }`;
 
 const queryOf = (numbers) => `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${numbers.map((number, index) => `i${index}: issue(number: ${Number(number)}) { ${ISSUE} }`).join(' ')} } }`;
 
@@ -23,8 +24,28 @@ function cardOf(nodes) {
   return { itemId: card.id, status: card.status?.name ?? '', agent: card.agent?.name ?? null, testOn: card.testOn?.name ?? null, archived: card.isArchived === true };
 }
 
-function entryOf(issue, partial) {
-  return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', author: issue.author?.login ?? null, association: issue.authorAssociation ?? null, edit: partial ? undefined : editOf(issue), card: cardOf(issue.projectItems?.nodes ?? []) };
+const ALIAS = /^i\d+$/;
+
+/** Whether an answer that failed may have lost the parent of the issue under `alias`: one of its `errors` names that parent or the whole issue, or names no issue at all. */
+function mayLoseParent({ failure, errors }, alias) {
+  if (!failure) return false;
+  const reaches = (error) => {
+    const [top, issue, field = 'parent'] = Array.isArray(error?.path) ? error.path : [];
+    return top !== 'repository' || !ALIAS.test(issue) || (issue === alias && field === 'parent');
+  };
+  return errors.length === 0 || errors.some(reaches);
+}
+
+/** The parent of an issue as `{number, repository}` or null, undefined when the answer may have lost it or does not hold it whole. */
+function parentOf({ parent }, answer, alias) {
+  const link = parent ? linkOf(parent) : null;
+  const isWhole = link ? !answer.failure || link.repository !== null : !mayLoseParent(answer, alias);
+  return isWhole ? link : undefined;
+}
+
+function entryOf(issue, answer, alias) {
+  const partial = Boolean(answer.failure);
+  return { open: issue.state === 'OPEN', labels: (issue.labels?.nodes ?? []).map((label) => label.name), body: issue.body ?? '', author: issue.author?.login ?? null, association: issue.authorAssociation ?? null, parent: parentOf(issue, answer, alias), edit: partial ? undefined : editOf(issue), card: cardOf(issue.projectItems?.nodes ?? []) };
 }
 
 /** Whether an answer with an error holds this project's card of an issue with its status, or, with no such card, every card it names. */
@@ -38,12 +59,14 @@ const isComplete = (issue) => typeof issue.state === 'string' && Array.isArray(i
 
 function readBatch(root, numbers, issues) {
   const [owner, name] = config().repository.split('/');
-  const { data, failure } = graphqlPartial(root, queryOf(numbers), { owner, name });
+  const answer = graphqlPartial(root, queryOf(numbers), { owner, name });
+  const { data, failure } = answer;
   const repository = data?.repository;
   if (!repository || typeof repository !== 'object') throw new Error(`gh api graphql failed: ${failure ?? 'the answer holds no repository'}`);
   numbers.forEach((number, index) => {
-    const issue = repository[`i${index}`];
-    if (issue && (!failure || isComplete(issue))) issues.set(Number(number), entryOf(issue, Boolean(failure)));
+    const alias = `i${index}`;
+    const issue = repository[alias];
+    if (issue && (!failure || isComplete(issue))) issues.set(Number(number), entryOf(issue, answer, alias));
   });
 }
 

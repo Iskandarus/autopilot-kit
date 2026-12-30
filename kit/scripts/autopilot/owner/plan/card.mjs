@@ -1,7 +1,7 @@
 // The plan card in the bot: `plan <parent> --propose --ru-file <file> --judged <file>` sends the page of the plan in Russian and then the card, keeping what the card showed, and the owner's press on that card turns into the agreement record once, or is listed when declined.
 
 import { issuePath, restWrite } from '../../gh-rest/rest.mjs';
-import { openState, updateState } from '../../service/state.mjs';
+import { declineProposal, forgetCard, forgetProposal, forgetSentCard, hasCardOut, keepProposal, proposalOf } from './gate/proposals.mjs';
 import { sendPlan } from './page/send.mjs';
 import { agreedAt, agreementsOf, recordText } from './record.mjs';
 import { hashOf } from './sections.mjs';
@@ -11,33 +11,9 @@ const TASK_LIMIT = 20;
 const NUMBER_LIMIT = 999_999_999;
 export const CARD_REFUSED = 'The service would refuse the card, so nothing was sent: ';
 
-const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-
 const isNumber = (value) => Number.isInteger(value) && value > 0 && value <= NUMBER_LIMIT;
 
-const proposalsOf = (data) => (isEntry(data.planProposals) ? data.planProposals : {});
-
 const keyOf = (tasks) => tasks.map((task) => `${task.number} ${task.role}/${task.slug} ${task.shown ?? task.hash}`).sort().join('\n');
-
-function keepProposal(context, plan, proposal) {
-  updateState(context.stateDir, (data) => {
-    data.planProposals = { ...proposalsOf(data), [String(plan)]: proposal };
-  }, context.stateLock);
-}
-
-function forgetProposal(context, plan) {
-  updateState(context.stateDir, (data) => {
-    const rest = { ...proposalsOf(data) };
-    delete rest[String(plan)];
-    if (Object.keys(rest).length > 0) data.planProposals = rest;
-    else delete data.planProposals;
-  }, context.stateLock);
-}
-
-const proposalOf = (context, plan) => {
-  const kept = proposalsOf(openState(context.stateDir, context.stateLock).data)[String(plan)];
-  return isEntry(kept) ? kept : null;
-};
 
 const milestoneOf = ({ milestone }) => {
   const title = (milestone ?? '').trim().slice(0, MILESTONE_LIMIT).trim();
@@ -61,11 +37,27 @@ async function versionOfCard(service, plan) {
   }
 }
 
+/** `{olderDecline}`, the event id of the newest Not yet on `plan` still to be taken, read once the service has made the older cards stale; `{}` when none waits, or null when the events cannot be read. */
+async function declinesBefore(service, plan) {
+  try {
+    const declines = (await service.pendingEvents()).filter(({ kind, data }) => kind === 'plan_declined' && data?.plan === plan);
+    return declines.length > 0 ? { olderDecline: Math.max(...declines.map(({ id }) => id)) } : {};
+  } catch {
+    return null;
+  }
+}
+
+function sentUnbound(context, plan, why) {
+  forgetSentCard(context, plan);
+  return { ok: false, reason: `The card of plan ${plan} was sent, but ${why}, so a press on the card will not be recorded: propose it again with plan ${plan} --propose.` };
+}
+
 /** Sends the plan as `shown` has it, then the card of `snapshot` through `POST /api/plans`, and keeps the version, the Plan hash and each task with `hash`, that of its Done when on GitHub, `shown`, that of its text on the card, its `ownerPaths` and those of them the card showed as `securityPaths`. */
 export async function proposePlan(context, snapshot, shown) {
   const { told, toldReason, missed } = await sendPlan(context.service, shown);
   if (!told) return { ok: false, reason: `${missed}, so no card was sent: ${toldReason}` };
   const tasks = snapshot.tasks.map(({ number, role, slug, doneWhen }) => ({ issue: number, role, slug, doneWhen }));
+  const hasOlder = hasCardOut(context, snapshot.number);
   forgetProposal(context, snapshot.number);
   let posted;
   try {
@@ -74,9 +66,11 @@ export async function proposePlan(context, snapshot, shown) {
     if (error.status === 404) return { ok: false, reason: takesNoPlans(context, snapshot.number) };
     throw error;
   }
+  const older = hasOlder ? await declinesBefore(context.service, snapshot.number) : {};
+  if (older === null) return sentUnbound(context, snapshot.number, 'the presses on the cards before it could not be read');
   const version = await versionOfCard(context.service, snapshot.number);
-  if (version === null) return { ok: false, reason: `The card of plan ${snapshot.number} was sent, but the service did not say which version it agreed last, so a press on the card will not be recorded: propose it again with plan ${snapshot.number} --propose.` };
-  keepProposal(context, snapshot.number, { version, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash, doneWhen, ownerPaths, securityPaths }) => ({ number, role, slug, hash, shown: hashOf(doneWhen), ...(ownerPaths ? { ownerPaths } : {}), ...(securityPaths ? { securityPaths } : {}) })) });
+  if (version === null) return sentUnbound(context, snapshot.number, 'the service did not say which version it agreed last');
+  keepProposal(context, snapshot.number, { version, ...older, plan: snapshot.plan.hash, tasks: snapshot.tasks.map(({ number, role, slug, hash, doneWhen, ownerPaths, securityPaths }) => ({ number, role, slug, hash, shown: hashOf(doneWhen), ...(ownerPaths ? { ownerPaths } : {}), ...(securityPaths ? { securityPaths } : {}) })) });
   return { ok: true, plan: snapshot.number, version, card: posted.card };
 }
 
@@ -95,7 +89,7 @@ export async function takeAgreement(context, event) {
   const kept = proposalOf(context, plan);
   const records = agreementsOf(context.root, plan);
   const done = records.find((record) => record.by === 'bot' && record.serviceVersion === version);
-  if (done && kept?.version === version) forgetProposal(context, plan);
+  if (done && kept?.version === version) forgetCard(context, plan);
   if (done) return { plan, version: done.version, serviceVersion: version };
   if (kept?.version !== version) return notRecorded(plan, version, `No card of version ${version} of plan ${plan} was proposed from here`);
   const tasks = await agreedTasks(context, plan, version);
@@ -103,14 +97,14 @@ export async function takeAgreement(context, event) {
   const next = Math.max(0, ...records.map((record) => record.version)) + 1;
   const body = recordText({ version: next, by: 'bot', serviceVersion: version, at: agreedAt(Date.parse(event.at)), plan: kept.plan, tasks: kept.tasks });
   restWrite(context.root, 'POST', issuePath(plan, '/comments'), { body });
-  forgetProposal(context, plan);
+  forgetCard(context, plan);
   return { plan, version: next, serviceVersion: version };
 }
 
-/** Forgets the card of a plan the owner declined and answers its entry `{plan}`. */
+/** Keeps the card of a plan the owner declined as such and answers its entry `{plan}`, with `recorded: false` and `reason` for a press on a card older than the one that waits, which goes on waiting. */
 export function takeDecline(context, event) {
   const { plan } = event.data ?? {};
   if (!isNumber(plan)) throw new Error('The plan_declined event names no plan.');
-  forgetProposal(context, plan);
-  return { plan };
+  if (declineProposal(context, plan, event.id)) return { plan };
+  return { plan, recorded: false, reason: `Not yet was pressed on a card of plan ${plan} older than the one that waits for the owner, so the newer card still waits.` };
 }
