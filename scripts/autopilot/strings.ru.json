@@ -65,5 +65,21 @@
   "planRefinedSplit": "Выделена из #{from}:",
   "planRefinedWhy": "Почему смысл прежний:",
   "planProposedPart": "{link}\nПлан на согласование: {title}, задач: {tasks}. Часть {part} из {parts}, карточка с кнопками придёт после последней.\n\n{plan}",
-  "planProposed": "{link}\nПлан на согласование: {title}, задач: {tasks}. Карточка с кнопками придёт следом.\n\n{plan}"
+  "planProposed": "{link}\nПлан на согласование: {title}, задач: {tasks}. Карточка с кнопками придёт следом.\n\n{plan}",
+  "planPageMeta": "{project}, план {plan}, задач: {tasks}",
+  "planPageMetaVersion": "{project}, план {plan}, версия {version}, задач: {tasks}",
+  "planPageProposed": "План {plan} на согласование: {title}. Задач: {tasks}.",
+  "planPageAgreedInChat": "План {plan} согласован в чате: {title}. Версия {version}, задач: {tasks}.",
+  "planPageSecurity": "Без вашего нажатия сольются изменения в путях безопасности. Задачи: {tasks}.",
+  "planPageOwner": "Без вашего нажатия сольются изменения в других ваших файлах. Задачи: {tasks}.",
+  "planPageOpen": "Подробности в файле: откройте его в браузере.",
+  "planPageOpenCard": "Подробности в файле: откройте его в браузере. Карточка с кнопками придёт следом.",
+  "planPageWork": "Что будет сделано",
+  "planPageKnow": "Что важно знать",
+  "planPageTradeOffs": "Чем платим",
+  "planPageDecisions": "Что решено",
+  "planPageLimits": "Что не меняется",
+  "planPageExact": "Точный текст",
+  "planPageFull": "Полный план и критерии задач",
+  "planPageFullNote": "Технические формулировки, как они записаны в задачах."
 }

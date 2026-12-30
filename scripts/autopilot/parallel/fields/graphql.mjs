@@ -22,8 +22,9 @@ function failureOf(answer) {
   return (answer.stderr || answer.stdout).trim().split('\n')[0] || 'gh failed and said nothing';
 }
 
-/** Sends a request whose answer may be partial: `data` holds what was done before a refusal, `failure` its first line. */
+/** Sends a request whose answer may be partial: `data` holds what was done before a refusal, `failure` its first line, `errors` those the answer lists. */
 export function graphqlPartial(root, query, variables) {
   const answer = run('gh', ARGS, { cwd: root, input: JSON.stringify({ query, variables }), timeoutMs: PARTIAL_TIMEOUT_MS });
-  return { data: parsedOrEmpty(answer.stdout).data ?? {}, failure: answer.ok ? null : failureOf(answer) };
+  const { data, errors } = parsedOrEmpty(answer.stdout);
+  return { data: data ?? {}, failure: answer.ok ? null : failureOf(answer), errors: Array.isArray(errors) ? errors : [] };
 }

@@ -2,8 +2,11 @@
 
 import { config } from '../config/active.mjs';
 import { withStop } from '../entry/stop.mjs';
+import { once } from '../gh-rest/once.mjs';
 import { authorJudge } from '../issues/authors.mjs';
 import { holdOf } from '../issues/release.mjs';
+import { markUnplanned } from '../owner/plan/gate/rows.mjs';
+import { signedInLogin } from '../owner/plan/record.mjs';
 import { isHeld } from '../parallel/fields/held-values.mjs';
 import { boardReadReason } from '../parallel/graphql-limit/reason.mjs';
 import { HOLD_LABEL } from '../parallel/issues.mjs';
@@ -20,6 +23,9 @@ import { mainFolderRefusal } from '../solo/guard.mjs';
 import { hostReason } from './step.mjs';
 
 const REASON_SHOWN = 500;
+const PLAN_WAITS = ['proposed', 'declined'];
+const PLAN_UNREAD = 'in a plan the owner agreed could not be read';
+const PLAN_UNREAD_LINE = new RegExp(`^whether ([\\d, ]+) (?:is|are) (${PLAN_UNREAD}: .+)$`);
 
 const refused = (reason) => ({ ok: false, reason: hostReason(reason.replace(/\s+/g, ' ').slice(0, REASON_SHOWN)) });
 
@@ -75,6 +81,25 @@ function keptBack(reads, task) {
   return notTrusted(reads, task, waits) ?? byRecorded();
 }
 
+/** Why the plan of each task could not be read, by its number, as the lines of `markUnplanned` say it. */
+function unreadPlans(lines) {
+  const found = lines.map((line) => PLAN_UNREAD_LINE.exec(line)).filter(Boolean);
+  return new Map(found.flatMap(([, numbers, why]) => numbers.split(', ').map((number) => [Number(number), `whether it is ${why}`])));
+}
+
+function byPlan(mark, why = `whether it is ${PLAN_UNREAD}`) {
+  if (!mark || mark.state === 'open') return null;
+  return PLAN_WAITS.includes(mark.state) ? { waitsFor: [{ ...linkOf({ number: mark.plan }), plan: mark.plan }] } : { problem: why };
+}
+
+/** What the plans of `issues`, tasks nothing else keeps back, keep from a session, by number and in the form of `keptBack`; by the rule `next` marks its rows with. */
+function keptByPlans({ context, rows, read, judge, login }, issues) {
+  const todo = issues.map((issue) => ({ issue }));
+  const { warnings } = markUnplanned(context, { todo, backlog: [], blocked: [] }, { rows, read, judge, login });
+  const unread = unreadPlans(warnings);
+  return new Map(todo.map(({ issue, unplanned }) => [issue, byPlan(unplanned, unread.get(Number(issue)))]));
+}
+
 const notCounted = (issue, why) => `issue ${issue} is not counted as a task that can be taken: ${why}`;
 
 const withNoCard = (read, { issue }) => notCounted(issue, readIssue(read, issue)?.cardUnread ? 'its card could not be read' : 'it has no card on the project board');
@@ -89,9 +114,10 @@ function sorted(reads, tasks) {
   const takeable = [];
   const waiting = [];
   const warnings = [];
-  for (const task of tasks) {
-    const { issue, title } = task.row;
-    const kept = keptBack(reads, task);
+  const judged = tasks.map((task) => ({ ...task.row, before: keptBack(reads, task) }));
+  const plans = keptByPlans(reads, judged.filter(({ before }) => !before).map(({ issue }) => issue));
+  for (const { issue, title, before } of judged) {
+    const kept = before ?? plans.get(issue);
     if (!kept) takeable.push(issue);
     if (kept?.waitsFor) waiting.push({ issue, title, waitsFor: kept.waitsFor });
     if (kept?.problem) warnings.push(notCounted(issue, kept.problem));
@@ -107,15 +133,16 @@ export async function hostTasksStep(context, args) {
   const { root } = context;
   const away = mainFolderRefusal(root, context.stateDir, context.stateLock);
   if (away) return refused(away);
-  const judge = authorJudge(root);
+  const login = once(() => signedInLogin(root));
+  const judge = authorJudge(root, login);
   const { reason, ...found } = await gathered(context, judge);
   if (reason) return refused(reason);
   const { rows, read, lists } = found;
   const waitsOf = waitsReader(root, (number) => readIssue(read, number), context.clock?.now() ?? Date.now());
   const stopped = Boolean(withStop(context, {}).stop);
-  const reads = { root, judge, read, blockersOf: blockersReader(root), waitsOf, stopped };
+  const reads = { context, root, judge, login, rows, read, blockersOf: blockersReader(root), waitsOf, stopped };
   const freed = [];
-  const stuck = stopped ? [] : await freeRows(context, lists, { ...reads, rows }, freed);
+  const stuck = stopped ? [] : await freeRows(context, lists, reads, freed);
   const { takeable, waiting, warnings } = sorted(reads, tasksInOrder(found));
   const accountUnread = lists.authorWarning?.includes(judge.warning()) ? null : judge.warning();
   const noCard = lists.noCard.map((row) => withNoCard(read, row));

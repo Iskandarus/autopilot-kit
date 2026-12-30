@@ -21,7 +21,7 @@
 //   node scripts/autopilot/skill.mjs checks <issue> [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs reviewer <issue>
 //   node scripts/autopilot/skill.mjs verdict <pr> pass|fail <head> [--by lead | --ux-report <file>]
-//   node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat --ru-file <file> | plan <parent> --propose --ru-file <file> | plan <parent> --refined --judged <file> --ru-file <file> | plan --task <issue>
+//   node scripts/autopilot/skill.mjs plan <parent> --agreed-in-chat --ru-file <file> --judged <file> | plan <parent> --propose --ru-file <file> --judged <file> | plan <parent> --refined --judged <file> --ru-file <file> | plan --task <issue>
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> <summary> [--ru-title <text>] [--here "<why>" | --cloud "<why>"]
 //   node scripts/autopilot/skill.mjs ready <issue> <pr> --solo
 //   node scripts/autopilot/skill.mjs merge <issue> <pr>

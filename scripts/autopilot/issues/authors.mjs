@@ -10,14 +10,14 @@ export const isReleased = (labels) => labels.includes(RELEASE_LABEL);
 
 const lastLine = (error) => error.message.trim().split('\n').at(-1).slice(0, 300);
 
-/** A judge of authors for one step: `trusts({author, association})`, reading the signed-in login once on the first author the association does not trust, and `warning()` when that read failed. */
-export function authorJudge(root) {
+/** A judge of authors for one step: `trusts({author, association})`, reading the signed-in login once, with `readLogin` when a caller shares its own, on the first author the association does not trust, and `warning()` when that read failed. */
+export function authorJudge(root, readLogin = () => restRead(root, 'user').login) {
   let signedIn;
   let refusal = null;
   function login() {
     if (signedIn !== undefined) return signedIn;
     try {
-      signedIn = String(restRead(root, 'user').login ?? '').toLowerCase() || null;
+      signedIn = String(readLogin() ?? '').toLowerCase() || null;
     } catch (error) {
       signedIn = null;
       refusal = error;
