@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { takeDecline } from '../../../owner/plan/card.mjs';
 import { updateState } from '../../../service/state.mjs';
 
 const WAITS = { code: 'noPlan', state: 'proposed', plan: 620 };
@@ -98,6 +99,33 @@ test('a Not yet on a first card whose version was not told leaves the card after
   assert.equal((await world.propose(620)).ok, false);
   world.service.state.unanswered.clear();
   const press = world.decline(620);
+  assert.equal((await world.propose(620)).ok, true);
+
+  await readsOnlyTheOlderDecline(world, press);
+  await agreesTheNewerCard(world);
+});
+
+test('a Not yet on a first card whose sending got no answer leaves the card after it waiting', async () => {
+  const world = await planWorld({ tasks: [[621, { parent: 620 }]] });
+  const { postPlan } = world.client;
+  world.client.postPlan = async (body) => {
+    await postPlan(body);
+    throw new Error('The autopilot service did not answer: the connection was lost in the test');
+  };
+  assert.equal((await world.propose(620)).ok, false);
+  world.client.postPlan = postPlan;
+  assert.equal(world.service.state.plans.length, 1);
+  const press = world.decline(620);
+  assert.equal((await world.propose(620)).ok, true);
+
+  await readsOnlyTheOlderDecline(world, press);
+  await agreesTheNewerCard(world);
+});
+
+test('a Not yet kept as a decline by a next cut before it was carried out leaves the card after it waiting', async () => {
+  const world = await editedAfterCard();
+  const press = world.decline(620);
+  assert.deepEqual(takeDecline(world, press), { plan: 620 });
   assert.equal((await world.propose(620)).ok, true);
 
   await readsOnlyTheOlderDecline(world, press);

@@ -1,4 +1,4 @@
-// The plan cards sent from here as the run state keeps them, each with the hashes of what it showed: under `planProposals` one that waits for the owner, under `planDeclines` one the owner declined; a plan has at most one of them. `planCardsOut` names the plans with a card forgotten here that the owner may still press on.
+// The plan cards sent from here as the run state keeps them, each with the hashes of what it showed: under `planProposals` one that waits for the owner, under `planDeclines` one the owner declined; a plan has at most one of them. `planCardsOut` names the plans with a card sent, or being sent, whose content is not kept here.
 
 import { openState, updateState } from '../../../service/state.mjs';
 
@@ -32,15 +32,15 @@ export const keepProposal = (context, plan, proposal) => change(context, (data) 
   drop(data, OUT, plan);
 });
 
-/** Whether the owner may still press on a card of `plan` sent from here. */
+/** Whether a card of `plan` sent from here before, a declined one too, may have a press still to be taken. */
 export function hasCardOut(context, plan) {
   const { data } = openState(context.stateDir, context.stateLock);
-  return [PROPOSED, OUT].some((key) => cardIn(data, key, plan) !== null);
+  return [PROPOSED, DECLINED, OUT].some((key) => cardIn(data, key, plan) !== null);
 }
 
-/** Forgets what the waiting card of `plan` showed before the next one is sent, and not that it is out. */
+/** Forgets what the waiting card of `plan` showed and marks the plan as having a card out, before the next one is sent. */
 export const forgetProposal = (context, plan) => change(context, (data) => {
-  if (cardIn(data, PROPOSED, plan)) put(data, OUT, plan, {});
+  put(data, OUT, plan, {});
   drop(data, PROPOSED, plan);
 });
 
