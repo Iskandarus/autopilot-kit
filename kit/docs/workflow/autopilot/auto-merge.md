@@ -14,6 +14,12 @@ A task's branch is `<role>/<slug>` from its two lines. The agreement hashes the 
 
 A task may also have one `Owner paths:` line, `Owner paths: kit/.claude/skills/, kit/docs/workflow/test-cases.md`: the files and whole folders of `autoMerge.ownerPaths` it will change. The owner sees them with the plan and agrees them before the work, so the session may merge changes to them; a task without the line names none. An entry is never wider than an entry of `autoMerge.ownerPaths`, and a path of the floor cannot be agreed. A path of `securityPaths` cannot either, unless [`autoMerge.agreedSecurityPaths`](#agreed-security-paths) is `true`.
 
+### Before the work begins
+
+With merges by the session on, a plan is agreed before the work begins, not only before the merge. `begin` refuses a task that is not in the newest agreed version of a plan: it answers `unplanned` with one of the codes `noPlan`, `notInPlan`, `planChanged`, `criteriaChanged` and `taskChanged` and a reason that names the way on, and makes, moves and logs nothing. A feature goes by its own plan, and single tasks stand under a parent made for their batch; `next` lists in `toPlan` the tasks to send, and the session gathers them as [plans.md](../../../.claude/skills/autopilot/references/next/plans.md) says.
+
+These begin without a plan: work begun before (its branch `<role>/<slug>` stands here or on origin as last fetched, or the issue has the label `reopened`), the revert of a red main, `begin --here`, and every task of a project whose merges by the session are off. The refusal keeps the order of the work; what protects `main` stays the check of `merge`.
+
 ## The agreement
 
 Both ways post the same record on the parent, `Plan agreed: version <n>`, with who agreed, when, the hash of the plan and one line per task. Only an unedited comment of the signed-in account in exactly that form counts. A task joins the plan only through a new agreement, which is a new version, or [split out](#a-task-made-more-exact) of an agreed one. The line of a task with owner paths ends with them, and a change of that `Owner paths:` line takes the task out of the plan too. When the owner was shown some of them as [security paths](#agreed-security-paths), the record ends with one more line that names those, `Security paths: kit/svc/`.
@@ -25,7 +31,7 @@ Both ways post the same record on the parent, `Plan agreed: version <n>`, with w
 
 ### A task made more exact
 
-The test design comes after the agreement and before the work, and it often makes a vague criterion exact: "refuses a bad input" becomes "refuses an empty input with the code badInput". `plan <parent> --refined --judged <file> --ru-file <file>` keeps such a task in the plan with no new press, and a task split out of it before the work joins the same way. In place of the bare hash the owner is guarded by this:
+The test design comes after the plan is sent and before the work, and it often makes a vague criterion exact: "refuses a bad input" becomes "refuses an empty input with the code badInput". `plan <parent> --refined --judged <file> --ru-file <file>` keeps such a task in the plan with no new press, and a task split out of it before the work joins the same way. In place of the bare hash the owner is guarded by this:
 
 - a fresh reviewer, who wrote neither the wording nor the work, found the new text the same as the agreed one, and in doubt says it is not. The comparison is always with the agreed text, never with an earlier rewording;
 - the code refuses it when the work on the task or on a part split out of it that the judgement leaves out has begun, a closed or unlinked part too, when the Plan, the Role, the Slug or the Owner paths changed, and when there are fewer criteria than agreed, those of the tasks split out counted;
