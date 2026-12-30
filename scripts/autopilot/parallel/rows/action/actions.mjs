@@ -24,7 +24,7 @@ function decide(rules, task, taken) {
   }
 }
 
-/** Sets `action: {name, by, reason}` on the rows of `lists`: `opensBacklog` on those of `reopened` and `todo`, answering whether `backlog` is to be filled, since a place is free and none of them begins or is designed, and `nameRest` on those of `backlog`, `blocked` and `inFlight`. A row given `begin` takes one of the free `places` and its files from the rows after it, and a row in Ready for test given `test` the tester of its group; `cards()` are those in Ready for test and In test, and `byBoard` says that the columns are those of the board. */
+/** Sets `action: {name, by, reason}` on the rows of `lists`: `opensBacklog` on those of `reopened` and `todo`, answering whether `backlog` is to be filled, since a place is free and none of them begins or, but for those that wait for a plan, is designed, and `nameRest` on those of `backlog`, `blocked` and `inFlight`. A row given `begin` takes one of the free `places` and its files from the rows after it, and a row in Ready for test given `test` the tester of its group; `cards()` are those in Ready for test and In test, and `byBoard` says that the columns are those of the board. */
 export function actionNamer(context, { reopened, todo, backlog, blocked, inFlight }, { places, read, blockersOf, waitsOf, cards, byBoard }) {
   const factsOf = factsReader(context, { read, blockersOf, waitsOf });
   const flightOf = flightReader(context, factsOf, { read });
@@ -42,7 +42,7 @@ export function actionNamer(context, { reopened, todo, backlog, blocked, inFligh
     opensBacklog() {
       const rows = [...reopened, ...todo];
       nameToTake(rows);
-      return places.free > 0 && !rows.some(({ action }) => TAKEN_UP.includes(action.name));
+      return places.free > 0 && !rows.some(({ action, unplanned }) => TAKEN_UP.includes(action.name) && !unplanned);
     },
     nameRest() {
       nameToTake(backlog);

@@ -1,6 +1,6 @@
 // The names an action of `next` can have, who can carry one out beside a role or a tester group, and the actions as `{name, by, reason}`.
 
-export const ACTIONS = Object.freeze(['wait', 'block', 'unblock', 'ask', 'design', 'begin', 'author', 'push', 'review', 'test', 'reopen', 'ready', 'merge', 'lead']);
+export const ACTIONS = Object.freeze(['wait', 'block', 'unblock', 'ask', 'plan', 'design', 'begin', 'author', 'push', 'review', 'test', 'reopen', 'ready', 'merge', 'lead']);
 
 const LEAD = 'lead';
 const OWNER = 'owner';
@@ -14,6 +14,7 @@ export const toLead = byLead('lead');
 export const block = byLead('block');
 export const unblock = byLead('unblock');
 export const ask = byLead('ask');
+export const plan = byLead('plan');
 
 /** A wait for `by`, or for no one who acts when null. */
 export const waitFor = (by, reason) => ({ name: 'wait', by, reason });

@@ -1,12 +1,14 @@
 // The rules of a row that could start (Reopened, Todo and Backlog), in their order: the first that answers decides.
 
+import { unplannedInShort } from '../../../../owner/plan/gate/refusal.mjs';
 import { openAmong } from '../../../waits/recorded.mjs';
 import { hasCases, isSmall, onlySubissues, roleFor, slugOf } from '../body.mjs';
 import { overlapsWith } from '../files.mjs';
-import { begin, block, design, toLead, waitFor } from '../names.mjs';
+import { begin, block, design, plan, toLead, waitFor, waitForOwner } from '../names.mjs';
 import { agentsAtWork, linesUnread, lostWait, numbersOf, oddJournal, onHold, openQuestion, openWaits, spentRounds, unreadBlockers, unreadIssue, unreadJournal } from './shared.mjs';
 
 const SHOWS_WORK = ['round', 'begin'];
+const SUBISSUES_ALONE = 'its only criterion names its sub-issues';
 
 function openBlocker(task) {
   const open = openAmong(task.blockers());
@@ -19,6 +21,14 @@ function openWait(task) {
 }
 
 const agentAtWork = ({ journal: { agents } }) => agentsAtWork(agents);
+
+/** A row that waits for a plan the owner was not asked about, declined or that cannot be read. */
+function toPlan({ row: { unplanned }, issue: { body } }) {
+  if (!unplanned || unplanned.state === 'proposed') return null;
+  if (unplanned.code === 'unread') return toLead('whether it is in a plan the owner agreed could not be read');
+  if (unplanned.state === 'declined') return toLead(`the owner declined the card of plan ${unplanned.plan}`);
+  return plan(onlySubissues(body) ? SUBISSUES_ALONE : unplannedInShort(unplanned));
+}
 
 function unknownFiles({ files }) {
   if (files === null) return toLead('it has no Files / modules, so what it overlaps is not known');
@@ -35,7 +45,7 @@ const overlapInFlight = ({ files }, { flight }) => overlapAmong(files, flight, '
 
 const overlapWithBegun = ({ files }, { begun }) => overlapAmong(files, begun, 'which begins first');
 
-const subissuesAlone = ({ issue }) => (onlySubissues(issue.body) ? toLead('its only criterion names its sub-issues') : null);
+const subissuesAlone = ({ issue }) => (onlySubissues(issue.body) ? toLead(SUBISSUES_ALONE) : null);
 
 /** Broken lines of the event log may be a round, its use or an act of the owner, so the rounds of a task that was worked on are not known. */
 function unreadEvents({ row, journal: { events, skippedLines, eventsFile } }) {
@@ -70,6 +80,8 @@ function noRole({ issue }) {
   return lack ? toLead(lack) : null;
 }
 
+const proposedPlan = ({ row: { unplanned } }) => (unplanned ? waitForOwner(`the card of plan ${unplanned.plan} waits for the owner`) : null);
+
 function toBegin({ issue: { body } }) {
   const slug = slugOf(body).has ? [] : ['write its Slug line first'];
   const cases = hasCases(body) ? [] : ['it is small, so its author writes the cases first'];
@@ -77,6 +89,6 @@ function toBegin({ issue: { body } }) {
 }
 
 export const TO_TAKE = [
-  unreadIssue, onHold, unreadBlockers, lostWait, openBlocker, openWait, openQuestion, unreadJournal, agentAtWork, oddJournal, unknownFiles, overlapInFlight, overlapWithBegun,
-  subissuesAlone, unreadEvents, spentRounds, noPlace, unknownFlight, oddSlug, toDesign, noRole, toBegin,
+  unreadIssue, onHold, unreadBlockers, lostWait, openBlocker, openWait, openQuestion, unreadJournal, agentAtWork, oddJournal, toPlan, unknownFiles, overlapInFlight, overlapWithBegun,
+  subissuesAlone, unreadEvents, spentRounds, noPlace, unknownFlight, oddSlug, toDesign, noRole, proposedPlan, toBegin,
 ];

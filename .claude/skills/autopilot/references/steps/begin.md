@@ -22,6 +22,16 @@ a branch that stands only on origin, at the very commit its newest pull request 
 
 writes the task's `### N` block in State with its `- branch:` and `- worktree:` lines, and sets the card to In progress and its Agent to the role of the branch prefix when that is an option of the field; prints its `path` and, when it set the Agent, `agent`.
 
+With merges by the session on (`autoMerge.enabled` true in the configuration on `origin/main`), new work begins only under a plan the owner agreed. The tasks are gathered into plans before the work, as [plans.md](../next/plans.md) says. A task outside the newest agreed version of its plan is refused before the places are counted: `ok: false`, `unplanned: {code, plan, version}` (`plan` and `version` only when a version was agreed) and a `reason` that says what to do, with nothing made, moved or logged. The codes are those of `plan --task N`:
+
+- `noPlan`: the task has no parent of this repository with an agreed plan. Put it under a parent with a Plan section and send that with `plan <parent> --propose`.
+- `notInPlan`: it was linked, or unlinked, after the newest version was agreed. Propose the plan again, or put the task into another plan.
+- `planChanged`: the Plan of the parent changed since. Put the agreed text back, or propose again.
+- `criteriaChanged`: the Done when of the task changed since. Record a more exact wording with `plan <parent> --refined`, put the agreed text back, or propose again.
+- `taskChanged`: its Role, Slug or Owner paths line changed since. Put the agreed line back, or propose again.
+
+Work begun before goes on without a plan: the branch given to `begin` stands here or on origin as last fetched, or the issue has the label `reopened`. When GitHub does not say whether the task is in a plan, the answer is `ok: false` with `retry: true` and nothing changed: call `begin` again. `begin --here`, and a project whose configuration on `origin/main` has no such setting or cannot be read, ask for no plan.
+
 Before it makes anything it counts the tasks whose rows stand in the four columns that hold a place (see The board), from the roadmap rows, which `next` brings in step with the cards: past the limit of tasks at once it answers `ok: false`, `full: true`, `atOnce` and `holding: [{issue, title, status}]` (the tasks that hold the places) and changes nothing, also with `--here`; begin it when one of them leaves those columns. A task whose own row already stands in one of them goes on.
 
 A `full` answer after `next` named a free place means a row is not yet in step with its card: run `next` again, which brings the rows in step, and then `begin`. A set number that cannot be read leaves the configured one and adds `warning` to the `full` answer.

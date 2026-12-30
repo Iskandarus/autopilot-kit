@@ -76,7 +76,7 @@ function flightOf(root, inFlight, warnings, read) {
   });
 }
 
-const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0 && !row.waitsFor;
+const canStart = (row) => (row.blockedBy?.length ?? 0) === 0 && (row.overlaps?.length ?? 0) === 0 && !row.waitsFor && !row.unplanned;
 
 /** Sets `waitsFor` on the row to its waits that are not done, when it has any, and answers whether it has. */
 export function markWaits(row, waits) {
@@ -97,6 +97,7 @@ function markRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
 
 /** Marks a row that is shown only when it can start, and answers whether it can. */
 function markStartingRow(root, row, flight, warnings, { read, blockersOf, waitsOf }) {
+  if (row.unplanned) return false;
   const blockers = blockersOf(row.issue);
   if (blockers === null) {
     warnings.push(`dependencies of issue ${row.issue} not readable`);
